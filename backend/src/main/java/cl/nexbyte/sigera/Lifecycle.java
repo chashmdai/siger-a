@@ -24,13 +24,15 @@ public class Lifecycle {
     private final Db db;
     private final Access access;
     private final Milestones milestones;
+    private final Invitations invitations;
     private final String comPrefix;
 
-    public Lifecycle(Db db,Access access,Milestones milestones,@Value("${siger.folio-prefix:COM-A}")String prefix){
+    public Lifecycle(Db db,Access access,Milestones milestones,Invitations invitations,@Value("${siger.folio-prefix:COM-A}")String prefix){
         if(!prefix.matches("[A-Z][A-Z0-9-]{1,14}"))throw new IllegalArgumentException("Prefijo COM invalido");
         this.db=db;
         this.access=access;
         this.milestones=milestones;
+        this.invitations=invitations;
         this.comPrefix=prefix;
     }
 
@@ -103,6 +105,8 @@ public class Lifecycle {
         caseMilestone("CASO_CERRADO","CAS",id,id,a.id(),null,t,mode);
         db.update("INSERT INTO closure_record(requirement_id,case_id,actor_id,closed_ms,mode,reason) SELECT requirement_id,id,closed_by,closed_ms,closure_mode,close_reason FROM case_record WHERE id=?",id);
         changed(a,"CASO_CERRADO_"+mode,"CAS",id,n(c,"scope_id"),reason);
+        // D63 (0.9.1): la invitacion de antecedentes muere con el Caso que la emitio, en la misma transaccion (cierre y derivacion).
+        invitations.caseClosed(a,id,n(c,"scope_id"));
         access.notice(n(c,"responsible_id"),"El Caso fue cerrado. El cierre del REQ es una decision separada.","CAS",id);
         var req=db.one("SELECT principal_scope FROM requirement WHERE id=?",n(c,"requirement_id"));
         access.notifyHeads(n(req,"principal_scope"),"Cambio el estado de un Caso del REQ.","REQ",n(c,"requirement_id"));

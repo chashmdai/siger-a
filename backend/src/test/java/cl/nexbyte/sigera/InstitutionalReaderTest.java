@@ -351,6 +351,9 @@ class InstitutionalReaderTest {
   var caseData=Map.<String,Object>of("reason","Intento","responsible_id",prof,"user_id",prof,"matter","UPD","effective_at",ago(10),"body","Intento","until_at",Instant.now().plusSeconds(86400).toString());
   for(String t:List.of("CASE_NOTE","CASE_ASSIGN","CASE_ACK","CASE_MEMBER_ADD","CASE_MEMBER_REMOVE","CASE_REQUEST_CLOSE","CASE_WITHDRAW_CLOSE","CASE_CLOSE","CASE_RETURN","CASE_WAIT","CASE_RESUME","CASE_MATTER"))
    attempts.put(t,new Attempt("case_record",f.caseId(),caseData));
+  // Antecedentes (0.9.1, A01): datos validos y una invitacion activa, para que la unica causa de rechazo sea la funcion.
+  attempts.put("CASE_INVITE",new Attempt("case_record",f.caseId(),Map.of("request_text","Intento","contact_confirmed",true)));
+  attempts.put("INVITE_REVOKE",new Attempt("case_invitation",AntecedentesTestData.invitation(db,f.caseId(),prof),Map.of()));
   attempts.put("NOTE_RECTIFY",new Attempt(null,f.openNote(),Map.of("effective_at",ago(10),"body","Correccion","reason","Intento")));
   attempts.put("TASK_CREATE",new Attempt("case_record",f.caseId(),Map.of("executor_id",prof,"title","Intento")));
   var taskData=Map.<String,Object>of("title","Intento","reason","Intento");

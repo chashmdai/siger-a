@@ -123,4 +123,25 @@ class FormularioAckTest {
         assertThrows(IllegalStateException.class,()->FormularioAck.load("SIGER_A_PRUEBA",priv,other));
         assertThrows(IllegalStateException.class,()->FormularioAck.load("SIGER_A_PRUEBA",pub,priv));
     }
+
+    /** Par Ed25519 fijo (vector 1 de RFC 8032): la firma Ed25519 es determinista, de modo que el comprobante tambien. */
+    static FormularioAck fixedAck()throws Exception{
+        var f=KeyFactory.getInstance("Ed25519");
+        var priv=f.generatePrivate(new java.security.spec.PKCS8EncodedKeySpec(HexFormat.of().parseHex("302e020100300506032b657004220420"+"9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60")));
+        var pub=f.generatePublic(new X509EncodedKeySpec(HexFormat.of().parseHex("302a300506032b6570032100"+"d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a")));
+        return new FormularioAck("SIGER_A_PRUEBA",priv,pub);
+    }
+    /**
+     * Regresion de A01 (0.9.1): el comprobante del ACK queda identico byte a byte al que firmaba v0.8.1 con un vector
+     * fijo. El valor esperado se obtuvo con FormularioAck de v0.8.1, antes de agregar signInvitation.
+     */
+    static final String ACK_081_FIRMA="x2tFfXpDCP2DKwqktIkAKUgLWWNLTrULCvWk4SRuKXQtcFo7lQRCOTyg-isJMphgN9f99siyE9f2aORFaiXjAA";
+    static final String ACK_081_SHA256="8a51b1c46435ac048e54dd2ec5a4939574b962390181e63b95f7d92b9d962530";
+    @Test void comprobanteIdenticoAlDeV081()throws Exception{
+        var r=new FormularioAck.Registro("1.0",UUID.fromString("11111111-1111-4111-8111-111111111111"),UUID.fromString("22222222-2222-4222-8222-222222222222"),
+            42,"COMA-000042",Instant.parse("2026-11-04T12:00:00.120Z"),"FORMULARIO_WEB_PUBLICO","a".repeat(64),"b".repeat(64));
+        String receipt=fixedAck().sign(r);
+        assertEquals(ACK_081_FIRMA,JSON.readTree(receipt).path("comprobante").path("firma").asString());
+        assertEquals(ACK_081_SHA256,ExternalOriginal.sha256(receipt.getBytes(StandardCharsets.UTF_8)));
+    }
 }

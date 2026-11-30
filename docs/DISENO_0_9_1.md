@@ -210,3 +210,31 @@ Aprobadas en el GO de A00 (2026-11-27; registro en `BITACORA_0_9_1.md`):
 - **5.1 (outbox).** Tabla `citizen_mail` separada (V25, A01), en vez de extender `MailOutbox`; `mail_outbox` no cambia.
   `citizen_mail` no guarda el cuerpo (se arma al enviar con la plantilla fija) y su columna `link` es el único lugar del
   token en claro, anulada al minimizar.
+
+Aprobadas en el GO de A01 (2026-11-30; registro en `BITACORA_0_9_1.md`):
+
+- **2 (VENCIDA).** No se fija al leer: las lecturas de SIGER no escriben. La ficha calcula el estado vigente
+  (`Invitations.effective`) y VENCIDA se fija al escribir, en los comandos del Caso y en el barrido del canal, bajo el
+  lock. Al fijarla se descarta el correo en RETENIDO o PENDIENTE y se anula `link` en cualquier estado. No se envía
+  REVOCAR, porque el Formulario aplica su propio `venceEn`. La vigencia termina a las 23:59:59 del día 17 en
+  America/Santiago. En la hora repetida de abril rige la primera ocurrencia, para quedar siempre bajo los 18 días que
+  admite el contrato.
+- **3 (estados de `invitation_sync`).** Hay un estado adicional, `OMITIDA`: una orden CREAR no se envía si la
+  invitación ya no está PUBLICANDO (revocada o vencida antes de publicarse). La orden REVOCAR sí se envía. Una reserva
+  `EN_INTENTO` con lease vencido vuelve a `REINTENTABLE`; es seguro porque la creación es idempotente por `publicId` y
+  el cuerpo se arma igual en cada intento.
+- **3 (un resultado nunca revive).** Un 200 o 201 a una CREAR cuya invitación ya está REVOCADA o VENCIDA deja la orden
+  CONFIRMADA, sin cambiar la invitación; el correo sigue descartado. Un 409 a la CREAR de una invitación ya revocada
+  deja la orden RECHAZADA sin avisar al profesional: el registro de revocada del Formulario lo explica.
+- **3 (cierre).** La revocación al cierre se engancha en `Lifecycle.finishCase`, que cubre `CASE_CLOSE` y la
+  derivación aceptada de `FLOW_DECIDE`, en la misma transacción. Rige aunque la función esté apagada.
+- **3 (revocación manual).** `INVITE_REVOKE` no exige motivo, como distribuir o redirigir; la confirmación es de la
+  interfaz (A03). Un texto enviado se ignora y no se guarda.
+- **5.1 (`citizen_mail_attempt`).** V25 crea también la tabla de intentos del correo al ciudadano, para registrar el
+  intento antes de la red (como `mail_attempt`). La usa A03.
+- **Canal y credenciales.** Una `@Configuration` propia (`InvitationChannel`) lee las mismas propiedades
+  `siger.formulario.pull.*` y `siger.formulario.ack.*` que el consumidor automático, sin tocar `FormularioPull`. Exige
+  ese consumidor y, si falta, el arranque falla cerrado sin secretos ni rutas. La firma usa el método aditivo
+  `FormularioAck.signInvitation`; el comprobante del ACK no cambia.
+- **Enlace.** `siger.antecedentes.link-base`: https, sin query ni fragmento y terminado en `/antecedentes`; vacío
+  equivale a la URL de D59. Si no cumple, el arranque falla.

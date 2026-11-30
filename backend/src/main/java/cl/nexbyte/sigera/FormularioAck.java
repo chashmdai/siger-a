@@ -138,6 +138,20 @@ final class FormularioAck {
             throw new IllegalArgumentException("Comprobante institucional no verificable.");
         }
     }
+    /** Etiqueta de dominio de las invitaciones de antecedentes (0.9.1, D74); el comprobante del ACK nunca la lleva. */
+    static final String INVITATION_LABEL="SIGER-INVITACION-v1\n";
+    /**
+     * Firma de una invitacion de antecedentes (0.9.1, A01; contrato antecedentes-complementarios-v1.0, 2.1): Ed25519 con
+     * la clave del ACK sobre los bytes UTF-8 de la etiqueta SIGER-INVITACION-v1, un salto de linea y los bytes exactos del
+     * cuerpo; base64url sin relleno. Metodo aditivo: el comprobante del ACK (sign(Registro)) no cambia.
+     */
+    String signInvitation(byte[] body){
+        try{
+            byte[] label=INVITATION_LABEL.getBytes(StandardCharsets.UTF_8),data=Arrays.copyOf(label,label.length+body.length);
+            System.arraycopy(body,0,data,label.length,body.length);
+            return b64(sign(data));
+        }catch(GeneralSecurityException e){throw new IllegalStateException("No se pudo firmar la invitacion.");}
+    }
     private static UUID uuid(JsonNode n){var u=UUID.fromString(n.asString());if(!u.toString().equals(n.asString()))throw new IllegalArgumentException();return u;}
     private byte[] sign(byte[] payload)throws GeneralSecurityException{var s=Signature.getInstance("Ed25519");s.initSign(key);s.update(payload);return s.sign();}
     private boolean verify(byte[] payload,byte[] signature)throws GeneralSecurityException{var s=Signature.getInstance("Ed25519");s.initVerify(publicKey);s.update(payload);return s.verify(signature);}

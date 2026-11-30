@@ -34,6 +34,7 @@ public class Workflow {
     private final StatCuts cuts;
     private final StatViews views;
     private final StatSeries series;
+    private final Invitations invitations;
     private final JsonMapper json=JsonMapper.builder().build();
     private static final Logger LOG=LoggerFactory.getLogger(Workflow.class);
     /** Codigo fijo del log tecnico cuando la espera entre comandos llega a su tope (reloj del servidor atrasado). */
@@ -44,7 +45,7 @@ public class Workflow {
     static volatile long lastEnd;
 
     public Workflow(Db db,Access access,IntakeCommands intake,RequirementCommands requirements,CaseCommands cases,Attention attention,Personnel personnel,Rights rights,
-                    StatCuts cuts,StatViews views,StatSeries series){
+                    StatCuts cuts,StatViews views,StatSeries series,Invitations invitations){
         this.db=db;
         this.access=access;
         this.intake=intake;
@@ -56,6 +57,7 @@ public class Workflow {
         this.cuts=cuts;
         this.views=views;
         this.series=series;
+        this.invitations=invitations;
     }
 
     @Transactional
@@ -83,6 +85,7 @@ public class Workflow {
             case "CASE_NOTE","CASE_ASSIGN","CASE_ACK","CASE_MEMBER_ADD","CASE_MEMBER_REMOVE","CASE_REQUEST_CLOSE","CASE_WITHDRAW_CLOSE","CASE_CLOSE","CASE_RETURN","CASE_WAIT","CASE_RESUME","CASE_MATTER",
                  "NOTE_RECTIFY","TASK_CREATE","TASK_EDIT","TASK_COMPLETE","TASK_CANCEL","TASK_ATTEMPT" -> cases.run(a,type,id,expected,in);
             case "RIGHTS_CLASSIFY" -> rights.classify(a,id,expected,in);
+            case "CASE_INVITE","INVITE_REVOKE" -> invitations.run(a,type,id,expected,in);
             case "NOTICE_READ" -> readNotice(a,id);
             case "STAFF_CREATE","STAFF_UPDATE","STAFF_RESET","GRANT_CREATE","GRANT_REVOKE","PROFILE_SET","SCOPE_CREATE","SCOPE_UPDATE","SCOPE_ACTIVATE","SCOPE_CLOSE","SCOPE_COVERAGE","CENTRAL_COVERAGE","DESIGNATE","SUBSTITUTE_ACTIVATE","SUBSTITUTE_END","DOC_RELEASE","INTEGRATION_PAUSE","INTEGRATION_RESUME","MAIL_RESOLVE",
                  "HOLIDAY_ADD","HOLIDAY_IMPORT","HOLIDAY_REMOVE","CATALOG_IMPORT","CATALOG_ACTIVATE","CATALOG_MAPPING_IMPORT" -> personnel.run(a,type,id,expected,in);

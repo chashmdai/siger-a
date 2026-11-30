@@ -22,7 +22,9 @@ import static cl.nexbyte.sigera.Db.*;
  */
 @SpringBootTest(webEnvironment=SpringBootTest.WebEnvironment.NONE,properties={
     "spring.datasource.url=jdbc:h2:mem:sigera_inmutabilidad;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1",
-    "siger.seed-demo=true","siger.data=./target/test-inmutabilidad-${random.uuid}","siger.scheduling=false"})
+    "siger.seed-demo=true","siger.data=./target/test-inmutabilidad-${random.uuid}","siger.scheduling=false",
+    // Antecedentes encendidos (0.9.1, A01): el rechazo de CASE_INVITE e INVITE_REVOKE debe venir del Caso cerrado, no del apagado.
+    "siger.antecedentes.enabled=true"})
 @ActiveProfiles("test")
 class ImmutabilityTest {
     static final String HEAD="coordinacion.requerimientos",PROF="profesional",ADMIN="administrativo",DIST="distribucion",UPD="direccion.upd";
@@ -89,7 +91,12 @@ class ImmutabilityTest {
         run(HEAD,"FLOW_REQUEST","requirement",req,Map.of("kind","COLABORACION","target_scope",scope("UPD"),"reason","Colaboracion sintetica","objective","Apoyo"));
         long flowId=n(db.one("SELECT MAX(id) AS id FROM flow_request WHERE requirement_id=?",req),"id");
         run(UPD,"FLOW_DECIDE","flow_request",flowId,Map.of("decision","RECHAZADA","reason","Sin capacidad"));
+        // Antecedentes (0.9.1, A01): requirente ClaveUnica con correo y una invitacion activa, que el cierre revoca (D63).
+        AntecedentesTestData.eligible(db,com);
+        run(PROF,"CASE_INVITE","case_record",cas,Map.of("request_text","Antecedente sintetico"));
+        long invitation=n(db.one("SELECT MAX(id) AS id FROM case_invitation WHERE case_id=?",cas),"id");
         run(PROF,"CASE_CLOSE","case_record",cas,Map.of("reason","Cierre del Caso"));
+        assertEquals("REVOCADA",s(db.one("SELECT state FROM case_invitation WHERE id=?",invitation),"state"));
         run(HEAD,"REQ_CLOSE","requirement",req,Map.of("reason","Cierre del REQ","stat",Map.of("TIPO_SOLICITUD",Map.of("status","SIN_INFORMACION"))));
         // Primera atencion con una constancia del REQ y una entrega decidida, resuelta.
         long att=run(ADMIN,"ATTENTION_CREATE",null,null,map("scope_id",upr,"channel","PRESENCIAL","received_at",ago(900),"form",ActionTypesTest.form()));
@@ -130,6 +137,8 @@ class ImmutabilityTest {
         var caseData=Map.<String,Object>of("reason","Intento","responsible_id",user(HEAD),"user_id",user(HEAD),"matter","UPD","effective_at",ago(5),"body","Intento");
         for(String t:List.of("CASE_NOTE","CASE_ASSIGN","CASE_MEMBER_ADD","CASE_MEMBER_REMOVE","CASE_CLOSE","CASE_RETURN","CASE_WAIT","CASE_RESUME","CASE_MATTER"))attempts.put(t,new Attempt(HEAD,"case_record",cas,caseData));
         for(String t:List.of("CASE_REQUEST_CLOSE","CASE_WITHDRAW_CLOSE"))attempts.put(t,new Attempt(PROF,"case_record",cas,caseData));
+        attempts.put("CASE_INVITE",new Attempt(PROF,"case_record",cas,Map.of("request_text","Intento")));
+        attempts.put("INVITE_REVOKE",new Attempt(PROF,"case_invitation",invitation,Map.of()));
         attempts.put("NOTE_RECTIFY",new Attempt(PROF,null,caseNote,Map.of("effective_at",ago(5),"body","Correccion","reason","Intento","action_type","OFICIO")));
         attempts.put("NOTE_RECTIFY@REQ",new Attempt(ADMIN,null,attNote,Map.of("effective_at",ago(5),"body","Correccion","reason","Intento")));
         attempts.put("TASK_CREATE",new Attempt(HEAD,"case_record",cas,Map.of("executor_id",user(PROF),"title","Intento","action_type","QUERELLA")));

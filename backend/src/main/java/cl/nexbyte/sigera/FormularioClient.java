@@ -168,5 +168,30 @@ final class FormularioClient {
         return response.statusCode();
     }
 
+    // --- Invitaciones de antecedentes (0.9.1, A01; contrato antecedentes-complementarios-v1.0, seccion 2) -----------------
+    static final String INVITATIONS="/integracion/v3/antecedentes/invitaciones";
+
+    /**
+     * POST /integracion/v3/antecedentes/invitaciones con el Bearer existente, X-Siger-Clave y X-Siger-Firma sobre la
+     * etiqueta mas los bytes exactos del cuerpo. Devuelve el estado HTTP (200 o 201 = confirmada); el cuerpo de la
+     * respuesta se descarta. Mismo cliente, CA, plazos y politica sin redirecciones que el resto de las rutas.
+     */
+    int publishInvitation(String keyId,String signature,byte[] body)throws Failure{
+        return invitation("",keyId,signature,body);
+    }
+    /** POST .../invitaciones/{publicId}/revocacion, con la misma firma. Devuelve el estado HTTP (200 = confirmada). */
+    int revokeInvitation(String publicId,String keyId,String signature,byte[] body)throws Failure{
+        return invitation("/"+id(publicId)+"/revocacion",keyId,signature,body);
+    }
+    private int invitation(String suffix,String keyId,String signature,byte[] body)throws Failure{
+        if(keyId==null||!keyId.matches("[A-Za-z0-9_-]{1,64}")||signature==null||!signature.matches("[A-Za-z0-9_-]{86}")||body==null||body.length>8192)
+            throw new IllegalArgumentException();
+        var request=HttpRequest.newBuilder(URI.create(origin+INVITATIONS+suffix)).timeout(Duration.ofSeconds(30))
+            .header("User-Agent","SIGER/"+SigerApplication.version()).header("Authorization","Bearer "+token)
+            .header("Content-Type","application/json").header("X-Siger-Clave",keyId).header("X-Siger-Firma",signature)
+            .POST(HttpRequest.BodyPublishers.ofByteArray(body)).build();
+        return send(request,HttpResponse.BodyHandlers.discarding()).statusCode();
+    }
+
     @Override public String toString(){return "FormularioClient["+origin+"]";}
 }
