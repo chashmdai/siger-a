@@ -1,15 +1,21 @@
 package cl.nexbyte.sigera;
 
+import java.time.Instant;
+import java.time.format.DateTimeFormatter;
 import java.util.*;
+import org.springframework.core.env.Environment;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
+import cl.nexbyte.sigera.Access.Actor;
+import static cl.nexbyte.sigera.Db.*;
+import static cl.nexbyte.sigera.Problem.require;
 
 /**
- * Correo al ciudadano (0.9.1, D59 y D68-D72; traspaso H1 del GO de A00): tabla citizen_mail (V25), separada de
- * mail_outbox, que no cambia. Solo dos plantillas cerradas; la fila no guarda el cuerpo (se arma al enviar con la
- * plantilla fija) y su columna link es el UNICO lugar del token de una invitacion en claro.
- * A01 solo modela, encola y minimiza: el correo de invitacion nace RETENIDO en el COMMIT de CASE_INVITE, pasa a
- * PENDIENTE cuando el Formulario confirma la publicacion, y se descarta con link nulo si la invitacion falla, se revoca
- * o vence. El envio (MailWorker y GraphMail) es de A03.
+ * Outbox ciudadano (V25). Solo dos plantillas de texto plano. El cuerpo se arma al reservar y el token vive en
+ * citizen_mail.link hasta el resultado definitivo o la baja de la invitacion. La reserva y el resultado comparten
+ * el lock de los comandos del Caso. MailWorker llama a Graph fuera de esa transaccion.
  */
 @Service
 public class CitizenMail {
@@ -17,10 +23,39 @@ public class CitizenMail {
     static final Set<String> TEMPLATES=Set.of(INVITATION,CLOSE_NOTICE);
     /** Estados en que el correo aun no salio y se puede descartar. */
     static final String UNSENT="('RETENIDO','PENDIENTE','REINTENTABLE')";
+    private static final DateTimeFormatter DAY=DateTimeFormatter.ofPattern("dd/MM/uuuu",Locale.ROOT);
+    private static final String AUTOMATIC=" Este correo es automático; no lo responda.";
     private final Db db;
+    private final TransactionTemplate tx;
+    private final boolean enabled;
+    private final int maxAttempts;
 
-    public CitizenMail(Db db){this.db=db;}
+    record Contact(String address,String restrictions){
+        boolean valid(){return address.length()<=200&&address.matches(GraphMail.ADDRESS);}
+        boolean restricted(){return !restrictions.isBlank();}
+        @Override public String toString(){return "Contact[reservado]";}
+    }
+    record Claim(long id,String key,GraphMail.Message message){
+        @Override public String toString(){return "Claim ciudadano["+id+"]";}
+    }
 
+    public CitizenMail(Db db,Environment env,PlatformTransactionManager transactions){
+        this.db=db;this.tx=new TransactionTemplate(transactions);
+        this.enabled=env.getProperty("siger.mail.citizen.enabled",Boolean.class,false);
+        this.maxAttempts=env.getProperty("siger.mail.max-attempts",Integer.class,8);
+        if(!enabled&&env.getProperty("siger.antecedentes.enabled",Boolean.class,false))
+            throw new IllegalStateException("La solicitud de antecedentes requiere habilitar el correo al ciudadano.");
+    }
+    boolean enabled(){return enabled;}
+
+    Contact contact(long requirement){
+        var row=db.one("SELECT c.contact_email,c.contact_restrictions FROM requirement r JOIN communication c ON c.id=r.communication_id WHERE r.id=?",requirement);
+        return new Contact(s(row,"contact_email").strip(),s(row,"contact_restrictions"));
+    }
+
+    void enqueueClose(long caseId,Contact contact,long requestedBy){
+        insert(CLOSE_NOTICE,caseId,null,contact.address(),null,"PENDIENTE",requestedBy);
+    }
     /** Correo de invitacion RETENIDO hasta que el Formulario confirme la publicacion; en la transaccion de CASE_INVITE. */
     long enqueueInvitation(long caseId,long invitation,String recipient,String link,long requestedBy){
         return insert(INVITATION,caseId,invitation,recipient,link,"RETENIDO",requestedBy);
@@ -32,7 +67,7 @@ public class CitizenMail {
             template,recipient,caseId,invitation,link,UUID.randomUUID().toString(),state,now,requestedBy,now,now);
     }
 
-    /** Publicacion confirmada: el correo RETENIDO de la invitacion pasa a PENDIENTE (lo envia A03). */
+    /** Publicacion confirmada: el correo RETENIDO de la invitacion pasa a PENDIENTE. */
     void release(long invitation){
         long now=System.currentTimeMillis();
         db.update("UPDATE citizen_mail SET state='PENDIENTE',next_ms=?,updated_ms=? WHERE invitation_id=? AND state='RETENIDO'",now,now,invitation);
@@ -47,5 +82,135 @@ public class CitizenMail {
         // last_phase antes que state: MySQL evalua cada asignacion con los valores ya asignados a su izquierda (H2 no).
         db.update("UPDATE citizen_mail SET last_phase=CASE WHEN state IN "+UNSENT+" THEN ? ELSE last_phase END,"
             +"state=CASE WHEN state IN "+UNSENT+" THEN 'DESCARTADO' ELSE state END,link=NULL,updated_ms=? WHERE invitation_id=?",cause,now,invitation);
+    }
+
+    /** Vence tambien el enlace de una cola pausada o apagada. La resolucion de un AMBIGUO sigue a cargo de TI. */
+    @Scheduled(fixedDelay=60_000)
+    void minimizeExpired(){
+        long now=System.currentTimeMillis();
+        String from=" FROM citizen_mail m JOIN case_invitation i ON i.id=m.invitation_id WHERE m.link IS NOT NULL AND i.expires_ms<=?";
+        if(db.count("SELECT COUNT(*)"+from,now)==0)return;
+        tx.executeWithoutResult(st->{
+            db.lock();
+            for(var row:db.rows("SELECT i.id"+from,now))minimize(n(row,"id"),Invitations.VENCIDA);
+        });
+    }
+
+    List<Long> due(int limit){
+        if(!enabled)return List.of();
+        return db.rows("SELECT id FROM citizen_mail WHERE state IN ('PENDIENTE','REINTENTABLE') AND next_ms<=? ORDER BY next_ms,id LIMIT "+limit,System.currentTimeMillis())
+            .stream().map(r->n(r,"id")).toList();
+    }
+
+    int recover(){
+        if(!enabled)return 0;
+        return Objects.requireNonNull(tx.execute(st->{
+            db.lock();
+            long now=System.currentTimeMillis();
+            var expired=db.rows("SELECT id,claim_id FROM citizen_mail WHERE state='EN_INTENTO' AND lease_until_ms<?",now);
+            for(var row:expired){
+                db.update("UPDATE citizen_mail SET state='AMBIGUO',lease_until_ms=NULL,last_phase='RECUPERACION',updated_ms=? WHERE id=?",now,n(row,"id"));
+                db.update("UPDATE citizen_mail_attempt SET state='AMBIGUO',phase='RECUPERACION',finished_ms=? WHERE claim_id=? AND finished_ms IS NULL",now,s(row,"claim_id"));
+            }
+            return expired.size();
+        }));
+    }
+
+    private static final String MAIL_ROW="SELECT m.*,i.state AS invitation_state,i.expires_ms,i.folio AS invitation_folio,c.folio AS origin_folio"
+        +" FROM citizen_mail m JOIN case_record k ON k.id=m.case_id JOIN requirement r ON r.id=k.requirement_id"
+        +" JOIN communication c ON c.id=r.communication_id LEFT JOIN case_invitation i ON i.id=m.invitation_id AND i.case_id=m.case_id WHERE m.id=?";
+
+    private static boolean invitationUsable(Map<String,Object> row,long now){
+        return !s(row,"link").isBlank()&&row.get("expires_ms")!=null
+            &&Invitations.VIGENTE.equals(Invitations.effective(s(row,"invitation_state"),n(row,"expires_ms"),now));
+    }
+
+    Claim reserve(long id){
+        if(!enabled)return null;
+        return tx.execute(st->{
+            db.lock();
+            long now=System.currentTimeMillis();
+            var rows=db.rows(MAIL_ROW+" AND m.state IN ('PENDIENTE','REINTENTABLE') AND m.next_ms<=?",id,now);
+            if(rows.isEmpty())return null;
+            var row=rows.getFirst();
+            String template=s(row,"template");
+            boolean invitation=INVITATION.equals(template);
+            if(!TEMPLATES.contains(template)||invitation!=(row.get("invitation_id")!=null)){
+                discard(id,"PLANTILLA_INVALIDA",now);
+                return null;
+            }
+            if(invitation&&!invitationUsable(row,now)){
+                discard(id,"INVITACION_NO_VIGENTE",now);
+                return null;
+            }
+            String key=UUID.randomUUID().toString();
+            db.update("UPDATE citizen_mail SET state='EN_INTENTO',claim_id=?,lease_until_ms=?,updated_ms=? WHERE id=?",key,now+MailOutbox.LEASE_MS,now,id);
+            db.update("INSERT INTO citizen_mail_attempt(mail_id,claim_id,address,started_ms,state,phase) VALUES(?,?,?,?,'EN_INTENTO','PREVIO_RED')",
+                id,key,s(row,"recipient"),now);
+            return new Claim(id,key,message(row,invitation));
+        });
+    }
+
+    private void discard(long id,String phase,long now){
+        db.update("UPDATE citizen_mail SET state='DESCARTADO',link=NULL,last_phase=?,updated_ms=? WHERE id=?",phase,now,id);
+    }
+
+    private static GraphMail.Message message(Map<String,Object> row,boolean invitation){
+        String subject,body;
+        if(invitation){
+            String date=DAY.format(Instant.ofEpochMilli(n(row,"expires_ms")).atZone(Invitations.ZONE));
+            subject="Defensoría de la Niñez: solicitud de antecedentes";
+            body="Para continuar con la gestión de su presentación "+s(row,"invitation_folio")+", la Defensoría de la Niñez le solicita aportar antecedentes. "
+                +"Ingrese con su ClaveÚnica en el siguiente enlace, disponible hasta el "+date+" a las 23:59 horas: "+s(row,"link")
+                +". Este enlace es personal; no lo comparta. Si no realizó una presentación ante la Defensoría de la Niñez, ignore este mensaje.";
+        }else{
+            subject="Defensoría de la Niñez: cierre de gestión";
+            body="Le informamos que la gestión de su presentación "+s(row,"origin_folio")+" ha finalizado. "
+                +"Ante cualquier consulta, comuníquese con la Defensoría de la Niñez indicando este número.";
+        }
+        return new GraphMail.Message(s(row,"recipient"),subject,body+AUTOMATIC,s(row,"correlation_id"));
+    }
+
+    void finish(Claim claim,GraphMail.Result result){
+        tx.executeWithoutResult(st->{
+            db.lock();
+            long now=System.currentTimeMillis();
+            var rows=db.rows("SELECT attempts,template,link FROM citizen_mail WHERE id=? AND claim_id=? AND state IN ('EN_INTENTO','AMBIGUO')",claim.id(),claim.key());
+            if(!rows.isEmpty()){
+                var row=rows.getFirst();
+                String state=result.state(),phase=result.phase();
+                int attempts=(int)n(row,"attempts")+(phase.startsWith("GRAPH")?1:0);
+                if(state.equals("REINTENTABLE")&&attempts>=maxAttempts){state="RECHAZADO";phase="REINTENTOS_AGOTADOS";}
+                if(state.equals("REINTENTABLE")&&INVITATION.equals(s(row,"template"))&&row.get("link")==null){
+                    state="DESCARTADO";phase="INVITACION_NO_VIGENTE";
+                }
+                long next=state.equals("REINTENTABLE")?now+Math.max(result.retryAfterSeconds(),Math.min(3600L,60L<<Math.min(attempts,6)))*1000L:now;
+                boolean finalState=!state.equals("REINTENTABLE")&&!state.equals("AMBIGUO");
+                db.update("UPDATE citizen_mail SET state=?,attempts=?,next_ms=?,claim_id=?,lease_until_ms=NULL,last_phase=?,last_http=?,last_request_id=?,"
+                    +"accepted_ms=?,link=CASE WHEN ? THEN NULL ELSE link END,updated_ms=? WHERE id=?",
+                    state,attempts,next,state.equals("AMBIGUO")?claim.key():null,phase,result.http(),result.requestId(),
+                    state.equals("ACEPTADO")?now:null,finalState,now,claim.id());
+            }
+            db.update("UPDATE citizen_mail_attempt SET state=?,phase=?,http_status=?,request_id=?,finished_ms=? WHERE claim_id=?",
+                result.state(),result.phase(),result.http(),result.requestId(),now,claim.key());
+        });
+    }
+
+    /** MAIL_RESOLVE, cola CIUDADANA. Workflow ya tiene el lock y la transaccion. */
+    Workflow.Result resolve(Actor actor,long id,String decision){
+        if(!actor.role(Roles.TI))Problem.denied();
+        var row=db.one(MAIL_ROW,id);
+        require(s(row,"state").equals("AMBIGUO"),"Solo se resuelve un correo en estado ambiguo.");
+        long now=System.currentTimeMillis();
+        boolean resend=decision.equals("REENVIAR");
+        if(resend){
+            require(enabled,"El correo al ciudadano está deshabilitado.");
+            require(!INVITATION.equals(s(row,"template"))||invitationUsable(row,now),"La solicitud de antecedentes ya no está vigente. Puedes descartar el correo.");
+        }
+        db.update("UPDATE citizen_mail SET state=?,next_ms=?,claim_id=NULL,resolution=?,resolved_by=?,resolved_ms=?,"
+            +"link=CASE WHEN ? THEN link ELSE NULL END,updated_ms=? WHERE id=?",
+            resend?"PENDIENTE":"DESCARTADO",now,decision,actor.id(),now,resend,now,id);
+        db.audit(actor.id(),resend?"CORREO_CIUDADANO_AMBIGUO_REENVIO":"CORREO_CIUDADANO_AMBIGUO_DESCARTADO","SISTEMA",id,null,"Correo al ciudadano #"+id+".");
+        return Workflow.done("CORREO",id);
     }
 }

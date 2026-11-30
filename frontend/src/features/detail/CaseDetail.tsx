@@ -14,6 +14,7 @@ import {Notes} from './Notes';
 import {noteFields, requestFlow, requestReopening, taskEditFields, taskFields} from './actions';
 import {ActionBar, DetailGrid} from './parts';
 import {RightsPanel} from '../../components/RightsPanel';
+import {CaseInvitations, closeNoticeFields} from './CaseCitizen';
 
 const OPEN_TASK = ['PENDIENTE', 'EN_CURSO'];
 
@@ -47,10 +48,10 @@ export function CaseDetail({r, ctx}: {r: Row; ctx: Context}) {
         </>}
         {!closed && (head || owner) && <>
           <button onClick={() => choice('Incorporar colaborador al equipo', 'CASE_MEMBER_ADD', [person(ctx.catalog, 'user_id', 'Colaborador del mismo ámbito', number(r, 'scope_id')), reason])}><Icon name="people" size={18}/>Agregar integrante</button>
-          {owner && state !== 'EN_REVISION' && <button disabled={!bool(r, 'can_request_close')} title={requestBlockers[0] ?? 'Solicitar término'} onClick={() => choice('Solicitar término', 'CASE_REQUEST_CLOSE', [reason], 'El Caso pasa a revisión de cierre. Debes resolver primero todas las tareas pendientes.')}><Icon name="flag" size={18}/>Solicitar cierre</button>}
+          {owner && state !== 'EN_REVISION' && <button disabled={!bool(r, 'can_request_close')} title={requestBlockers[0] ?? 'Solicitar término'} onClick={() => choice('Solicitar término', 'CASE_REQUEST_CLOSE', [reason, ...closeNoticeFields(r, false)], 'El Caso pasa a revisión de cierre. Debes resolver primero todas las tareas pendientes.')}><Icon name="flag" size={18}/>Solicitar cierre</button>}
           {owner && state === 'EN_REVISION' && <button onClick={() => choice('Retirar solicitud de cierre', 'CASE_WITHDRAW_CLOSE', [reason], 'El Caso volverá a En gestión. Se conserva la solicitud original y se avisa a la jefatura.')}><Icon name="arrowLeft" size={18}/>Retirar mi solicitud de cierre</button>}
         </>}
-        {mayConfirmClose && <button className={state === 'EN_REVISION' ? 'primary' : ''} disabled={!bool(r, 'can_close')} title={pendingTasksTitle('Cerrar Caso')} onClick={() => choice('Cerrar este Caso', 'CASE_CLOSE', [reason], 'Solo cierra este Caso. Las tareas pendientes impiden el cierre: deben estar completadas o canceladas con fundamento.')}><Icon name="lock" size={18}/>Confirmar cierre</button>}
+        {mayConfirmClose && <button className={state === 'EN_REVISION' ? 'primary' : ''} disabled={!bool(r, 'can_close')} title={pendingTasksTitle('Cerrar Caso')} onClick={() => choice('Cerrar este Caso', 'CASE_CLOSE', [reason, ...closeNoticeFields(r, true)], 'Solo cierra este Caso. Las tareas pendientes impiden el cierre: deben estar completadas o canceladas con fundamento.')}><Icon name="lock" size={18}/>Confirmar cierre</button>}
         {closed && owner && text(r, 'closure_mode') !== 'DERIVACION' && <button onClick={() => requestReopening(ctx, 'CAS', r, id)}><Icon name="refresh" size={18}/>Solicitar reapertura</button>}
       </ActionBar>
       {!closed && head && <ActionBar label="Jefatura">
@@ -67,6 +68,7 @@ export function CaseDetail({r, ctx}: {r: Row; ctx: Context}) {
         <p className="muted">{humanize(r.closure_mode)} · {when(r.closed_ms)} · {nameOf(ctx.catalog, r.closed_by)}</p>
         <p className="preserve">{text(r, 'close_reason')}</p>
       </Panel>}
+      <CaseInvitations row={r} ctx={ctx}/>
       <Notes row={r} ctx={ctx} editable={!closed && write} rightsKind={Object.keys(obj(r, 'rights')).length ? 'CAS' : undefined}/>
       <Panel title="Agenda del Caso" icon="tasks" count={tasks.length}
         description="Recordatorios para quien debe realizar cada gestión. Una tarea no es una actuación, y ninguna tarea pendiente permite cerrar el Caso.">

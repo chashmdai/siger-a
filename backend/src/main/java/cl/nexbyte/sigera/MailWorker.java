@@ -1,6 +1,7 @@
 package cl.nexbyte.sigera;
 
 import java.util.concurrent.*;
+import java.util.*;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
@@ -18,15 +19,18 @@ import org.springframework.core.env.Environment;
 final class MailWorker {
     private static final Logger LOG=LoggerFactory.getLogger(MailWorker.class);
     private final MailOutbox outbox;private final GraphMail graph;private final Integrations integrations;
+    private final CitizenMail citizen;
     private final long intervalMs;private final int batch;private final long stopWaitMs;
     private final ScheduledExecutorService executor=Executors.newSingleThreadScheduledExecutor(r->{var t=new Thread(r,"siger-correo");t.setDaemon(true);return t;});
     private volatile boolean stopping;private int failures;private String lastState="";
+    private boolean preferCitizen;
     /** Cota de un ciclo (lote de hasta 10 envios, cada uno con token y sendMail de 40 s como maximo): pasado el plazo el latido vence. */
     static final long MAX_CYCLE_MS=900_000L;
 
-    MailWorker(MailOutbox outbox,GraphMail graph,Integrations integrations,long intervalMs,int batch,long stopWaitMs){
+    MailWorker(MailOutbox outbox,GraphMail graph,Integrations integrations,CitizenMail citizen,long intervalMs,int batch,long stopWaitMs){
         if(intervalMs<1_000||batch<1||batch>10)throw new IllegalStateException("Intervalo o lote del correo fuera de rango.");
-        this.outbox=outbox;this.graph=graph;this.integrations=integrations;this.intervalMs=intervalMs;this.batch=batch;this.stopWaitMs=stopWaitMs;
+        this.outbox=outbox;this.graph=graph;this.integrations=integrations;this.citizen=citizen;
+        this.intervalMs=intervalMs;this.batch=batch;this.stopWaitMs=stopWaitMs;
     }
 
     void start(){
@@ -47,14 +51,13 @@ final class MailWorker {
         integrations.started(name,System.currentTimeMillis()+MAX_CYCLE_MS);
         try{
             if(integrations.paused(name)){integrations.record(name,"PAUSADO",null,true,0,null,System.currentTimeMillis()+intervalMs);changed("PAUSADO");return intervalMs;}
-            int recovered=outbox.recover();
+            int recovered=outbox.recover()+citizen.recover();
             if(recovered>0)LOG.warn("{} correo(s) quedaron AMBIGUO tras un intento interrumpido; requieren decision de TI.",recovered);
-            var due=outbox.due(batch);String error=null;int sent=0;
-            for(long id:due){
+            var due=work();String error=null;int sent=0;
+            for(var item:due){
                 if(stopping)break;
-                var claim=outbox.reserve(id);if(claim==null)continue;
-                var result=graph.send(outbox.message(claim));
-                outbox.finish(claim,result);
+                var result=send(item);
+                if(result==null)continue;
                 if(result.state().equals("ACEPTADO"))sent++;
                 if(result.phase().equals("TOKEN")){error="TOKEN_HTTP_"+(result.http()==null?"SIN_RESPUESTA":result.http());break;}
                 if(result.state().equals("AMBIGUO"))error="ENVIO_AMBIGUO";
@@ -74,6 +77,34 @@ final class MailWorker {
             integrations.record(name,"DEGRADADO",null,false,failures,"CICLO_"+e.getClass().getSimpleName(),System.currentTimeMillis()+delay);changed("DEGRADADO");
             return delay;
         }
+    }
+    private record Work(long id,boolean citizen){}
+
+    /** Un solo cupo para las dos colas. Alternar evita relegar una cola cuando llegan correos a ambas. */
+    private List<Work> work(){
+        var internal=outbox.due(batch).iterator();
+        var external=citizen.due(batch).iterator();
+        var result=new ArrayList<Work>();
+        while(result.size()<batch&&(internal.hasNext()||external.hasNext())){
+            boolean fromCitizen=external.hasNext()&&(preferCitizen||!internal.hasNext());
+            result.add(new Work(fromCitizen?external.next():internal.next(),fromCitizen));
+            preferCitizen=!fromCitizen;
+        }
+        return result;
+    }
+    private GraphMail.Result send(Work item){
+        if(item.citizen()){
+            var claim=citizen.reserve(item.id());
+            if(claim==null)return null;
+            var result=graph.send(claim.message());
+            citizen.finish(claim,result);
+            return result;
+        }
+        var claim=outbox.reserve(item.id());
+        if(claim==null)return null;
+        var result=graph.send(outbox.message(claim));
+        outbox.finish(claim,result);
+        return result;
     }
     private void changed(String state){if(!state.equals(lastState))LOG.info("Correo Graph: {}.",state);lastState=state;}
 
@@ -96,8 +127,8 @@ final class MailWorker {
             return new GraphMail(env.getProperty("siger.mail.graph.tenant"),env.getProperty("siger.mail.graph.client"),
                 env.getProperty("siger.mail.graph.sender"),env.getProperty("siger.mail.graph.secret"));
         }
-        @Bean(destroyMethod="stop") MailWorker mailWorker(MailOutbox outbox,GraphMail graph,Integrations integrations,Environment env){
-            return new MailWorker(outbox,graph,integrations,env.getProperty("siger.mail.interval-ms",Long.class,15_000L),
+        @Bean(destroyMethod="stop") MailWorker mailWorker(MailOutbox outbox,GraphMail graph,Integrations integrations,CitizenMail citizen,Environment env){
+            return new MailWorker(outbox,graph,integrations,citizen,env.getProperty("siger.mail.interval-ms",Long.class,15_000L),
                 env.getProperty("siger.mail.batch",Integer.class,10),env.getProperty("siger.mail.stop-wait-ms",Long.class,45_000L));
         }
         @Bean MailStart mailStart(MailWorker worker){return new MailStart(worker);}

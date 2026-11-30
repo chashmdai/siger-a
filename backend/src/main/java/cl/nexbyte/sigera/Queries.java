@@ -13,7 +13,8 @@ public class Queries {
     private final Documents documents;private final OriginRelease origin;private final StatCatalogs catalogs;private final IntakeRecord intake;private final StatValues stats;private final Rights rights;private final Lifecycle life;private final StatEngine engine;
     private final StatCompleteness completeness;
     private final Invitations invitations;
-    public Queries(Db db,Access access,Attention attention,Integrations integrations,Documents documents,OriginRelease origin,StatCatalogs catalogs,IntakeRecord intake,StatValues stats,Rights rights,Lifecycle life,StatCompleteness completeness,StatEngine engine,Invitations invitations){this.invitations=invitations;this.completeness=completeness;this.engine=engine;this.intake=intake;this.stats=stats;this.rights=rights;this.life=life;this.db=db;this.access=access;this.attention=attention;this.integrations=integrations;this.documents=documents;this.origin=origin;this.catalogs=catalogs;}
+    private final CitizenMail citizen;
+    public Queries(Db db,Access access,Attention attention,Integrations integrations,Documents documents,OriginRelease origin,StatCatalogs catalogs,IntakeRecord intake,StatValues stats,Rights rights,Lifecycle life,StatCompleteness completeness,StatEngine engine,Invitations invitations,CitizenMail citizen){this.citizen=citizen;this.invitations=invitations;this.completeness=completeness;this.engine=engine;this.intake=intake;this.stats=stats;this.rights=rights;this.life=life;this.db=db;this.access=access;this.attention=attention;this.integrations=integrations;this.documents=documents;this.origin=origin;this.catalogs=catalogs;}
     public Map<String,Object> workspace(Actor a){
         // Las carteras se consultan por /worklist. Aqui solo contexto acotado de funciones temporales:
         // TI administra todas las subrogancias (D1); titular y subrogante ven las propias.
@@ -95,6 +96,7 @@ public class Queries {
     }
     Map<String,Object> caseSummary(Actor a,Map<String,Object> c){
         var out=new LinkedHashMap<>(c);var r=db.one("SELECT complexity,folio,state,solicitation_id FROM requirement WHERE id=?",n(c,"requirement_id"));
+        out.remove("close_notice_by");out.remove("close_notice_ms");
         out.put("req_complexity",r.get("complexity"));out.put("req_folio",r.get("folio"));out.put("req_state",r.get("state"));
         // Origen real del REQ: sin SOL solo nace por primera atencion directa (la jefatura que asume crea una SOL ASUMIDA).
         out.put("req_origin",r.get("solicitation_id")==null?"ATENCION_DIRECTA":"SOLICITUD");
@@ -146,6 +148,7 @@ public class Queries {
                     var x=antecedent.getFirst();boolean admitted=s(x,"state").equals(Invitations.ENTREGADA);
                     var ref=new LinkedHashMap<String,Object>();
                     ref.put("case_id",n(x,"case_id"));ref.put("case_folio",s(x,"case_folio"));ref.put("admitted",admitted);
+                    ref.put("case_readable",readable(a,"CAS",n(x,"case_id")));
                     ref.put("note",admitted?Invitations.ADMISSION_REASON+" del Caso "+s(x,"case_folio")+".":Invitations.lateNote(s(x,"case_folio")));
                     out.put("antecedent",ref);
                 }
@@ -192,6 +195,7 @@ public class Queries {
                 out.put("rights",rights.view(a,Rights.CAS,c,true));
                 // Antecedentes solicitados (0.9.1, D67): invitaciones, elegibilidad y restriccion de contacto (DI-20).
                 out.putAll(invitations.view(a,c));
+                completeCitizenView(a,c,out);
                 out.put("members",db.rows("SELECT m.*,u.name FROM case_member m JOIN staff u ON u.id=m.user_id WHERE m.case_id=?",id));
                 out.put("assignments",db.rows("SELECT x.*,u.name FROM case_assignment x JOIN staff u ON u.id=x.user_id WHERE x.case_id=? ORDER BY x.id",id));
                 out.put("documents",documents(a,"CAS",id));out.put("citizen_documents",access.caseSourceDocuments(a,c)?incomingDocuments(id):List.of());out.put("closures",db.rows("SELECT * FROM closure_record WHERE case_id=? ORDER BY id",id));
@@ -222,6 +226,28 @@ public class Queries {
         }).toList();
     }
     /** Mismos predicados de lectura que detail, sin auditar ni armar la ficha. */
+    @SuppressWarnings("unchecked")
+    private void completeCitizenView(Actor a,Map<String,Object> c,Map<String,Object> out){
+        if(citizen.enabled()&&b(out,"can_write")&&s(out,"req_state").equals("ABIERTO")&&(b(out,"can_close")||b(out,"can_request_close"))){
+            var contact=citizen.contact(n(c,"requirement_id"));
+            if(contact.valid()){
+                out.put("can_mark_close_notice",true);
+                out.put("close_notice_marked",s(c,"state").equals("EN_REVISION")&&c.get("close_notice_by")!=null);
+                if(contact.restricted()&&b(out,"can_close"))out.put("close_notice_restrictions",contact.restrictions());
+            }
+        }
+        var rows=(List<Map<String,Object>>)out.get("invitations");
+        if(rows.isEmpty())return;
+        var accepted=new HashMap<Long,Long>();
+        for(var m:db.rows("SELECT invitation_id,accepted_ms FROM citizen_mail WHERE case_id=? AND invitation_id IS NOT NULL AND accepted_ms IS NOT NULL",n(c,"id")))
+            accepted.put(n(m,"invitation_id"),n(m,"accepted_ms"));
+        for(var row:rows){
+            Long delivered=nullableId(row,"delivered_communication_id");
+            row.put("delivery_readable",delivered!=null&&readable(a,"COM",delivered));
+            row.put("mail_accepted_ms",accepted.get(n(row,"id")));
+        }
+    }
+
     boolean readable(Actor a,String kind,long id){
         return switch(kind){
             case "COM" -> access.comRead(a,db.one("SELECT * FROM communication WHERE id=?",id));

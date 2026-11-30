@@ -15,11 +15,13 @@ public class CaseCommands {
     private final Db db;
     private final Access access;
     private final Lifecycle life;
+    private final CitizenMail citizen;
 
-    public CaseCommands(Db db,Access access,Lifecycle life){
+    public CaseCommands(Db db,Access access,Lifecycle life,CitizenMail citizen){
         this.db=db;
         this.access=access;
         this.life=life;
+        this.citizen=citizen;
     }
 
     Result run(Actor a,String type,long id,Long expected,Input in){
@@ -88,25 +90,27 @@ public class CaseCommands {
             }
             case "CASE_REQUEST_CLOSE" -> {
                 Rules.closeRequest(owner,s(c,"state"),(int)life.pendingTasks(id),life.pendingDerivations(id)>0);
+                closeNotice(a,c,in,false);
                 db.update("UPDATE case_record SET state='EN_REVISION' WHERE id=?",id);
                 access.notifyHeads(scope,"Un Caso requiere revision de termino.","CAS",id);
             }
             case "CASE_WITHDRAW_CLOSE" -> {
                 if(!owner)Problem.denied();
                 require(s(c,"state").equals("EN_REVISION"),"Solo puedes retirar una solicitud de cierre en revision.");
-                db.update("UPDATE case_record SET state='EN_GESTION' WHERE id=?",id);
+                db.update("UPDATE case_record SET state='EN_GESTION',close_notice_by=NULL,close_notice_ms=NULL WHERE id=?",id);
                 access.notifyHeads(scope,"El responsable retiro su solicitud de cierre; el Caso vuelve a gestion.","CAS",id);
             }
             case "CASE_CLOSE" -> {
                 var r=db.one("SELECT * FROM requirement WHERE id=?",req);
                 String mode=Rules.closure(s(r,"complexity"),owner,head,a.substitutions().contains(scope),s(c,"state"),(int)life.pendingTasks(id),life.pendingDerivations(id)>0);
+                closeNotice(a,c,in,true);
                 life.finishCase(a,c,mode,reason);
                 return done("CAS",id);
             }
             case "CASE_RETURN" -> {
                 access.head(a,scope);
                 require(s(c,"state").equals("EN_REVISION"),"El Caso no esta en revision.");
-                db.update("UPDATE case_record SET state='EN_GESTION' WHERE id=?",id);
+                db.update("UPDATE case_record SET state='EN_GESTION',close_notice_by=NULL,close_notice_ms=NULL WHERE id=?",id);
                 access.notice(n(c,"responsible_id"),"La jefatura devolvio el termino con observaciones.","CAS",id);
             }
             case "CASE_WAIT" -> {
@@ -129,6 +133,26 @@ public class CaseCommands {
         long at=life.changed(a,type,"CAS",id,scope,reason);
         if(CASE_MILESTONES.containsKey(type))life.caseMilestone(CASE_MILESTONES.get(type),"CAS",id,id,a.id(),null,at,null);
         return done("CAS",id);
+    }
+
+    /** En revision queda la preferencia. El acto que cierra decide y encola en la misma transaccion. */
+    private void closeNotice(Actor actor,Map<String,Object> c,Input in,boolean closing){
+        long id=n(c,"id");
+        if(!in.flag("close_notice")){
+            if(c.get("close_notice_by")!=null||c.get("close_notice_ms")!=null)
+                db.update("UPDATE case_record SET close_notice_by=NULL,close_notice_ms=NULL WHERE id=?",id);
+            return;
+        }
+        require(citizen.enabled(),"El correo al ciudadano está deshabilitado.");
+        var contact=citizen.contact(n(c,"requirement_id"));
+        require(contact.valid(),"La comunicación de origen no tiene un correo declarado válido.");
+        if(closing&&contact.restricted())require(in.flag("contact_confirmed"),Invitations.CONFIRM);
+        db.update("UPDATE case_record SET close_notice_by=?,close_notice_ms=? WHERE id=?",actor.id(),now(),id);
+        if(closing){
+            citizen.enqueueClose(id,contact,actor.id());
+            db.audit(actor.id(),"AVISO_CIERRE_SOLICITADO","CAS",id,n(c,"scope_id"),
+                contact.restricted()?"Confirmó las restricciones de contacto.":"Aviso de cierre solicitado.");
+        }
     }
     /** Hitos (V14) de los comandos de Caso que solo quedan en el historial: la carga historica los lee de ahi. */
     static final Map<String,String> CASE_MILESTONES=Map.of("CASE_WAIT","CASO_ESPERA","CASE_RESUME","CASO_REANUDADO","CASE_REQUEST_CLOSE","CIERRE_SOLICITADO","CASE_WITHDRAW_CLOSE","CIERRE_RETIRADO","CASE_RETURN","CIERRE_DEVUELTO");

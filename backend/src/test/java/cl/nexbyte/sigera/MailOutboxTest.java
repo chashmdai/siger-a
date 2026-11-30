@@ -50,7 +50,8 @@ class MailOutboxTest {
         return n(db.one("SELECT o.id FROM mail_outbox o JOIN inbox_notice n ON n.id=o.notice_id WHERE n.user_id=? ORDER BY o.id DESC LIMIT 1",user),"id");
     }
     Map<String,Object> row(long id){return db.one("SELECT * FROM mail_outbox WHERE id=?",id);}
-    MailWorker worker(GraphMailTest.Fake fake){return new MailWorker(outbox,GraphMailTest.graph(fake),integrations,1_000,10,1_000);}
+    @Autowired CitizenMail citizen;
+    MailWorker worker(GraphMailTest.Fake fake){return new MailWorker(outbox,GraphMailTest.graph(fake),integrations,citizen,1_000,10,1_000);}
     Workflow.Result command(String user,String type,long id,Long revision,Map<String,Object> data){
         return flow.run(user,new Workflow.Command(UUID.randomUUID(),type,id,revision,data));
     }

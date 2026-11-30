@@ -30,7 +30,8 @@ import static cl.nexbyte.sigera.Db.*;
  */
 @SpringBootTest(webEnvironment=SpringBootTest.WebEnvironment.NONE,properties={
     "spring.datasource.url=jdbc:h2:mem:sigera_antecedentes_recepcion;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1",
-    "siger.seed-demo=true","siger.data=./target/test-antecedentes-recepcion-${random.uuid}","siger.scheduling=false","siger.antecedentes.enabled=true",
+    "siger.seed-demo=true","siger.data=./target/test-antecedentes-recepcion-${random.uuid}","siger.scheduling=false",
+    "siger.antecedentes.enabled=true","siger.mail.citizen.enabled=true",
     "siger.folio-prefix=COMA"})
 @ActiveProfiles("test")
 class AntecedentesReceptionTest {

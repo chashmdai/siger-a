@@ -4,7 +4,7 @@ import type {Row} from '../../lib/rows';
 import {bool, list, number, obj, text, when} from '../../lib/rows';
 import {has} from '../../lib/access';
 import {nameOf, scopeOf} from '../../lib/catalog';
-import {choose, reason, staffScopeField} from '../../lib/fields';
+import {choose, fixedSelect, reason, staffScopeField} from '../../lib/fields';
 import type {Context} from '../../app/context';
 import {Table} from '../../components/Table';
 import {Icon} from '../../components/Icon';
@@ -14,7 +14,23 @@ import {ProfileDialog} from './ProfileDialog';
 import {Structure} from './Structure';
 import {grantOf, grantState} from './profile';
 
-const INTEGRATIONS: [string, string][] = [['FORMULARIO_PULL', 'Consumidor del Formulario Público'], ['CORREO_GRAPH', 'Correo institucional (Microsoft Graph)']];
+const INTEGRATIONS: [string, string][] = [
+  ['FORMULARIO_PULL', 'Consumidor del Formulario Público'],
+  ['FORMULARIO_INVITACIONES', 'Publicación de solicitudes de antecedentes'],
+  ['CORREO_GRAPH', 'Envío de correo (Microsoft Graph)'],
+];
+const QUEUES = {INTERNA: 'Correo interno', CIUDADANA: 'Correo al ciudadano'};
+const REJECTION_LABELS: Record<string, string> = {
+  ANTECEDENTE_SIN_INVITACION: 'Sin solicitud registrada',
+  ANTECEDENTE_RUN_DISTINTO: 'Identidad distinta de la esperada',
+  ANTECEDENTE_YA_ENTREGADO: 'Solicitud con entrega previa',
+};
+const countsText = (counts: Row) => Object.entries(counts).map(([key, value]) => humanize(key) + ': ' + String(value)).join(' · ');
+function invitationIncident(code: string) {
+  if (code.startsWith('RECHAZADA_')) return 'El Formulario rechazó la publicación o revocación';
+  if (code.startsWith('REINTENTABLE_')) return 'Se reintentará la comunicación con el Formulario';
+  return 'El ciclo se interrumpió';
+}
 const WARNING_TITLES: Record<string, string> = {SIN_TI_PERMANENTE: 'Sin cuenta TI permanente', TI_INCOMPATIBLE: 'Cuentas con TI incompatible', HITOS_OMITIDOS: 'Hitos reconstruidos con omisiones',
   LIBERACION_ORIGEN_ACTIVA: 'Rige el modo de emergencia D17 (liberación por análisis en origen)', LIBERACION_ORIGEN_INVALIDA: 'Liberación por análisis en origen sin efecto',
   LIBERACION_ORIGEN_CON_MOTOR: 'Liberación por análisis en origen con motor configurado',
@@ -90,11 +106,14 @@ export default function Administration({ctx, auditOnly}: {ctx: Context; auditOnl
       [{key: 'reason', label: 'Motivo (queda auditado)', type: 'textarea', required: true, max: 1000}],
       paused ? 'El trabajador vuelve a operar en su siguiente ciclo.' : 'El ciclo en curso termina normalmente; no se inician ciclos nuevos hasta reanudar.');
   };
-  const resolve = (m: Row) => choose(ctx, 'Resolver correo ambiguo', 'MAIL_RESOLVE', m, [
+  const resolve = (m: Row, queue: keyof typeof QUEUES) => choose(ctx, 'Resolver correo de resultado incierto', 'MAIL_RESOLVE', m, [
+    fixedSelect('queue', 'Cola de correo', queue, QUEUES[queue]),
     {key: 'decision', label: 'Decisión', type: 'select', required: true, options: [{value: 'DESCARTAR', label: 'Descartar: no volver a enviarlo'}, {value: 'REENVIAR', label: 'Reenviar: el destinatario podría recibirlo dos veces'}]},
-    reason,
-  ], 'El intento pudo haber salido o no. Antes de reenviar, consulta al destinatario o el registro de envío del buzón.');
+    ...(queue === 'INTERNA' ? [reason] : []),
+  ], 'El intento pudo haber salido. Antes de reenviar, comprueba el registro de envío del buzón.');
   const integrations = obj(data, 'integrations');
+  const graph = obj(integrations, 'CORREO_GRAPH');
+  const rejects = obj(obj(integrations, 'FORMULARIO_PULL'), 'rejections');
 
   return <>
     <PageHeader eyebrow={<><Icon name={auditOnly ? 'activity' : 'shield'} size={14}/>Administración</>} title={auditOnly ? 'Auditoría y operación' : 'Personas y funciones'}
@@ -138,23 +157,37 @@ export default function Administration({ctx, auditOnly}: {ctx: Context; auditOnl
       </Panel>}
     </>}
     {auditOnly && ti && Object.keys(integrations).length > 0 && <Panel title='Integraciones permanentes' icon='activity' description='Estado técnico sin datos de expedientes. Un ciclo con incidentes reintenta con espera creciente; un correo ambiguo nunca se reenvía sin tu decisión.'>
-      <Table rows={INTEGRATIONS.map(([key, label]) => ({...obj(integrations, key), key, label}))} columns={[
+      <Table rows={INTEGRATIONS.filter(([key]) => key in integrations).map(([key, label]) => ({...obj(integrations, key), key, label}))} columns={[
         {name: 'Integración', render: r => <span className='cell-strong'>{text(r, 'label')}</span>},
         {name: 'Modo', render: r => <span className='chip'>{MODE_LABELS[text(r, 'mode')] ?? text(r, 'mode')}</span>},
         {name: 'Estado', render: r => bool(r, 'paused') ? <span className='chip'>Pausada</span> : bool(r, 'stale') ? <span className='chip'>Sin latido: revisar el servicio</span> : humanize(text(obj(r, 'status'), 'state'))},
         {name: 'Último ciclo', render: r => <span className='nowrap'>{when(obj(r, 'status').last_cycle_ms)}</span>},
         {name: 'Último éxito', render: r => <span className='nowrap'>{when(obj(r, 'status').last_success_ms)}</span>},
-        {name: 'Incidente', render: r => text(obj(r, 'status'), 'last_error') ? <code>{text(obj(r, 'status'), 'last_error')}</code> : <span className='muted'>Sin incidentes</span>},
-        {name: 'Contadores', render: r => Object.entries(obj(r, 'counts')).map(([k, v]) => humanize(k) + ': ' + String(v)).join(' · ') || '—'},
-        {name: 'Control', render: r => <button className='sm' onClick={() => control(r, text(r, 'label'))}>{bool(r, 'paused') ? 'Reanudar' : 'Pausar'}</button>},
+        {name: 'Incidente', render: r => {
+          const incident = text(obj(r, 'status'), 'last_error');
+          if (!incident) return <span className='muted'>Sin incidentes</span>;
+          return text(r, 'key') === 'FORMULARIO_INVITACIONES' ? invitationIncident(incident) : <code>{incident}</code>;
+        }},
+        {name: 'Contadores', render: r => countsText(obj(r, 'counts')) || '—'},
+        {name: 'Control', render: r => text(r, 'key') === 'FORMULARIO_INVITACIONES' ? 'Comparte la pausa del consumidor'
+          : <button className='sm' onClick={() => control(r, text(r, 'label'))}>{bool(r, 'paused') ? 'Reanudar' : 'Pausar'}</button>},
       ]}/>
-      {list(obj(integrations, 'CORREO_GRAPH'), 'ambiguous').length > 0 && <Table rows={list(obj(integrations, 'CORREO_GRAPH'), 'ambiguous')} columns={[
-        {name: 'Correo', render: m => '#' + text(m, 'id')},
-        {name: 'Destinatario', render: m => <code>{text(m, 'username')}</code>},
-        {name: 'Referencia', render: m => <code>{text(m, 'correlation_id')}</code>},
-        {name: 'Desde', render: m => <span className='nowrap'>{when(m.updated_ms)}</span>},
-        {name: 'Decisión', render: m => <button className='sm' onClick={() => resolve(m)}>Resolver</button>},
-      ]}/>}
+      {Object.keys(rejects).length > 0 && <p>Rechazos de entregas del Formulario: {Object.entries(rejects).map(([key, value]) => (REJECTION_LABELS[key] ?? 'Otro rechazo') + ': ' + String(value)).join(' · ')}.</p>}
+      <p><strong>Correo al ciudadano</strong> · {bool(graph, 'citizen_enabled') ? 'Habilitado' : 'Deshabilitado'}{countsText(obj(graph, 'citizen_counts')) && ' · ' + countsText(obj(graph, 'citizen_counts'))}.</p>
+      {(['INTERNA', 'CIUDADANA'] as const).map(queue => {
+        const ambiguous = list(graph, queue === 'CIUDADANA' ? 'citizen_ambiguous' : 'ambiguous');
+        return ambiguous.length > 0 && <section key={queue}>
+          <h3>{QUEUES[queue]} con resultado incierto</h3>
+          <Table rows={ambiguous} columns={[
+            {name: 'Correo', render: m => '#' + text(m, 'id')},
+            ...queue === 'CIUDADANA' ? [{name: 'Tipo', render: (m: Row) => text(m, 'template') === 'INVITACION_ANTECEDENTES' ? 'Solicitud de antecedentes' : 'Aviso de cierre'}] : [],
+            {name: 'Referencia', render: m => <code>{text(m, 'correlation_id')}</code>},
+            {name: 'Intentos', render: m => number(m, 'attempts')},
+            {name: 'Desde', render: m => <span className='nowrap'>{when(m.updated_ms)}</span>},
+            {name: 'Decisión', render: m => <button className='sm' onClick={() => resolve(m, queue)}>Resolver</button>},
+          ]}/>
+        </section>;
+      })}
     </Panel>}
     {auditOnly && ti && <Panel title='Cuarentena documental' icon='lock' count={list(data, 'quarantine').length} description={engine && engine !== 'NONE'
       ? 'TI ve identificador, tamaño, huella y análisis, no el contenido del expediente. Un original sale de cuarentena solo con un análisis limpio y reciente de ' + engine + '.'

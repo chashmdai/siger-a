@@ -47,7 +47,9 @@ catalogos\ (desde 0.8.0, D27)
 antecedentes.properties (desde 0.9.1, D58-D67)
   Ejemplo comentado y apagado de las solicitudes de antecedentes complementarios (siger.antecedentes.enabled=false por
   defecto). No se copia: encenderlas es un paso del responsable en produccion despues de actualizar el Formulario y con
-  ClaveUnica certificada (D65). Encendidas, exigen el consumidor automatico del Formulario. Sin secretos.
+  ClaveUnica certificada (D65). Encendidas, exigen el consumidor automatico del Formulario y el correo al ciudadano.
+  El correo al ciudadano (siger.mail.citizen.enabled=false por defecto) puede habilitarse para el aviso de cierre
+  con el Graph ya configurado. Sin secretos.
 
 Los archivos formulario-pull.json y los secretos del Formulario (*.clixml) los crea Import-SecretPackage.ps1 en la VM.
 En la salida a produccion de 0.6.0 se copian de la validacion a produccion (misma cuenta de servicio, DPAPI) y se deja

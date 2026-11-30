@@ -1,0 +1,306 @@
+package cl.nexbyte.sigera;
+
+import java.io.IOException;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
+import java.util.*;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.mock.env.MockEnvironment;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
+import static cl.nexbyte.sigera.CaseInvitationTest.*;
+import static cl.nexbyte.sigera.Db.*;
+import static org.junit.jupiter.api.Assertions.*;
+
+@SpringBootTest(webEnvironment=SpringBootTest.WebEnvironment.NONE,properties={
+    "spring.datasource.url=jdbc:h2:mem:sigera_citizen_mail;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1",
+    "siger.seed-demo=true","siger.data=./target/test-citizen-mail-${random.uuid}","siger.scheduling=false",
+    "siger.antecedentes.enabled=true","siger.mail.citizen.enabled=true"})
+@ActiveProfiles("test")
+@ExtendWith(OutputCaptureExtension.class)
+class CitizenMailTest {
+    private static final String EMAIL=AntecedentesTestData.EMAIL, RESTRICTION="Restricción sintética para contacto seguro.";
+    private static final Map<String,Object> MARKED=Map.of("reason","Cierre sintético","close_notice",true);
+    private static final Map<String,Object> UNMARKED=Map.of("reason","Cierre sintético","close_notice",false);
+    @Autowired Db db;
+    @Autowired Workflow flow;
+    @Autowired Queries queries;
+    @Autowired Access access;
+    @Autowired CitizenMail citizen;
+    @Autowired Integrations integrations;
+    @Autowired MailOutbox internal;
+    @Autowired PlatformTransactionManager transactions;
+
+    @BeforeEach void isolateQueue(){
+        db.update("DELETE FROM citizen_mail_attempt");
+        db.update("DELETE FROM citizen_mail");
+    }
+
+    private long user(String name){return n(db.one("SELECT id FROM staff WHERE username=?",name),"id");}
+
+    private long command(String who,String type,String table,Long id,Map<String,Object> data){
+        db.update("UPDATE staff SET must_change=FALSE WHERE username=?",who);
+        Long rev=table==null?null:n(db.one("SELECT revision FROM "+table+" WHERE id=?",id),"revision");
+        return flow.run(who,new Workflow.Command(UUID.randomUUID(),type,id,rev,data)).id();
+    }
+
+    private CaseInvitationTest.Chain chain(boolean eligible,boolean restricted){
+        long scope=n(db.one("SELECT id FROM org_scope WHERE code='UPR-REQ'"),"id");
+        long com=communication(scope);
+        long sol=command(DIST,"COM_ROUTE","communication",com,Map.of("scope_id",scope));
+        long req=command(HEAD,"SOL_ASSUME","solicitation",sol,Map.of("responsible_id",user(PROF)));
+        long cas=command(HEAD,"REQ_CASE_CREATE","requirement",req,Map.of("scope_id",scope,"responsible_id",user(PROF),"objective","Gestión sintética","matter","UPR"));
+        db.update("UPDATE communication SET contact_email=?,contact_restrictions=? WHERE id=?",EMAIL,restricted?RESTRICTION:null,com);
+        if(eligible)AntecedentesTestData.eligible(db,com);
+        return new CaseInvitationTest.Chain(com,req,cas);
+    }
+
+    private long communication(long scope){
+        return command(HEAD,"COM_CREATE",null,null,map("scope_id",scope,"channel","TELEFONO","received_at",Instant.now().minusSeconds(60).toString(),
+            "subject","Ingreso sintético","body","Relato sintético","intake",Map.of()));
+    }
+
+    private Map<String,Object> detail(String user,long cas){return queries.detail(access.actor(user),"CAS",cas);}
+    private Map<String,Object> record(long cas){return db.one("SELECT * FROM case_record WHERE id=?",cas);}
+    private Map<String,Object> mail(long cas){return db.one("SELECT * FROM citizen_mail WHERE case_id=?",cas);}
+    private long count(long cas){return db.count("SELECT COUNT(*) FROM citizen_mail WHERE case_id=?",cas);}
+    private long close(String who,long cas,Map<String,Object> data){return command(who,"CASE_CLOSE","case_record",cas,data);}
+    private void request(long cas){command(PROF,"CASE_REQUEST_CLOSE","case_record",cas,MARKED);}
+    private void low(long req){db.update("UPDATE requirement SET complexity='BAJA' WHERE id=?",req);}
+
+    private long invite(long cas,boolean publish){
+        command(PROF,"CASE_INVITE","case_record",cas,Map.of("request_text",TEXT));
+        long invitation=n(mail(cas),"invitation_id");
+        if(publish)new TransactionTemplate(transactions).executeWithoutResult(st->{
+            db.lock();
+            db.update("UPDATE case_invitation SET state='VIGENTE',published_ms=? WHERE id=?",System.currentTimeMillis(),invitation);
+            citizen.release(invitation);
+        });
+        return invitation;
+    }
+
+    private void tick(GraphMailTest.Fake graph){
+        new MailWorker(internal,GraphMailTest.graph(graph),integrations,citizen,1_000,10,1_000).tick();
+    }
+
+    @Test void correoApagadoPorDefectoYAntecedentesExigenEncenderlo(){
+        var off=new CitizenMail(db,new MockEnvironment(),transactions);
+        assertFalse(off.enabled());
+        var e=assertThrows(IllegalStateException.class,()->new CitizenMail(db,
+            new MockEnvironment().withProperty("siger.antecedentes.enabled","true").withProperty("siger.mail.graph.secret","secreto-sintetico"),transactions));
+        assertFalse(e.getMessage().contains("secreto-sintetico"));
+    }
+
+    @Test void solicitudORechazoDeCierreNuncaEncolan(){
+        var c=chain(false,false);
+        request(c.cas());
+        assertEquals(0,count(c.cas()));
+        assertEquals(user(PROF),n(record(c.cas()),"close_notice_by"));
+        assertTrue(b(detail(HEAD,c.cas()),"close_notice_marked"));
+        assertThrows(Problem.class,()->close(PROF,c.cas(),MARKED));
+        assertEquals(0,count(c.cas()));
+        close(HEAD,c.cas(),UNMARKED);
+        assertEquals(0,count(c.cas()));
+        assertNull(record(c.cas()).get("close_notice_ms"));
+    }
+
+    @Test void retirarYDevolverBorranLaMarca(){
+        var c=chain(false,false);
+        request(c.cas());
+        command(PROF,"CASE_WITHDRAW_CLOSE","case_record",c.cas(),UNMARKED);
+        assertNull(record(c.cas()).get("close_notice_by"));
+        assertNull(record(c.cas()).get("close_notice_ms"));
+        request(c.cas());
+        command(HEAD,"CASE_RETURN","case_record",c.cas(),UNMARKED);
+        assertNull(record(c.cas()).get("close_notice_by"));
+        assertNull(record(c.cas()).get("close_notice_ms"));
+        assertEquals(0,count(c.cas()));
+    }
+
+    @Test void confirmacionDeContactoSeExigeAlCerrarYAuditaAlActor(){
+        var c=chain(false,true);
+        assertEquals(0,db.count("SELECT COUNT(*) FROM external_person WHERE communication_id=?",c.com()));
+        request(c.cas());
+        assertEquals(RESTRICTION,s(detail(HEAD,c.cas()),"close_notice_restrictions"));
+        assertFalse(detail(READER,c.cas()).containsKey("close_notice_restrictions"));
+        var rejected=assertThrows(Problem.class,()->close(HEAD,c.cas(),MARKED));
+        assertEquals(Invitations.CONFIRM,rejected.getMessage());
+        assertEquals("EN_REVISION",s(record(c.cas()),"state"));
+        assertEquals(0,count(c.cas()));
+        close(HEAD,c.cas(),Map.of("reason","Cierre sintético","close_notice",true,"contact_confirmed",true));
+        assertEquals("CERRADO",s(record(c.cas()),"state"));
+        assertEquals(1,count(c.cas()));
+        assertEquals(user(HEAD),n(record(c.cas()),"close_notice_by"));
+        assertEquals(EMAIL,s(mail(c.cas()),"recipient"));
+        var audit=db.one("SELECT actor_id,note FROM audit_event WHERE resource_type='CAS' AND resource_id=? AND action='AVISO_CIERRE_SOLICITADO'",c.cas());
+        assertEquals(user(HEAD),n(audit,"actor_id"));
+        assertEquals("Confirmó las restricciones de contacto.",s(audit,"note"));
+    }
+
+    @Test void cierreDirectoFolioDeOrigenYReaperturaSinMarca(){
+        var c=chain(false,false);
+        low(c.req());
+        assertTrue(b(detail(PROF,c.cas()),"can_mark_close_notice"));
+        assertFalse(b(detail(PROF,c.cas()),"close_notice_marked"));
+        close(PROF,c.cas(),MARKED);
+        var fake=new GraphMailTest.Fake().token().status(202,null);
+        tick(fake);
+        var msg=GraphMailTest.JSON.readTree(fake.calls.getLast().body()).path("message");
+        String folio=s(db.one("SELECT folio FROM communication WHERE id=?",c.com()),"folio");
+        assertEquals("Defensoría de la Niñez: cierre de gestión",msg.path("subject").asString());
+        assertEquals("Le informamos que la gestión de su presentación "+folio+" ha finalizado. Ante cualquier consulta, "
+            +"comuníquese con la Defensoría de la Niñez indicando este número. Este correo es automático; no lo responda.",msg.path("body").path("content").asString());
+        assertEquals("ACEPTADO",s(mail(c.cas()),"state"));
+        command(PROF,"REOPEN_REQUEST","requirement",c.req(),Map.of("case_id",c.cas(),"reason","Reapertura sintética"));
+        long reopening=n(db.one("SELECT id FROM reopening WHERE case_id=?",c.cas()),"id");
+        command(HEAD,"REOPEN_DECIDE","reopening",reopening,Map.of("decision","ACEPTADA","reason","Reapertura sintética"));
+        assertNull(record(c.cas()).get("close_notice_by"));
+        assertNull(record(c.cas()).get("close_notice_ms"));
+        assertFalse(b(detail(PROF,c.cas()),"close_notice_marked"));
+        close(PROF,c.cas(),UNMARKED);
+        assertEquals(1,count(c.cas()));
+    }
+
+    @Test void sinCorreoValidoNoOfreceNiAdmiteAviso(){
+        var c=chain(false,false);
+        low(c.req());
+        db.update("UPDATE communication SET contact_email='sin-arroba' WHERE id=?",c.com());
+        assertFalse(b(detail(PROF,c.cas()),"can_mark_close_notice"));
+        assertThrows(Problem.class,()->close(PROF,c.cas(),MARKED));
+        assertEquals(0,count(c.cas()));
+        close(PROF,c.cas(),UNMARKED);
+        assertEquals("CERRADO",s(record(c.cas()),"state"));
+    }
+
+    @Test void invitacionRetenidaNoSaleHastaConfirmarse(){
+        var c=chain(true,false);
+        long id=invite(c.cas(),false);
+        var fake=new GraphMailTest.Fake().token().status(202,null);
+        tick(fake);
+        assertEquals("RETENIDO",s(mail(c.cas()),"state"));
+        assertTrue(fake.calls.isEmpty());
+        assertEquals(0,db.count("SELECT COUNT(*) FROM citizen_mail_attempt"));
+        db.update("UPDATE case_invitation SET state='VIGENTE' WHERE id=?",id);
+        citizen.release(id);
+        tick(fake);
+        assertEquals("ACEPTADO",s(mail(c.cas()),"state"));
+    }
+
+    @Test void plantillaAjenaSeDescartaSinIntento(){
+        var c=chain(false,false);
+        low(c.req());
+        close(PROF,c.cas(),MARKED);
+        db.update("UPDATE citizen_mail SET template='TEXTO_LIBRE' WHERE case_id=?",c.cas());
+        var fake=new GraphMailTest.Fake().token().status(202,null);
+        tick(fake);
+        assertEquals("DESCARTADO",s(mail(c.cas()),"state"));
+        assertTrue(fake.calls.isEmpty());
+    }
+
+    @Test void reservaRevalidaRevocadaVencidaYEntregada(){
+        for(String invalid:List.of("REVOCADA","VENCIDA","ENTREGADA")){
+            var c=chain(true,false);
+            long id=invite(c.cas(),true);
+            if(invalid.equals("VENCIDA"))db.update("UPDATE case_invitation SET expires_ms=1 WHERE id=?",id);
+            else db.update("UPDATE case_invitation SET state=? WHERE id=?",invalid,id);
+            var fake=new GraphMailTest.Fake().token().status(202,null);
+            tick(fake);
+            assertEquals("DESCARTADO",s(mail(c.cas()),"state"));
+            assertNull(mail(c.cas()).get("link"));
+            assertTrue(fake.calls.isEmpty());
+        }
+    }
+
+    @Test void plantillaExactaYPrivacidadAlEnviarInvitacion(CapturedOutput output){
+        var c=chain(true,false);
+        long id=invite(c.cas(),true);
+        LocalDate day=LocalDate.now(Invitations.ZONE).plusDays(2);
+        long expires=day.plusDays(1).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli();
+        db.update("UPDATE case_invitation SET expires_ms=? WHERE id=?",expires,id);
+        String link=s(mail(c.cas()),"link"),token=link.substring(link.indexOf('#')+1);
+        var fake=new GraphMailTest.Fake().token().status(202,null);
+        tick(fake);
+        var msg=GraphMailTest.JSON.readTree(fake.calls.getLast().body()).path("message");
+        assertEquals("Defensoría de la Niñez: solicitud de antecedentes",msg.path("subject").asString());
+        assertEquals("Text",msg.path("body").path("contentType").asString());
+        String date=DateTimeFormatter.ofPattern("dd/MM/uuuu").format(day);
+        String body=msg.path("body").path("content").asString();
+        String expected="Para continuar con la gestión de su presentación COMA-"+c.com()+", la Defensoría de la Niñez le solicita aportar antecedentes. "
+            +"Ingrese con su ClaveÚnica en el siguiente enlace, disponible hasta el "+date+" a las 23:59 horas: "+link
+            +". Este enlace es personal; no lo comparta. Si no realizó una presentación ante la Defensoría de la Niñez, ignore este mensaje. Este correo es automático; no lo responda.";
+        assertEquals(EMAIL,msg.path("toRecipients").get(0).path("emailAddress").path("address").asString());
+        assertNull(mail(c.cas()).get("link"));
+        var attempt=db.one("SELECT * FROM citizen_mail_attempt WHERE mail_id=?",n(mail(c.cas()),"id"));
+        assertEquals("ACEPTADO",s(attempt,"state"));
+        assertTrue(n(attempt,"finished_ms")>=n(attempt,"started_ms"));
+        String observed=body.replace(link,"")+output.getAll()+db.rows("SELECT note FROM audit_event WHERE resource_type='CAS' AND resource_id=?",c.cas());
+        for(String sensitive:List.of(token,AntecedentesTestData.RUN,TEXT))assertFalse(observed.contains(sensitive),"El dato quedó en una salida no autorizada");
+        assertTrue(expected.equals(body),"La plantilla de invitación debe ser el texto aprobado, con el único enlace permitido.");
+    }
+
+    @Test void ambiguoSoloTiResuelveYVencimientoAnulaElEnlace(){
+        var c=chain(true,false);
+        long invitation=invite(c.cas(),true);
+        var fake=new GraphMailTest.Fake().token().fail(new IOException("Fallo sintético"));
+        tick(fake);
+        assertEquals("AMBIGUO",s(mail(c.cas()),"state"));
+        assertNotNull(mail(c.cas()).get("link"));
+        tick(fake);
+        assertEquals(2,fake.calls.size());
+        long mailId=n(mail(c.cas()),"id");
+        var resend=Map.<String,Object>of("queue","CIUDADANA","decision","REENVIAR");
+        assertEquals(403,assertThrows(Problem.class,()->command(PROF,"MAIL_RESOLVE",null,mailId,resend)).status);
+        String overview=integrations.overview().toString();
+        assertTrue(overview.contains("citizen_ambiguous"));
+        assertFalse(overview.contains(s(mail(c.cas()),"link")));
+        assertFalse(overview.contains(EMAIL));
+        command("ti","MAIL_RESOLVE",null,mailId,resend);
+        assertEquals("PENDIENTE",s(mail(c.cas()),"state"));
+        tick(new GraphMailTest.Fake().token().fail(new IOException("Fallo sintético")));
+        db.update("UPDATE case_invitation SET expires_ms=1 WHERE id=?",invitation);
+        assertThrows(Problem.class,()->command("ti","MAIL_RESOLVE",null,mailId,resend));
+        citizen.minimizeExpired();
+        assertNull(mail(c.cas()).get("link"));
+        assertEquals("AMBIGUO",s(mail(c.cas()),"state"));
+        command("ti","MAIL_RESOLVE",null,mailId,Map.of("queue","CIUDADANA","decision","DESCARTAR"));
+        assertEquals("DESCARTADO",s(mail(c.cas()),"state"));
+    }
+
+    @Test void intentoInterrumpidoYResultadoTardioNoRestauranElEnlace(){
+        var c=chain(true,false);
+        long invitation=invite(c.cas(),true);
+        var claim=Objects.requireNonNull(citizen.reserve(n(mail(c.cas()),"id")));
+        db.update("UPDATE citizen_mail SET lease_until_ms=1 WHERE id=?",claim.id());
+        assertEquals(1,citizen.recover());
+        assertEquals("AMBIGUO",s(mail(c.cas()),"state"));
+        command(PROF,"INVITE_REVOKE","case_invitation",invitation,Map.of());
+        assertNull(mail(c.cas()).get("link"));
+        citizen.finish(claim,new GraphMail.Result("ACEPTADO","GRAPH",202,0,null));
+        assertEquals("ACEPTADO",s(mail(c.cas()),"state"));
+        assertNull(mail(c.cas()).get("link"));
+    }
+
+    @Test void referenciasSoloEnlazanConPermisoDeLectura(){
+        var c=chain(true,false);
+        long id=invite(c.cas(),true);
+        long other=communication(n(record(c.cas()),"scope_id"));
+        db.update("UPDATE case_invitation SET delivered_communication_id=?,delivered_ms=? WHERE id=?",other,System.currentTimeMillis(),id);
+        var reference=(Map<?,?>)queries.detail(access.actor(DIST),"COM",other).get("antecedent");
+        assertEquals(Boolean.FALSE,reference.get("case_readable"));
+        var readerReference=(Map<?,?>)queries.detail(access.actor(HEAD),"COM",other).get("antecedent");
+        assertEquals(Boolean.TRUE,readerReference.get("case_readable"));
+        var professionalRows=(List<?>)detail(PROF,c.cas()).get("invitations");
+        assertEquals(Boolean.FALSE,((Map<?,?>)professionalRows.getFirst()).get("delivery_readable"));
+        var readerRows=(List<?>)detail(HEAD,c.cas()).get("invitations");
+        assertEquals(Boolean.TRUE,((Map<?,?>)readerRows.getFirst()).get("delivery_readable"));
+    }
+}

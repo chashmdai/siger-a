@@ -96,7 +96,7 @@ class MySql84IntegrationTest {
             tx.executeWithoutResult(st->access.notice(user,"Tienes una tarea asignada en un Caso.","CAS",1));
             tx.executeWithoutResult(st->access.notice(user,"Una tarea fue actualizada o reasignada.","CAS",1));
             var fake=new GraphMailTest.Fake().token().status(202,null).fail(new java.io.IOException("respuesta perdida"));
-            var worker=new MailWorker(ctx.getBean(MailOutbox.class),GraphMailTest.graph(fake),ctx.getBean(Integrations.class),1_000,10,1_000);
+            var worker=new MailWorker(ctx.getBean(MailOutbox.class),GraphMailTest.graph(fake),ctx.getBean(Integrations.class),ctx.getBean(CitizenMail.class),1_000,10,1_000);
             worker.tick();
             assertEquals(1,db.count("SELECT COUNT(*) FROM mail_outbox WHERE id>? AND state='ACEPTADO'",since));
             long ambiguous=n(db.one("SELECT id FROM mail_outbox WHERE id>? AND state='AMBIGUO'",since),"id");

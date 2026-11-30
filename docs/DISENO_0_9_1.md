@@ -271,3 +271,20 @@ Aprobadas en el GO de A02 y sus dos ajustes (2026-11-30; registro en `BITACORA_0
   propia, `integration_channel_status` (V26, mismas columnas y valores por defecto que `integration_status`, sin CHECK,
   una fila `FORMULARIO_INVITACIONES`), porque el CHECK de nombres de `integration_status` (V9) no admite filas nuevas;
   `integration_status` e `integration_control` no cambian. Su presentación en la interfaz de TI es de A03.
+
+Aprobadas en el GO de A03 (2026-11-30, registro en `BITACORA_0_9_1.md`)
+
+- **5.1.** `MailWorker` comparte un lote entre ambas colas durables. Al reservar, exige que la invitación esté VIGENTE.
+  Un resultado incierto queda para TI, que resuelve con `MAIL_RESOLVE` indicando la cola. Reenviar una invitación vuelve
+  a exigir vigencia. Al vencer se elimina el enlace en cualquier estado, incluido el incierto. Un resultado tardío
+  no restaura el enlace.
+- **5.2.** El arranque con antecedentes habilitados exige `siger.mail.citizen.enabled=true`. El aviso de cierre puede
+  habilitarse con las invitaciones apagadas y funciona con cualquier correo declarado válido de la COM de origen.
+- **5.3.** Rigen los textos exactos de la respuesta a DI-19 en la bitácora. Ambos usan el folio de la COM de origen y el
+  remitente Graph configurado. La invitación usa la fecha de vencimiento en `America/Santiago`.
+- **5.4 y 6.** Al solicitar el cierre se puede guardar la marca. Al concretarlo vale la decisión de quien cierra, con
+  confirmación de DI-20 en ese acto cuando corresponda. Retirar, devolver o reabrir borra la marca. La derivación no
+  ofrece ni envía aviso. La ficha distingue publicación de la invitación y aceptación del correo para envío.
+- **6 y traspaso de A02.** Los enlaces entre COM y Caso requieren lectura del destino. TI ve las colas por separado,
+  los estados del canal de invitaciones y los rechazos de entregas del Formulario. El monitor de salud del canal se
+  evalúa en A05.

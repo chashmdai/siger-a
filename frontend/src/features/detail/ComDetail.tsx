@@ -17,6 +17,7 @@ import {Characterization, characterizationOf, statField} from './Characterizatio
 import {fichaVars} from './characterizationModel.ts';
 import {discardFields} from './actions';
 import {blockersOf} from './ClosureStatus';
+import {AntecedentReference} from './CaseCitizen';
 
 /** Comunicacion: lo recibido, tal como se registro. Distribucion, antecedente o asuncion propia. */
 export function ComDetail({r, ctx}: {r: Row; ctx: Context}) {
@@ -53,6 +54,7 @@ export function ComDetail({r, ctx}: {r: Row; ctx: Context}) {
         {bool(r, 'can_assume') && <button onClick={assume}><Icon name="check" size={18}/>Asumir como jefatura</button>}
         {bool(r, 'can_discard') && <button onClick={discard}>Desestimar ingreso</button>}
       </ActionBar>
+      <AntecedentReference reference={obj(r, 'antecedent')}/>
       <Panel title="Relato original" icon="message" description="Tal como se registró al recibirlo.">
         <p className="preserve reading">{text(r, 'body') || (isExternal ? 'El tipo de presentación no incluye un relato.' : 'Sin relato registrado.')}</p>
       </Panel>

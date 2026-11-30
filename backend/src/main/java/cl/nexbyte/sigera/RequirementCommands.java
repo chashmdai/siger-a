@@ -205,7 +205,7 @@ public class RequirementCommands {
             if(cas!=null){
                 var closedCase=Objects.requireNonNull(c);
                 require(s(closedCase,"state").equals("CERRADO"),"El Caso ya esta abierto.");
-                db.update("UPDATE case_record SET state='EN_GESTION',closed_ms=NULL,closed_by=NULL,closure_mode=NULL,close_reason=NULL,revision=revision+1 WHERE id=?",cas);
+                db.update("UPDATE case_record SET state='EN_GESTION',closed_ms=NULL,closed_by=NULL,closure_mode=NULL,close_reason=NULL,close_notice_by=NULL,close_notice_ms=NULL,revision=revision+1 WHERE id=?",cas);
                 long at=life.changed(a,"CASO_REABIERTO","CAS",cas.longValue(),scope,in.reason());
                 life.caseMilestone("CASO_REABIERTO","CAS",cas,cas,a.id(),null,at,null);
             }

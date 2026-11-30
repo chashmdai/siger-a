@@ -14,8 +14,9 @@ import static cl.nexbyte.sigera.Problem.require;
 @Service
 public class Personnel {
     private final Db db;private final Access access;private final PasswordEncoder passwords;private final Integrations integrations;private final MailOutbox mail;
+    private final CitizenMail citizen;
     private final Documents documents;private final Holidays holidays;private final StatCatalogs catalogs;
-    public Personnel(Db db,Access access,PasswordEncoder passwords,Integrations integrations,MailOutbox mail,Documents documents,Holidays holidays,StatCatalogs catalogs){this.db=db;this.access=access;this.passwords=passwords;this.integrations=integrations;this.mail=mail;this.documents=documents;this.holidays=holidays;this.catalogs=catalogs;}
+    public Personnel(Db db,Access access,PasswordEncoder passwords,Integrations integrations,MailOutbox mail,Documents documents,Holidays holidays,StatCatalogs catalogs,CitizenMail citizen){this.db=db;this.access=access;this.passwords=passwords;this.integrations=integrations;this.mail=mail;this.documents=documents;this.holidays=holidays;this.catalogs=catalogs;this.citizen=citizen;}
     public Workflow.Result run(Actor a,String type,long id,Long revision,Input in){
         switch(type){
             case "STAFF_CREATE" -> {
@@ -163,7 +164,11 @@ public class Personnel {
             case "DOC_RELEASE" -> {return documents.release(a,id,in);}
             // Operacion de integraciones: TI pausa o reanuda y decide sobre correos ambiguos. No da acceso a expedientes.
             case "INTEGRATION_PAUSE","INTEGRATION_RESUME" -> {return integrations.control(a,id,revision,type.equals("INTEGRATION_PAUSE"),in.text("reason",1000,true));}
-            case "MAIL_RESOLVE" -> {return mail.resolve(a,id,in.choice("decision","REENVIAR","DESCARTAR"),in.reason());}
+            case "MAIL_RESOLVE" -> {
+                String queue=in.values().containsKey("queue")?in.choice("queue","INTERNA","CIUDADANA"):"INTERNA";
+                String decision=in.choice("decision","REENVIAR","DESCARTAR");
+                return queue.equals("CIUDADANA")?citizen.resolve(a,id,decision):mail.resolve(a,id,decision,in.reason());
+            }
             // Calendario habil (G09): feriados nacionales y regionales, con fundamento; retirar borra y deja la historia en auditoria.
             case "HOLIDAY_ADD","HOLIDAY_IMPORT","HOLIDAY_REMOVE" -> {return holidays.run(a,type,id,in);}
             // Catalogos estadisticos versionados (0.8.0, D27, E01): importar, activar y correspondencias, con fundamento.
