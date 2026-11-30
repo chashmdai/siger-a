@@ -24,7 +24,7 @@ import static cl.nexbyte.sigera.Db.*;
     "spring.datasource.url=jdbc:h2:mem:sigera_inmutabilidad;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1",
     "siger.seed-demo=true","siger.data=./target/test-inmutabilidad-${random.uuid}","siger.scheduling=false",
     // Antecedentes encendidos (0.9.1, A01): el rechazo de CASE_INVITE e INVITE_REVOKE debe venir del Caso cerrado, no del apagado.
-    "siger.antecedentes.enabled=true","siger.mail.citizen.enabled=true"})
+    "siger.antecedentes.enabled=true","siger.mail.citizen.enabled=true","siger.mail.mode=GRAPH","siger.mail.allowed-domains=example.cl"})
 @ActiveProfiles("test")
 class ImmutabilityTest {
     static final String HEAD="coordinacion.requerimientos",PROF="profesional",ADMIN="administrativo",DIST="distribucion",UPD="direccion.upd";

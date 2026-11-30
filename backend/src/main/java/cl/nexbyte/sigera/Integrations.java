@@ -132,7 +132,7 @@ public class Integrations {
             "SELECT CASE WHEN state='REGISTRADA' AND ack_blocked=TRUE THEN 'ACK_BLOQUEADO' WHEN state='REGISTRADA' THEN 'ACK_PENDIENTE' ELSE state END AS k,COUNT(*) AS c FROM formulario_reception GROUP BY CASE WHEN state='REGISTRADA' AND ack_blocked=TRUE THEN 'ACK_BLOQUEADO' WHEN state='REGISTRADA' THEN 'ACK_PENDIENTE' ELSE state END"));
         var mail=(Map<String,Object>)out.get(CORREO);
         mail.put("counts",counts("SELECT state AS k,COUNT(*) AS c FROM mail_outbox GROUP BY state"));
-        mail.put("ambiguous",db.rows("SELECT id,correlation_id,attempts,created_ms,updated_ms,last_phase,last_http FROM mail_outbox WHERE state='AMBIGUO' ORDER BY id LIMIT 100"));
+        mail.put("ambiguous",db.rows("SELECT o.id,o.correlation_id,o.attempts,o.created_ms,o.updated_ms,o.last_phase,o.last_http,u.username FROM mail_outbox o JOIN staff u ON u.id=o.recipient_id WHERE o.state='AMBIGUO' ORDER BY o.id LIMIT 100"));
         mail.put("citizen_enabled",env.getProperty("siger.mail.citizen.enabled",Boolean.class,false));
         mail.put("citizen_counts",counts("SELECT state AS k,COUNT(*) AS c FROM citizen_mail GROUP BY state"));
         mail.put("citizen_ambiguous",db.rows("SELECT id,template,correlation_id,attempts,created_ms,updated_ms,last_phase,last_http FROM citizen_mail WHERE state='AMBIGUO' ORDER BY id LIMIT 100"));

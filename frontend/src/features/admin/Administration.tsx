@@ -180,6 +180,7 @@ export default function Administration({ctx, auditOnly}: {ctx: Context; auditOnl
           <h3>{QUEUES[queue]} con resultado incierto</h3>
           <Table rows={ambiguous} columns={[
             {name: 'Correo', render: m => '#' + text(m, 'id')},
+            ...queue === 'INTERNA' ? [{name: 'Destinatario', render: (m: Row) => <code>{text(m, 'username')}</code>}] : [],
             ...queue === 'CIUDADANA' ? [{name: 'Tipo', render: (m: Row) => text(m, 'template') === 'INVITACION_ANTECEDENTES' ? 'Solicitud de antecedentes' : 'Aviso de cierre'}] : [],
             {name: 'Referencia', render: m => <code>{text(m, 'correlation_id')}</code>},
             {name: 'Intentos', render: m => number(m, 'attempts')},

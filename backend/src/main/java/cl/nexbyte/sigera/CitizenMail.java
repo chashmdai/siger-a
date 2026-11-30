@@ -43,6 +43,8 @@ public class CitizenMail {
         this.db=db;this.tx=new TransactionTemplate(transactions);
         this.enabled=env.getProperty("siger.mail.citizen.enabled",Boolean.class,false);
         this.maxAttempts=env.getProperty("siger.mail.max-attempts",Integer.class,8);
+        if(enabled&&!"GRAPH".equals(env.getProperty("siger.mail.mode","OFF")))
+            throw new IllegalStateException("El correo al ciudadano requiere siger.mail.mode=GRAPH.");
         if(!enabled&&env.getProperty("siger.antecedentes.enabled",Boolean.class,false))
             throw new IllegalStateException("La solicitud de antecedentes requiere habilitar el correo al ciudadano.");
     }

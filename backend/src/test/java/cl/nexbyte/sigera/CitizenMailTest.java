@@ -11,8 +11,10 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.core.NestedExceptionUtils;
 import org.springframework.mock.env.MockEnvironment;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -24,7 +26,7 @@ import static org.junit.jupiter.api.Assertions.*;
 @SpringBootTest(webEnvironment=SpringBootTest.WebEnvironment.NONE,properties={
     "spring.datasource.url=jdbc:h2:mem:sigera_citizen_mail;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1",
     "siger.seed-demo=true","siger.data=./target/test-citizen-mail-${random.uuid}","siger.scheduling=false",
-    "siger.antecedentes.enabled=true","siger.mail.citizen.enabled=true"})
+    "siger.antecedentes.enabled=true","siger.mail.citizen.enabled=true","siger.mail.mode=GRAPH","siger.mail.allowed-domains=example.cl"})
 @ActiveProfiles("test")
 @ExtendWith(OutputCaptureExtension.class)
 class CitizenMailTest {
@@ -98,6 +100,46 @@ class CitizenMailTest {
         var e=assertThrows(IllegalStateException.class,()->new CitizenMail(db,
             new MockEnvironment().withProperty("siger.antecedentes.enabled","true").withProperty("siger.mail.graph.secret","secreto-sintetico"),transactions));
         assertFalse(e.getMessage().contains("secreto-sintetico"));
+    }
+
+    @Test void arranqueFallaSiCorreoCiudadanoEstaEncendidoYGraphApagado(CapturedOutput output){
+        String secret="secreto-sintetico-de-arranque";
+        new ApplicationContextRunner()
+            .withBean(Db.class,()->db)
+            .withBean(PlatformTransactionManager.class,()->transactions)
+            .withUserConfiguration(CitizenMail.class)
+            .withPropertyValues("siger.mail.citizen.enabled=true","siger.mail.mode=OFF","siger.mail.graph.secret="+secret)
+            .run(context->{
+                var failure=Objects.requireNonNull(context.getStartupFailure());
+                var cause=NestedExceptionUtils.getMostSpecificCause(failure);
+                assertInstanceOf(IllegalStateException.class,cause);
+                assertEquals("El correo al ciudadano requiere siger.mail.mode=GRAPH.",cause.getMessage());
+                assertFalse(failure.toString().contains(secret));
+            });
+        assertFalse(output.getAll().contains(secret));
+    }
+
+    @Test void destinatarioInternoVisibleYCorreoCiudadanoMinimizado(){
+        var c=chain(true,false);
+        invite(c.cas(),true);
+        long citizenId=n(mail(c.cas()),"id");
+        assertNotNull(mail(c.cas()).get("link"));
+        db.update("UPDATE citizen_mail SET state='AMBIGUO' WHERE id=?",citizenId);
+        long internalId=n(db.one("SELECT id FROM mail_outbox WHERE recipient_id=? ORDER BY id DESC LIMIT 1",user(PROF)),"id");
+        db.update("UPDATE mail_outbox SET state='AMBIGUO' WHERE id=?",internalId);
+
+        var mail=(Map<?,?>)integrations.overview().get(Integrations.CORREO);
+        var internalRow=ambiguousRow(mail,"ambiguous",internalId);
+        assertEquals(PROF,internalRow.get("username"));
+        var citizenRow=ambiguousRow(mail,"citizen_ambiguous",citizenId);
+        assertFalse(citizenRow.containsKey("username"));
+        assertFalse(citizenRow.containsKey("recipient"));
+        assertFalse(citizenRow.containsKey("link"));
+    }
+
+    private static Map<?,?> ambiguousRow(Map<?,?> mail,String queue,long id){
+        return ((List<?>)mail.get(queue)).stream().map(row->(Map<?,?>)row)
+            .filter(row->((Number)row.get("id")).longValue()==id).findFirst().orElseThrow();
     }
 
     @Test void solicitudORechazoDeCierreNuncaEncolan(){
