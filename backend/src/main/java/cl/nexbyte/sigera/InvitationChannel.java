@@ -40,21 +40,26 @@ final class InvitationChannel {
     static final long LEASE_MS=120_000L,MIN_BACKOFF_MS=10_000L,MAX_BACKOFF_MS=300_000L;
     private static final JsonMapper JSON=JsonMapper.builder().build();
     private final Db db;private final TransactionTemplate tx;private final Access access;private final Invitations invitations;private final CitizenMail mail;
+    private final Integrations integrations;
     private final FormularioClient client;private final FormularioAck ack;
     private final long intervalMs;private final int batch;private final long stopWaitMs;
     private final ScheduledExecutorService executor=Executors.newSingleThreadScheduledExecutor(r->{var t=new Thread(r,"siger-antecedentes");t.setDaemon(true);return t;});
-    private volatile boolean stopping;private String lastState="";
+    private volatile boolean stopping;private String lastState="";private int failures;
+    /** Fila de integration_channel_status (V26); la pausa es la de FORMULARIO_PULL (sin fila en integration_control). */
+    static final String NAME=Integrations.INVITACIONES;
+    /** Plazo que el ciclo promete para registrar su resultado (latido). */
+    static final long MAX_CYCLE_MS=10*60_000L;
 
     /** Orden reservada: cuerpo exacto que se firma y envia. */
     record Order(long id,long invitation,String operation,String claim,String publicId,byte[] body){
         @Override public String toString(){return "Order["+id+","+operation+"]";}
     }
     /** Resultado de un ciclo: solo conteos. */
-    record Cycle(int expired,int recovered,int confirmed,int retry,int rejected,int omitted){}
+    record Cycle(int expired,int recovered,int confirmed,int retry,int rejected,int omitted,boolean paused){}
 
-    InvitationChannel(Db db,PlatformTransactionManager transactions,Access access,Invitations invitations,CitizenMail mail,FormularioClient client,FormularioAck ack,long intervalMs,int batch,long stopWaitMs){
+    InvitationChannel(Db db,PlatformTransactionManager transactions,Access access,Invitations invitations,CitizenMail mail,Integrations integrations,FormularioClient client,FormularioAck ack,long intervalMs,int batch,long stopWaitMs){
         if(intervalMs<1_000||batch<1||batch>20)throw new IllegalStateException("Intervalo o lote del canal de antecedentes fuera de rango.");
-        this.db=db;this.tx=new TransactionTemplate(transactions);this.access=access;this.invitations=invitations;this.mail=mail;this.client=client;this.ack=ack;
+        this.db=db;this.tx=new TransactionTemplate(transactions);this.access=access;this.invitations=invitations;this.mail=mail;this.integrations=integrations;this.client=client;this.ack=ack;
         this.intervalMs=intervalMs;this.batch=batch;this.stopWaitMs=stopWaitMs;
     }
 
@@ -75,6 +80,7 @@ final class InvitationChannel {
 
     // --- Ciclo -------------------------------------------------------------------------------------------------------
     void start(){
+        integrations.channelState(NAME,"INICIANDO",null,System.currentTimeMillis()+MAX_CYCLE_MS);
         LOG.info("Canal de solicitudes de antecedentes iniciado (cada {} ms, lote {}).",intervalMs,batch);
         executor.schedule(this::loop,0,TimeUnit.MILLISECONDS);
     }
@@ -85,21 +91,35 @@ final class InvitationChannel {
             var c=tick();
             if(c.confirmed()+c.retry()+c.rejected()+c.omitted()+c.expired()+c.recovered()>0)
                 LOG.info("Canal de antecedentes: confirmadas={} reintentables={} rechazadas={} omitidas={} vencidas={} recuperadas={}.",c.confirmed(),c.retry(),c.rejected(),c.omitted(),c.expired(),c.recovered());
-            changed(c.retry()>0?"DEGRADADO":"OPERATIVO");
-        }catch(Throwable t){delay=MAX_BACKOFF_MS;changed("DEGRADADO");LOG.error("Ciclo del canal de antecedentes interrumpido ({}).",t.getClass().getSimpleName());}
+            changed(c.paused()?"PAUSADO":c.retry()>0?"DEGRADADO":"OPERATIVO");
+        }catch(Throwable t){
+            delay=MAX_BACKOFF_MS;changed("DEGRADADO");LOG.error("Ciclo del canal de antecedentes interrumpido ({}).",t.getClass().getSimpleName());
+            failures++;integrations.channelRecord(NAME,"DEGRADADO",null,false,failures,"CICLO_"+t.getClass().getSimpleName(),System.currentTimeMillis()+delay);
+        }
         if(!stopping)try{executor.schedule(this::loop,delay,TimeUnit.MILLISECONDS);}catch(RejectedExecutionException ignored){}
     }
     private void changed(String state){if(!state.equals(lastState))LOG.info("Canal de antecedentes: {}.",state);lastState=state;}
 
-    /** Un ciclo completo. Visible para pruebas dirigidas. */
+    /**
+     * Un ciclo completo. Visible para pruebas dirigidas. El barrido local (reservas vencidas y vencimientos) corre
+     * siempre; con FORMULARIO_PULL pausada por TI no se reserva ni se envia ninguna orden (no consumen intentos ni
+     * lease). Registra su latido en integration_channel_status (FORMULARIO_INVITACIONES) solo con estado, conteo de fallos y un
+     * codigo tecnico: nunca token, RUN, texto, correo ni publicId.
+     */
     Cycle tick(){
         long now=System.currentTimeMillis();
+        integrations.channelStarted(NAME,now+MAX_CYCLE_MS);
         int[] pre=Objects.requireNonNull(tx.execute(st->{
             db.lock();
             int recovered=db.update("UPDATE invitation_sync SET state='REINTENTABLE',claim_id=NULL,lease_until_ms=NULL,last_error='RESERVA_VENCIDA',updated_ms=? WHERE state='EN_INTENTO' AND lease_until_ms<?",now,now);
             return new int[]{invitations.expireDue(null,now),recovered};
         }));
-        int confirmed=0,retry=0,rejected=0,omitted=0;
+        if(integrations.paused(Integrations.FORMULARIO)){
+            failures=0;
+            integrations.channelRecord(NAME,"PAUSADO",null,true,0,null,System.currentTimeMillis()+intervalMs);
+            return new Cycle(pre[0],pre[1],0,0,0,0,true);
+        }
+        int confirmed=0,retry=0,rejected=0,omitted=0;String retryCode=null,rejectCode=null;
         var due=db.rows("SELECT id FROM invitation_sync WHERE state IN ('PENDIENTE','REINTENTABLE') AND next_ms<=? ORDER BY next_ms,id LIMIT "+batch,now);
         for(var row:due){
             if(stopping)break;
@@ -111,14 +131,22 @@ final class InvitationChannel {
                 status=order.operation().equals("CREAR")?client.publishInvitation(ack.keyId(),signature,order.body())
                     :client.revokeInvitation(order.publicId(),ack.keyId(),signature,order.body());
             }catch(FormularioClient.Failure f){status=0;}
+            String code=status==0?"SIN_RESPUESTA":"HTTP_"+status;
             switch(finish(order,status)){
                 case "CONFIRMADA" -> confirmed++;
-                case "RECHAZADA" -> rejected++;
-                case "REINTENTABLE" -> retry++;
+                case "RECHAZADA" -> {rejected++;rejectCode="RECHAZADA_"+code;}
+                case "REINTENTABLE" -> {retry++;retryCode="REINTENTABLE_"+code;}
                 default -> {}
             }
         }
-        return new Cycle(pre[0],pre[1],confirmed,retry,rejected,omitted);
+        if(retry>0){
+            failures++;
+            integrations.channelRecord(NAME,"DEGRADADO",null,false,failures,retryCode,System.currentTimeMillis()+intervalMs);
+        }else{
+            failures=0;
+            integrations.channelRecord(NAME,"OPERATIVO",null,true,0,rejectCode,System.currentTimeMillis()+intervalMs);
+        }
+        return new Cycle(pre[0],pre[1],confirmed,retry,rejected,omitted,false);
     }
     private int omittedNow(long id){return db.count("SELECT COUNT(*) FROM invitation_sync WHERE id=? AND state='OMITIDA'",id)>0?1:0;}
 
@@ -172,6 +200,7 @@ final class InvitationChannel {
     }
     void stop(){
         stopping=true;executor.shutdown();
+        integrations.channelState(NAME,"DETENIDO",null,null);
         try{if(!executor.awaitTermination(stopWaitMs,TimeUnit.MILLISECONDS)){executor.shutdownNow();executor.awaitTermination(5,TimeUnit.SECONDS);}}
         catch(InterruptedException e){Thread.currentThread().interrupt();executor.shutdownNow();}
         LOG.info("Canal de solicitudes de antecedentes detenido.");
@@ -187,9 +216,9 @@ final class InvitationChannel {
     @Configuration
     @ConditionalOnExpression("'${siger.antecedentes.enabled:false}'=='true' and '${siger.scheduling:true}'=='true'")
     static class Config {
-        @Bean(destroyMethod="stop") InvitationChannel invitationChannel(Db db,PlatformTransactionManager transactions,Access access,Invitations invitations,CitizenMail mail,Environment env){
+        @Bean(destroyMethod="stop") InvitationChannel invitationChannel(Db db,PlatformTransactionManager transactions,Access access,Invitations invitations,CitizenMail mail,Integrations integrations,Environment env){
             var p=parts(env);
-            return new InvitationChannel(db,transactions,access,invitations,mail,p.client(),p.ack(),env.getProperty("siger.antecedentes.interval-ms",Long.class,15_000L),
+            return new InvitationChannel(db,transactions,access,invitations,mail,integrations,p.client(),p.ack(),env.getProperty("siger.antecedentes.interval-ms",Long.class,15_000L),
                 env.getProperty("siger.antecedentes.batch",Integer.class,10),env.getProperty("siger.antecedentes.stop-wait-ms",Long.class,45_000L));
         }
         @Bean InvitationStart invitationStart(InvitationChannel channel){return new InvitationStart(channel);}

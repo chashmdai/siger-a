@@ -49,6 +49,8 @@ record ExternalOriginal(String source,String externalId,String version,String ki
         if(document==null||document.isBlank())throw new Problem(400,"Falta el documento original.");
         byte[] bytes=document.getBytes(StandardCharsets.UTF_8);
         if(bytes.length>MAX_BYTES)throw new Problem(400,"El documento original supera el tamano admitido.");
+        // Antecedentes complementarios (0.9.1, gate A02): rama propia; 1.0, 1.1 y NNA siguen el camino de siempre.
+        if(ANT.equals(declaredVersion(document)))return antecedents(document,bytes,trusted);
         JsonNode root,com,custody;
         String id,version,kind,content,provenance,keyId,notice;
         Instant received;
@@ -250,5 +252,122 @@ record ExternalOriginal(String source,String externalId,String version,String ki
         try{return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));}
         catch(NoSuchAlgorithmException e){throw new IllegalStateException(e);}
     }
+
+    // --- Antecedentes complementarios ANT-1.0 (0.9.1, gate A02; contrato antecedentes-complementarios-v1.0, 4.2-4.4) -----
+    /** Version documental de la entrega de antecedentes y tipo con que se conserva en communication_original. */
+    static final String ANT="ANT-1.0",ANT_KIND="ANTECEDENTES";
+    /** Asunto fijo de la COM de una entrega de antecedentes (la entrega no trae nombres ni datos del expediente). */
+    static final String ANT_SUBJECT="Formulario web · Antecedentes complementarios";
+    private static final String ANT_INVALID="El documento original no corresponde al contrato de antecedentes complementarios.";
+    private static final Set<String> ANT_FIELDS=Set.of("version","id","invitacion","recibidaEn","avisoVersion","identidad","texto","adjuntos");
+    private static final Set<String> ANT_IDENTITY=Set.of("runNumero","runDv","fuente","nivel","verificadaEn","evidencia");
+    private static final Set<String> ANT_ATTACHMENT=Set.of("id","nombre","tamanio","sha256","tipo","estado");
+
+    /** Referencia de la entrega a su invitacion y RUN autenticado ("numero-dv"); solo en ANT-1.0, ya validado por parse. */
+    record Antecedent(String invitation,String run){
+        @Override public String toString(){return "Antecedent[invitation="+invitation+"]";}
+    }
+    Antecedent antecedent(){
+        if(!ANT.equals(version))return null;
+        var com=READER.readTree(document).path("comunicacion");
+        return new Antecedent(com.path("invitacion").asString(),com.path("identidad").path("runNumero").asString()+"-"+com.path("identidad").path("runDv").asString());
+    }
+    /** Version declarada por un texto sin verificarlo (null si no es JSON legible): solo para desviar a la rama ANT-1.0. */
+    static String declaredVersion(String document){
+        try{var v=READER.readTree(document).path("comunicacion").path("version");return v.isString()?v.asString():null;}catch(RuntimeException e){return null;}
+    }
+
+    /**
+     * Entrega ANT-1.0: lectura estricta (lista cerrada de campos en sobre, comunicacion, identidad y adjuntos), RUN
+     * autenticado por ClaveUnica valido por modulo 11, instantes en la forma exacta de Instant.toString(), texto de 1 a
+     * 4.000 caracteres sin espacios en los extremos ni controles salvo LF (o null), adjuntos con las reglas de 1.1 y al
+     * menos uno de los dos; huellas con los dominios ANTECEDENTES_CONTENIDO y ANTECEDENTES_PROCEDENCIA (sobre la
+     * identidad) y el mismo sello de custodia. La comparacion con la invitacion (RUN esperado, vigencia) es de SIGER.
+     */
+    private static ExternalOriginal antecedents(String document,byte[] bytes,Map<String,java.security.PublicKey> trusted){
+        JsonNode root,com,custody,identity;
+        String id,content,provenance,keyId,notice;
+        Instant received;
+        try{
+            root=READER.readTree(document);
+            com=root.path("comunicacion");custody=root.path("custodia");identity=com.path("identidad");
+            if(!root.isObject()||!com.isObject()||!custody.isObject()||!identity.isObject()||!names(root).equals(ROOT_FIELDS)||!names(custody).equals(CUSTODY_FIELDS)
+                ||!names(com).equals(ANT_FIELDS)||!names(identity).equals(ANT_IDENTITY))fail();
+            if(!ANT.equals(com.path("version").asString()))fail();
+            id=uuid(com.path("id"));
+            if(UUID.fromString(uuid(com.path("invitacion"))).version()!=4)fail();
+            received=instant(com.path("recibidaEn"));
+            notice=com.path("avisoVersion").asString();
+            if(!com.path("avisoVersion").isString()||notice.isBlank())fail();
+            content=hex(root.path("sha256"));
+            provenance=hex(root.path("huellaProcedencia"));
+            keyId=custody.path("keyId").asString();
+            if(!"Ed25519".equals(custody.path("algoritmo").asString())||!keyId.matches("[A-Za-z0-9_-]{1,64}")
+                ||!custody.path("payload").isString()||custody.path("payload").asString().length()>4096
+                ||!custody.path("firma").isString()||custody.path("firma").asString().length()>128)fail();
+            String number=identity.path("runNumero").asString(),dv=identity.path("runDv").asString();
+            if(!identity.path("runNumero").isString()||!identity.path("runDv").isString()||!number.matches("[1-9][0-9]{0,7}")||!dv.matches("[0-9K]")||!ExternalProjection.modulo11(number,dv))fail();
+            if(!CU.equals(identity.path("fuente").asString())||!"IDENTIDAD_AUTENTICADA".equals(identity.path("nivel").asString()))fail();
+            if(instant(identity.path("verificadaEn")).isAfter(received))fail();
+            uuid(identity.path("evidencia"));
+            var text=com.path("texto");
+            if(!text.isNull()&&!(text.isString()&&antecedentText(text.asString())))fail();
+            var files=com.path("adjuntos");
+            if(!files.isArray()||files.size()>12||text.isNull()&&files.isEmpty())fail();
+            var ids=new HashSet<String>();long total=0;
+            for(var a:files){
+                String name=a.path("nombre").asString(),type=a.path("tipo").asString();
+                if(!a.isObject()||!names(a).equals(ANT_ATTACHMENT)||!ids.add(uuid(a.path("id")))||!a.path("nombre").isString()||name.isBlank()||name.length()>180
+                    ||name.codePoints().anyMatch(Character::isISOControl)||!a.path("tamanio").canConvertToExactIntegral()||!a.path("sha256").isString()
+                    ||!a.path("sha256").asString().matches("[a-f0-9]{64}")||!a.path("tipo").isString()||type.length()>MAX_KEY||!type.matches("[a-z0-9.+-]+/[a-z0-9.+-]+")
+                    ||!"VALIDADO".equals(a.path("estado").asString()))fail();
+                long size=a.path("tamanio").asLong();
+                if(size<1||size>250L*1024*1024)fail();
+                total=Math.addExact(total,size);
+            }
+            if(total>250L*1024*1024)fail();
+        }catch(RuntimeException e){
+            throw new Problem(400,ANT_INVALID);
+        }
+        if(!huella("ANTECEDENTES_CONTENIDO",com).equals(content)||!huella("ANTECEDENTES_PROCEDENCIA",identity).equals(provenance))
+            throw new Problem(400,"Las huellas del documento original no coinciden con su contenido.");
+        verifySeal(custody,trusted,id,received,notice,content,provenance);
+        if(received.toEpochMilli()>System.currentTimeMillis())throw new Problem(400,"La fecha de recepcion del documento original es futura.");
+        return new ExternalOriginal(SOURCE,id,ANT,ANT_KIND,"FORMULARIO_WEB_PUBLICO",received.toEpochMilli(),
+            content,provenance,keyId,document,sha256(bytes),bytes.length,antecedentProjection(com),attachments(com));
+    }
+    /** Texto aportado (contrato, seccion 1): 1 a 4.000 puntos de codigo, sin espacios en los extremos, sin controles salvo LF. */
+    static boolean antecedentText(String t){
+        int length=t.codePointCount(0,t.length());
+        return length>=1&&length<=4000&&t.equals(t.strip())&&t.codePoints().noneMatch(c->Character.isISOControl(c)&&c!='\n');
+    }
+    private static String uuid(JsonNode n){
+        if(!n.isString()||!UUID.fromString(n.asString()).toString().equals(n.asString()))throw new IllegalArgumentException();
+        return n.asString();
+    }
+    private static Instant instant(JsonNode n){
+        if(!n.isString())throw new IllegalArgumentException();
+        var at=Instant.parse(n.asString());
+        if(!at.toString().equals(n.asString()))throw new IllegalArgumentException();
+        return at;
+    }
+    /**
+     * Proyeccion de la entrega: sin presentador ni contacto (la entrega no trae nombres ni datos del expediente),
+     * identificacion = RUN autenticado, asunto fijo y relato = texto aportado; una sola persona PRESENTADOR autenticada
+     * con el RUN y su procedencia (ClaveUnica, observada en verificadaEn, con su evidencia). No copia datos de la COM ni
+     * del Caso de origen.
+     */
+    private static ExternalProjection antecedentProjection(JsonNode com){
+        var identity=com.path("identidad");
+        String number=identity.path("runNumero").asString(),dv=identity.path("runDv").asString(),evidence=identity.path("evidencia").asString();
+        long observed=Instant.parse(identity.path("verificadaEn").asString()).toEpochMilli();
+        var attributes=List.of(new ExternalProjection.Attribute("runNumero",false,number,null,null,CU,"IDENTIDAD_AUTENTICADA",observed,evidence),
+            new ExternalProjection.Attribute("runDv",false,dv,null,null,CU,"IDENTIDAD_AUTENTICADA",observed,evidence));
+        var person=new ExternalProjection.Person("presentador",0,"PRESENTADOR",true,null,null,null,null,number,dv,CU,true,null,null,null,
+            null,null,null,null,null,null,attributes);
+        String body=com.path("texto").isString()?com.path("texto").asString():"";
+        return new ExternalProjection(new ExternalProjection.Com(null,number+"-"+dv,null,null,null,null,null,ANT_SUBJECT,body),List.of(person),List.of());
+    }
+
     @Override public String toString(){return "ExternalOriginal[source="+source+",id="+externalId+"]";}
 }

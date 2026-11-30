@@ -87,10 +87,13 @@ final class FormularioDocs {
     }
     /** Calcula huellas, sella con PRUEBA_SIGER y devuelve el texto del documento. */
     static String sign(ObjectNode com){
+        var sources=JSON.createObjectNode();
+        for(var p:com.path("personas"))sources.set(p.path("id").asString(),JSON.createArrayNode().add(p.path("atributos")).add(p.path("discrepancias")));
+        return seal(com,ExternalOriginal.huella("CONTENIDO",com),ExternalOriginal.huella("PROCEDENCIA",sources));
+    }
+    /** Sobre {comunicacion, sha256, huellaProcedencia, custodia} con el sello PRUEBA_SIGER sobre las huellas dadas. */
+    static String seal(ObjectNode com,String content,String provenance){
         try{
-            var sources=JSON.createObjectNode();
-            for(var p:com.path("personas"))sources.set(p.path("id").asString(),JSON.createArrayNode().add(p.path("atributos")).add(p.path("discrepancias")));
-            String content=ExternalOriginal.huella("CONTENIDO",com),provenance=ExternalOriginal.huella("PROCEDENCIA",sources);
             var seal=JSON.createObjectNode();
             seal.put("version","1.0");seal.put("id",com.path("id").asString());seal.put("recibidaEn",com.path("recibidaEn").asString());
             seal.put("tipoRecepcion","CUSTODIA_PUBLICA");seal.put("huellaContenido",content);seal.put("huellaProcedencia",provenance);
@@ -105,6 +108,30 @@ final class FormularioDocs {
             c.put("firma",Base64.getUrlEncoder().withoutPadding().encodeToString(signer.sign()));
             return new String(JSON.writeValueAsBytes(root),StandardCharsets.UTF_8);
         }catch(GeneralSecurityException e){throw new IllegalStateException(e);}
+    }
+
+    // --- Antecedentes complementarios ANT-1.0 (0.9.1, A02) ----------------------------------------------------------
+    /** Adjunto sintetico de una entrega ANT-1.0: descriptor y bytes. */
+    record AntFile(String id,String name,byte[] bytes){}
+    /** comunicacion ANT-1.0 en el orden del contrato (4.2), con identidad ClaveUnica autenticada (4.3). */
+    static ObjectNode antecedent(String operation,String invitation,String runNumber,String runDv,Instant received,String text,List<AntFile> files){
+        var c=JSON.createObjectNode();
+        c.put("version","ANT-1.0");c.put("id",operation);c.put("invitacion",invitation);c.put("recibidaEn",received.toString());c.put("avisoVersion","ANT_SINTETICO_1");
+        var i=c.putObject("identidad");
+        i.put("runNumero",runNumber);i.put("runDv",runDv);i.put("fuente",CU);i.put("nivel",AUTH);i.put("verificadaEn",received.minusSeconds(60).toString());i.put("evidencia",EVIDENCE);
+        if(text==null)c.putNull("texto");else c.put("texto",text);
+        var a=c.putArray("adjuntos");
+        for(var f:files){
+            var d=a.addObject();
+            d.put("id",f.id());d.put("nombre",f.name());d.put("tamanio",f.bytes().length);d.put("sha256",ExternalOriginal.sha256(f.bytes()));d.put("tipo","text/plain");d.put("estado","VALIDADO");
+        }
+        return c;
+    }
+    /** Huellas con los dominios de ANT-1.0 y sello PRUEBA_SIGER. */
+    static String signAntecedent(ObjectNode com){return signAntecedent(com,"ANTECEDENTES_CONTENIDO","ANTECEDENTES_PROCEDENCIA");}
+    /** Variante con otros dominios de huella (vector negativo: dominios de 1.0/1.1 sobre una entrega ANT-1.0). */
+    static String signAntecedent(ObjectNode com,String contentDomain,String provenanceDomain){
+        return seal(com,ExternalOriginal.huella(contentDomain,com),ExternalOriginal.huella(provenanceDomain,com.path("identidad")));
     }
 
     // --- Casos de referencia ------------------------------------------------------------------

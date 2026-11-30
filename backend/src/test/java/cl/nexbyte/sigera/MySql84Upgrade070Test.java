@@ -80,6 +80,8 @@ class MySql84Upgrade070Test {
         }
         var unchanged=before.stream().filter(t->!t.equals("flyway_schema_history")&&!t.equals("application_marker")).toList();
         loaded=counts(unchanged);prints=fingerprints();
+        String status;
+        try(var c=MySql84UpgradeTest.connect(SCHEMA)){status=MySql84Upgrade080Test.statusRows(c);}
         long markers=counts(List.of("application_marker")).get("application_marker");
         int latest=latest();
 
@@ -88,6 +90,7 @@ class MySql84Upgrade070Test {
         assertEquals(loaded,counts(unchanged),"migrar no cambia la cantidad de filas de ninguna tabla existente");
         assertEquals(markers+NEW_MARKERS.size(),counts(List.of("application_marker")).get("application_marker"),"solo los marcadores nuevos");
         assertEquals(prints,fingerprints(),"originales del Formulario y external_* identicos");
+        try(var c=MySql84UpgradeTest.connect(SCHEMA)){MySql84Upgrade080Test.channelStatus(c,status);}
         var migrated=counts(unchanged);
         var projected=counts(List.of("stat_declared_version","stat_declared_person"));
         assertEquals(loaded.get("attention_revision"),projected.get("stat_declared_version"));
@@ -123,6 +126,7 @@ class MySql84Upgrade070Test {
             assertEquals(0,Milestones.omitted(db));
         }
         assertEquals(migrated,counts(unchanged),"el arranque normal tras migrate-only no cambia nada");
+        try(var c=MySql84UpgradeTest.connect(SCHEMA)){MySql84Upgrade080Test.channelStatus(c,status);}
         assertEquals(projected,counts(List.of("stat_declared_version","stat_declared_person")));
         assertEquals(prints,fingerprints());
 

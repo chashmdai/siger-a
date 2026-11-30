@@ -220,12 +220,23 @@ class AntecedentesContractTest {
         assertFalse(signedBySiger(institutional,proof.path("keyId").asString(),proof.path("firma").asString(),new String(payload,StandardCharsets.UTF_8)));
     }
 
-    @Test void laRecepcionVigenteRechazaHoyLaVarianteAnt10()throws Exception{
+    /** Desde A02 la recepcion acepta la variante ANT-1.0 de los fixtures del contrato (antes de A02 la rechazaba con 400). */
+    @Test void laRecepcionAceptaLaVarianteAnt10DeLosFixtures()throws Exception{
         var trusted=keys("public-antecedentes-test.json");
+        var invitation=creation(json("antecedentes-invitacion-creacion-v1.0.json").path("cuerpo").asString());
+        String run=invitation.path("runEsperado").path("numero").asString()+"-"+invitation.path("runEsperado").path("dv").asString();
         for(String f:List.of("antecedentes-entrega-texto-v1.0.json","antecedentes-entrega-adjunto-v1.0.json")){
-            var p=assertThrows(Problem.class,()->ExternalOriginal.parse(read(f),trusted),f);
-            assertEquals(400,p.status);
-            assertEquals("El documento original no corresponde al contrato del Formulario completo.",p.getMessage());
+            var root=json(f);
+            var o=ExternalOriginal.parse(read(f),trusted);
+            assertEquals(List.of("ANT-1.0","ANTECEDENTES","FORMULARIO_WEB_PUBLICO",root.path("comunicacion").path("id").asString()),List.of(o.version(),o.kind(),o.channel(),o.externalId()),f);
+            assertEquals(new ExternalOriginal.Antecedent(invitation.path("publicId").asString(),run),o.antecedent(),f);
+            assertEquals(root.path("sha256").asString(),o.contentHash());assertEquals(root.path("huellaProcedencia").asString(),o.provenanceHash());
+            assertEquals(root.path("comunicacion").path("adjuntos").size(),o.attachments().size(),f);
+            assertEquals("1.0",FormularioAck.version(o.channel()),"el ACK de ANT-1.0 es el comprobante 1.0 del canal publico");
         }
+        // Un fixture alterado (otro RUN sin volver a sellar) ya no corresponde a sus huellas.
+        var altered=read("antecedentes-entrega-texto-v1.0.json").replace("\"runNumero\" : \"11111111\"","\"runNumero\" : \"12345678\"");
+        assertNotEquals(read("antecedentes-entrega-texto-v1.0.json"),altered);
+        assertEquals(400,assertThrows(Problem.class,()->ExternalOriginal.parse(altered,trusted)).status);
     }
 }

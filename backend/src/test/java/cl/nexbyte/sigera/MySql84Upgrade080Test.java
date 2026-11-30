@@ -73,6 +73,24 @@ class MySql84Upgrade080Test {
         assertEquals(0,db.count("SELECT COUNT(*) FROM staff WHERE password_hash<>'volcado-sintetico-sin-acceso'"),"claves invalidadas");
     }
 
+    /** Filas completas de integration_status (V9), en orden: V26 (A02) no las cambia. */
+    static String statusRows(Connection c)throws SQLException{
+        var out=new StringBuilder();
+        try(var st=c.createStatement();var rs=st.executeQuery("SELECT * FROM integration_status ORDER BY name")){
+            int columns=rs.getMetaData().getColumnCount();
+            while(rs.next()){for(int i=1;i<=columns;i++)out.append(rs.getString(i)).append('\u001f');out.append('\u001e');}
+        }
+        return out.toString();
+    }
+    /** V26 (A02): integration_status conserva sus dos filas sin cambios y el canal tiene solo su fila en la tabla nueva. */
+    static void channelStatus(Connection c,String statusBefore)throws SQLException{
+        assertEquals(2,MySql84UpgradeTest.count(c,"SELECT COUNT(*) FROM integration_status"));
+        assertEquals(2,MySql84UpgradeTest.count(c,"SELECT COUNT(*) FROM integration_status WHERE name IN ('FORMULARIO_PULL','CORREO_GRAPH')"));
+        assertEquals(statusBefore,statusRows(c),"integration_status sin cambios");
+        assertEquals(1,MySql84UpgradeTest.count(c,"SELECT COUNT(*) FROM integration_channel_status"));
+        assertEquals(1,MySql84UpgradeTest.count(c,"SELECT COUNT(*) FROM integration_channel_status WHERE name='FORMULARIO_INVITACIONES' AND state='SIN_ACTIVIDAD' AND cycles=0"));
+    }
+
     /** Recorrido comun: carga ya hecha; migrate-only, arranque normal y comprobaciones. */
     static void upgrade(Source source,List<String> before,java.util.function.Function<List<String>,org.springframework.context.ConfigurableApplicationContext> app)throws Exception{
         var unchanged=before.stream().filter(t->!t.equals("flyway_schema_history")&&!t.equals("application_marker")).toList();
@@ -83,12 +101,15 @@ class MySql84Upgrade080Test {
             assertEquals(1,MySql84UpgradeTest.count(c,"SELECT COUNT(*) FROM flyway_schema_history WHERE version='24' AND success=TRUE"),"el volcado llega a V24");
             assertEquals(0,MySql84UpgradeTest.count(c,"SELECT COUNT(*) FROM flyway_schema_history WHERE version='25'"),"y no mas alla");
         }
+        String status;
+        try(var c=source.open()){status=statusRows(c);}
 
         // 1. Como Migrate.ps1: sin web, migra y ejecuta las rutinas de arranque; Bootstrap cierra el contexto.
         try(var migrate=app.apply(List.of("siger.migrate-only=true"))){assertFalse(migrate.isActive(),"migrate-only cierra el proceso");}
         assertEquals(loaded,counts(source,unchanged),"migrar no cambia la cantidad de filas de ninguna tabla existente");
         assertEquals(markers+NEW_MARKERS.size(),counts(source,List.of("application_marker")).get("application_marker"),"solo los marcadores nuevos");
         assertEquals(prints,fingerprints(source),"originales del Formulario y external_* identicos");
+        try(var c=source.open()){channelStatus(c,status);}
 
         // 2. Arranque normal (sin semillas, como la VM): nada cambia y el escenario sigue.
         try(var ctx=app.apply(List.of())){
@@ -105,6 +126,7 @@ class MySql84Upgrade080Test {
         }
         assertEquals(loaded,counts(source,unchanged),"el arranque normal no cambia nada");
         assertEquals(prints,fingerprints(source));
+        try(var c=source.open()){channelStatus(c,status);}
     }
 
     @Test void actualizacionDesdeUnVolcadoSintetico080()throws Exception{

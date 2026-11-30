@@ -18,6 +18,10 @@ import static cl.nexbyte.sigera.Problem.require;
 public class Integrations {
     private static final Logger LOG=LoggerFactory.getLogger(Integrations.class);
     static final String FORMULARIO="FORMULARIO_PULL",CORREO="CORREO_GRAPH";
+    /** Canal de solicitudes de antecedentes (0.9.1, A02, V26): fila de integration_channel_status; su pausa es la de FORMULARIO_PULL. */
+    static final String INVITACIONES="FORMULARIO_INVITACIONES";
+    /** Nombres admitidos en integration_channel_status (la tabla no tiene CHECK: la lista se valida aqui). */
+    static final Set<String> CHANNELS=Set.of(INVITACIONES);
     private static final Map<Long,String> IDS=Map.of(1L,FORMULARIO,2L,CORREO);
     private final Db db;private final Environment env;
 
@@ -56,6 +60,30 @@ public class Integrations {
     /** Inicio de un ciclo: el trabajador promete registrar su resultado antes de expectedEnd (ciclo colgado si no). */
     void started(String name,long expectedEnd){
         try{db.update("UPDATE integration_status SET next_ms=?,updated_ms=? WHERE name=?",expectedEnd,System.currentTimeMillis(),name);}
+        catch(RuntimeException e){LOG.warn("No se registro el inicio de ciclo de {} ({}).",name,e.getClass().getSimpleName());}
+    }
+
+    // --- Canales internos (0.9.1, A02, V26): mismos registros sobre integration_channel_status -------------------------
+    private static String channel(String name){
+        if(!CHANNELS.contains(name))throw new IllegalArgumentException("Canal de integracion desconocido.");
+        return name;
+    }
+    /** Latido de un ciclo de un canal (como record). Nunca propaga un fallo de la base: el trabajador sigue su espera. */
+    void channelRecord(String name,String state,String holder,boolean success,int failures,String error,long nextMs){
+        try{
+            long now=System.currentTimeMillis();
+            db.update("UPDATE integration_channel_status SET state=?,holder=?,cycles=cycles+1,failures=?,last_cycle_ms=?,last_success_ms=CASE WHEN ? THEN ? ELSE last_success_ms END,next_ms=?,last_error=?,updated_ms=? WHERE name=?",
+                state,holder,failures,now,success,now,nextMs,error==null?null:error.substring(0,Math.min(64,error.length())),now,channel(name));
+        }catch(RuntimeException e){LOG.warn("No se registro el estado de {} ({}).",name,e.getClass().getSimpleName());}
+    }
+    /** Estado sin ciclo de un canal (inicio o detencion; como state). */
+    void channelState(String name,String state,String holder,Long nextMs){
+        try{db.update("UPDATE integration_channel_status SET state=?,holder=?,next_ms=?,updated_ms=? WHERE name=?",state,holder,nextMs,System.currentTimeMillis(),channel(name));}
+        catch(RuntimeException e){LOG.warn("No se registro el estado de {} ({}).",name,e.getClass().getSimpleName());}
+    }
+    /** Inicio de un ciclo de un canal (como started). */
+    void channelStarted(String name,long expectedEnd){
+        try{db.update("UPDATE integration_channel_status SET next_ms=?,updated_ms=? WHERE name=?",expectedEnd,System.currentTimeMillis(),channel(name));}
         catch(RuntimeException e){LOG.warn("No se registro el inicio de ciclo de {} ({}).",name,e.getClass().getSimpleName());}
     }
 
@@ -105,6 +133,15 @@ public class Integrations {
         var mail=(Map<String,Object>)out.get(CORREO);
         mail.put("counts",counts("SELECT state AS k,COUNT(*) AS c FROM mail_outbox GROUP BY state"));
         mail.put("ambiguous",db.rows("SELECT o.id,o.correlation_id,o.attempts,o.created_ms,o.updated_ms,o.last_phase,o.last_http,u.username FROM mail_outbox o JOIN staff u ON u.id=o.recipient_id WHERE o.state='AMBIGUO' ORDER BY o.id LIMIT 100"));
+        // 0.9.1 (A02): rechazos contractuales del Formulario por codigo tecnico (sin RUN, publicId ni contenido).
+        ((Map<String,Object>)out.get(FORMULARIO)).put("rejections",counts("SELECT last_error AS k,COUNT(*) AS c FROM formulario_reception WHERE state='RECHAZADA' AND last_error IS NOT NULL GROUP BY last_error"));
+        // Canal de solicitudes de antecedentes: su latido y sus ordenes por estado; la pausa es la de FORMULARIO_PULL.
+        var channel=new LinkedHashMap<String,Object>();
+        channel.put("mode",env.getProperty("siger.antecedentes.enabled",Boolean.class,false)&&env.getProperty("siger.scheduling",Boolean.class,true)?"AUTOMATICO":"DESACTIVADO");
+        channel.put("paused",paused(FORMULARIO));channel.put("paused_by",FORMULARIO);
+        channel.put("status",db.one("SELECT state,cycles,failures,last_cycle_ms,last_success_ms,next_ms,last_error,updated_ms FROM integration_channel_status WHERE name=?",INVITACIONES));
+        channel.put("counts",counts("SELECT state AS k,COUNT(*) AS c FROM invitation_sync GROUP BY state"));
+        out.put(INVITACIONES,channel);
         return out;
     }
     private Map<String,Long> counts(String sql){

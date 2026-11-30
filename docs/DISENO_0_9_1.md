@@ -238,3 +238,36 @@ Aprobadas en el GO de A01 (2026-11-30; registro en `BITACORA_0_9_1.md`):
   `FormularioAck.signInvitation`; el comprobante del ACK no cambia.
 - **Enlace.** `siger.antecedentes.link-base`: https, sin query ni fragmento y terminado en `/antecedentes`; vacío
   equivale a la URL de D59. Si no cumple, el arranque falla.
+
+Aprobadas en el GO de A02 y sus dos ajustes (2026-11-30; registro en `BITACORA_0_9_1.md`):
+
+- **4.3 (vigencia y admisión).** La vigencia se mide con `recibidaEn`, el instante firmado por el Formulario, no con la
+  hora del PULL: se admite si la invitación está PUBLICANDO, VIGENTE o VENCIDA (nunca REVOCADA ni FALLIDA), `recibidaEn`
+  está entre la creación de la invitación y su vencimiento (ambos incluidos), y el Caso no está CERRADO con su REQ
+  ABIERTO. La revocación y el cierre se evalúan al recibir: una invitación revocada no se admite aunque `recibidaEn` sea
+  anterior a la revocación; la COM va a Distribución (D63). Una invitación VENCIDA por plazo pasa a ENTREGADA si la
+  entrega se hizo a tiempo.
+- **4.3 (PUBLICANDO).** Una entrega que llega antes de que SIGER reciba la confirmación de la publicación se admite: la
+  invitación queda ENTREGADA, la orden CREAR pendiente queda OMITIDA y el correo RETENIDO o PENDIENTE se descarta con
+  `link` nulo. Una confirmación tardía de la CREAR deja la orden CONFIRMADA y nunca saca a la invitación de ENTREGADA ni
+  libera el correo (amplía "un resultado nunca revive" de A01).
+- **4.3 (punto 5, rechazo contractual).** Además del RUN distinto, una invitación desconocida o ya entregada por otra
+  operación es `CONTRATO_INVALIDO` (sin COM; cuarentena en el Formulario). El rechazo lo decide `FormularioConsumer`
+  antes de custodiar (`FormularioReception.antecedentRefusal`) y `register` lo repite bajo el lock. Para TI queda solo el
+  código técnico (`ANTECEDENTE_SIN_INVITACION`, `ANTECEDENTE_RUN_DISTINTO`, `ANTECEDENTE_YA_ENTREGADO`) en
+  `formulario_reception.last_error`, en el estado de la integración y en `rejections` de la vista de TI, sin RUN ni
+  `publicId`.
+- **4.3 (punto 4, referencia sin admisión).** La referencia de una entrega no admitida se guarda en
+  `case_invitation.delivered_ms` y `delivered_communication_id`; el estado de la invitación no cambia. La ficha de la COM
+  la muestra como `antecedent` ("Llegó por una solicitud de antecedentes del Caso <folio> que ya no estaba vigente").
+- **4.3 (proyección de la COM).** La entrega no trae nombres: la COM queda sin presentador ni contacto, con
+  `identity_document` = RUN autenticado, asunto "Formulario web · Antecedentes complementarios", relato = texto aportado
+  (vacío sin texto) y una sola `external_person` PRESENTADOR autenticada. No se copian datos de la COM ni del Caso de
+  origen; la referencia al Caso se muestra solo en la ficha de la COM.
+- **4.1 (cabecera).** `FormularioClient.claim()` de v0.8.1 no cambia; `claim(versions)` agrega `ANT-1.0` solo con
+  `siger.antecedentes.enabled=true`. `FormularioConsumer` cambia solo la línea del reclamo y agrega el rechazo previo.
+- **3 (canal: pausa y estado).** Con `FORMULARIO_PULL` pausada en `integration_control`, el canal no reserva ni envía
+  órdenes (no consumen intentos ni lease); el barrido local de vencidas sigue. El canal registra su latido en una tabla
+  propia, `integration_channel_status` (V26, mismas columnas y valores por defecto que `integration_status`, sin CHECK,
+  una fila `FORMULARIO_INVITACIONES`), porque el CHECK de nombres de `integration_status` (V9) no admite filas nuevas;
+  `integration_status` e `integration_control` no cambian. Su presentación en la interfaz de TI es de A03.

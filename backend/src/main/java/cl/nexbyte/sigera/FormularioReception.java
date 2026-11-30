@@ -22,6 +22,11 @@ class FormularioReception {
     static final String TECHNICAL_NAME="Recepción técnica Formulario Público";
     private final Db db;private final Access access;private final IntakeCommands intake;private final Documents documents;private final TransactionTemplate tx;
     private final OriginRelease origin;
+    /**
+     * Antecedentes complementarios (0.9.1, gate A02). Inyeccion por campo para no cambiar el constructor de la recepcion
+     * (regla 2 del plan: cambio solo aditivo); nulo solo si una prueba construye la recepcion a mano (sin ANT-1.0).
+     */
+    @org.springframework.beans.factory.annotation.Autowired private Invitations invitations;
 
     FormularioReception(Db db,Access access,IntakeCommands intake,Documents documents,PlatformTransactionManager manager,OriginRelease origin){
         this.db=db;this.access=access;this.intake=intake;this.documents=documents;this.tx=new TransactionTemplate(manager);this.origin=origin;
@@ -42,6 +47,10 @@ class FormularioReception {
             if(previous!=null)return previous;
             Problem.require(db.count("SELECT COUNT(*) FROM communication_original WHERE source=? AND external_id=?",o.source(),o.externalId())==0,
                 "La entrega ya fue conservada sin el consumidor del Formulario; requiere revision antes de confirmar.");
+            // ANT-1.0: el rechazo contractual que el consumidor ya comprobo, de nuevo bajo el lock (falla cerrado, sin COMMIT).
+            var antecedent=o.antecedent();
+            if(antecedent!=null&&antecedentRefusal(o)!=null)
+                throw new Problem(409,"La entrega de antecedentes no corresponde a una solicitud de SIGER; no se registra.");
             for(var a:o.attachments())if(!documents.externalPresent(Documents.externalKey(o.externalId(),a.id()),a.size()))
                 throw new Problem(503,"Original ciudadano no custodiado; no se registra la entrega.");
             // D17: con el modo vigente, la custodia se verifica completa (SHA-256 firmado) antes de liberar; si no coincide,
@@ -64,6 +73,7 @@ class FormularioReception {
             }
             if(!o.attachments().isEmpty())db.audit(t.id(),"COM_ORIGINALES_CUSTODIADOS","COM",com,scope,o.attachments().size()
                 +(release?" originales del Formulario liberados por "+OriginRelease.REASON+" (D17)":" originales del Formulario en cuarentena"));
+            if(antecedent!=null)antecedentDelivered(t,com,antecedent,o.receivedMs());
             var c=db.one("SELECT folio,created_ms FROM communication WHERE id=?",com);
             var registro=new FormularioAck.Registro(FormularioAck.version(o.channel()),UUID.fromString(o.externalId()),UUID.randomUUID(),com,s(c,"folio"),
                 Instant.ofEpochMilli(n(c,"created_ms")),o.channel(),o.contentHash(),o.provenanceHash());
@@ -75,6 +85,32 @@ class FormularioReception {
             return new Registered(com,receipt,registro.folio(),true);
         });
     }
+    // --- Antecedentes complementarios ANT-1.0 (0.9.1, D62-D63, gate A02; DISENO_0_9_1.md 4.3) --------------------------
+    /** X-Formulario-Versiones del reclamo: ANT-1.0 solo con siger.antecedentes.enabled=true (traspaso H2 de A00). */
+    String versions(){return invitations!=null&&invitations.enabled()?FormularioClient.VERSIONS_ANT:FormularioClient.VERSIONS;}
+    /**
+     * Rechazo contractual de una entrega ANT-1.0 antes de registrarla, como codigo tecnico sin RUN ni publicId (null si
+     * se puede registrar o si no es ANT-1.0): invitacion desconocida, RUN distinto del esperado o invitacion ya entregada
+     * por otra operacion. FormularioConsumer lo informa como CONTRATO_INVALIDO (cuarentena en el Formulario).
+     */
+    String antecedentRefusal(ExternalOriginal o){
+        var a=o.antecedent();
+        if(a==null)return null;
+        return invitations==null?Invitations.NO_INVITATION:invitations.refusal(a.invitation(),a.run(),o.externalId());
+    }
+    /**
+     * En el mismo COMMIT que crea la COM: si la invitacion lo permite (Invitations.delivery), vinculo tecnico ADMITIDA al
+     * Caso que la solicito (IntakeCommands.admitAntecedent) e invitacion ENTREGADA con aviso; si no, la COM queda NUEVA a
+     * Distribucion con la referencia visible y la invitacion conserva su estado.
+     */
+    private void antecedentDelivered(Actor t,long com,ExternalOriginal.Antecedent a,long receivedMs){
+        var d=invitations.delivery(a.invitation(),receivedMs);
+        var c=db.one("SELECT folio,origin_scope FROM communication WHERE id=?",com);
+        if(d.admitted())intake.admitAntecedent(t,com,d.requirement(),d.caseId(),d.caseFolio());
+        else db.audit(t.id(),"ANTECEDENTES_FUERA_DE_VIGENCIA","COM",com,n(c,"origin_scope"),Invitations.lateNote(d.caseFolio()));
+        invitations.delivered(t.id(),d,com,s(c,"folio"),System.currentTimeMillis());
+    }
+
     /** Reentrega de una operacion ya registrada: mismas huellas o conflicto; conserva el comprobante y renueva la reserva. */
     private Registered existing(ExternalOriginal o,UUID lease,long until,int attempt){
         var rows=db.rows("SELECT * FROM formulario_reception WHERE operation_id=? AND state IN ('REGISTRADA','CONFIRMADA')",o.externalId());

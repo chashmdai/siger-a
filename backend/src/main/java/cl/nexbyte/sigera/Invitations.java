@@ -213,6 +213,63 @@ public class Invitations {
         return due.size();
     }
 
+    // --- Recepcion de la entrega ANT-1.0 (gate A02; DISENO_0_9_1.md 4.3 y diferencias aprobadas) ----------------------
+    /** Codigos tecnicos del rechazo previo (CONTRATO_INVALIDO): sin RUN ni publicId. */
+    static final String NO_INVITATION="ANTECEDENTE_SIN_INVITACION",RUN_MISMATCH="ANTECEDENTE_RUN_DISTINTO",ALREADY_DELIVERED="ANTECEDENTE_YA_ENTREGADO";
+    static final String ADMISSION_REASON="Antecedentes solicitados por la gestión";
+    /** Aviso al profesional (D62): texto fijo, sin datos del expediente. */
+    static final String RECEIVED_NOTICE="Llegaron los antecedentes solicitados para el Caso.";
+    /** Referencia visible de una entrega no admitida (D63). */
+    static String lateNote(String caseFolio){return "Llegó por una solicitud de antecedentes del Caso "+caseFolio+" que ya no estaba vigente.";}
+
+    /**
+     * Rechazo contractual de una entrega (null = se puede registrar): invitacion desconocida, RUN autenticado distinto
+     * del esperado (comparado en Java: MySQL no distingue mayusculas) o invitacion ya entregada por otra operacion. El
+     * RUN esperado y la existencia no cambian nunca; la entrega se reconoce por el identificador externo de su COM.
+     */
+    String refusal(String publicId,String run,String operation){
+        var rows=db.rows("SELECT i.expected_run,i.delivered_communication_id,c.external_id FROM case_invitation i LEFT JOIN communication c ON c.id=i.delivered_communication_id WHERE i.public_id=?",publicId);
+        if(rows.isEmpty())return NO_INVITATION;
+        var r=rows.getFirst();
+        if(!s(r,"expected_run").equals(run))return RUN_MISMATCH;
+        if(r.get("delivered_communication_id")!=null&&!s(r,"external_id").equals(operation))return ALREADY_DELIVERED;
+        return null;
+    }
+
+    /**
+     * Decision de la entrega, bajo el lock y en el COMMIT de la recepcion (D62, D63). Se admite si la invitacion no fue
+     * revocada ni fallo (PUBLICANDO, VIGENTE o VENCIDA solo por plazo), recibidaEn (instante firmado del Formulario) esta
+     * entre su creacion y su vencimiento, y el Caso sigue abierto con su REQ abierto. La revocacion y el cierre se
+     * evaluan al recibir: una revocada no se admite aunque recibidaEn sea anterior a la revocacion.
+     */
+    record Delivery(long invitation,long caseId,String caseFolio,long requirement,long scope,long responsible,long creator,boolean admitted){}
+    Delivery delivery(String publicId,long receivedMs){
+        var i=db.one("SELECT * FROM case_invitation WHERE public_id=?",publicId);
+        var c=db.one("SELECT * FROM case_record WHERE id=?",n(i,"case_id"));
+        var r=db.one("SELECT state FROM requirement WHERE id=?",n(c,"requirement_id"));
+        boolean admitted=Set.of(PUBLICANDO,VIGENTE,VENCIDA).contains(s(i,"state"))&&receivedMs>=n(i,"created_ms")&&receivedMs<=n(i,"expires_ms")
+            &&!s(c,"state").equals("CERRADO")&&s(r,"state").equals("ABIERTO");
+        return new Delivery(n(i,"id"),n(c,"id"),s(c,"folio"),n(c,"requirement_id"),n(c,"scope_id"),n(c,"responsible_id"),n(i,"created_by"),admitted);
+    }
+    /**
+     * Registra la entrega en la invitacion: admitida, ENTREGADA (tambien desde PUBLICANDO: la orden CREAR pendiente queda
+     * OMITIDA y una confirmacion tardia no la saca de ENTREGADA) y el enlace se minimiza; no admitida, solo la referencia
+     * (delivered_*) con el estado intacto. Auditoria en el Caso sin datos personales.
+     */
+    void delivered(long actor,Delivery d,long com,String comFolio,long now){
+        if(d.admitted()){
+            db.update("UPDATE case_invitation SET state='ENTREGADA',delivered_ms=?,delivered_communication_id=?,revision=revision+1 WHERE id=? AND state IN ('PUBLICANDO','VIGENTE','VENCIDA')",now,com,d.invitation());
+            omitCreate(d.invitation(),now);
+            mail.minimize(d.invitation(),ENTREGADA);
+            db.audit(actor,"ANTECEDENTES_RECIBIDOS","CAS",d.caseId(),d.scope(),"Solicitud de antecedentes "+d.invitation()+" entregada; "+comFolio+" admitida al Caso.");
+            access.notice(d.responsible(),RECEIVED_NOTICE,"CAS",d.caseId());
+            if(d.creator()!=d.responsible())access.notice(d.creator(),RECEIVED_NOTICE,"CAS",d.caseId());
+        }else{
+            db.update("UPDATE case_invitation SET delivered_ms=?,delivered_communication_id=?,revision=revision+1 WHERE id=? AND delivered_communication_id IS NULL",now,com,d.invitation());
+            db.audit(actor,"ANTECEDENTES_RECIBIDOS_SIN_ADMISION","CAS",d.caseId(),d.scope(),"Solicitud de antecedentes "+d.invitation()+": la entrega llegó sin la solicitud vigente; "+comFolio+" pasa a Distribución.");
+        }
+    }
+
     // --- Ficha del Caso (D67) ---------------------------------------------------------------------------------------
     /**
      * invitations (estado vigente calculado, fechas, actores y el texto solicitado: la ficha ya exige leer el Caso),
@@ -224,7 +281,8 @@ public class Invitations {
         var out=new LinkedHashMap<String,Object>();
         boolean write=access.caseWrite(a,c),open=!s(c,"state").equals("CERRADO");
         out.put("invitations",db.rows("SELECT i.id,i.state,i.request_text,i.restriction_confirmed,i.created_ms,i.expires_ms,i.published_ms,i.failed_ms,i.expired_ms,i.delivered_ms,i.delivered_communication_id,i.revoked_ms,i.revoke_cause,i.revision,"
-            +"u.name AS created_by_name,v.name AS revoked_by_name FROM case_invitation i JOIN staff u ON u.id=i.created_by LEFT JOIN staff v ON v.id=i.revoked_by WHERE i.case_id=? ORDER BY i.id DESC",n(c,"id")).stream().map(r->{
+            +"u.name AS created_by_name,v.name AS revoked_by_name,d.folio AS delivered_folio FROM case_invitation i JOIN staff u ON u.id=i.created_by LEFT JOIN staff v ON v.id=i.revoked_by "
+            +"LEFT JOIN communication d ON d.id=i.delivered_communication_id WHERE i.case_id=? ORDER BY i.id DESC",n(c,"id")).stream().map(r->{
                 var m=new LinkedHashMap<String,Object>(r);
                 String state=effective(s(r,"state"),n(r,"expires_ms"),now);
                 m.put("state",state);

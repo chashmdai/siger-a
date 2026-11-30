@@ -36,6 +36,7 @@ class InvitationChannelTest {
     static final String HEAD="coordinacion.requerimientos",PROF="profesional",DIST="distribucion",KEY_ID="antecedentes-siger-test";
     static final String BEARER="token-sintetico-de-prueba-0123456789abcdef",TEXT="Informe sintetico del colegio solicitado por la gestion.";
     @Autowired Workflow flow;@Autowired Db db;@Autowired Access access;@Autowired Invitations invitations;@Autowired CitizenMail mail;@Autowired PlatformTransactionManager transactions;
+    @Autowired Integrations integrations;
 
     static KeyPair keys;static FormularioAck ack;
     Fake fake;InvitationChannel channel;
@@ -48,7 +49,7 @@ class InvitationChannelTest {
     }
     @AfterEach void stop(){fake.close();}
     InvitationChannel channel(String origin){
-        return new InvitationChannel(db,transactions,access,invitations,mail,new FormularioClient(URI.create(origin),BEARER,null,true),ack,1_000,10,1_000);
+        return new InvitationChannel(db,transactions,access,invitations,mail,integrations,new FormularioClient(URI.create(origin),BEARER,null,true),ack,1_000,10,1_000);
     }
 
     /** Formulario sintetico: verifica como el contrato y responde lo programado (por defecto 201 a una creacion y 200 a una revocacion). */
@@ -254,5 +255,84 @@ class InvitationChannelTest {
         assertEquals(1,channel.tick().confirmed());
         assertEquals("CIERRE_CASO",AntecedentesContractTest.revocation(fake.bodies.getLast(),s(inv(c.invitation()),"public_id")).path("causa").asString());
         assertEquals(Invitations.REVOCADA,s(inv(c.invitation()),"state"));
+    }
+
+    // --- Pausa de TI y estado del canal (GO de A02, 6) ----------------------------------------------------------------
+    Map<String,Object> status(){return db.one("SELECT * FROM integration_channel_status WHERE name=?",Integrations.INVITACIONES);}
+    void pause(boolean paused){db.update("UPDATE integration_control SET paused=? WHERE name='FORMULARIO_PULL'",paused);}
+
+    @Test void laPausaDelFormularioDetieneLosEnviosSinConsumirIntentos(){
+        var c=invited();
+        var v=invited();
+        db.update("UPDATE case_invitation SET expires_ms=? WHERE id=?",System.currentTimeMillis()-1,v.invitation());
+        long cycles=n(status(),"cycles");
+        pause(true);
+        try{
+            var cycle=channel.tick();
+            assertTrue(cycle.paused());
+            assertTrue(fake.paths.isEmpty(),"con la pausa no se envia nada");
+            var order=sync(c.invitation(),"CREAR");
+            assertEquals(List.of("PENDIENTE",0L),List.of(s(order,"state"),n(order,"attempts")),"sin consumir intentos");
+            assertNull(order.get("claim_id"));assertNull(order.get("lease_until_ms"));assertNull(order.get("last_attempt_ms"));
+            assertEquals(Invitations.VENCIDA,s(inv(v.invitation()),"state"),"el barrido local de vencidas sigue");
+            assertEquals("PAUSADO",s(status(),"state"));assertEquals(cycles+1,n(status(),"cycles"));
+            assertEquals(true,((Map<String,Object>)integrations.overview().get(Integrations.INVITACIONES)).get("paused"));
+            channel.tick();
+            assertTrue(fake.paths.isEmpty());
+        }finally{pause(false);}
+        // Al reanudar, envia la orden que espero.
+        var cycle=channel.tick();
+        assertFalse(cycle.paused());
+        assertEquals(1,cycle.confirmed());
+        assertEquals(List.of(FormularioClient.INVITATIONS),fake.paths);
+        assertEquals(List.of("CONFIRMADA",1L),List.of(s(sync(c.invitation(),"CREAR"),"state"),n(sync(c.invitation(),"CREAR"),"attempts")));
+        assertEquals("OPERATIVO",s(status(),"state"));
+    }
+
+    @Test void estadoDelCanalEnLaVistaDeTiSoloConCodigos(){
+        var c=invited();
+        String token=link(c.invitation()).substring(link(c.invitation()).indexOf('#')+1);
+        fake.script.add(503);
+        assertEquals(1,channel.tick().retry());
+        var st=status();
+        assertEquals(List.of("DEGRADADO",1L,"REINTENTABLE_HTTP_503"),List.of(s(st,"state"),n(st,"failures"),s(st,"last_error")));
+        // Ni token, ni RUN, ni texto, ni correo, ni publicId en la fila de estado ni en la vista de TI.
+        var view=((Map<String,Object>)integrations.overview().get(Integrations.INVITACIONES)).toString()+st;
+        for(String secret:List.of(token,Invitations.sha256(token),AntecedentesTestData.RUN_NUMBER,TEXT,AntecedentesTestData.EMAIL,s(inv(c.invitation()),"public_id")))
+            assertFalse(view.contains(secret),"la vista del canal no expone datos");
+        var overview=(Map<String,Object>)integrations.overview().get(Integrations.INVITACIONES);
+        assertEquals(List.of(false,"FORMULARIO_PULL"),List.of(overview.get("paused"),overview.get("paused_by")));
+        assertTrue(((Map<String,Long>)overview.get("counts")).get("REINTENTABLE")>=1);
+        due();
+        assertEquals(1,channel.tick().confirmed());
+        st=status();
+        assertEquals(Arrays.asList("OPERATIVO",0L,null),Arrays.asList(s(st,"state"),n(st,"failures"),st.get("last_error")));
+        // Un rechazo definitivo deja el estado operativo con su codigo.
+        invited();fake.script.add(422);
+        assertEquals(1,channel.tick().rejected());
+        assertEquals(List.of("OPERATIVO","RECHAZADA_HTTP_422"),List.of(s(status(),"state"),s(status(),"last_error")));
+    }
+
+    /** V26 (ajuste del GO de A02): el canal escribe solo en integration_channel_status; el PULL y Graph siguen en integration_status. */
+    @Test void elPullYGraphSiguenEscribiendoEnIntegrationStatus(){
+        var before=db.rows("SELECT * FROM integration_status ORDER BY name");
+        assertEquals(List.of("CORREO_GRAPH","FORMULARIO_PULL"),before.stream().map(r->s(r,"name")).toList());
+        invited();fake.script.add(503);
+        channel.tick();
+        assertEquals(before,db.rows("SELECT * FROM integration_status ORDER BY name"),"el canal no toca integration_status");
+        var channelRow=status();
+        integrations.record(Integrations.FORMULARIO,"ESPERANDO_ENTREGAS","titular-sintetico",true,0,null,123L);
+        integrations.record(Integrations.CORREO,"OPERATIVO",null,false,2,"HTTP_503",456L);
+        integrations.state(Integrations.CORREO,"DETENIDO",null,null);
+        var pull=db.one("SELECT * FROM integration_status WHERE name='FORMULARIO_PULL'");
+        var mail=db.one("SELECT * FROM integration_status WHERE name='CORREO_GRAPH'");
+        assertEquals(List.of("ESPERANDO_ENTREGAS","titular-sintetico",n(before.get(1),"cycles")+1,123L),List.of(s(pull,"state"),s(pull,"holder"),n(pull,"cycles"),n(pull,"next_ms")));
+        assertEquals(List.of("DETENIDO",2L,"HTTP_503",n(before.get(0),"cycles")+1),List.of(s(mail,"state"),n(mail,"failures"),s(mail,"last_error"),n(mail,"cycles")));
+        assertEquals(channelRow,status(),"el PULL y Graph no tocan la fila del canal");
+        // Un nombre fuera de la lista de canales no se escribe en ninguna tabla.
+        var pullBefore=db.one("SELECT * FROM integration_status WHERE name='FORMULARIO_PULL'");
+        integrations.channelRecord(Integrations.FORMULARIO,"OPERATIVO",null,true,0,null,1L);
+        assertEquals(pullBefore,db.one("SELECT * FROM integration_status WHERE name='FORMULARIO_PULL'"));
+        assertEquals(0,db.count("SELECT COUNT(*) FROM integration_channel_status WHERE name<>?",Integrations.INVITACIONES));
     }
 }

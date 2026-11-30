@@ -50,7 +50,7 @@ final class FormularioConsumer {
             }
             if(!owned(holder,incidents))return new Cycle(false,reconciled,0,0,0,List.copyOf(incidents));
             List<FormularioClient.Claim> batch;
-            try{batch=client.claim();}catch(FormularioClient.Failure f){incidents.add(f.code);return new Cycle(false,reconciled,0,0,0,List.copyOf(incidents));}
+            try{batch=client.claim(reception.versions());}catch(FormularioClient.Failure f){incidents.add(f.code);return new Cycle(false,reconciled,0,0,0,List.copyOf(incidents));}
             for(var c:batch){
                 claimed++;
                 var r=receive(c,holder,incidents);
@@ -80,6 +80,16 @@ final class FormularioConsumer {
         }catch(RuntimeException invalid){
             fail(c,"CONTRATO_INVALIDO","CONTRATO_INVALIDO",incidents);
             try{reception.rejected(c.operation(),null,"CONTRATO_INVALIDO");}catch(RuntimeException ignored){incidents.add("ESTADO_NO_PERSISTIDO");}
+            return null;
+        }
+        // Antecedentes complementarios (0.9.1, A02): invitacion desconocida, RUN distinto del esperado o ya entregada por
+        // otra operacion es un fallo contractual (cuarentena en el Formulario), sin COM; queda solo el codigo tecnico.
+        String refused;
+        try{refused=reception.antecedentRefusal(o);}
+        catch(RuntimeException e){fail(c,"RECEPTOR_NO_DISPONIBLE","REGISTRO_NO_DISPONIBLE",incidents);return null;}
+        if(refused!=null){
+            fail(c,"CONTRATO_INVALIDO",refused,incidents);
+            try{reception.rejected(c.operation(),o.version(),refused);}catch(RuntimeException ignored){incidents.add("ESTADO_NO_PERSISTIDO");}
             return null;
         }
         long deadline=c.until()-MARGIN_MS;

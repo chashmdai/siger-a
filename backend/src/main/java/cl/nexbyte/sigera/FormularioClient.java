@@ -125,6 +125,37 @@ final class FormularioClient {
         }catch(RuntimeException e){throw new Failure(200,"RECLAMO_MAL_FORMADO");}
     }
 
+    // --- Reclamo con la variante de antecedentes (0.9.1, gate A02; traspaso H2 de A00) ----------------------------------
+    /** Versiones del reclamo: las de v0.8.1 o, con siger.antecedentes.enabled=true, tambien ANT-1.0 (RC1 responde 400 a ANT-1.0). */
+    static final String VERSIONS="1.0,1.1",VERSIONS_ANT="1.0,1.1,ANT-1.0";
+    /**
+     * POST /reclamar con las versiones dadas (solo VERSIONS o VERSIONS_ANT). Con VERSIONS es exactamente claim() de
+     * v0.8.1, sin cambios; con VERSIONS_ANT, la misma peticion y la misma lectura del lote con la cabecera ampliada.
+     */
+    List<Claim> claim(String versions)throws Failure{
+        if(VERSIONS.equals(versions))return claim();
+        if(!VERSIONS_ANT.equals(versions))throw new IllegalArgumentException("Versiones del reclamo no admitidas.");
+        var response=send(request("/reclamar",Duration.ofSeconds(30)).header("Content-Type","application/json").header("Accept","application/json")
+            .header("X-Formulario-Versiones",VERSIONS_ANT).POST(HttpRequest.BodyPublishers.ofString("{\"limite\":1}",StandardCharsets.UTF_8)).build(),HttpResponse.BodyHandlers.ofInputStream());
+        byte[] body;
+        try{if(response.statusCode()!=200){response.body().close();throw new Failure(response.statusCode(),"RECLAMO_HTTP_"+response.statusCode());}body=read(response.body(),MAX_CLAIM);}
+        catch(IOException e){throw new Failure(response.statusCode(),"RECLAMO_INCOMPLETO");}
+        try{
+            JsonNode root=JSON.readTree(body),list=root.path("entregas");
+            if(!root.isObject()||root.size()!=1||!list.isArray()||list.size()>1)throw new IllegalArgumentException();
+            var out=new ArrayList<Claim>();
+            for(var item:list){
+                if(!item.isObject()||item.size()!=4||!item.path("venceEn").canConvertToExactIntegral()||!item.path("intento").canConvertToExactIntegral()||!item.path("entrega").isObject())throw new IllegalArgumentException();
+                var lease=UUID.fromString(id(item.path("reserva").asString()));
+                long until=item.path("venceEn").asLong();int attempt=item.path("intento").asInt();
+                if(attempt<1||attempt>10||until<=System.currentTimeMillis())throw new IllegalArgumentException();
+                String operation=id(item.path("entrega").path("comunicacion").path("id").asString());
+                out.add(new Claim(lease,until,attempt,operation,JSON.writeValueAsString(item.path("entrega"))));
+            }
+            return List.copyOf(out);
+        }catch(RuntimeException e){throw new Failure(200,"RECLAMO_MAL_FORMADO");}
+    }
+
     /** Destino de una descarga por streaming; recibe el cuerpo una sola vez. */
     @FunctionalInterface interface Sink { void accept(InputStream body)throws IOException; }
 

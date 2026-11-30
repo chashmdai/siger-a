@@ -116,6 +116,9 @@ public class IntakeCommands {
      */
     Result conserveExternal(Actor a,long scope,String document){
         access.scope(scope);
+        // Antecedentes complementarios (0.9.1, A02): solo por el consumidor del Formulario, que compara el RUN y admite.
+        if(ExternalOriginal.ANT.equals(ExternalOriginal.declaredVersion(document)))
+            throw new Problem(400,"La entrega de antecedentes complementarios solo se registra por el consumidor del Formulario.");
         // Huellas y sello de custodia se verifican antes de cualquier lectura o escritura de COM, incluso al repetir.
         return conserveExternal(a,scope,ExternalOriginal.parse(document,formularioKeys.keys()));
     }
@@ -153,6 +156,22 @@ public class IntakeCommands {
         index.refresh(com);
         life.changed(a,"COM_ORIGINAL_CONSERVADO","COM",com,scope,"Origen "+o.source()+" "+o.externalId());
         return done("COM",com);
+    }
+
+    /**
+     * Vinculo tecnico de una entrega de antecedentes admitida (0.9.1, D62, gate A02): ADMITIDA al REQ y al Caso que la
+     * solicito, propuesto y decidido por la identidad tecnica del Formulario con el fundamento fijo, y COM VINCULADA. Solo
+     * desde FormularioReception, en el COMMIT que crea la COM y bajo el lock; el aviso y la invitacion son de Invitations.
+     */
+    void admitAntecedent(Actor t,long com,long requirement,long caseId,String caseFolio){
+        long at=now();
+        db.insert("INSERT INTO communication_link(communication_id,requirement_id,reason,proposed_by,proposed_ms,state,target_case_id,decided_by,decided_ms,decision_reason) VALUES(?,?,?,?,?,'ADMITIDA',?,?,?,?)",
+            com,requirement,Invitations.ADMISSION_REASON,t.id(),at,caseId,t.id(),at,Invitations.ADMISSION_REASON);
+        db.update("UPDATE communication SET state='VINCULADA',revision=revision+1 WHERE id=?",com);
+        var c=db.one("SELECT origin_scope FROM communication WHERE id=?",com);
+        var r=db.one("SELECT principal_scope FROM requirement WHERE id=?",requirement);
+        life.changed(t,"ANTECEDENTES_RECIBIDOS","COM",com,n(c,"origin_scope"),Invitations.ADMISSION_REASON+" del Caso "+caseFolio+".");
+        life.changed(t,"ANTECEDENTE_ADMITIDA","REQ",requirement,n(r,"principal_scope"),"COM "+com+". "+Invitations.ADMISSION_REASON+".");
     }
 
     private Result assumeOwn(Actor a,long comId,Long expected,Input in){

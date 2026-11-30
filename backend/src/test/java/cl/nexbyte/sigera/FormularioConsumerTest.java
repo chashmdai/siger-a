@@ -435,6 +435,15 @@ class FormularioConsumerTest {
         assertEquals("DETENIDO",s(status(),"state"));assertNull(lockHolder());
     }
 
+    /** Traspaso H2 de A00: con siger.antecedentes.enabled=false (por defecto) la cabecera del reclamo es la de v0.8.1. */
+    @Test void cabeceraDeVersionesIdenticaAV081ConLaFuncionApagada()throws Exception{
+        assertEquals("1.0,1.1",reception.versions());
+        assertEquals("1.0,1.1",FormularioClient.VERSIONS);
+        assertTrue(consumer.run().clean());
+        assertEquals("1.0,1.1",producer.lastVersions);
+        assertThrows(IllegalArgumentException.class,()->new FormularioClient(URI.create(producer.origin()),TOKEN,null,true).claim("1.0,1.1,2.0"));
+    }
+
     @Test void transporteYCredencial()throws Exception{
         // Lote vacio solo con 200 bien formado; 401 es un fallo, no un lote vacio.
         var empty=consumer.run();assertTrue(empty.clean());assertEquals(0,empty.claimed());
@@ -470,6 +479,8 @@ class FormularioConsumerTest {
         final Deque<Integer> ackOutcome=new ArrayDeque<>();
         final AtomicInteger downloads=new AtomicInteger(),requests=new AtomicInteger();
         volatile String redirectTo;volatile boolean expireBeforeAck;
+        /** Versiones que el productor exige en el reclamo (las de v0.8.1 salvo que la prueba encienda ANT-1.0) y las ultimas recibidas. */
+        volatile String versions=FormularioClient.VERSIONS,lastVersions;
         /** Se ejecuta al entregar una reserva (antes de responder): simula sucesos concurrentes del lado de SIGER. */
         volatile Runnable onClaim;
         String document,state="VACIA",accepted;UUID lease;long until;int attempt;
@@ -493,7 +504,9 @@ class FormularioConsumerTest {
                 byte[] body=x.getRequestBody().readAllBytes();
                 if(p.length==2&&p[1].equals("reclamar")&&x.getRequestMethod().equals("POST")){
                     if(redirectTo!=null){x.getResponseHeaders().add("Location",redirectTo+root+"/reclamar");x.sendResponseHeaders(302,-1);return;}
-                    if(!"1.0,1.1".equals(x.getRequestHeaders().getFirst("X-Formulario-Versiones"))||JSON.readTree(body).path("limite").asInt()!=1){x.sendResponseHeaders(400,-1);return;}
+                    lastVersions=x.getRequestHeaders().getFirst("X-Formulario-Versiones");
+                    if(!"1.0,1.1".equals(versions)&&!FormularioClient.VERSIONS_ANT.equals(versions))throw new IllegalStateException("versiones de prueba");
+                    if(!versions.equals(lastVersions)||JSON.readTree(body).path("limite").asInt()!=1){x.sendResponseHeaders(400,-1);return;}
                     long now=System.currentTimeMillis();
                     String out="{\"entregas\":[]}";
                     if("PENDIENTE".equals(state)||"RESERVADA".equals(state)&&until<=now){

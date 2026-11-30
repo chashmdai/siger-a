@@ -305,6 +305,23 @@ class StatClassificationTest {
     }
 
     // --- Equivalencia Java/SQL (vigente y a una fecha; via derivada, propuestas y conjunto) ----------------------------
+    /**
+     * 0.9.1 (A02): una COM del canal publico sin el campo motivo (la entrega de antecedentes ANT-1.0 no lo trae) no tiene
+     * propuesta de tipo de solicitud y la regla no falla; Java da nulo y coincide con SQL. El tipo de requirente no cambia.
+     */
+    @Test void sinMotivoNoHayPropuestaDeTipoDeSolicitudYJavaCoincideConSql()throws Exception{
+        catalogs();
+        assertNull(StatProposals.rule(TS,StatProposals.ADULT,Map.of()));
+        assertEquals("PERSONA_NATURAL_ADULTA",StatProposals.rule(TR,StatProposals.ADULT,Map.of()));
+        var document=cuVulneration();((ObjectNode)document.path("datos").path("campos")).remove("motivo");
+        long com=formulario(document);
+        assertEquals(0,db.count("SELECT COUNT(*) FROM external_field WHERE communication_id=? AND field_key='motivo'",com));
+        assertNull(proposals.of(com).get(TS));
+        assertNull(db.one("SELECT "+StatProposals.sqlCode("c",TS)+" AS p FROM communication c WHERE c.id=?",com).get("p"));
+        assertEquals(proposals.of(com).get(TR),s(db.one("SELECT "+StatProposals.sqlCode("c",TR)+" AS p FROM communication c WHERE c.id=?",com),"p"));
+        assertNotNull(queries.detail(access.actor(ADMIN),"COM",com).get("characterization"),"la ficha se lee");
+    }
+
     @Test void mismaReglaEnJavaYEnSql()throws Exception{
         catalogs();
         long t0=Lifecycle.now()-1;

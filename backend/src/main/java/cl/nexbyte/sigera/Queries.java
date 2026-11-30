@@ -140,6 +140,15 @@ public class Queries {
                 out.put("documents",documents(a,"COM",id));
                 // Solo en la ficha autorizada (comForRead): datos de identificacion y registrales del Formulario.
                 if(c.get("external_source")!=null)out.put("external",external(id));
+                // Antecedentes complementarios (0.9.1, A02): referencia a la solicitud del Caso que origino la entrega.
+                var antecedent=db.rows("SELECT i.state,i.case_id,k.folio AS case_folio FROM case_invitation i JOIN case_record k ON k.id=i.case_id WHERE i.delivered_communication_id=?",id);
+                if(!antecedent.isEmpty()){
+                    var x=antecedent.getFirst();boolean admitted=s(x,"state").equals(Invitations.ENTREGADA);
+                    var ref=new LinkedHashMap<String,Object>();
+                    ref.put("case_id",n(x,"case_id"));ref.put("case_folio",s(x,"case_folio"));ref.put("admitted",admitted);
+                    ref.put("note",admitted?Invitations.ADMISSION_REASON+" del Caso "+s(x,"case_folio")+".":Invitations.lateNote(s(x,"case_folio")));
+                    out.put("antecedent",ref);
+                }
                 out.put("suggested_region",access.suggestedRegion(id,null));
                 // Caracterizacion estadistica (0.8.0, E05): estado, valor, propuesta aparte e historial con su motivo.
                 out.put("characterization",stats.view(a,c,true));

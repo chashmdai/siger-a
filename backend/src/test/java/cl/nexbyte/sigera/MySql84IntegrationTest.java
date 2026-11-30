@@ -42,7 +42,7 @@ class MySql84IntegrationTest {
             var db=ctx.getBean(Db.class);
             assertTrue(s(db.one("SELECT VERSION() AS v"),"v").startsWith("8.4."),"MySQL 8.4");
             for(int v=1;v<=19;v++)assertEquals(1,db.count("SELECT COUNT(*) FROM flyway_schema_history WHERE version=? AND success=TRUE",String.valueOf(v)),"V"+v);
-            assertEquals("25",ctx.getBean(Api.class).health().getBody().get("schema"));
+            assertEquals("26",ctx.getBean(Api.class).health().getBody().get("schema"));
             // Rutinas de arranque de 0.5.0 sobre las semillas: marcadores, hitos sin omisiones y la sede con Coordinacion como DIRECCION.
             for(String marker:List.of(Bootstrap.AUTHORITY_MARKER,Bootstrap.REGIONAL_HEAD_MARKER,PersonIndex.MARKER,Milestones.MARKER))
                 assertEquals(1,db.count("SELECT COUNT(*) FROM application_marker WHERE code=?",marker),marker);

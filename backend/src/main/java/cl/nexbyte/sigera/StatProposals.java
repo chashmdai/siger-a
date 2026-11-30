@@ -29,7 +29,7 @@ public class StatProposals {
 
     /** Regla pura: codigo propuesto para la variable segun el canal y los campos del Formulario, o null. */
     static String rule(String variable,String channel,Map<String,String> fields){
-        if(variable.equals(StatValues.TIPO_SOLICITUD))return ADULT.equals(channel)?MOTIVE.get(fields.get("motivo")):null;
+        if(variable.equals(StatValues.TIPO_SOLICITUD))return ADULT.equals(channel)&&fields.get("motivo")!=null?MOTIVE.get(fields.get("motivo")):null;
         if(variable.equals(StatValues.TIPO_REQUIRENTE)){
             if(NNA.equals(channel))return "NNA";
             if(!ADULT.equals(channel))return null;
