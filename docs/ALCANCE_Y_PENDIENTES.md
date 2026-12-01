@@ -166,8 +166,9 @@ la validacion. Solo un consumidor por cola: al activar produccion, el de la vali
 
 ## Pendientes que NO se presentan como terminados
 
-- **Produccion en 0.9.1 y habilitacion** (`docs/DESPLIEGUE_VM.md`, seccion 7): paso U-0.9.1 de SIGER (despues de A07),
-  actualizacion en sitio del Formulario F-0.9.1 (despues de A08), encendido del aviso de cierre C-0.9.1 y de las
+- **Produccion en 0.9.1 y habilitacion** (`docs/DESPLIEGUE_VM.md`, seccion 7): paso U-0.9.1 de SIGER con el paquete
+  `SIGER-20261201-091441.zip` y la etiqueta `v0.9.1` de A07 (nombre, tamano y SHA-256 del ZIP y del JAR en su registro
+  de `docs/BITACORA_0_9_1.md`), actualizacion en sitio del Formulario F-0.9.1 (despues de A08), encendido del aviso de cierre C-0.9.1 y de las
   solicitudes de antecedentes H-0.9.1 (con ClaveUnica certificada, sin acceso temporal y con la prueba real del
   responsable con sus propios datos, D65). Todos a cargo del responsable con autorizacion expresa.
 - **Produccion en 0.8.0 y activacion de los catalogos**: el paso U se ejecuto el 2026-11-26 (U0-U6 conformes,
@@ -191,6 +192,13 @@ Pendientes asignados a 0.9.2 desde 0.9.1 (A05):
 - Estabilizar `TransferenciasHttpTest` del Formulario (plazos sensibles a la carga del runner de CI; hallazgo de A04).
 - Hacer portable `StatGuardTest#confinamientoAlArrancar` (rutas de Windows en Linux): simula unidades de Windows
   (`Q:\`), que en Linux no existen, y falla sobre MySQL en Linux (desvio de A05).
+
+Hallazgos de A07 (build de entrega) para 0.9.2, sin impacto en 0.9.1:
+
+- `manifest.json` del paquete no declara el commit de origen (`Build.ps1` no lo escribe); A07 lo acredito con git
+  (HEAD y `git status` antes y despues del build, y `createdUtc` entre ambas marcas).
+- `/api/health` no informa el estado de las solicitudes de antecedentes ni del correo al ciudadano; hoy se leen en la
+  vista de integraciones de TI (`citizen_enabled` y el modo de `FORMULARIO_INVITACIONES`).
 
 Pendientes asignados a 0.9.2 desde 0.9.1 (A05b, admision documental del Formulario):
 
