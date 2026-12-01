@@ -11,8 +11,8 @@ Plazo de la serie: **31 de diciembre de 2026**.
 
 | Versión | Contenido | Prefijo de gates | Documentos | Estado |
 |---|---|---|---|---|
-| 0.9.1 | Ampliación contractual, parte habilitable: antecedentes complementarios vía Formulario con ClaveÚnica y aviso de cierre por correo | A | `PLAN_0_9_1.md`, `BITACORA_0_9_1.md`, `DISENO_0_9_1.md` | **EN CURSO** |
-| 0.9.2 | Operación y pendientes: seguimiento por folio, selector de antecedentes, distribución ágil, sedes, distribución territorial, correo de avisos, hallazgos de 0.8.0 y scripts | B | `PLAN_0_9_2.md`, `BITACORA_0_9_2.md`, `DISENO_0_9_2.md` | PLANIFICADA |
+| 0.9.1 | Ampliación contractual, parte habilitable: antecedentes complementarios vía Formulario con ClaveÚnica y aviso de cierre por correo | A | `PLAN_0_9_1.md`, `BITACORA_0_9_1.md`, `DISENO_0_9_1.md` | CERRADA |
+| 0.9.2 | Operación y pendientes: seguimiento por folio, selector de antecedentes, distribución ágil, sedes, distribución territorial, correo de avisos, hallazgos de 0.8.0 y scripts | B | `PLAN_0_9_2.md`, `BITACORA_0_9_2.md`, `DISENO_0_9_2.md` | **EN CURSO** |
 | 0.9.3 | Correcciones de la validación institucional (UEP, E15 postergado de 0.8.0) y observaciones de funcionarios (D47) | C | `PLAN_0_9_3.md`, `BITACORA_0_9_3.md` | PLANIFICADA (gates por definir) |
 | siguiente número libre | Bloque PDF/SMS: PDF de cierre adjunto al aviso y SMS al requirente | P | `PLAN_0_9_X_PDF_SMS.md` | BLOQUEADA (insumos institucionales) |
 

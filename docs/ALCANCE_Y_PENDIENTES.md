@@ -168,7 +168,7 @@ la validacion. Solo un consumidor por cola: al activar produccion, el de la vali
 
 - **Produccion en 0.9.1 y habilitacion** (`docs/DESPLIEGUE_VM.md`, seccion 7): paso U-0.9.1 de SIGER con el paquete
   `SIGER-20261201-091441.zip` y la etiqueta `v0.9.1` de A07 (nombre, tamano y SHA-256 del ZIP y del JAR en su registro
-  de `docs/BITACORA_0_9_1.md`), actualizacion en sitio del Formulario F-0.9.1 (despues de A08), encendido del aviso de cierre C-0.9.1 y de las
+  de `docs/BITACORA_0_9_1.md`), actualizacion en sitio del Formulario F-0.9.1 (paquete `release-4f94f4a40188` y etiqueta `siger-v0.9.1` de A08; `docs/REINSTALACION_LIMPIA_FORMULARIO.md` §10 del Formulario), encendido del aviso de cierre C-0.9.1 y de las
   solicitudes de antecedentes H-0.9.1 (con ClaveUnica certificada, sin acceso temporal y con la prueba real del
   responsable con sus propios datos, D65). Todos a cargo del responsable con autorizacion expresa.
 - **Produccion en 0.8.0 y activacion de los catalogos**: el paso U se ejecuto el 2026-11-26 (U0-U6 conformes,
