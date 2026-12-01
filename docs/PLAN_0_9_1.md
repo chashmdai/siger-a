@@ -235,7 +235,9 @@ Con un solo ejecutor, los gates se ejecutan en el orden de la tabla.
 | A05 | Integración de punta a punta, MySQL, aceptación y cierre de versión | ambos [FORMULARIO] | CachyOS | A01-A04 | 8, 9 |
 | A05b | Admisión documental del Formulario sin falsos positivos y pie de antecedentes [FORMULARIO] | ambos [FORMULARIO] | CachyOS | A05 | 7 |
 | A06 | Auditoría independiente (EXTERNO) | ambos | - | A05b | todo |
-| A07 | Build de entrega de SIGER y etiqueta | SIGER | TEST-SIGER | Ciclo de A06 cerrado | 9 |
+| A06b | Corrección: ODT sin enlaces DDE [FORMULARIO] | ambos | CachyOS | A06 | 7 |
+| A06c | Repetición de la auditoría (EXTERNO) | ambos | - | A06b | todo |
+| A07 | Build de entrega de SIGER y etiqueta | SIGER | TEST-SIGER | Ciclo de A06 cerrado (A06c) | 9 |
 | A08 | Paquete del Formulario, simulacro aislado y etiqueta | Formulario [FORMULARIO] | CachyOS | A07 | 9 |
 
 Ruta crítica: A00 -> A01 -> A02 -> A03 -> A05 -> A05b -> A06 -> A07 -> A08 -> pasos en producción. A04 solo depende de A00 y
@@ -467,6 +469,24 @@ evidencia con el formato de la sección 7; cierre con estado CERRADO, commit(s) 
 - La realiza Claude Padre sobre el commit de A05 y el de A05b de ambos repositorios: decisiones D58-D74, reglas de la sección 2,
   seguridad del token y de la firma, privacidad, regresión de la recepción, interfaz y documentación. El responsable
   registra el resultado.
+
+**A06b - Corrección: ODT sin enlaces DDE** [FORMULARIO] (CachyOS)
+- Origen: H-A06-1, un hallazgo previo desde `c67e359`. Un ODT con `text:dde-connection-decl` y actualización automática
+  se admite.
+- Alcance: en `infra/media/inspector.py`, en ODT se rechaza todo elemento cuyo nombre local empiece por `dde-`. Sin otros
+  cambios en el inspector.
+- Pruebas:
+  - negativos generados para `dde-connection-decl`, `dde-connection`, `dde-source` y `dde-link`, cada uno rechazado por ese
+    control dentro del aislamiento real;
+  - el corpus de A05b completo, que debe seguir conforme;
+  - las suites del Formulario sin bajar y la CI 3/3.
+- Mutación: quitar la regla hace fallar los negativos.
+- Aceptación manual: no hace falta, porque no cambia ningún recorrido.
+- Contenedores volátiles.
+- Cierre: `gate A06b: ODT sin enlaces DDE` en el Formulario y `docs: cierre de A06b` en SIGER.
+
+**A06c - Repetición de la auditoría** (EXTERNO)
+- La realiza Claude Padre sobre el commit de A06b de ambos repositorios. El responsable registra el resultado.
 
 **A07 - Build de entrega de SIGER y etiqueta** (TEST-SIGER)
 - Primera verificación: `Check-Scripts.ps1` (5.1) sobre el HEAD, con los conteos de A00 (40 scripts, 81 órdenes en 63
