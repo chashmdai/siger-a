@@ -21,7 +21,7 @@ Cada sesión empieza con el prompt universal de `PLAN_0_9_0.md` sección 5, sin 
 | A05b | Admisión documental del Formulario sin falsos positivos y pie de antecedentes [FORMULARIO] | ambos [FORMULARIO] | CachyOS | CERRADO |
 | A06 | Auditoría independiente | ambos | - | BLOQUEADO |
 | A06b | Corrección: ODT sin enlaces DDE [FORMULARIO] | ambos | CachyOS | CERRADO |
-| A06c | Repetición de la auditoría | ambos | - | EXTERNO |
+| A06c | Repetición de la auditoría | ambos | - | CERRADO |
 | A07 | Build de entrega de SIGER y etiqueta | SIGER | TEST-SIGER | ABIERTO |
 | A08 | Paquete del Formulario, simulacro aislado y etiqueta | Formulario [FORMULARIO] | CachyOS | ABIERTO |
 
@@ -217,3 +217,9 @@ columna "Equipo" se detiene sin editar e indica al responsable a cuál cambiarse
 - Hallazgos para gates siguientes: (1) A06c: revisar la regla y los seis casos nuevos. (2) A07: correr `Check-Scripts.ps1` (cambió `CLAUDE.md`, sin órdenes `-File` nuevas). (3) A08: el paquete del Formulario debe partir de `a2ea19e` o posterior.
 - Pendientes: A06c (auditoría, EXTERNO) -> Claude Padre; A07 -> TEST-SIGER; A08 -> CachyOS. Limpieza hecha: contenedores del gate, imágenes `ensayo-a06b-inspector:antes` y `:despues` y la copia del árbol; queda la caché de BuildKit del equipo y `~/ensayo-a06b/` (2,5 MB) -> responsable, tras la verificación de Claude Padre.
 - Verificación manual sugerida al usuario: seguir `scripts/qa/fixtures/inspector/LEEME.md` del Formulario (180 casos esperados); revisar `~/ensayo-a06b/logs/antes.log`, `despues.log`, `mutacion.log`, `h5.log` y `suites.log`.
+
+### A06c - Repetición de la auditoría   (CERRADO)
+- Fecha: 2026-12-01. Auditor: Claude Padre (Claude Opus 5.5, sesión de supervisión, sin implementación). Alcance: Formulario `6c6038b..a2ea19e` y SIGER `1bb268e..6fd828c`. Registro transcrito por encargo expreso del responsable.
+- Resultado: CONFORME. H-A06-1 corregido: un ODT con `text:dde-connection-decl` y actualización automática se rechaza (verificado con un caso propio del auditor); los documentos de Microsoft Office del corpus y el ODT de LibreOffice siguen admitidos. El inspector cambia en una sola línea; SIGER no cambia de código desde A05b; `scripts/` y `.mvn/` sin cambios desde v0.8.1.
+- Ciclo de A06 cerrado (A06 BLOQUEADO -> A06b CERRADO -> A06c CERRADO). Las observaciones para 0.9.2 del registro de A06 se mantienen.
+- Siguiente: A07 en TEST-SIGER.
