@@ -552,7 +552,7 @@ formulario-web.
 ### Despliegue y confianza
 
 - **D73 Despliegue.** Primero el paso U de SIGER 0.9.1; después la actualización **en sitio** del Formulario con su
-  procedimiento vigente (`docs/ACTUALIZACION_UBUNTU_PRODUCCION.md` de `formulario-web`), con paquete de release y
+  procedimiento vigente (`docs/REINSTALACION_LIMPIA_FORMULARIO.md` §10 (actualización en sitio de /srv/formulario)), con paquete de release y
   simulacro aislado de restauración y migración. Sin reinstalación limpia.
 - **D74 Confianza.** La confianza Formulario-SIGER no cambia: Bearer de integración, claves Ed25519 del Formulario, par
   ACK de SIGER en DPAPI y CA del TLS se conservan; no se crean ni regeneran credenciales. Las invitaciones viajan con

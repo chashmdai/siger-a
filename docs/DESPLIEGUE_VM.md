@@ -1000,7 +1000,7 @@ Formulario. Lo nuevo se enciende despues, en pasos separados y en este orden (D6
 | Paso | Que hace | Requisito |
 |---|---|---|
 | U-0.9.1 (7.1) | Actualiza SIGER a 0.9.1, todo apagado | A07 CERRADO (paquete y etiqueta `v0.9.1`) |
-| F-0.9.1 | Actualiza en sitio el Formulario en DDN-UBUNTU, todo apagado (`docs/ACTUALIZACION_UBUNTU_PRODUCCION.md` de `formulario-web`, con el paquete y el simulacro de A08) | A08 CERRADO y U-0.9.1 conforme |
+| F-0.9.1 | Actualiza en sitio el Formulario en DDN-UBUNTU (`/srv/formulario`), todo apagado, con el paquete y el simulacro de A08 y el procedimiento de `docs/REINSTALACION_LIMPIA_FORMULARIO.md` de `formulario-web`, seccion 10 (actualizacion en sitio); el respaldo automatico de su seccion 11 se activa aparte, solo con autorizacion expresa. `docs/ACTUALIZACION_UBUNTU_PRODUCCION.md` es historico (instalacion anterior); su seccion 0 sigue describiendo que cambia en esta version | A08 CERRADO y U-0.9.1 conforme |
 | C-0.9.1 (7.2) | Enciende el aviso de cierre en SIGER | U-0.9.1 conforme |
 | H-0.9.1 (7.3) | Enciende las solicitudes de antecedentes, primero en el Formulario y despues en SIGER, y acredita un ingreso real del responsable | F-0.9.1 y C-0.9.1 conformes, ClaveUnica certificada y sin acceso temporal |
 
