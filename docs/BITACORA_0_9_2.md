@@ -38,6 +38,8 @@ esta bitácora.
 |---|---|---|---|---|
 | DI-21 | Antigüedad máxima del respaldo aceptado por `Update.ps1` | B07 | 24 horas por defecto, parametrizable; exige la evidencia de `Restore-Check.ps1` del mismo respaldo | pendiente |
 | DI-22 | Cuántos esquemas `siger_a_restore_*` conservar en producción | B07 | El más reciente; los demás se borran con confirmación | pendiente |
+| DI-23 | Inventario de solo lectura de producción (inventario de la realidad de B00) | B01 | El responsable entrega versión, esquema y configuración relevante de DDN-SIGER, y el estado de DDN-UBUNTU después de F-0.9.1 si ya se hizo; B00 registra cada diferencia con el plan | pendiente |
+| DI-24 | Clasificación de los pendientes para 0.9.2 de `ALCANCE_Y_PENDIENTES.md` (incluidos los de 0.9.1) | B01 | Cada uno como "en un gate existente", "gate nuevo" o "postergado"; ninguno amplía el alcance sin la decisión registrada del responsable | pendiente |
 
 ## GO aprobados pendientes de ejecución
 

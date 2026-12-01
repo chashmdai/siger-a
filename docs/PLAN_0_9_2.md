@@ -72,6 +72,9 @@ etiquetada y paso U-0.9.1 registrado (puede estar pendiente: 0.9.2 no depende de
 14. **Documentos**: órdenes `-File` solo en las guías que enlaza `Check-Scripts.ps1`.
 15. **Rendimiento**: lo que toque el motor estadístico o las exportaciones conserva los criterios medidos en E14
     (consultas del Panorama < 3 s con 50.005 COM; corte <= 13 s; ZIP <= 25 s; memoria <= 75 % del heap).
+16. **Margen de corrección**: se reservan 2 días del calendario de 0.9.2 para gates de corrección (BNNb/BNNc) y
+    hallazgos de producción de 0.9.1, sin replanificar el resto.
+17. **Supuestos verificados**: antes de escribir un supuesto en un GO, Claude Padre lo verifica en el código.
 
 ## 3. Relación con producción y plazo
 
@@ -112,12 +115,28 @@ gates [FORMULARIO]. Equipo: **TEST-SIGER en todos los gates**. Gate EXTERNO: B09
 Valores comunes como en `PLAN_0_9_1.md` 6.
 
 **B00 - Línea base, decisiones y diseño verificado**
+- Primeras verificaciones, antes de todo lo demás:
+  - `Check-Scripts.ps1` (Windows PowerShell 5.1) sobre el HEAD, pendiente desde A08a de 0.9.1, con sus conteos (A07:
+    40 scripts, 81 órdenes en 63 procesos); una diferencia se registra y se explica antes de seguir;
+  - `SOURCE_SHA256.txt` regenerado desde el índice (contenido de git, no la copia local), pendiente desde A08a.
 - Alcance: conteos de pruebas sobre el HEAD; verificar cada referencia de `DISENO_0_9_2.md` 1 y registrar diferencias;
   confirmar con evidencia que D45 no requiere cambios del Formulario (la región vigente de la COM ya llega en sus
   entregas); si los requiriera, B03 queda solo con D44 y D45 pasa a POSTERGADO con fundamento del responsable;
   copiar decisiones; `CLAUDE.md` estado "plan 0.9.2 en curso"; prueba de actualización desde un volcado sintético de
-  0.9.1 (V25).
-- Archivos autorizados: documentos, pruebas y recursos de prueba, bitácora. Ninguna línea de `src/main` cambia.
+  0.9.1 (V26).
+- Inventario de la realidad:
+  - verificar contra el código y las herramientas cada supuesto de este plan y de `DISENO_0_9_2.md` (rutas,
+    propiedades, endpoints, scripts y procedimientos) y registrar cada diferencia en la bitácora antes de B01;
+  - pedir al responsable un inventario de solo lectura de producción (DI-23): versión, esquema y configuración
+    relevante de DDN-SIGER, y estado de DDN-UBUNTU después de F-0.9.1, si ya se hizo;
+  - si un supuesto no calza, se corrige el plan con un commit de documentación antes de B01.
+- Pendientes para 0.9.2 de `ALCANCE_Y_PENDIENTES.md`: clasificarlos con el responsable (DI-24), en particular los de
+  0.9.1 (monitor del canal de invitaciones, `TransferenciasHttpTest`, `StatGuardTest` portable, commit de origen en el
+  manifest, estado de las funciones en `/api/health`, ruta del socket de `gpg`, antivirus y mysql que no se recrean
+  al actualizar, HEIC/HEVC/`.ods`, observaciones de A06 y `prototipo.css`). Cada uno queda como "en un gate
+  existente", "gate nuevo" o "postergado". Ninguno amplía el alcance sin la decisión registrada del responsable.
+- Archivos autorizados: documentos, `SOURCE_SHA256.txt`, pruebas y recursos de prueba, bitácora. Ninguna línea de
+  `src/main` cambia.
 
 **B01 - Seguimiento de la gestión por folio (D76)**
 - Alcance: lectura de la cadena con actuaciones para un folio (consulta bajo demanda, solo del registro buscado, no de
