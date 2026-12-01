@@ -192,6 +192,17 @@ Pendientes asignados a 0.9.2 desde 0.9.1 (A05):
 - Hacer portable `StatGuardTest#confinamientoAlArrancar` (rutas de Windows en Linux): simula unidades de Windows
   (`Q:\`), que en Linux no existen, y falla sobre MySQL en Linux (desvio de A05).
 
+Pendientes asignados a 0.9.2 desde 0.9.1 (A05b, admision documental del Formulario):
+
+- Decision de producto pendiente: admitir HEIC (fotos de iPhone), HEVC (video de iPhone) y `.ods` (hoja de calculo de
+  LibreOffice). Hoy el Formulario no los ofrece; la alternativa para el ciudadano es convertirlos (JPG, MP4 o XLSX) o
+  guardarlos como PDF.
+- Siguen rechazados por el inspector, con la alternativa de guardar como PDF: SVG, documentos incrustados (incluidos los
+  datos de los graficos de Word y PowerPoint), PDF con `/AA` o `/EmbeddedFiles` y PDF con contrasena de usuario.
+- Limitaciones residuales aceptadas: la busqueda de subcadenas de L73 sobre `.rels` y `[Content_Types].xml` rechaza un
+  hipervinculo cuya URL contenga, por ejemplo, `javascript` (P5); la referencia externa `[n]` se busca en todo el texto
+  de una formula, tambien dentro de un literal entre comillas (P1).
+
 Hoja de ruta 0.9.0 (postergado por decision del responsable del 2026-11-24, `docs/PLAN_0_8_0.md` seccion 9; las
 decisiones y definiciones ya aprobadas se conservan como base de su planificacion; diseno de cada punto en
 `docs/DISENO_0_8_0.md` seccion 15; ningun gate de 0.8.0 los implementa):
