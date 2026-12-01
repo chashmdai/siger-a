@@ -63,7 +63,7 @@ SMS. Bloqueados por insumos de la Defensoría (plantilla del PDF y proveedor de 
 ### Despliegue y confianza
 
 - **D73 Despliegue.** Primero el paso U de SIGER 0.9.1; después la actualización **en sitio** del Formulario con su
-  procedimiento vigente (`docs/ACTUALIZACION_UBUNTU_PRODUCCION.md` de `formulario-web`), con paquete de release y
+  procedimiento vigente (`docs/REINSTALACION_LIMPIA_FORMULARIO.md` §10 (actualización en sitio de /srv/formulario)), con paquete de release y
   simulacro aislado de restauración y migración. Sin reinstalación limpia.
 - **D74 Confianza.** La confianza Formulario-SIGER no cambia: Bearer de integración, claves Ed25519 del Formulario, par
   ACK de SIGER en DPAPI y CA del TLS se conservan; no se crean ni regeneran credenciales. Las invitaciones viajan con
@@ -238,9 +238,10 @@ Con un solo ejecutor, los gates se ejecutan en el orden de la tabla.
 | A06b | Corrección: ODT sin enlaces DDE [FORMULARIO] | ambos | CachyOS | A06 | 7 |
 | A06c | Repetición de la auditoría (EXTERNO) | ambos | - | A06b | todo |
 | A07 | Build de entrega de SIGER y etiqueta | SIGER | TEST-SIGER | Ciclo de A06 cerrado (A06c) | 9 |
-| A08 | Paquete del Formulario, simulacro aislado y etiqueta | Formulario [FORMULARIO] | CachyOS | A07 | 9 |
+| A08a | Actualización en sitio del Formulario y respaldo automático [FORMULARIO] | ambos [FORMULARIO] | CachyOS | A07 | 9 |
+| A08 | Paquete del Formulario, simulacro aislado y etiqueta | Formulario [FORMULARIO] | CachyOS | A08a | 9 |
 
-Ruta crítica: A00 -> A01 -> A02 -> A03 -> A05 -> A05b -> A06 -> A07 -> A08 -> pasos en producción. A04 solo depende de A00 y
+Ruta crítica: A00 -> A01 -> A02 -> A03 -> A05 -> A05b -> A06 -> A07 -> A08a -> A08 -> pasos en producción. A04 solo depende de A00 y
 debe estar CERRADO antes de A05. A07 y A08 son un solo build separado por equipo: SIGER se empaqueta en Windows y el
 Formulario en Linux con Docker.
 
@@ -496,15 +497,84 @@ evidencia con el formato de la sección 7; cierre con estado CERRADO, commit(s) 
   fallo, BLOQUEADO con la evidencia y sin etiqueta.
 - Cierre: `gate A07: build y etiqueta de SIGER`. El informe indica que A08 se ejecuta en CachyOS.
 
-**A08 - Paquete del Formulario, simulacro aislado y etiqueta** [FORMULARIO] (CachyOS)
-- Alcance: pull de ambos repositorios; paquete con `scripts/linux/empaquetar-release.py --commit <SHA de A05 o
-  posterior>`, sus `SHA256SUMS` y manifiesto; simulacro aislado de restauración y migración de
-  `docs/ACTUALIZACION_UBUNTU_PRODUCCION.md` (debe informar `appSaludable: true`, `flywayFailed: 0`, Flyway en V14 y
-  `coincideConOrigen: true`); etiqueta anotada `siger-v0.9.1` en `formulario-web`. El paquete queda fuera de Git y el
-  responsable lo copia a DDN-UBUNTU. Marcar 0.9.1 CERRADA y 0.9.2 EN CURSO en `PLAN_0_9_0.md` 1. Ante un fallo,
-  BLOQUEADO con la evidencia y sin etiqueta.
-- Cierre: `gate A08: paquete y simulacro del Formulario` en ambos repositorios, con "Cierre del plan 0.9.1". El informe
-  indica que 0.9.2 vuelve a TEST-SIGER.
+**A08a - Actualización en sitio del Formulario y respaldo automático [FORMULARIO]** (CachyOS)
+- Origen (HV-03, 2026-12-01, inventario de solo lectura del responsable):
+  - El Formulario opera desde el 15-16/11/2026 en la instalación definitiva /srv/formulario (proyecto formulario, commit 6f886eb). Lo acreditan instalacion.json y el respaldo de origen formulario-transicion-20261116T000516Z.gpg. La herramienta instalada coincide con la de release-6f886eb (SHA-256 13ccac28…).
+  - La documentación y A08 remiten al procedimiento de la instalación anterior.
+  - `formulario.py actualizar` solo renueva la imagen app.
+  - El paquete no incluye la imagen del inspector. Producción ejecuta el inspector.py de c67e359 (SHA-256 f997639a…).
+  - No hay respaldo periódico de la instalación definitiva.
+  - DDN-UBUNTU es un servidor físico con un LV de 100 GiB (72 GiB libres). El resto del VG no se usa.
+- Principio: la mínima complejidad suficiente. Una sola herramienta operativa, formulario.py, con la biblioteca estándar. Sin capas, scripts redundantes ni reorganización de la instalación. Sin cambios en producción.
+- Cambios:
+  1. scripts/linux/empaquetar-release.py: construye también la imagen del inspector desde el mismo árbol limpio (infra/media/Dockerfile) y la guarda como imagen-inspector.tar.gz. Registra en manifiesto.json los ID de las imágenes app e inspector y el SHA-256 de inspector.py. SHA256SUMS las incluye.
+  2. formulario.py actualizar:
+     a. Toma por defecto las imágenes app e inspector del manifiesto del paquete. Rechaza un paquete sin imagen de inspector. --imagen-* queda solo para forzar.
+     b. Antes de cambiar nada: el respaldo verificado (como hoy) y la preservación de las imágenes productivas en uso (app e inspector). Les pone una etiqueta protectora formulario-previo/<servicio>:<fecha>, las exporta con docker save comprimido y su SHA-256 junto al respaldo previo, y registra sus ID en instalacion.json.
+     c. Orden: inspector nuevo (up --wait), migrar, app y proxy, verificar.
+     d. Ante cualquier falla, la reversión restaura formulario.env, infra y bin, y recrea inspector, app y proxy con las imágenes anteriores, por ID. Si no estuvieran en el almacén local, las carga desde la exportación.
+     e. Registra en instalacion.json las imágenes anteriores y las nuevas, el respaldo y el commit.
+  3. Respaldo automático:
+     - `respaldar --automatico` escribe en /srv/formulario-respaldos-automaticos/ (modo 0700, separado de los respaldos manuales e históricos), con el nombre formulario-auto-<UTC>.gpg y su .sha256.
+     - Antes de interrumpir el servicio, comprueba el espacio. Exige libre al menos 2 × el último respaldo automático verificado (o, si no hay, una estimación de la base, store y config) + 2 GiB para temporales, y que después del respaldo queden al menos 10 GiB libres en el sistema de archivos. Si no se cumple, cancela antes de detener nada, con el motivo y un código de salida distinto de 0.
+     - Genera, cifra y verifica el respaldo nuevo (como verificar-respaldo). Solo después conserva los tres automáticos verificados más recientes y borra los más antiguos. Borra únicamente archivos con su propio patrón y en ese directorio.
+     - Si falla la generación o la verificación, elimina solo el temporal fallido y conserva los anteriores.
+     - Un bloqueo exclusivo (fcntl.flock sobre un archivo de la raíz) impide que respaldar, actualizar y restaurar sobre la misma raíz corran a la vez. La segunda operación se cancela con su motivo.
+     - verificar informa el último respaldo automático (fecha, tamaño y SHA-256) como dato, sin contarlo como falla.
+     - Unidades versionadas infra/formulario/formulario-respaldo.service (oneshot, con --mantenimiento y --automatico) y .timer (OnCalendar=*-*-* 04:10:00 America/Santiago, Persistent=false). Se instalan deshabilitadas. Activarlas en producción requiere autorización expresa del responsable. El timer de la instalación anterior no se reutiliza.
+     - La copia externa sigue siendo manual del responsable.
+  4. Documentación:
+     - En el Formulario, docs/REINSTALACION_LIMPIA_FORMULARIO.md:
+       - adenda "Ejecutada en producción el 15-16/11/2026", con la evidencia de HV-03, sin reescribir el texto histórico;
+       - §10 "Actualización en sitio": verificación del paquete y carga de las dos imágenes; ensayo aislado del último respaldo en /srv/formulario-ensayo con proyecto, puertos y subredes propios, `verificar --validacion` y borrado de solo sus recursos; actualizar; verificar; aceptación; reversión; espacio dentro de los 100 GiB;
+       - §11 "Respaldo automático": la política anterior y cómo se activa.
+     - docs/ACTUALIZACION_UBUNTU_PRODUCCION.md: solo un encabezado "Histórico: aplica a /srv/ddn-formulario-produccion; vigente: REINSTALACION_LIMPIA_FORMULARIO.md §10 y §11".
+     - En SIGER, DESPLIEGUE_VM.md (F-0.9.1) remite a §10.
+- Pruebas, en el LAB efímero existente (scripts/qa/lab_migracion.py, root solo dentro del contenedor de herramientas, contenedores volátiles):
+  - Estado inicial que emula producción: layout de /srv/formulario con app e inspector construidos desde 6f886eb, Flyway V13, datos sintéticos con entregas y adjuntos, e identidad PISEE simulada.
+  - actualizar con el paquete candidato:
+    - Flyway en V14 y verificar conforme;
+    - el inspector.py del contenedor es el del commit empaquetado;
+    - los conteos de las tablas y las huellas de keys/, pki/, config/, secrets/, cu/ y de la identidad PISEE quedan iguales;
+    - en formulario.env solo cambian FORM_IMAGE e INSPECTOR_IMAGE.
+  - El corpus de A05b y A06b (180 casos) corrido contra el inspector desplegado.
+  - Falla inyectada después de migrar: la reversión deja inspector, app y proxy anteriores sanos sobre V14. Esto acredita que 6f886eb funciona con V14.
+  - Reversión con las imágenes anteriores borradas del almacén local: se recuperan desde la exportación.
+  - Restauración aislada del respaldo previo con las imágenes candidatas (verificar --validacion) y borrado de solo sus recursos.
+  - Respaldo automático:
+    - cuatro ejecuciones dejan tres conservados;
+    - con una verificación fallida inyectada, los anteriores quedan intactos;
+    - con espacio insuficiente simulado, se cancela sin interrumpir el servicio;
+    - un respaldo y un actualizar simultáneos: el segundo se cancela;
+    - los archivos ajenos del directorio no se tocan;
+    - systemd-analyze verify de las unidades y systemd-analyze calendar del horario.
+- Mutaciones:
+  1. el inspector no se renueva;
+  2. la reversión no incluye el inspector;
+  3. se acepta un paquete sin imagen de inspector;
+  4. no se preservan las imágenes anteriores;
+  5. la retención borra antes de verificar;
+  6. la retención borra un archivo ajeno;
+  7. sin control de espacio;
+  8. sin bloqueo.
+- Suites del Formulario sin bajar y CI 3/3.
+- Restricciones:
+  - sin cambios en producción;
+  - sin cambios en la aplicación (backend y front), Flyway, contratos, inspector.py ni los servicios del Compose (solo se agregan las dos unidades);
+  - formulario.py sin dependencias fuera de la biblioteca estándar;
+  - en SIGER, solo documentación.
+- Cierre: en el Formulario, `gate A08a: actualizacion en sitio y respaldo automatico`, con la CI 3/3; en SIGER, `docs: cierre de A08a`.
+
+- A08 - Paquete del Formulario, simulacro y etiqueta [FORMULARIO] (CachyOS). Depende de A08a.
+- Alcance:
+  - Paquete con scripts/linux/empaquetar-release.py --commit <commit de A08a o posterior>, con las imágenes app e inspector, SHA256SUMS y el manifiesto.
+  - Simulacro en el LAB de A08a sobre las imágenes del paquete cargadas con docker load: actualizar desde el estado que emula producción (6f886eb, V13) hasta V14, con verificar conforme, identidades y conteos iguales, el inspector.py igual al del commit empaquetado, el corpus de 180 casos conforme y la reversión sana.
+  - Etiqueta anotada siger-v0.9.1 en formulario-web.
+  - Marcar 0.9.1 CERRADA y 0.9.2 EN CURSO en PLAN_0_9_0.md 1.
+  - El paquete queda fuera de Git y el responsable lo copia a DDN-UBUNTU.
+  - Ante un fallo: BLOQUEADO, con la evidencia y sin etiqueta.
+- F-0.9.1 en DDN-UBUNTU lo ejecuta el responsable según REINSTALACION_LIMPIA_FORMULARIO.md §10. La activación del timer de respaldo requiere su autorización expresa.
+- Cierre: `gate A08: paquete y simulacro del Formulario` en ambos repositorios, con el "Cierre del plan 0.9.1". El informe indica que 0.9.2 vuelve a TEST-SIGER.
 
 ## 7. Formato del registro de cierre (en la bitácora)
 

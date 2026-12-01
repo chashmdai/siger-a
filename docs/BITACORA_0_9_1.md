@@ -23,6 +23,7 @@ Cada sesión empieza con el prompt universal de `PLAN_0_9_0.md` sección 5, sin 
 | A06b | Corrección: ODT sin enlaces DDE [FORMULARIO] | ambos | CachyOS | CERRADO |
 | A06c | Repetición de la auditoría | ambos | - | CERRADO |
 | A07 | Build de entrega de SIGER y etiqueta | SIGER | TEST-SIGER | CERRADO |
+| A08a | Actualización en sitio del Formulario y respaldo automático [FORMULARIO] | ambos [FORMULARIO] | CachyOS | ABIERTO |
 | A08 | Paquete del Formulario, simulacro aislado y etiqueta | Formulario [FORMULARIO] | CachyOS | ABIERTO |
 
 Un gate ABIERTO cuyas dependencias (sección 6 del plan) no están CERRADO se detiene en sus precondiciones. A07 exige
@@ -76,6 +77,7 @@ columna "Equipo" se detiene sin editar e indica al responsable a cuál cambiarse
 |---|---|---|---|
 | HV-01 | 2026-11-30, aceptación manual del responsable (posterior a A05) | El pie de `/antecedentes` no queda al fondo de la ventana cuando hay poco contenido. | A05b |
 | HV-02 | 2026-11-30, aceptación manual del responsable (posterior a A05) | El inspector rechaza documentos legítimos (falsos positivos de su lista de rechazo; `CONTENIDO_NO_ADMITIDO`). Defecto previo, desde `c67e359`; afecta al recorrido convencional y al aporte de antecedentes. Producción, consulta de solo lectura del responsable sobre los eventos y sin contenido: 5 rechazos del inspector (2 DOCX y 3 PDF, noviembre y diciembre de 2026) y ninguno de ClamAV. | A05b |
+| HV-03 | 2026-12-01, inventario de solo lectura del responsable | El Formulario opera desde el 15-16/11/2026 en la instalación definitiva /srv/formulario (proyecto formulario, commit 6f886eb). Lo acreditan instalacion.json y el respaldo de origen formulario-transicion-20261116T000516Z.gpg. La herramienta instalada coincide con la de release-6f886eb (SHA-256 13ccac28…). La documentación y A08 remiten al procedimiento de la instalación anterior. `formulario.py actualizar` solo renueva la imagen app. El paquete no incluye la imagen del inspector. Producción ejecuta el inspector.py de c67e359 (SHA-256 f997639a…). No hay respaldo periódico de la instalación definitiva. DDN-UBUNTU es un servidor físico con un LV de 100 GiB (72 GiB libres). El resto del VG no se usa. | A08a |
 
 ## Registro de gates
 
