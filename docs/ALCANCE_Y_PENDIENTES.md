@@ -1,4 +1,4 @@
-# SIGER 0.8.1 - alcance y pendientes
+# SIGER 0.9.1 - alcance y pendientes
 
 ## Incluido en el fuente
 
@@ -115,6 +115,22 @@ negocios para Estudios; migraciones V17 a V24, aditivas; sin cambios en scripts 
   graficos y tablas tienen nueva presentacion; los iconos de toda la aplicacion son de `lucide-react` 1.71.0 (ISC,
   `docs/LICENCIAS_TERCEROS.md`).
 
+Nuevo en 0.9.1 (decisiones D58-D74, "Precision 0.9.1"; migraciones V25 y V26, aditivas; todo apagado por defecto):
+
+- **Solicitud de antecedentes complementarios** (D58-D67): desde un Caso abierto, el profesional pide antecedentes al
+  requirente que ingreso con ClaveUnica y declaro correo. SIGER publica la solicitud en el Formulario por un canal firmado
+  con su clave ACK (`SIGER-INVITACION-v1`, sin credenciales nuevas, D74) y envia por Graph un correo con un enlace
+  personal (token solo en el fragmento de la URL; en ambos sistemas se guarda solo su huella). El requirente ingresa con
+  ClaveUnica (RUN igual al esperado) y hace una sola entrega en 17 dias; la entrega llega por el PULL/ACK existente
+  (`ANT-1.0`) y se admite sola al Caso, o va a Distribucion si el Caso se cerro o la solicitud ya no estaba vigente. La
+  ficha del Caso muestra el estado de cada solicitud y permite revocarla; cerrar el Caso la revoca.
+- **Aviso de cierre por correo** (D68-D72): al cerrar un Caso, una casilla opcional envia al correo declarado un texto
+  institucional fijo con el folio de la presentacion; sin ClaveUnica.
+- **Habilitacion** (D65, D73): primero el paso U de SIGER y la actualizacion en sitio del Formulario, todo apagado; luego
+  el aviso de cierre; las solicitudes solo con ClaveUnica certificada (`docs/DESPLIEGUE_VM.md`, seccion 7).
+- Verificado de punta a punta en A05 con SIGER y el Formulario locales, ClaveUnica y Graph falsos, sobre H2 y MySQL 8.4
+  (registro de A05 en `docs/BITACORA_0_9_1.md`).
+
 ## Verificado en la VM
 
 - **PULL/ACK real con el Formulario Publico** (verificado por el responsable el 2026-11-21 en "Auditoria y operacion" de
@@ -150,6 +166,10 @@ la validacion. Solo un consumidor por cola: al activar produccion, el de la vali
 
 ## Pendientes que NO se presentan como terminados
 
+- **Produccion en 0.9.1 y habilitacion** (`docs/DESPLIEGUE_VM.md`, seccion 7): paso U-0.9.1 de SIGER (despues de A07),
+  actualizacion en sitio del Formulario F-0.9.1 (despues de A08), encendido del aviso de cierre C-0.9.1 y de las
+  solicitudes de antecedentes H-0.9.1 (con ClaveUnica certificada, sin acceso temporal y con la prueba real del
+  responsable con sus propios datos, D65). Todos a cargo del responsable con autorizacion expresa.
 - **Produccion en 0.8.0 y activacion de los catalogos**: el paso U se ejecuto el 2026-11-26 (U0-U6 conformes,
   `docs/PLAN_0_8_1.md` seccion 1); queda U7 (TI activa los catalogos con la conformidad de UEP), que sigue su propio
   curso y no depende de 0.8.1.
@@ -162,6 +182,15 @@ la validacion. Solo un consumidor por cola: al activar produccion, el de la vali
   automatico, acreditacion (D13), eliminacion de la validacion con constancia y, sin entregas de prueba en produccion, la
   primera entrega ciudadana despues del 15/12 como unica prueba de punta a punta (`docs/PRUEBAS_MANUALES_0_6_0.md`).
   Tambien `Recover-Ti.ps1` y un envio real por Graph.
+
+Pendientes asignados a 0.9.2 desde 0.9.1 (A05):
+
+- Monitor de salud del canal de solicitudes de antecedentes: `/api/health` e `IntegrationWatchdog` solo consideran
+  `integration_status`, no `integration_channel_status` (hallazgo 3 de A02). Mientras tanto, la habilitacion incluye una
+  revision manual de TI de `FORMULARIO_INVITACIONES` despues de la primera solicitud.
+- Estabilizar `TransferenciasHttpTest` del Formulario (plazos sensibles a la carga del runner de CI; hallazgo de A04).
+- Hacer portable `StatGuardTest#confinamientoAlArrancar` (rutas de Windows en Linux): simula unidades de Windows
+  (`Q:\`), que en Linux no existen, y falla sobre MySQL en Linux (desvio de A05).
 
 Hoja de ruta 0.9.0 (postergado por decision del responsable del 2026-11-24, `docs/PLAN_0_8_0.md` seccion 9; las
 decisiones y definiciones ya aprobadas se conservan como base de su planificacion; diseno de cada punto en

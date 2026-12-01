@@ -7,7 +7,9 @@ eliminar la validacion con constancia. P0 y V0-V3 se ejecutan con el paquete 0.6
 T06b esta CERRADO, existe la etiqueta `v0.7.0` y el responsable lo aprueba de forma expresa; si no, V4 usa el paquete
 0.6.0. Cada comando es una linea de PowerShell y se ejecuta tal cual,
 con `powershell.exe ... -File`, desde una consola de PowerShell. `FECHA` es el sufijo del ZIP (`SIGER-FECHA.zip`). El
-detalle tecnico de cada script esta en `docs/INSTALACION_VM.md` y en su encabezado. La actualizacion de produccion a 0.8.0 (paso U) esta en la seccion 5.
+detalle tecnico de cada script esta en `docs/INSTALACION_VM.md` y en su encabezado. La actualizacion de produccion a 0.8.0 (paso U) esta en la seccion 5, a 0.8.1 (paso U81)
+en la seccion 6 y a 0.9.1 (paso U-0.9.1), con el encendido del aviso de cierre y de las solicitudes de antecedentes, en
+la seccion 7.
 
 Valores de esta VM: validacion `D:\SIGER-VALIDACION` (0.4.0, esquema V10), produccion `D:\SIGER`, cuenta de servicio
 `DDN-SIGER\svc-siger` (la misma en ambas, duena de DPAPI), motor `D:\Herramientas\mysql-8.4` (compartido: nunca se
@@ -987,3 +989,131 @@ etiquetas anteriores no se tocan.
   y los logs, y se informa al responsable. La vuelta atras es la de la seccion 5 (descriptor anterior y respaldo de U81-3).
 - **Despues**: el responsable anota la ventana (U81-1 a U81-5, sin datos personales ni secretos) en la bitacora de
   produccion.
+
+## 7. Actualizacion de produccion a 0.9.1 (paso U-0.9.1) y habilitacion
+
+0.9.1 agrega las solicitudes de antecedentes complementarios con ClaveUnica (D58-D67) y el aviso de cierre por correo
+(D68-D72) (`docs/PLAN_0_9_1.md`). Trae dos migraciones aditivas, V25 y V26 (esquema 24 -> 26), y no cambia `scripts\`
+respecto de 0.8.1. **Todo llega apagado**: actualizar no cambia lo que ven los funcionarios ni lo que recibe el
+Formulario. Lo nuevo se enciende despues, en pasos separados y en este orden (D65 y D73):
+
+| Paso | Que hace | Requisito |
+|---|---|---|
+| U-0.9.1 (7.1) | Actualiza SIGER a 0.9.1, todo apagado | A07 CERRADO (paquete y etiqueta `v0.9.1`) |
+| F-0.9.1 | Actualiza en sitio el Formulario en DDN-UBUNTU, todo apagado (`docs/ACTUALIZACION_UBUNTU_PRODUCCION.md` de `formulario-web`, con el paquete y el simulacro de A08) | A08 CERRADO y U-0.9.1 conforme |
+| C-0.9.1 (7.2) | Enciende el aviso de cierre en SIGER | U-0.9.1 conforme |
+| H-0.9.1 (7.3) | Enciende las solicitudes de antecedentes, primero en el Formulario y despues en SIGER, y acredita un ingreso real del responsable | F-0.9.1 y C-0.9.1 conformes, ClaveUnica certificada y sin acceso temporal |
+
+Lo ejecuta el responsable, solo en DDN-SIGER y solo en D: (DDN-UBUNTU en F-0.9.1 y en la parte del Formulario de
+H-0.9.1), con **autorizacion expresa** para cada ventana. Rigen las reglas de la seccion 5 (solo lectura o cambio de
+estado, consolas, lo que se preserva y la detencion). Esta seccion no agrega ordenes de `scripts\`: cada tarea usa las
+mismas de la seccion 5. `FECHA091` es el sufijo del ZIP 0.9.1 (`SIGER-FECHA091.zip`); el registro de A07 en
+`docs/BITACORA_0_9_1.md` trae su nombre, su tamano y su SHA-256 (y los del JAR).
+
+### 7.1 U-0.9.1. Actualizacion (todo apagado)
+
+Parte de produccion en 0.8.0 o en 0.8.1 (ambas con esquema 24). Durante la ventana las entregas del Formulario esperan
+en su cola como en la seccion 5 ("Entregas del Formulario mientras SIGER esta detenido").
+
+| Tarea | Tipo | Como (ordenes de la seccion 5) | Resultado esperado |
+|---|---|---|---|
+| U091-0. Requisitos | Responsable | A07 CERRADO; ventana acordada; aviso a los usuarios | Ventana autorizada por el responsable |
+| U091-1. Paquete | Preparacion, no cambia la instancia | Como U1, con `D:\Entregas\SIGER-FECHA091.zip`: `certutil` contra el SHA-256 del registro de A07 antes de descomprimir, `Expand-Archive` y lectura de `manifest.json` | Misma huella; `manifest.json` con `"version": "0.9.1"`, `"schema": 26` y `"automatedTestsExecuted": true` |
+| U091-2. Detener SIGER | Cambio de estado | Como U3 | Servicio detenido; las entregas del Formulario esperan en su cola |
+| U091-3. Respaldo y ensayo | Cambio de estado | Como U4, inmediatamente antes de actualizar, con carpetas nuevas (por ejemplo `D:\Respaldos-SIGER\previo-0.9.1` y `D:\SIGER-RESTORE-PREVIO-091`); las anteriores se conservan | Respaldo verificado y restauracion de ensayo conforme |
+| U091-4. Actualizacion | Cambio de estado | Como U5: `Update.ps1` con la carpeta del paquete 0.9.1 y el respaldo de U091-3, y `Start.ps1` | Diario sin `MIGRATION_FAILED`, `PROMOTION_FAILED` ni `START_FAILED`; V25 y V26 aplicadas (esquema 26) |
+| U091-5. Verificacion | Solo lectura | Como U6: `Estado.ps1` y, en el navegador, la cuenta TI en "Auditoria y operacion" | `Version` 0.9.1, `Migration` 26 y `Update` COMPLETE; el Formulario en "Esperando entregas"; "Correo al ciudadano · Deshabilitado"; la ficha de un Caso no ofrece "Solicitar antecedentes" ni el aviso de cierre |
+
+- **Sin U2 ni U7.** 0.9.1 no cambia los temporales de MySQL ni los catalogos.
+- **Ante una falla** se aplica la detencion de U5 (seccion 5) y su vuelta atras (descriptor anterior y respaldo de U091-3).
+- **Despues**: el responsable anota la ventana (U091-1 a U091-5, sin datos personales ni secretos) en la bitacora de
+  produccion. Recien entonces se coordina F-0.9.1 con el equipo del Formulario.
+
+### Configuracion que se edita: `D:\SIGER\config\application.properties`
+
+El servicio arranca con `D:\SIGER` como directorio de trabajo, y SIGER lee ademas de sus variables `SIGER_*` el archivo
+`config\application.properties` de ese directorio. Las tres propiedades de 0.9.1 van ahi (no hay variable de
+`Environment.ps1` para ellas; `scripts\` no cambia). Si el archivo no existe, se crea vacio con el Bloc de notas (en la
+consola de svc-siger, para que quede a su nombre), una propiedad por linea, sin comillas:
+
+```powershell
+notepad.exe 'D:\SIGER\config\application.properties'
+```
+
+| Propiedad | Por defecto | Que hace |
+|---|---|---|
+| `siger.mail.citizen.enabled` | `false` | Correo al ciudadano: aviso de cierre (C-0.9.1) y correo de la solicitud de antecedentes. Exige `siger.mail.mode=GRAPH`, es decir, `correo-graph.json` con `"mode": "GRAPH"` (configurado en V4/V5); con otro modo el servicio no arranca |
+| `siger.antecedentes.enabled` | `false` | Solicitudes de antecedentes (H-0.9.1). Es la propiedad de la variable `SIGER_ANTECEDENTES_ENABLED`, que `Environment.ps1` no fija. Exige `siger.mail.citizen.enabled=true` y el Formulario en modo AUTOMATICO (`formulario-pull.json`); si falta algo, el servicio no arranca |
+| `siger.antecedentes.link-base` | vacio | Inicio del enlace del correo. Vacio = `https://formulario.defensorianinez.gob.cl/antecedentes` (D59); si se escribe, https, sin query ni fragmento y terminado en `/antecedentes`, o el servicio no arranca |
+
+El archivo no lleva secretos. Cada cambio rige al reiniciar el servicio: la orden de `Stop.ps1` de U3 y la de
+`Start.ps1` de U5, y luego `Estado.ps1` (U6) con `Health` UP y `Version` 0.9.1.
+
+### 7.2 C-0.9.1. Encender el aviso de cierre
+
+| | |
+|---|---|
+| Equipo, cuenta y consola | DDN-SIGER, `DDN-SIGER\svc-siger`, consola de svc-siger; luego el navegador con la cuenta TI |
+| Precondiciones | U-0.9.1 conforme; `correo-graph.json` con `"mode": "GRAPH"` y la prueba controlada de Graph conforme (H01 de 0.6.0) |
+| Cambio | `siger.mail.citizen.enabled=true` en `config\application.properties` y reinicio (Stop de U3, Start de U5) |
+| Resultado esperado | `Estado.ps1` con `Health` UP; en "Auditoria y operacion", "Correo al ciudadano · Habilitado"; al cerrar un Caso cuyo ingreso trae correo declarado aparece la casilla "Dar aviso de cierre de gestion", desmarcada |
+| Criterio de detencion | El servicio no arranca (por ejemplo, Graph no esta en modo GRAPH): se quita la linea, se reinicia y se informa |
+
+Revision manual del primer aviso: TI comprueba en "Auditoria y operacion" que la cola "Correo al ciudadano" lo muestra
+aceptado para envio (la aceptacion de Graph no acredita la entrega, D69) y que no quedan resultados inciertos; si los
+hay, los resuelve con la cola indicada. El aviso no depende de ClaveUnica (D71).
+
+### 7.3 H-0.9.1. Encender las solicitudes de antecedentes
+
+| | |
+|---|---|
+| Equipo, cuenta y consola | DDN-UBUNTU (Formulario) y DDN-SIGER, consola de svc-siger; luego el navegador |
+| Precondiciones | 1) F-0.9.1 y C-0.9.1 conformes. 2) **ClaveUnica certificada** por Gobierno Digital (el Formulario con `callback-approved`). 3) **Sin acceso temporal** en el Formulario: mientras rige su contrasena temporal, esa pantalla pierde el `#token` del enlace (limitacion conocida de A04), por lo que no se enciende antes. 4) Formulario en modo AUTOMATICO en SIGER (`formulario-pull.json`). 5) Relojes sincronizados en las dos VM (abajo): el Formulario rechaza una vigencia fuera de 18 dias de su reloj y mide la entrega con su propio instante |
+| Orden de encendido | 1) Formulario: `formulario.antecedentes.habilitado=true` en su configuracion privada y recreacion de `app`, con su procedimiento (`docs/ACTUALIZACION_UBUNTU_PRODUCCION.md`, seccion 0); el Formulario se niega a arrancar si falta ClaveUnica aprobada, la recepcion o el almacen multimedia. 2) SIGER: `siger.antecedentes.enabled=true` (y, si corresponde, `siger.antecedentes.link-base`) en `config\application.properties` y reinicio |
+| Resultado esperado | En "Auditoria y operacion", la fila "Publicacion de solicitudes de antecedentes" en operacion, con "Comparte la pausa del consumidor"; en un Caso elegible (ingreso con ClaveUnica y correo declarado) aparece "Solicitar antecedentes" |
+| Criterio de detencion | El Formulario o SIGER no arrancan, o la fila del canal queda con fallos: se apaga en el orden de abajo y se informa |
+
+Verificacion de los relojes, solo lectura. En DDN-SIGER (consola de svc-siger):
+
+```powershell
+w32tm /query /status
+```
+
+Debe mostrar una `Fuente` (Source) de hora valida y una `Ultima sincronizacion correcta` reciente. En DDN-UBUNTU:
+
+```bash
+timedatectl
+```
+
+Debe decir `System clock synchronized: yes` y `NTP service: active`. Si alguna no sincroniza, no se enciende.
+
+Revision manual despues de la **primera** solicitud: TI comprueba en "Auditoria y operacion" la fila "Publicacion de
+solicitudes de antecedentes" (`FORMULARIO_INVITACIONES`): estado en operacion, la orden confirmada y ninguna rechazada;
+y en "Correo al ciudadano", el correo aceptado para envio. Una orden rechazada deja la solicitud como fallida y avisa a
+quien la creo: se informa al responsable antes de seguir.
+
+Prueba real del responsable (D65), con sus propios datos y en un Caso de prueba autorizado cuyo ingreso hizo el
+responsable en el Formulario con su ClaveUnica y su correo:
+
+1. En la ficha del Caso, "Solicitar antecedentes" con un texto breve. La solicitud pasa de pendiente de publicacion a
+   vigente y el correo llega a su casilla con el folio de su presentacion y la fecha de vencimiento.
+2. Abrir el enlace, ingresar con su ClaveUnica, ver el texto solicitado y aportar un texto y un archivo. El Formulario
+   entrega el comprobante.
+3. En SIGER, la entrega llega como una COM vinculada al Caso, la solicitud queda entregada, el archivo aparece en
+   "Documentos del requirente" y el profesional recibe el aviso.
+4. Abrir de nuevo el mismo enlace: "Enlace no disponible".
+5. Crear una segunda solicitud, revocarla desde la ficha y comprobar que su enlace muestra "Enlace no disponible".
+6. Anotar el resultado en la bitacora de produccion, sin RUN, correo, enlace ni texto aportado.
+
+### Apagado de las solicitudes de antecedentes
+
+Primero el Formulario y despues SIGER, y solo cuando no queden entregas `ANT-1.0` pendientes:
+
+1. Formulario: `formulario.antecedentes.habilitado=false` y recreacion de `app` (deja de admitir aportes nuevos).
+2. Esperar a que SIGER reclame lo que quede: en "Auditoria y operacion", el Formulario en "Esperando entregas" y la cola
+   del Formulario sin entregas pendientes (estado del productor del Formulario).
+3. SIGER: `siger.antecedentes.enabled=false` y reinicio. Si se apagara SIGER primero, dejaria de pedir `ANT-1.0` y esas
+   entregas quedarian esperando en la cola del Formulario.
+
+Las solicitudes vigentes al apagar no reviven al volver a encender: vencen por su plazo. El aviso de cierre se apaga por
+separado con `siger.mail.citizen.enabled=false`, que exige tener antes apagadas las solicitudes.

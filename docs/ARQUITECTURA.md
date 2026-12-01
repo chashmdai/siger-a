@@ -1,4 +1,4 @@
-# SIGER 0.8.0 - arquitectura
+# SIGER 0.9.1 - arquitectura
 
 Un JAR Spring Boot con React compilado y una base propia. Java 25 / Spring Boot 4.1.1 / Spring JDBC / Security /
 Flyway; React 19 / TypeScript 6 / Vite 8; MySQL 8.4 propio en la VM y H2 (`MODE=MySQL`) para pruebas y uso local.
@@ -68,6 +68,14 @@ sobre MySQL 8.4 con `MySqlSuite`).
   `CONTRATO_STATS_0_8_0.md`). Una fila por COM y relaciones aparte para lo multivaluado, agregadas en SQL dentro del
   alcance de REPORTES; porcentajes, comparaciones, rótulos y avisos en Java. Corte "al constituirse el REQ" al fin del
   comando que lo creó; `Workflow` espera a que el reloj supere el fin del comando anterior y evita empates.
+- `Invitations` / `InvitationChannel` / `CitizenMail` (0.9.1, A01-A03): solicitudes de antecedentes complementarios
+  desde el Caso (`CASE_INVITE`, `INVITE_REVOKE`; elegibilidad unica de D58: presentador autenticado con ClaveUnica y
+  correo declarado), canal durable hacia el Formulario (`invitation_sync`, red fuera del lock, firma Ed25519 con la clave
+  ACK y la etiqueta `SIGER-INVITACION-v1`, pausa compartida con `FORMULARIO_PULL`) y correo al ciudadano
+  (`citizen_mail`, plantillas fijas, `link` es el unico lugar del token y se anula en estado final o al vencer). La
+  entrega `ANT-1.0` llega por la misma cola PULL/ACK (rama aditiva de `ExternalOriginal`) y `Invitations.delivery`
+  decide en el COMMIT de la COM si se admite al Caso o va a Distribucion. Todo apagado por defecto
+  (`siger.antecedentes.enabled`, `siger.mail.citizen.enabled`).
 - `StatGuard` (E08b): límites del motor, reutilizables por cortes (E10) y exportaciones (E11). Concurrencia sin cola (2 en
   total, 1 por cuenta; 429 antes de pedir conexión), plazo común de 30 s para todas las sentencias de una consulta en una
   transacción REPEATABLE READ (cancelación en el servidor, 503 y auditoría `STAT_CONSULTA_CANCELADA` después del rollback)
@@ -146,9 +154,12 @@ complemento `stat_export_cut_*` congela folios, procedencia REQ/CAS e integridad
 `StatExport` usa el agregado y las proyecciones de `StatSource.Plan` con los mismos filtros, alcance y temporización.
 `Xlsx` y `XlsxReader` implementan los formatos con la JDK. El detalle de rutas y reglas está en
 `CONTRATO_EXPORTACION_SERIES_0_8_0.md`.
-V1 a V24 no se modifican nunca; un cambio nuevo se agrega como `V25__...` aditivo, compatible con H2 y MySQL. Ninguna
+V25 (0.9.1, A01): `case_invitation`, `invitation_sync`, `citizen_mail`, `citizen_mail_attempt` y la marca del aviso de
+cierre en `case_record`. V26 (A02): `integration_channel_status` (estado del canal de invitaciones, sin CHECK).
+V1 a V24 no se modifican nunca; un cambio nuevo se agrega como `V27__...` aditivo, compatible con H2 y MySQL. Ninguna
 migracion siembra sedes, regiones, feriados, catalogos ni personas reales. La actualizacion desde 0.4.0 y desde 0.7.0
-se prueba sobre MySQL 8.4 con volcados sinteticos (`MySql84UpgradeTest`, `MySql84Upgrade070Test`).
+se prueba sobre MySQL 8.4 con volcados sinteticos (`MySql84UpgradeTest`, `MySql84Upgrade070Test`) y, desde 0.9.1, la
+de 0.8.0 en H2 y MySQL (`H2Upgrade080Test`, `MySql84Upgrade080Test`).
 
 La COM conserva original y folio; el REQ sigue siendo el padre de los Casos. El indice de personas no es un registro
 maestro: no fusiona identidades. La ficha JSON se valida con lista cerrada de campos y se entrega solo en detalle
@@ -241,3 +252,6 @@ Salida a produccion (`docs/DESPLIEGUE_VM.md`): la validacion se cierra con `Clos
 constancia con `Remove-Validation.ps1`. Actualizacion de produccion a 0.8.0 (paso U, seccion 5 de esa guia): con los mismos
 scripts (`Backup.ps1`, `Restore-Check.ps1`, `Update.ps1`, `Start.ps1`, `Estado.ps1`) y consultas de solo lectura; mientras
 SIGER esta detenido las entregas del Formulario esperan en su cola, que no las retira ni las borra sin ACK.
+Actualizacion de produccion a 0.9.1 (paso U-0.9.1, seccion 7 de esa guia): los mismos scripts, todo apagado; el aviso de
+cierre y las solicitudes de antecedentes se encienden despues con propiedades en `D:\SIGER\config\application.properties`
+(Spring las lee del directorio de trabajo del servicio), sin cambios en `scripts\`.

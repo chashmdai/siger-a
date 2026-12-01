@@ -288,3 +288,19 @@ Aprobadas en el GO de A03 (2026-11-30, registro en `BITACORA_0_9_1.md`)
 - **6 y traspaso de A02.** Los enlaces entre COM y Caso requieren lectura del destino. TI ve las colas por separado,
   los estados del canal de invitaciones y los rechazos de entregas del Formulario. El monitor de salud del canal se
   evalúa en A05.
+
+Aprobadas en el GO de A05 (2026-11-30; registro en `BITACORA_0_9_1.md`)
+
+- **8 (identidad simulada).** El "perfil de pruebas de identidad del Formulario" que supone la seccion 8 no existe: las
+  direcciones de ClaveUnica estan fijas en `SecurityConfiguration` del Formulario y las de Graph en `GraphMail`. El ensayo
+  no agrega codigo de simulacion: un servidor HTTPS falso (ClaveUnica con `id_token` HS256 y userinfo; Graph con token y
+  `sendMail`) atiende esos nombres, que las JVM del ensayo resuelven a `127.0.0.1` con `-Djdk.net.hosts.file` (un nombre
+  fuera del archivo no resuelve) y validan con un almacen de confianza que solo contiene la CA del ensayo; Chromium usa
+  `--host-resolver-rules` y acepta solo los certificados del ensayo. El servidor falso, sus claves y la CA quedan fuera de
+  Git (`~/ensayo-a05/`).
+- **8 (adjuntos).** Inspector real construido localmente desde `infra/media` y antivirus simulado que responde «limpio»
+  (protocolo clamd por socket, sin firmas). Es una limitacion del ensayo: el analisis real con ClamAV ya esta acreditado
+  en produccion.
+- **Monitor de salud del canal** (hallazgo 3 de A02). Fuera de 0.9.1: `/api/health` e `IntegrationWatchdog` siguen
+  mirando solo `integration_status`. Pendiente de 0.9.2; mientras tanto, la habilitacion incluye una revision manual de TI
+  de `FORMULARIO_INVITACIONES` despues de la primera solicitud.
