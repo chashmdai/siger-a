@@ -18,6 +18,7 @@ Cada sesión empieza con el prompt universal de `PLAN_0_9_0.md` sección 5, sin 
 | A03 | Interfaz del Caso y correos al ciudadano: invitación y aviso de cierre | SIGER | TEST-SIGER | CERRADO |
 | A04 | Formulario: invitaciones, ingreso con ClaveÚnica, aporte de antecedentes y variante de entrega | Formulario [FORMULARIO] | TEST-SIGER | CERRADO |
 | A05 | Integración de punta a punta, MySQL, aceptación y cierre de versión | ambos [FORMULARIO] | CachyOS | CERRADO |
+| A05b | Admisión documental del Formulario sin falsos positivos y pie de antecedentes [FORMULARIO] | ambos [FORMULARIO] | CachyOS | ABIERTO |
 | A06 | Auditoría independiente | ambos | - | EXTERNO |
 | A07 | Build de entrega de SIGER y etiqueta | SIGER | TEST-SIGER | ABIERTO |
 | A08 | Paquete del Formulario, simulacro aislado y etiqueta | Formulario [FORMULARIO] | CachyOS | ABIERTO |
@@ -66,6 +67,13 @@ columna "Equipo" se detiene sin editar e indica al responsable a cuál cambiarse
 | F-0.9.1 | Actualización en sitio del Formulario en DDN-UBUNTU con el paquete y el simulacro de A08 y su procedimiento | A08 CERRADO y U-0.9.1 conforme | PENDIENTE |
 | C-0.9.1 | Encender el aviso de cierre (`siger.mail.citizen.enabled=true`) | U-0.9.1 conforme | PENDIENTE |
 | H-0.9.1 | Encender las invitaciones en ambos sistemas y acreditar un ingreso real con datos propios del responsable | F-0.9.1 conforme y ClaveÚnica certificada | PENDIENTE |
+
+## Hallazgos del responsable
+
+| Hallazgo | Fecha y origen | Detalle | Gate |
+|---|---|---|---|
+| HV-01 | 2026-11-30, aceptación manual del responsable (posterior a A05) | El pie de `/antecedentes` no queda al fondo de la ventana cuando hay poco contenido. | A05b |
+| HV-02 | 2026-11-30, aceptación manual del responsable (posterior a A05) | El inspector rechaza documentos legítimos (falsos positivos de su lista de rechazo; `CONTENIDO_NO_ADMITIDO`). Defecto previo, desde `c67e359`; afecta al recorrido convencional y al aporte de antecedentes. Producción, consulta de solo lectura del responsable sobre los eventos y sin contenido: 5 rechazos del inspector (2 DOCX y 3 PDF, noviembre y diciembre de 2026) y ninguno de ClamAV. | A05b |
 
 ## Registro de gates
 

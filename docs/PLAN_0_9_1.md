@@ -233,11 +233,12 @@ Con un solo ejecutor, los gates se ejecutan en el orden de la tabla.
 | A03 | Interfaz del Caso y correos al ciudadano: invitación y aviso de cierre | SIGER | TEST-SIGER | A02 | 5, 6 |
 | A04 | Formulario: invitaciones, ingreso con ClaveÚnica, aporte de antecedentes y variante de entrega | Formulario [FORMULARIO] | TEST-SIGER | A00 | 7 |
 | A05 | Integración de punta a punta, MySQL, aceptación y cierre de versión | ambos [FORMULARIO] | CachyOS | A01-A04 | 8, 9 |
-| A06 | Auditoría independiente (EXTERNO) | ambos | - | A05 | todo |
+| A05b | Admisión documental del Formulario sin falsos positivos y pie de antecedentes [FORMULARIO] | ambos [FORMULARIO] | CachyOS | A05 | 7 |
+| A06 | Auditoría independiente (EXTERNO) | ambos | - | A05b | todo |
 | A07 | Build de entrega de SIGER y etiqueta | SIGER | TEST-SIGER | Ciclo de A06 cerrado | 9 |
 | A08 | Paquete del Formulario, simulacro aislado y etiqueta | Formulario [FORMULARIO] | CachyOS | A07 | 9 |
 
-Ruta crítica: A00 -> A01 -> A02 -> A03 -> A05 -> A06 -> A07 -> A08 -> pasos en producción. A04 solo depende de A00 y
+Ruta crítica: A00 -> A01 -> A02 -> A03 -> A05 -> A05b -> A06 -> A07 -> A08 -> pasos en producción. A04 solo depende de A00 y
 debe estar CERRADO antes de A05. A07 y A08 son un solo build separado por equipo: SIGER se empaqueta en Windows y el
 Formulario en Linux con Docker.
 
@@ -387,16 +388,90 @@ evidencia con el formato de la sección 7; cierre con estado CERRADO, commit(s) 
     entregas `ANT-1.0` pendientes.
 - Cierre: `gate A05: integracion y cierre de version` en ambos repositorios.
 - A05 no corre `Check-Scripts.ps1`, porque CachyOS no tiene PowerShell 5.1. A07 lo corre en TEST-SIGER como primera
-  verificación, antes del build. Si falla, A07 queda BLOQUEADO y se abre A05b (corrección, TEST-SIGER).
+  verificación, antes del build. Si falla, A07 queda BLOQUEADO y se abre A05c (corrección, TEST-SIGER).
+
+**A05b - Admisión documental del Formulario sin falsos positivos y pie de antecedentes** [FORMULARIO] (CachyOS)
+- Origen:
+  - HV-01: el pie de /antecedentes no queda al fondo cuando hay poco contenido.
+  - HV-02: el inspector rechaza documentos legítimos. Es un defecto desde c67e359 y afecta al recorrido convencional y al
+    aporte de antecedentes.
+- Principio: la mínima complejidad suficiente.
+  - Unas +40 líneas netas en infra/media/inspector.py.
+  - Sin dependencias, servicios, contenedores ni capas nuevas: solo defusedxml, qpdf, zipfile y codecs.
+  - Se mantienen el aislamiento, ClamAV antes del inspector, los límites de tamaño y compresión, la ruta segura en los
+    ZIP, la custodia y la integridad.
+  - La detección de contenido activo no se delega en ClamAV.
+- Cambios en infra/media/inspector.py:
+  1. Texto visible: la búsqueda de subcadenas de la línea 73 se aplica solo a [Content_Types].xml y a los .rels. El
+     resto lo cubren los controles estructurales existentes.
+  2. PDF:
+     - se quita /OpenAction de la lista prohibida;
+     - si OpenAction apunta a una acción, solo se admite /GoTo;
+     - las demás acciones siguen bloqueadas por su tipo;
+     - qpdf se llama con --json=2.
+  3. Hipervínculos:
+     - una relación External se admite solo si su tipo es hyperlink y su esquema es http, https o mailto; cualquier otra
+       relación externa sigue rechazada;
+     - en ODT, xlink:href con esos esquemas se admite solo en text:a;
+     - el campo HYPERLINK de Word se admite con esos esquemas.
+  4. Fórmulas: se deja de rechazar todo <f>. Sobre el texto de f, formula y definedName se rechazan:
+     - las funciones WEBSERVICE, FILTERXML, RTD, CALL, REGISTER, IMAGE, EXEC y DDE;
+     - el carácter `|` (DDE);
+     - las referencias externas `[n]`.
+     Esto reemplaza las subcadenas de la línea 70.
+  5. printerSettings: se admite solo con la ruta exacta (word|xl|ppt)/printerSettings/printerSettingsN.bin, hasta 1 MB y
+     referenciado por una relación de tipo printerSettings. Cualquier otro .bin sigue rechazado.
+  6. ODT: se rechaza toda entrada que empiece por Basic/.
+  7. TXT: UTF-8 o, en su defecto, cp1252 estricto, en ambos casos sin caracteres de control.
+  8. PDF cifrado:
+     - con `qpdf --requires-password`, se admite el que no exige contraseña de usuario (solo de propietario) y se
+       inspecciona descifrado;
+     - con contraseña de usuario, se rechaza.
+- HV-01: el pie se corrige con una columna flexible de altura mínima de pantalla en front/src/antecedentes/antecedentes.css,
+  sin position:fixed ni superposición y sin cambios en otras páginas.
+- Sigue rechazado (pendiente, con la alternativa de guardar como PDF): SVG, documentos incrustados (incluidos los datos de
+  los gráficos de Word y PowerPoint), PDF con /AA o /EmbeddedFiles y PDF con contraseña de usuario.
+- Decisión de producto pendiente para 0.9.2: HEIC, HEVC y .ods. Regístrala en docs/ALCANCE_Y_PENDIENTES.md de SIGER.
+- Corpus y pruebas:
+  - Corpus pequeño versionado (10 a 15 archivos, menos de unos 2 MB) de herramientas reales: LibreOffice (DOCX, XLSX,
+    ODT y su PDF con OpenAction), PDF de Chromium y de Ghostscript, y los archivos de Microsoft Office con contenido
+    sintético que entregue el responsable. Si no los entrega, se registra como limitación.
+  - Generador reproducible con la biblioteca estándar de Python, sin versionar lo que genera:
+    - un positivo por cada cambio de 1 a 8;
+    - un negativo por cada regla de rechazo, nueva o existente.
+  - Las pruebas corren contra el inspector real, dentro de su contenedor y su aislamiento.
+  - Nunca se commitean documentos reales.
+- Mutaciones:
+  1. relación External cualquiera admitida;
+  2. esquema javascript: o file: admitido en un vínculo;
+  3. OpenAction sin revisar el tipo de acción;
+  4. fórmulas sin revisar las funciones;
+  5. sin revisar el carácter `|` de DDE;
+  6. Basic/ de ODT sin bloquear;
+  7. .bin admitido fuera de la ruta exacta o sin relación que lo referencie;
+  8. PDF con contraseña de usuario admitido.
+- Aceptación:
+  - todos los positivos se admiten y todos los negativos se rechazan;
+  - las suites del Formulario no bajan y la CI queda 3/3;
+  - aceptación manual con el arnés de A05 en el recorrido convencional (adulto y NNA) y en el aporte de antecedentes,
+    que incluya al menos un DOCX con vínculo y la palabra "Transcript:", un XLSX con fórmulas y printerSettings, y un PDF
+    exportado por LibreOffice;
+  - HV-01 a 1366×768 y 390×844, con contenido corto y largo, y una página convencional sin cambios (capturas antes y
+    después).
+- Contenedores volátiles. La imagen del inspector del gate se elimina al cerrar.
+- Cierre:
+  - en el Formulario, `gate A05b: admision documental y pie de antecedentes`, con la CI 3/3;
+  - en SIGER, `docs: cierre de A05b`, con el registro en el formato de la sección 7.
 
 **A06 - Auditoría independiente** (EXTERNO)
-- La realiza Claude Padre sobre el commit de A05 de ambos repositorios: decisiones D58-D74, reglas de la sección 2,
+- La realiza Claude Padre sobre el commit de A05 y el de A05b de ambos repositorios: decisiones D58-D74, reglas de la sección 2,
   seguridad del token y de la firma, privacidad, regresión de la recepción, interfaz y documentación. El responsable
   registra el resultado.
 
 **A07 - Build de entrega de SIGER y etiqueta** (TEST-SIGER)
 - Primera verificación: `Check-Scripts.ps1` (5.1) sobre el HEAD, con los conteos de A00 (40 scripts, 81 órdenes en 63
-  procesos) o los que justifiquen los gates siguientes.
+  procesos) o los que justifiquen los gates siguientes. Si falla, A07 queda BLOQUEADO y se abre A05c (corrección,
+  TEST-SIGER).
 - Alcance: build de entrega con el procedimiento vigente, `SOURCE_SHA256.txt`, etiqueta anotada `v0.9.1`. Ante un
   fallo, BLOQUEADO con la evidencia y sin etiqueta.
 - Cierre: `gate A07: build y etiqueta de SIGER`. El informe indica que A08 se ejecuta en CachyOS.
