@@ -19,7 +19,9 @@ Cada sesión empieza con el prompt universal de `PLAN_0_9_0.md` sección 5, sin 
 | A04 | Formulario: invitaciones, ingreso con ClaveÚnica, aporte de antecedentes y variante de entrega | Formulario [FORMULARIO] | TEST-SIGER | CERRADO |
 | A05 | Integración de punta a punta, MySQL, aceptación y cierre de versión | ambos [FORMULARIO] | CachyOS | CERRADO |
 | A05b | Admisión documental del Formulario sin falsos positivos y pie de antecedentes [FORMULARIO] | ambos [FORMULARIO] | CachyOS | CERRADO |
-| A06 | Auditoría independiente | ambos | - | EXTERNO |
+| A06 | Auditoría independiente | ambos | - | BLOQUEADO |
+| A06b | Corrección: ODT sin enlaces DDE [FORMULARIO] | ambos | CachyOS | ABIERTO |
+| A06c | Repetición de la auditoría | ambos | - | EXTERNO |
 | A07 | Build de entrega de SIGER y etiqueta | SIGER | TEST-SIGER | ABIERTO |
 | A08 | Paquete del Formulario, simulacro aislado y etiqueta | Formulario [FORMULARIO] | CachyOS | ABIERTO |
 
@@ -192,3 +194,10 @@ columna "Equipo" se detiene sin editar e indica al responsable a cuál cambiarse
 - Hallazgos para gates siguientes: (1) A06: revisar P1-P5 y la equivalencia de L73. (2) A07: correr `Check-Scripts.ps1` (cambiaron `CLAUDE.md`, `ALCANCE_Y_PENDIENTES.md` y se agregó `ARNES_ENSAYO_0_9_1.md`, sin órdenes `-File`). (3) A08: el paquete del Formulario debe partir de `6c6038b` o posterior (inspector y CSS nuevos). (4) 0.9.2: HEIC, HEVC y `.ods`, lo que sigue rechazado y las limitaciones residuales, en `ALCANCE_Y_PENDIENTES.md`.
 - Pendientes: A06 (auditoría, EXTERNO) -> Claude Padre; A07 -> TEST-SIGER; A08 -> CachyOS. Limpieza hecha: contenedores y red del proyecto `ensayo-a05b` (`down -v`), imágenes `ensayo-a05b-inspector:antes` y `:despues`, secretos, JAR, bases y copias; queda la caché de BuildKit del equipo y `~/ensayo-a05b/` (8 MB) -> responsable, tras la verificación de Claude Padre.
 - Verificación manual sugerida al usuario: seguir `scripts/qa/fixtures/inspector/LEEME.md` del Formulario; revisar `~/ensayo-a05b/evid/` (`aceptacion.log`, `mutaciones-resumen.txt`, `equivalencia-l73.txt`, `capturas-hv01/`).
+
+### A06 - Auditoría independiente   (BLOQUEADO)
+- Fecha: 2026-12-01. Auditor: Claude Padre (Claude Opus 5.5, sesión de supervisión, sin implementación). Alcance: SIGER `v0.8.1..1bb268e` y Formulario `6c6038b`, incluido A05b. Registro transcrito por encargo expreso del responsable.
+- Resultado: un hallazgo; el resto, conforme (sección 2, D58-D74, token, firma D74, privacidad, regresión de la recepción, documentación de U/F/C/H-0.9.1 y política de admisión de A05b, verificada con casos propios).
+- H-A06-1 (previo, desde `c67e359`, riesgo bajo): el inspector admite un ODT con enlaces DDE (`text:dde-connection-decl` con actualización automática), tanto antes como después de A05b. Corrección en A06b.
+- Observaciones para 0.9.2 (sin impacto): falso positivo residual de P5 (URL de vínculo con "javascript"); `[n]` dentro de un literal de fórmula; `HYPERLINK` con destino calculado por un campo anidado; creación repetida de una invitación vencida responde "VIGENTE" en el Formulario.
+- Siguiente: A06b (CachyOS) y luego A06c (Claude Padre).

@@ -203,6 +203,13 @@ Pendientes asignados a 0.9.2 desde 0.9.1 (A05b, admision documental del Formular
   hipervinculo cuya URL contenga, por ejemplo, `javascript` (P5); la referencia externa `[n]` se busca en todo el texto
   de una formula, tambien dentro de un literal entre comillas (P1).
 
+Observaciones de la auditoria A06 para 0.9.2 (sin impacto en 0.9.1):
+
+- Falso positivo residual de P5: se rechaza un vinculo cuya URL contiene "javascript".
+- `[n]` dentro de un literal de formula se rechaza como referencia externa.
+- `HYPERLINK` con destino calculado por un campo anidado.
+- La creacion repetida de una invitacion vencida responde "VIGENTE" en el Formulario.
+
 Hoja de ruta 0.9.0 (postergado por decision del responsable del 2026-11-24, `docs/PLAN_0_8_0.md` seccion 9; las
 decisiones y definiciones ya aprobadas se conservan como base de su planificacion; diseno de cada punto en
 `docs/DISENO_0_8_0.md` seccion 15; ningun gate de 0.8.0 los implementa):
