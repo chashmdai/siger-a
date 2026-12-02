@@ -390,8 +390,7 @@ exporta, incluidos los microdatos; TI administra los catalogos; la clasificacion
 
 ### Heredadas de 0.8.0, vigentes en 0.9.2 (D44-D49)
 
-Hoja de ruta 0.9.0: D44 a D49 quedan aprobadas y postergadas por decision del responsable del 2026-11-24 (seccion 3);
-no rigen en 0.8.0, ningun gate de 0.8.0 las implementa y se conservan para la planificacion de 0.9.0 (seccion 9).
+Aprobadas por el responsable el 2026-11-24 y postergadas en 0.8.0; vigentes en 0.9.2 (docs/PLAN_0_9_2.md, sección 0). El texto de cada decisión no cambia.
 
 D44. **Fechas de las sedes** (DP-16). Fecha proyectada, apertura efectiva y activacion como datos distintos.
    - Precision del plan: `opens_ms` = apertura proyectada; `opened_ms` = apertura efectiva declarada por TI;

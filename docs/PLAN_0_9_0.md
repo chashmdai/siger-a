@@ -59,17 +59,16 @@ XLSX y operación de `/srv/formulario`, en CachyOS; agregado por el responsable 
   solo para lo del Formulario que exige Linux y Docker (A08 de 0.9.1, BF1 de 0.9.2). Cada plan indica el equipo de cada gate; el
   ejecutor comprueba el equipo al empezar y avisa al cerrar si el gate siguiente va en otro.
 - Un solo plan y una sola bitácora: los gates del Formulario están en `PLAN_0_9_1.md` marcados **[FORMULARIO]** y se
-  registran en `BITACORA_0_9_1.md` del repositorio de SIGER.
+  registran en `BITACORA_0_9_1.md` del repositorio de SIGER. Desde 0.9.2, BF1 está en PLAN_0_9_2.md y se registra en
+  BITACORA_0_9_2.md.
 - La sesión del ejecutor se abre en el clon de SIGER con acceso adicional al clon del Formulario (ruta en la bitácora
   de 0.9.1, definición DI-17). En un gate [FORMULARIO] el ejecutor lee también `CLAUDE.md` y `AGENTS.md` del Formulario
   y respeta sus reglas.
 - El código del Formulario se commitea y se publica en `formulario-web` (`main`); el cierre del gate se registra en la
   bitácora de SIGER con el commit del Formulario. Un gate [FORMULARIO] se cierra solo con la CI remota del Formulario
   verde en sus tres jobs (Linux, Windows y Docker).
-- Producción del Formulario corre RC1 (`c16d135`, 04/11/2026) en DDN-UBUNTU. Se actualiza **en sitio** con
-  `docs/ACTUALIZACION_UBUNTU_PRODUCCION.md` del Formulario (paquete de release, simulacro aislado de restauración y
-  migración, ventana coordinada), después del paso U de SIGER 0.9.1. Esa actualización lleva todo lo acumulado en
-  `main` del Formulario desde RC1 más lo de 0.9.1.
+- Producción del Formulario corre 4f94f4a (siger-v0.9.1) en /srv/formulario, Flyway V14, desde F-0.9.1 (DI-23 de
+  0.9.2); se actualiza en sitio con `docs/REINSTALACION_LIMPIA_FORMULARIO.md` §10 del Formulario.
 
 ## 4. Decisiones de la serie (numeración continua)
 

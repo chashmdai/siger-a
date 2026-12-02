@@ -4,7 +4,7 @@ Operación y pendientes: seguimiento de la gestión por folio, selector de antec
 distribución territorial del Formulario, correo de avisos, hallazgos de 0.8.0 y scripts de operación. Decisiones D44-D49
 (heredadas de 0.8.0, `DECISIONES_FUNCIONALES.md`, con DI-05, DI-06 y DI-09 respondidas) y D75-D78 del responsable
 (2026-11-26 y 2026-11-27). Versión 0.9.2, prefijo de gates **B**, registro en `docs/BITACORA_0_9_2.md`, diseño en
-`docs/DISENO_0_9_2.md`, serie en `docs/PLAN_0_9_0.md`. Empieza con A08 (0.9.1) CERRADO. Solo SIGER: el repositorio
+`docs/DISENO_0_9_2.md`, serie en `docs/PLAN_0_9_0.md`. Empieza con A08 (0.9.1) CERRADO. Solo SIGER, salvo el gate BF1 [FORMULARIO]; fuera de él,
 `formulario-web` se lee. Este plan solo cambia con aprobación del responsable.
 
 ## 0. Decisiones (B00 copia D75-D78 a `DECISIONES_FUNCIONALES.md` como "Precisión 0.9.2" y retira el rótulo "hoja de ruta" de D44-D49)
@@ -154,8 +154,15 @@ Valores comunes como en `PLAN_0_9_1.md` 6.
     el `Default` por extensión), comparado con el esperado; `macroEnabled` sigue rechazado. Corpus: positivo XLSX con
     `Default`; negativos `Default` `macroEnabled`, `Override` `macroEnabled` con `Default` correcto, y ninguno de los dos.
     Mutación: aceptar sin comparar el tipo.
-  - Conciliación de `instalacion.json` tras rotar la contraseña temporal (subcomando o procedimiento, según el detalle
-    que entregue el responsable antes del plan del gate).
+  - Cambios autorizados (decisión del responsable del 2026-12-01): `formulario.py cambio-autorizado abrir|cerrar`, sin
+    editar `registro/origen-manifiesto.json`, que queda inmutable. Lista cerrada: `keys/acceso-temporal-password.hash`,
+    `secrets/acceso-temporal-password` y `config/application.properties`. Para abrir, cada archivo debe estar en su
+    estado autorizado: la huella del último cambio cerrado o, si no hay, la del manifiesto de origen, más el propietario
+    y el modo del manifiesto; una deriva previa no se legitima. Cerrar exige el mismo propietario y modo. Traza solo
+    agregada en `instalacion.json` (`cambiosAutorizados`), sin contenido ni secretos. `verificar` acepta solo la última
+    huella cerrada y falla con un cambio abierto. `actualizar` y `restaurar` no empiezan con un cambio abierto. Todo con
+    root y el bloqueo `/srv/.formulario.bloqueo`. `formulario.py` no rota la contraseña. Es trazabilidad y detección de
+    derivas, no protección contra root. Detalle en el GO de BF1.
   - `REINSTALACION_LIMPIA_FORMULARIO.md` §10.4: limpieza nombrando las redes; §10.7: comprobación en una sesión nueva del
     navegador (un 403 en una sesión vieja es esperado).
   - Encendido y apagado de los antecedentes en `/srv/formulario` (`config/application.properties` y recreación de app),
