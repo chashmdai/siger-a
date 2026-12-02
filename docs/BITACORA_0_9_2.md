@@ -53,7 +53,7 @@ BF1, que va en CachyOS (`~/sigera` y `~/formulario-web`; DI-17 de 0.9.1).
 | Paso | Descripción | Requisito | Estado |
 |---|---|---|---|
 | U-0.9.2 | Actualización de SIGER a 0.9.2 en DDN-SIGER (solo `D:`) | B10 CERRADO | PENDIENTE |
-| F-0.9.2 | Actualización en sitio del Formulario en DDN-UBUNTU con el paquete de BF1 (`REINSTALACION_LIMPIA_FORMULARIO.md` §10) | BF1 CERRADO (independiente de U-0.9.2: no cambia el contrato) | PENDIENTE |
+| F-0.9.2 | Actualización en sitio del Formulario en DDN-UBUNTU con el paquete de BF1 (`REINSTALACION_LIMPIA_FORMULARIO.md` §10) | BF1 CERRADO (independiente de U-0.9.2: no cambia el contrato) | CONFORME (2026-12-02, declaración del responsable) |
 | R-0.9.2 | Acceso por red con el script de B07 | TI y red institucional | PENDIENTE (fuera de plazo si TI no lo autoriza) |
 
 ## Hallazgos del responsable
@@ -62,6 +62,7 @@ BF1, que va en CachyOS (`~/sigera` y `~/formulario-web`; DI-17 de 0.9.1).
 |---|---|---|---|
 | HR-01 | 2026-12-01, operación del responsable en producción (fuera de un gate) | Se corrigieron 90 concesiones de ACL en `D:\Herramientas\mysql-8.4` de DDN-SIGER con `docs/PROCEDIMIENTO-ACL-MYSQL.md` del repositorio `chashmdai/siger-updater` (respaldo con `icacls` y modo Restaurar). | ninguno (registro) |
 | HF-01 a HF-04 | 2026-12-01, F-0.9.1 | (1) El inspector rechaza un XLSX cuyo tipo de la parte principal viene del `Default` por extensión (OPC); (2) la rotación de la contraseña temporal del 26/11 cambió keys/acceso-temporal-password.hash y secrets/acceso-temporal-password, que `verificar` controla contra registro/origen-manifiesto.json (formulario.py:1055-1066; no están en MUTABLES, línea 110); el 01/12 se conciliaron a mano sus dos huellas en ese manifiesto. config/application.properties también figura en él, así que H-0.9.1 caería en lo mismo; (3) la limpieza de §10.4 no nombra las redes; (4) la comprobación de §10.7 en una sesión vieja del navegador da 403 (esperado: se comprueba en una sesión nueva). | BF1 |
+| F-0.9.2 | 2026-12-02, DDN-UBUNTU | Actualización en sitio de 4f94f4a a eeb1058 (siger-v0.9.2) con release-eeb1058e0d9e (DDN_RELEASE_V2), integridad y huellas verificadas; imágenes app f56b62d1 e inspector e348caf8 sin forzar; 69 GiB libres antes; respaldo previo cifrado y verificado (23:14:15 UTC); ensayo aislado conforme (V14, conteos iguales) y limpieza sin contenedores, volúmenes ni redes residuales; actualizar sin reversión, imágenes anteriores preservadas y exportadas; verificar ok con seis servicios healthy; inspector en servicio bf0096d34b2598847801dd01ce3a6fe6780c0c269e57fb8ea7a00ce15b25660b; Flyway V14; conteos 18 citizen_submission, 0 public_delivery y 61 citizen_journey; aceptación en sesión nueva: el XLSX antes rechazado se admite (sin enviar); SIGER con PULL operativo en «Esperando entregas». Sin ampliar LVM, sin timer de respaldo, antecedentes apagados y sin usar cambio-autorizado. Desvío: el código de salida de actualizar no se capturó; lo acreditan su JSON final y las verificaciones posteriores. | ninguno (registro) |
 
 ## Registro de gates
 

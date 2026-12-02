@@ -171,7 +171,9 @@ la validacion. Solo un consumidor por cola: al activar produccion, el de la vali
   `siger-v0.9.1`) CONFORMES segun declaracion del responsable del 2026-12-01 (DI-23 de 0.9.2): DDN-SIGER (solo `D:`) y la
   validacion en 0.9.1, esquema 26; DDN-UBUNTU (`/srv/formulario`) en `4f94f4a`, Flyway V14; antecedentes y aviso de
   cierre apagados; timer de respaldo automatico (§11) sin activar; SIGER Updater 1.0.6 instalado en validacion y
-  produccion. Quedan a cargo del responsable con autorizacion expresa: C-0.9.1 (encender el aviso de cierre) y H-0.9.1
+  produccion. Desde F-0.9.2 (2026-12-02, declaracion del responsable, paquete `release-eeb1058e0d9e`) el Formulario en
+  produccion (DDN-UBUNTU, `/srv/formulario`) esta en `eeb1058` (`siger-v0.9.2`), Flyway V14, con los antecedentes
+  apagados y el timer de respaldo sin activar. Quedan a cargo del responsable con autorizacion expresa: C-0.9.1 (encender el aviso de cierre) y H-0.9.1
   (solicitudes de antecedentes despues del 15/12, con ClaveUnica certificada, sin acceso temporal y con la prueba real
   del responsable con sus propios datos, D65).
 - **Produccion en 0.8.0 y activacion de los catalogos**: el paso U se ejecuto el 2026-11-26 (U0-U6 conformes,
