@@ -388,7 +388,7 @@ series y compartir configuraciones; REPORTES ve el explorador, los cortes y las 
 exporta, incluidos los microdatos; TI administra los catalogos; la clasificacion usa la facultad efectiva de gestion
 (`DISENO` 9). Aprobada por el responsable el 2026-11-24.
 
-### Hoja de ruta 0.9.0, no vigente en 0.8.0 (D44-D49)
+### Heredadas de 0.8.0, vigentes en 0.9.2 (D44-D49)
 
 Hoja de ruta 0.9.0: D44 a D49 quedan aprobadas y postergadas por decision del responsable del 2026-11-24 (seccion 3);
 no rigen en 0.8.0, ningun gate de 0.8.0 las implementa y se conservan para la planificacion de 0.9.0 (seccion 9).
@@ -558,3 +558,34 @@ formulario-web.
   ACK de SIGER en DPAPI y CA del TLS se conservan; no se crean ni regeneran credenciales. Las invitaciones viajan con
   el Bearer existente y además van **firmadas por SIGER con su clave ACK**, con la etiqueta de dominio
   `SIGER-INVITACION-v1`, para que el Bearer solo no baste para emitirlas.
+
+## Precisión 0.9.2 - operación y pendientes
+
+Decisiones del responsable del 2026-11-26 y del 2026-11-27, copiadas textualmente de la sección 0 de `docs/PLAN_0_9_2.md`
+en el gate B00 (serie 0.9.x: `docs/PLAN_0_9_0.md`); D77 con el texto corregido el 2026-12-01 (GO de B00). Las decisiones
+D1-D74 siguen vigentes sin cambio salvo lo que digan D44-D49 (heredadas de 0.8.0, rótulo "Heredadas de 0.8.0, vigentes
+en 0.9.2") y D75-D78. D47 (observaciones de funcionarios) va en 0.9.3.
+
+- **D75 Selector de antecedentes (P-001).** En el diálogo "Vincular al REQ existente" de la COM, el campo de folio
+  exacto se reemplaza por el buscador institucional (folio SIGER, COM o REQ, RUN o nombre), sin salir de la COM. Si la
+  COM trae RUN, las gestiones de ese mismo RUN aparecen arriba como "posibles gestiones relacionadas". Cada resultado
+  muestra su REQ con sus Casos y estados. **El destino sigue siendo solo el REQ**: la gestión lo revisa y lo encamina al
+  Caso por el circuito actual. Observación opcional (vigente desde 0.8.0). Validaciones, permisos y auditoría sin
+  cambios; los resultados muestran solo lo que el actor ya puede leer.
+- **D76 Seguimiento por folio (P-008), como ajuste de la lectura existente.** Al buscar un folio `SIGER-XXXXXX` (o el de
+  cualquier registro de la cadena), el buscador muestra primero una **vista de seguimiento** de la gestión en vez de
+  abrir automáticamente la ficha: COM de origen, SOL con destino y estado, REQ si existe, Casos con número, estado y
+  responsable, y las actuaciones del REQ y de cada Caso, con fechas e hitos; desde ahí se abre la ficha completa. No se
+  crea una facultad nueva: la vista muestra exactamente lo que el actor ya puede leer (las reservadas siguen ocultas).
+  Para que un administrativo que atiende llamadas vea toda la cadena, TI le concede la lectura institucional existente.
+  Las consultas de seguimiento quedan auditadas como hoy. Confirmar la identidad de quien llama es protocolo de
+  atención, no código.
+- **D77 Distribución ágil (P-007.1 y P-007.3).** "Usar todas las propuestas" aplica a la vez las propuestas de tipo de
+  solicitud, tipo de requirente y vía, que siguen visibles y editables antes de confirmar. "Distribuir" en Comunicaciones ›
+  «Por distribuir» (`com:pending`) y en la cola «Ingresos por distribuir» de Inicio abre el mismo diálogo de distribución
+  sin entrar a la ficha, con el mismo componente, el comando `COM_ROUTE` y 409 si la revisión cambió. Nada se clasifica,
+  distribuye ni desestima automáticamente. (Texto corregido el 2026-12-01 con el inventario de B00: «Ingreso por
+  clasificar» es la pantalla de registro manual `#nuevo`, no una bandeja.)
+- **D78 Reportes sin TI inconsistente (hallazgo de E14).** `Reports` y su exportación excluyen a una cuenta TI con una
+  concesión de REPORTES insertada fuera de la aplicación, igual que el resto del sistema (D2). Se retira la excepción
+  `TI_MIXED_KNOWN` de `PermisosFinalesTest`.

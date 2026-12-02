@@ -166,11 +166,14 @@ la validacion. Solo un consumidor por cola: al activar produccion, el de la vali
 
 ## Pendientes que NO se presentan como terminados
 
-- **Produccion en 0.9.1 y habilitacion** (`docs/DESPLIEGUE_VM.md`, seccion 7): paso U-0.9.1 de SIGER con el paquete
-  `SIGER-20261201-091441.zip` y la etiqueta `v0.9.1` de A07 (nombre, tamano y SHA-256 del ZIP y del JAR en su registro
-  de `docs/BITACORA_0_9_1.md`), actualizacion en sitio del Formulario F-0.9.1 (paquete `release-4f94f4a40188` y etiqueta `siger-v0.9.1` de A08; `docs/REINSTALACION_LIMPIA_FORMULARIO.md` §10 del Formulario), encendido del aviso de cierre C-0.9.1 y de las
-  solicitudes de antecedentes H-0.9.1 (con ClaveUnica certificada, sin acceso temporal y con la prueba real del
-  responsable con sus propios datos, D65). Todos a cargo del responsable con autorizacion expresa.
+- **Produccion en 0.9.1 y habilitacion** (`docs/DESPLIEGUE_VM.md`, seccion 7): U-0.9.1 (SIGER, paquete
+  `SIGER-20261201-091441.zip`, etiqueta `v0.9.1`) y F-0.9.1 (Formulario, paquete `release-4f94f4a40188`, etiqueta
+  `siger-v0.9.1`) CONFORMES segun declaracion del responsable del 2026-12-01 (DI-23 de 0.9.2): DDN-SIGER (solo `D:`) y la
+  validacion en 0.9.1, esquema 26; DDN-UBUNTU (`/srv/formulario`) en `4f94f4a`, Flyway V14; antecedentes y aviso de
+  cierre apagados; timer de respaldo automatico (§11) sin activar; SIGER Updater 1.0.6 instalado en validacion y
+  produccion. Quedan a cargo del responsable con autorizacion expresa: C-0.9.1 (encender el aviso de cierre) y H-0.9.1
+  (solicitudes de antecedentes despues del 15/12, con ClaveUnica certificada, sin acceso temporal y con la prueba real
+  del responsable con sus propios datos, D65).
 - **Produccion en 0.8.0 y activacion de los catalogos**: el paso U se ejecuto el 2026-11-26 (U0-U6 conformes,
   `docs/PLAN_0_8_1.md` seccion 1); queda U7 (TI activa los catalogos con la conformidad de UEP), que sigue su propio
   curso y no depende de 0.8.1.
@@ -217,6 +220,22 @@ Observaciones de la auditoria A06 para 0.9.2 (sin impacto en 0.9.1):
 - `[n]` dentro de un literal de formula se rechaza como referencia externa.
 - `HYPERLINK` con destino calculado por un campo anidado.
 - La creacion repetida de una invitacion vencida responde "VIGENTE" en el Formulario.
+
+Clasificacion de los pendientes anteriores para 0.9.2 (DI-24, respuesta del responsable del 2026-12-01; gate B00):
+
+| Pendiente | Clasificacion |
+|---|---|
+| Monitor del canal de solicitudes de antecedentes (`IntegrationWatchdog` con `integration_channel_status`) y estado de las solicitudes de antecedentes y del correo al ciudadano en `/api/health` (codigos, sin contadores ni datos) | En B04 |
+| Commit de origen en `manifest.json` (`Build.ps1`) | En B07 |
+| Inspector: XLSX con `Default` (tipo efectivo OPC); conciliacion de `instalacion.json` tras rotar la contrasena temporal; redes en la limpieza de §10.4; comprobacion en una sesion nueva (§10.7); encendido y apagado de los antecedentes en `/srv/formulario` (hallazgos de F-0.9.1) | En BF1 [FORMULARIO] |
+| `StatGuardTest#confinamientoAlArrancar` portable | Postergado: 0.9.2 corre en TEST-SIGER, donde pasa; la exclusion en Linux sigue documentada en `CLAUDE.md` |
+| `TransferenciasHttpTest` del Formulario | Postergado: rige el reintento unico de la CI |
+| Ruta del socket de `gpg` en `formulario.py` | Postergado: en produccion mide 82 caracteres |
+| Antivirus y mysql del Formulario que no se recrean al actualizar | Postergado: BF1 no cambia esos archivos |
+| Imagenes base sin digest (`ubuntu:24.04`, `python:3.12-slim`) y `ddn-lab-anterior` del LAB | Postergado |
+| Observaciones de A06 (P5, `[n]` en un literal, `HYPERLINK` anidado, creacion repetida de una invitacion vencida que responde "VIGENTE") | Postergado |
+| HEIC, HEVC y `.ods` | Postergado: decision de producto no tomada |
+| `prototipo.css:3725` del Formulario | Postergado |
 
 Hoja de ruta 0.9.0 (postergado por decision del responsable del 2026-11-24, `docs/PLAN_0_8_0.md` seccion 9; las
 decisiones y definiciones ya aprobadas se conservan como base de su planificacion; diseno de cada punto en

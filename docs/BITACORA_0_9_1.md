@@ -66,8 +66,8 @@ columna "Equipo" se detiene sin editar e indica al responsable a cuál cambiarse
 
 | Paso | Descripción | Requisito | Estado |
 |---|---|---|---|
-| U-0.9.1 | Actualización de SIGER a 0.9.1 en DDN-SIGER (solo `D:`), con respaldo y verificación en la misma ventana | A07 CERRADO | PENDIENTE |
-| F-0.9.1 | Actualización en sitio del Formulario en DDN-UBUNTU con el paquete y el simulacro de A08 y su procedimiento | A08 CERRADO y U-0.9.1 conforme | PENDIENTE |
+| U-0.9.1 | Actualización de SIGER a 0.9.1 en DDN-SIGER (solo `D:`), con respaldo y verificación en la misma ventana | A07 CERRADO | CONFORME (declaración del responsable, 2026-12-01; DI-23 de 0.9.2) |
+| F-0.9.1 | Actualización en sitio del Formulario en DDN-UBUNTU con el paquete y el simulacro de A08 y su procedimiento | A08 CERRADO y U-0.9.1 conforme | CONFORME (declaración del responsable, 2026-12-01; DI-23 de 0.9.2) |
 | C-0.9.1 | Encender el aviso de cierre (`siger.mail.citizen.enabled=true`) | U-0.9.1 conforme | PENDIENTE |
 | H-0.9.1 | Encender las invitaciones en ambos sistemas y acreditar un ingreso real con datos propios del responsable | F-0.9.1 conforme y ClaveÚnica certificada | PENDIENTE |
 

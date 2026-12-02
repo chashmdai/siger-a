@@ -92,3 +92,18 @@ del Formulario (`OriginRegion.current`) basta sin cambios en el Formulario.
 ## Diferencias aprobadas
 
 (ninguna)
+
+## Verificación de las referencias (B00, sobre `a2b3b94`)
+
+- R1 (`PersonSearch.java:302-320`), R2 (`Search.tsx:45`, `searchModel.ts:128`), R4 (`Access.java:219-292`), R6
+  (`IntakeCommands.java:330-332`, `StatProposals.java:23-57`) y R8 (`PermisosFinalesTest.java:96` y `:184`): conformes.
+- R3: las actuaciones del REQ y del Caso con su filtro de reserva están en `Queries.java:182` y `:193`.
+- R5: `COM_LINK` con folio exacto en `ComDetail.tsx:29`.
+- R7: corregido (commit `docs: correcciones del plan 0.9.2 (inventario de B00)`).
+- R9: líneas desplazadas en `DISENO_0_8_0.md` 15.1: `Queries.java:269` es hoy `:348` y `Personnel.java:89/96` son
+  `:90/97`; el `COALESCE(opens_ms,?)` de `SCOPE_ACTIVATE` sigue presente. `siger.mail.link` ya existe
+  (`MailOutbox.java:38-43`, URL https sin ruta, usada hoy en el cuerpo del aviso interno): D46 agrega la ruta `#TIPO/id`.
+- R10: conforme.
+- D45: la región vigente llega en las entregas (`adult-region` y `nna-region` obligatorias en `ValidacionAdultos.java:22`
+  y `ValidacionFormulario.java:22` de formulario-web `4f94f4a`; `OriginRegion.FORM_KEYS`). Una entrega `ANT-1.0` no
+  trae región (traspaso a B03).
