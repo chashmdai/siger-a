@@ -13,7 +13,7 @@ posterior a 0.9.1 y registra las diferencias al final.
 | R4 | `Access.java` (~l. 219-292) | Reglas de lectura por registro (D4, D5, D9) y lectura institucional (`CONSULTA_INSTITUCIONAL`). |
 | R5 | `features/detail/ComDetail.tsx` (~l. 25-27) | `COM_LINK` con folio exacto del REQ y observación opcional (P-003 de 0.8.0). |
 | R6 | `IntakeCommands.java` (`COM_LINK`, propuestas) y `StatProposals` | Vínculo al REQ; propuestas `PROPUESTA_V1` de tipo de solicitud, requirente y vía. |
-| R7 | `BoardQueries.java` | Bandeja «Ingreso por clasificar» y equivalencia con `Access`. |
+| R7 | `BoardQueries.java` | Comunicaciones › «Por distribuir» (filtro `com:pending`) y la cola «Ingresos por distribuir» de Inicio (misma consulta), y equivalencia con `Access`. Corregido en B00: «Ingreso por clasificar» es la pantalla de registro manual `#nuevo` (`menu.ts`), no una bandeja. |
 | R8 | `Reports.java`, `PermisosFinalesTest` (`TI_MIXED_KNOWN`) | Excepción de E14. |
 | R9 | `DISENO_0_8_0.md` 15.1-15.5 | Diseño aprobado de D44, D45, D46, D48 y D49. |
 | R10 | `BITACORA_0_8_0.md` E09, E11, E12, E16 | GO y hallazgos de origen de B05, B06 y B07. |
@@ -45,8 +45,10 @@ posterior a 0.9.1 y registra las diferencias al final.
 
 - "Usar todas las propuestas": botón en el diálogo de distribución que copia a los selectores las propuestas vigentes de
   R6 (solo códigos seleccionables del catálogo vigente); el usuario revisa y confirma. Sin propuesta, no hace nada.
-- "Distribuir" en la bandeja «Ingreso por clasificar»: acción por fila que abre el mismo componente de diálogo con la
-  COM cargada por su ficha (misma revisión); el comando es el mismo (`COM_ROUTE`), con 409 si la revisión cambió.
+- "Distribuir" en Comunicaciones › «Por distribuir» (`com:pending`) y en la cola «Ingresos por distribuir» de Inicio:
+  acción por fila que abre el mismo componente de diálogo con la COM cargada por su ficha (misma revisión); el comando
+  es el mismo (`COM_ROUTE`), con 409 si la revisión cambió. (Corregido en B00: «Ingreso por clasificar» es la pantalla
+  de registro manual `#nuevo`, no una bandeja.)
 
 ## 5. Sedes y distribución territorial (B03, D44, D45)
 

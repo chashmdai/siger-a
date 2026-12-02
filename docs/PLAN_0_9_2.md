@@ -24,9 +24,11 @@ distribución territorial del Formulario, correo de avisos, hallazgos de 0.8.0 y
   Las consultas de seguimiento quedan auditadas como hoy. Confirmar la identidad de quien llama es protocolo de
   atención, no código.
 - **D77 Distribución ágil (P-007.1 y P-007.3).** "Usar todas las propuestas" aplica a la vez las propuestas de tipo de
-  solicitud, tipo de requirente y vía, que siguen visibles y editables antes de confirmar. "Distribuir" desde la bandeja
-  «Ingreso por clasificar» abre el mismo diálogo de distribución sin entrar a la ficha. Nada se clasifica, distribuye ni
-  desestima automáticamente.
+  solicitud, tipo de requirente y vía, que siguen visibles y editables antes de confirmar. "Distribuir" en Comunicaciones ›
+  «Por distribuir» (`com:pending`) y en la cola «Ingresos por distribuir» de Inicio abre el mismo diálogo de distribución
+  sin entrar a la ficha, con el mismo componente, el comando `COM_ROUTE` y 409 si la revisión cambió. Nada se clasifica,
+  distribuye ni desestima automáticamente. (Texto corregido el 2026-12-01 con el inventario de B00: «Ingreso por
+  clasificar» es la pantalla de registro manual `#nuevo`, no una bandeja.)
 - **D78 Reportes sin TI inconsistente (hallazgo de E14).** `Reports` y su exportación excluyen a una cuenta TI con una
   concesión de REPORTES insertada fuera de la aplicación, igual que el resto del sistema (D2). Se retira la excepción
   `TI_MIXED_KNOWN` de `PermisosFinalesTest`.
@@ -44,17 +46,18 @@ global y división del código del frontend.
 
 ## 1. Punto de partida
 
-Se verifica en B00 sobre el HEAD posterior a A08: versión 0.9.1, esquema 25, conteos de pruebas de A05, `v0.9.1`
-etiquetada y paso U-0.9.1 registrado (puede estar pendiente: 0.9.2 no depende de él).
+Se verifica en B00 sobre el HEAD posterior a A08: versión 0.9.1, esquema 26, conteos de pruebas de A07 (JUnit H2 458
+ejecutadas y 4 omitidas; MySQL 8.4 463 ejecutadas y 4 omitidas; frontend 283; `Check-Scripts.ps1` 40 scripts, 81
+órdenes en 63 procesos), `v0.9.1` etiquetada y paso U-0.9.1 registrado (puede estar pendiente: 0.9.2 no depende de él).
 
 ## 2. Reglas para todos los gates
 
 1. **Inmutables**: `v0.5.0` a `v0.9.1`, sus paquetes y evidencias, respaldos y constancias. El ejecutor no modifica
    DDN-SIGER ni DDN-UBUNTU.
-2. **Formulario**: `formulario-web` solo se lee. La recepción de SIGER (clases de la regla 2 de `PLAN_0_9_1.md`) no
-   cambia: `git diff v0.9.1` vacío para ellas.
+2. **Formulario**: `formulario-web` solo se lee, salvo en el gate BF1 [FORMULARIO] y dentro de su alcance. La recepción
+   de SIGER (clases de la regla 2 de `PLAN_0_9_1.md`) no cambia: `git diff v0.9.1` vacío para ellas.
 3. **Scripts**: `git diff v0.9.1 -- scripts/ .mvn/` vacío salvo en B07 (y la generación del paquete en B10).
-4. **Migraciones**: V1-V25 no se modifican; cada cambio es la siguiente `Vn__...` aditiva y portable;
+4. **Migraciones**: V1-V26 no se modifican; cada cambio es la siguiente `Vn__...` aditiva y portable;
    `MySql84UpgradeTest` (desde 0.4.0, 0.7.0 y 0.8.0) pasa hasta la última.
 5. **Escritura y lectura**: toda escritura por `Workflow.run`; ninguna lectura recibe rol, autor ni alcance del
    navegador; visibilidad doble (`Access` y `BoardQueries.Visibility`) con su prueba de equivalencia cuando cambie
@@ -82,6 +85,9 @@ etiquetada y paso U-0.9.1 registrado (puede estar pendiente: 0.9.2 no depende de
 - El acceso por red (B07) entrega el script; ejecutarlo en producción requiere TI y la red institucional. Sin acceso por
   red, el correo de avisos (D46) sale sin enlace (`siger.mail.link` sin configurar).
 - Calendario de referencia: B00-B10 del 12/12 al 21/12; paso U el 22-23/12 (`PLAN_0_9_0.md` 2).
+- F-0.9.2: actualización en sitio del Formulario en DDN-UBUNTU con el paquete de BF1 (`REINSTALACION_LIMPIA_FORMULARIO.md`
+  §10 del Formulario); la ejecuta el responsable con autorización expresa, independiente de U-0.9.2, porque BF1 no
+  cambia el contrato entre los sistemas.
 
 ## 4. Documentación que se actualiza
 
@@ -91,14 +97,16 @@ etiquetada y paso U-0.9.1 registrado (puede estar pendiente: 0.9.2 no depende de
 
 ## 5. Protocolo de cada sesión y corte por cuota
 
-Idénticos a `PLAN_0_9_1.md` secciones 5 y 5 «Corte por cuota o cambio de agente», con el prefijo B, esta bitácora y sin
-gates [FORMULARIO]. Equipo: **TEST-SIGER en todos los gates**. Gate EXTERNO: B09 (ciclo `B09b`/`B09c` como en 0.9.1). B10 exige el ciclo de B09 cerrado.
+Idénticos a `PLAN_0_9_1.md` secciones 5 y 5 «Corte por cuota o cambio de agente», con el prefijo B y esta bitácora. Un
+solo gate [FORMULARIO]: BF1, con las reglas de los gates [FORMULARIO] de 0.9.1 (clon del Formulario según DI-17, CI 3/3,
+contenedores volátiles). Equipo: **TEST-SIGER en todos los gates salvo BF1 (CachyOS)**. Gate EXTERNO: B09 (ciclo `B09b`/`B09c` como en 0.9.1). B10 exige el ciclo de B09 cerrado.
 
 ## 6. Gates
 
 | Gate | Título | Depende de | DISENO |
 |---|---|---|---|
 | B00 | Línea base, decisiones y diseño verificado | A08 | 1 |
+| BF1 | Formulario: admisión OPC del XLSX y operación de `/srv/formulario` [FORMULARIO] (CachyOS) | B00 | - |
 | B01 | Seguimiento de la gestión por folio (servidor e interfaz) | B00 | 2 |
 | B02 | Vínculo con buscador y distribución ágil (servidor e interfaz) | B01 | 3, 4 |
 | B03 | Sedes: fechas de apertura y distribución territorial del Formulario (servidor e interfaz) | B00 | 5 |
@@ -138,6 +146,25 @@ Valores comunes como en `PLAN_0_9_1.md` 6.
 - Archivos autorizados: documentos, `SOURCE_SHA256.txt`, pruebas y recursos de prueba, bitácora. Ninguna línea de
   `src/main` cambia.
 
+**BF1 - Formulario: admisión OPC del XLSX y operación de `/srv/formulario`** [FORMULARIO] (CachyOS; depende de B00)
+- Origen: hallazgos de F-0.9.1 del responsable (bitácora, "Hallazgos del responsable"), agregado el 2026-12-01 con el
+  inventario de B00. Única excepción a la regla 2; la recepción de SIGER y el contrato entre los sistemas no cambian.
+- Alcance:
+  - `infra/media/inspector.py`: tipo efectivo de la parte principal según OPC (el `Override` de la parte y, si no hay,
+    el `Default` por extensión), comparado con el esperado; `macroEnabled` sigue rechazado. Corpus: positivo XLSX con
+    `Default`; negativos `Default` `macroEnabled`, `Override` `macroEnabled` con `Default` correcto, y ninguno de los dos.
+    Mutación: aceptar sin comparar el tipo.
+  - Conciliación de `instalacion.json` tras rotar la contraseña temporal (subcomando o procedimiento, según el detalle
+    que entregue el responsable antes del plan del gate).
+  - `REINSTALACION_LIMPIA_FORMULARIO.md` §10.4: limpieza nombrando las redes; §10.7: comprobación en una sesión nueva del
+    navegador (un 403 en una sesión vieja es esperado).
+  - Encendido y apagado de los antecedentes en `/srv/formulario` (`config/application.properties` y recreación de app),
+    con `DESPLIEGUE_VM.md` 7.3 de SIGER remitiendo ahí.
+  - Paquete `DDN_RELEASE_V2` desde el commit con CI 3/3, simulacro del LAB (escenario `actualizacion`), etiqueta
+    `siger-v0.9.2` en `formulario-web` y registro del digest local de las imágenes base.
+- Cierre: `gate BF1: admision OPC del XLSX y operacion de /srv/formulario` en el Formulario, con la CI 3/3, y
+  `docs: cierre de BF1` en SIGER. El registro incluye la línea del Formulario. Habilita el paso F-0.9.2 (sección 3).
+
 **B01 - Seguimiento de la gestión por folio (D76)**
 - Alcance: lectura de la cadena con actuaciones para un folio (consulta bajo demanda, solo del registro buscado, no de
   todos los resultados de una búsqueda amplia), reutilizando `PersonSearch.chains()` y los filtros de actuaciones de
@@ -149,14 +176,17 @@ Valores comunes como en `PLAN_0_9_1.md` 6.
 
 **B02 - Vínculo con buscador y distribución ágil (D75, D77)**
 - Alcance: diálogo de vínculo con buscador embebido, sugeridos por RUN de la COM y cadena REQ-CAS por resultado;
-  `COM_LINK` sin cambios de regla (destino REQ); botón "Usar todas las propuestas"; acción "Distribuir" en la bandeja
-  «Ingreso por clasificar» que abre el mismo diálogo y comando de la ficha (revisión, permisos y auditoría iguales).
+  `COM_LINK` sin cambios de regla (destino REQ); botón "Usar todas las propuestas"; acción "Distribuir" en
+  Comunicaciones › «Por distribuir» (`com:pending`) y en la cola «Ingresos por distribuir» de Inicio, que abre el mismo
+  componente de diálogo y el comando `COM_ROUTE` de la ficha (revisión, permisos y auditoría iguales; 409 por revisión).
 - Pruebas: el sugerido no muestra gestiones ilegibles; vínculo idéntico al de 0.9.1 en servidor (mismo comando y
   validaciones); propuestas aplicadas siguen editables; distribución desde la bandeja con revisión obsoleta da 409;
   ninguna acción automática.
 
 **B03 - Sedes: fechas y distribución territorial del Formulario (D44, D45)**
 - Alcance y pruebas: `DISENO_0_8_0.md` 15.1 y 15.2 completos (DI-05 y DI-06), con la equivalencia de bandejas.
+- Traspaso de B00: una entrega `ANT-1.0` no admitida no trae región (`nna-region` ni `adult-region`); queda a cargo del
+  nivel central, coherente con DI-05, con su prueba.
 
 **B04 - Correo de avisos, índice de avisos y reportes (D46, D48, D78)**
 - Alcance: `DISENO_0_8_0.md` 15.3 (asunto por evento, folio, descripción breve, enlace solo con `siger.mail.link`) y
@@ -164,6 +194,11 @@ Valores comunes como en `PLAN_0_9_1.md` 6.
   Las plantillas ciudadanas de 0.9.1 no cambian.
 - Pruebas: Graph falso; un asunto por evento; ningún asunto ni cuerpo con datos personales; sin `siger.mail.link`, sin
   enlace; `PermisosFinalesTest` sin `TI_MIXED_KNOWN` y con la mutación que reintroduce la inconsistencia.
+- Traspasos de B00 (DI-24):
+  - D46 agrega la ruta `#TIPO/id` sobre `siger.mail.link`, cuya validación (URL https sin ruta, `MailOutbox`) no cambia.
+  - `/api/health` agrega el estado de `FORMULARIO_INVITACIONES` y del correo ciudadano como códigos, sin contadores ni
+    datos; `status`, `version`, `schema` y el HTTP 200 no cambian.
+  - `IntegrationWatchdog` considera `integration_channel_status`.
 
 **B05 - Captura en el flujo (hallazgos de E09)**
 - Alcance: pantallas de resolución en el acto con derechos para `COM_IMMEDIATE` y `ATTENTION_CREATE` con `resolve_now`
@@ -185,19 +220,32 @@ Valores comunes como en `PLAN_0_9_1.md` 6.
   esquema vigente).
 - Pruebas: `Check-Scripts.ps1` (PS 5.1), ensayo en TEST-SIGER en `D:\Ensayo-B07`, casos de rechazo (respaldo viejo,
   instancia corriendo, esquema vigente).
+- Traspasos de B00 (compatibilidad con SIGER Updater 1.0.6 y DI-24):
+  - `ScriptsUpdaterContractTest` (B00) en verde sin modificarla, salvo coordinación registrada con el Updater.
+  - En U-0.9.2 corre el `Update.ps1` instalado (0.9.1): el control de antigüedad debe ir en un script que se ejecute
+    desde el paquete (`Migrate.ps1`), o queda declarado que rige desde 0.9.3.
+  - `Restore-Check.ps1` compatible con PowerShell 7 y con un respaldo de 0.9.1.
+  - `Test-ServiceIdentity.ps1` no se modifica.
+  - La retención nunca borra el esquema de restauración más reciente.
+  - Commit de origen en `manifest.json` (`Build.ps1`).
 
 **B08 - Integración y cierre de versión**
 - Alcance: suite MySQL completa; mediciones de la regla 15; humo de B01-B06 en 1366×900 y 390×844; versión 0.9.2;
   paso U de 0.9.2 en `DESPLIEGUE_VM.md`; `PRUEBAS_MANUALES_0_9_2.md`; documentación.
+- Traspaso de B00: el paso U-0.9.2 en `DESPLIEGUE_VM.md` tiene dos vías (SIGER Updater 1.0.6 con la entrega registrada
+  en su catálogo, o manual según la sección 5) y la comprobación en una sesión nueva del navegador.
 
-**B09 - Auditoría independiente** (EXTERNO): Claude Padre, sobre el commit de B08.
+**B09 - Auditoría independiente** (EXTERNO): Claude Padre, sobre el commit de B08. Traspaso de B00: audita el contrato
+entre los scripts y SIGER Updater 1.0.6 (`ScriptsUpdaterContractTest` y los traspasos de B07), no el código del Updater.
 
 **B10 - Build y etiqueta**: build de entrega, `SOURCE_SHA256.txt`, etiqueta `v0.9.2`; marcar 0.9.2 CERRADA y 0.9.3
-EN CURSO en `PLAN_0_9_0.md` 1. Cierre "Cierre del plan 0.9.2".
+EN CURSO en `PLAN_0_9_0.md` 1. Cierre "Cierre del plan 0.9.2". Traspaso de B00: registra lo que exige el catálogo del
+Updater: nombre, tamaño y SHA-256 del ZIP, número de archivos del ZIP, SHA-256 del JAR, versión, esquema y SHA-256 de
+`scripts\Test-ServiceIdentity.ps1` del paquete.
 
 ## 7. Formato del registro de cierre
 
-El de `PLAN_0_9_1.md` 7 con el prefijo B y sin la línea del Formulario.
+El de `PLAN_0_9_1.md` 7 con el prefijo B y sin la línea del Formulario (BF1 la incluye).
 
 ## 8. Prompt universal
 

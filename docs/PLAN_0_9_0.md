@@ -51,11 +51,12 @@ responsable puede pasarlo a POSTERGADO con fundamento.
 
 ## 3. Trabajo en el Formulario Público
 
-Solo 0.9.1 modifica el repositorio `formulario-web`. 0.9.2 y 0.9.3 solo lo leen (B00 confirma que D45 no necesita
-cambios del Formulario; si los necesitara, ese punto sale de 0.9.2 junto con D38).
+0.9.1 modifica el repositorio `formulario-web`; 0.9.2 lo modifica solo en el gate BF1 [FORMULARIO] (admisión OPC del
+XLSX y operación de `/srv/formulario`, en CachyOS; agregado por el responsable el 2026-12-01 con el inventario de B00), y
+0.9.3 solo lo lee. B00 confirmó que D45 no necesita cambios del Formulario (la región llega en las entregas).
 
 - Equipos: TEST-SIGER (Windows Server) es el equipo principal de toda la serie. CachyOS (Linux con Docker) se usa
-  solo para lo del Formulario que exige Linux y Docker (A08 de 0.9.1). Cada plan indica el equipo de cada gate; el
+  solo para lo del Formulario que exige Linux y Docker (A08 de 0.9.1, BF1 de 0.9.2). Cada plan indica el equipo de cada gate; el
   ejecutor comprueba el equipo al empezar y avisa al cerrar si el gate siguiente va en otro.
 - Un solo plan y una sola bitácora: los gates del Formulario están en `PLAN_0_9_1.md` marcados **[FORMULARIO]** y se
   registran en `BITACORA_0_9_1.md` del repositorio de SIGER.

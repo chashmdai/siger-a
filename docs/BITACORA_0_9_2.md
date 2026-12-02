@@ -8,6 +8,7 @@ reglas que `BITACORA_0_9_1.md`. Cada sesión empieza con el prompt universal de 
 | Gate | Título | Estado |
 |---|---|---|
 | B00 | Línea base, decisiones y diseño verificado | ABIERTO |
+| BF1 | Formulario: admisión OPC del XLSX y operación de `/srv/formulario` [FORMULARIO] (CachyOS) | ABIERTO |
 | B01 | Seguimiento de la gestión por folio (servidor e interfaz) | ABIERTO |
 | B02 | Vínculo con buscador y distribución ágil (servidor e interfaz) | ABIERTO |
 | B03 | Sedes: fechas de apertura y distribución territorial del Formulario (servidor e interfaz) | ABIERTO |
@@ -19,8 +20,8 @@ reglas que `BITACORA_0_9_1.md`. Cada sesión empieza con el prompt universal de 
 | B09 | Auditoría independiente | EXTERNO |
 | B10 | Build de entrega y etiqueta | ABIERTO |
 
-0.9.2 empieza con A08 de 0.9.1 CERRADO (`PLAN_0_9_0.md` 1). Mientras 0.9.1 esté EN CURSO, el prompt universal no lee
-esta bitácora.
+0.9.2 empieza con A08 de 0.9.1 CERRADO (`PLAN_0_9_0.md` 1). Equipo: TEST-SIGER (`C:\sigera`) en todos los gates salvo
+BF1, que va en CachyOS (`~/sigera` y `~/formulario-web`; DI-17 de 0.9.1).
 
 ## Decisiones del responsable
 
@@ -31,6 +32,7 @@ esta bitácora.
 | D77 "usar todas las propuestas" y distribuir desde la bandeja | B02 | 2026-11-27: aprobada (dentro del alcance confirmado de 0.9.2). |
 | D78 reportes sin TI inconsistente | B04 | 2026-11-27: aprobada (hallazgo de E14). |
 | Alcance de 0.9.2 y lo que queda fuera (`PLAN_0_9_0.md` 7) | B00 | 2026-11-27: aprobado por el responsable. |
+| Correcciones del plan con el inventario de B00: D77 en Comunicaciones › «Por distribuir» y la cola «Ingresos por distribuir» de Inicio; gate BF1 [FORMULARIO] y paso F-0.9.2; traspasos a B03, B04, B07, B08, B09 y B10 | B01 | 2026-12-01: aprobadas por el responsable (GO de B00, punto 7). |
 
 ## Definiciones pendientes
 
@@ -50,6 +52,7 @@ esta bitácora.
 | Paso | Descripción | Requisito | Estado |
 |---|---|---|---|
 | U-0.9.2 | Actualización de SIGER a 0.9.2 en DDN-SIGER (solo `D:`) | B10 CERRADO | PENDIENTE |
+| F-0.9.2 | Actualización en sitio del Formulario en DDN-UBUNTU con el paquete de BF1 (`REINSTALACION_LIMPIA_FORMULARIO.md` §10) | BF1 CERRADO (independiente de U-0.9.2: no cambia el contrato) | PENDIENTE |
 | R-0.9.2 | Acceso por red con el script de B07 | TI y red institucional | PENDIENTE (fuera de plazo si TI no lo autoriza) |
 
 ## Registro de gates
