@@ -1002,7 +1002,7 @@ Formulario. Lo nuevo se enciende despues, en pasos separados y en este orden (D6
 | U-0.9.1 (7.1) | Actualiza SIGER a 0.9.1, todo apagado | A07 CERRADO (paquete y etiqueta `v0.9.1`) |
 | F-0.9.1 | Actualiza en sitio el Formulario en DDN-UBUNTU (`/srv/formulario`), todo apagado, con el paquete y el simulacro de A08 y el procedimiento de `docs/REINSTALACION_LIMPIA_FORMULARIO.md` de `formulario-web`, seccion 10 (actualizacion en sitio); el respaldo automatico de su seccion 11 se activa aparte, solo con autorizacion expresa. `docs/ACTUALIZACION_UBUNTU_PRODUCCION.md` es historico (instalacion anterior); su seccion 0 sigue describiendo que cambia en esta version | A08 CERRADO y U-0.9.1 conforme |
 | C-0.9.1 (7.2) | Enciende el aviso de cierre en SIGER | U-0.9.1 conforme |
-| H-0.9.1 (7.3) | Enciende las solicitudes de antecedentes, primero en el Formulario y despues en SIGER, y acredita un ingreso real del responsable | F-0.9.1 y C-0.9.1 conformes, ClaveUnica certificada y sin acceso temporal |
+| H-0.9.1 (7.3) | Enciende las solicitudes de antecedentes, primero en el Formulario y despues en SIGER, y acredita un ingreso real del responsable | F-0.9.1 y C-0.9.1 conformes, ClaveUnica certificada, sin acceso temporal y el Formulario en `siger-v0.9.2` o posterior (seccion 12 de su procedimiento) |
 
 Lo ejecuta el responsable, solo en DDN-SIGER y solo en D: (DDN-UBUNTU en F-0.9.1 y en la parte del Formulario de
 H-0.9.1), con **autorizacion expresa** para cada ventana. Rigen las reglas de la seccion 5 (solo lectura o cambio de
@@ -1069,7 +1069,7 @@ hay, los resuelve con la cola indicada. El aviso no depende de ClaveUnica (D71).
 |---|---|
 | Equipo, cuenta y consola | DDN-UBUNTU (Formulario) y DDN-SIGER, consola de svc-siger; luego el navegador |
 | Precondiciones | 1) F-0.9.1 y C-0.9.1 conformes. 2) **ClaveUnica certificada** por Gobierno Digital (el Formulario con `callback-approved`). 3) **Sin acceso temporal** en el Formulario: mientras rige su contrasena temporal, esa pantalla pierde el `#token` del enlace (limitacion conocida de A04), por lo que no se enciende antes. 4) Formulario en modo AUTOMATICO en SIGER (`formulario-pull.json`). 5) Relojes sincronizados en las dos VM (abajo): el Formulario rechaza una vigencia fuera de 18 dias de su reloj y mide la entrega con su propio instante |
-| Orden de encendido | 1) Formulario: `formulario.antecedentes.habilitado=true` en su configuracion privada y recreacion de `app`, con su procedimiento (`docs/ACTUALIZACION_UBUNTU_PRODUCCION.md`, seccion 0); el Formulario se niega a arrancar si falta ClaveUnica aprobada, la recepcion o el almacen multimedia. 2) SIGER: `siger.antecedentes.enabled=true` (y, si corresponde, `siger.antecedentes.link-base`) en `config\application.properties` y reinicio |
+| Orden de encendido | 1) Formulario: `formulario.antecedentes.habilitado=true` en su configuracion privada y recreacion de `app`, con su procedimiento: `docs/REINSTALACION_LIMPIA_FORMULARIO.md` de `formulario-web`, seccion 12 (cambio autorizado de `config/application.properties`, recreacion de `app` y `verificar`; exige el Formulario en `siger-v0.9.2` o posterior, y si `app` no queda sana se revierte con el mismo ciclo); el Formulario se niega a arrancar si falta ClaveUnica aprobada, la recepcion o el almacen multimedia. 2) SIGER: `siger.antecedentes.enabled=true` (y, si corresponde, `siger.antecedentes.link-base`) en `config\application.properties` y reinicio |
 | Resultado esperado | En "Auditoria y operacion", la fila "Publicacion de solicitudes de antecedentes" en operacion, con "Comparte la pausa del consumidor"; en un Caso elegible (ingreso con ClaveUnica y correo declarado) aparece "Solicitar antecedentes" |
 | Criterio de detencion | El Formulario o SIGER no arrancan, o la fila del canal queda con fallos: se apaga en el orden de abajo y se informa |
 
@@ -1109,7 +1109,9 @@ responsable en el Formulario con su ClaveUnica y su correo:
 
 Primero el Formulario y despues SIGER, y solo cuando no queden entregas `ANT-1.0` pendientes:
 
-1. Formulario: `formulario.antecedentes.habilitado=false` y recreacion de `app` (deja de admitir aportes nuevos).
+1. Formulario: `formulario.antecedentes.habilitado=false` y recreacion de `app` (deja de admitir aportes nuevos), con el
+   ciclo de la seccion 12 de `docs/REINSTALACION_LIMPIA_FORMULARIO.md` de `formulario-web` (cambio autorizado, recreacion
+   de `app` y `verificar`).
 2. Esperar a que SIGER reclame lo que quede: en "Auditoria y operacion", el Formulario en "Esperando entregas" y la cola
    del Formulario sin entregas pendientes (estado del productor del Formulario).
 3. SIGER: `siger.antecedentes.enabled=false` y reinicio. Si se apagara SIGER primero, dejaria de pedir `ANT-1.0` y esas
