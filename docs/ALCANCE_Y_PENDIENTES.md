@@ -100,8 +100,8 @@ negocios para Estudios; migraciones V17 a V24, aditivas; sin cambios en scripts 
   Cifras exactas, con limites de ejecucion (concurrencia, plazo de 30 s y confinamiento de los temporales de MySQL en
   la unidad de la instancia).
 - **Cortes, exportaciones y series** (D39-D42): cortes inmutables con huella SHA-256 y verificacion (generarlos detiene
-  las operaciones unos segundos); CSV, XLSX y paquete ZIP con microdatos sin datos ciudadanos (un ZIP a la vez, hasta
-  30.000 folios); series historicas importadas con vista previa y correspondencia confirmada, nunca sumadas solas.
+  las operaciones unos segundos); CSV, XLSX y paquete ZIP con microdatos sin datos ciudadanos, tambien de actuaciones y
+  de Casos (un ZIP a la vez, hasta 30.000 folios, escrito por flujo a un temporal); la Figura 1 en un libro XLSX; series historicas importadas con vista previa y correspondencia confirmada, nunca sumadas solas.
 - **Funcion GESTION_ESTADISTICA** (D43): genera y anula cortes, importa y anula series y comparte vistas; exige REPORTES
   en el mismo alcance y no combina con TI.
 - **Desestimacion directa de una COM** (E12b): quien distribuye puede desestimarla como invalida o duplicada sin pasar
@@ -235,9 +235,9 @@ decisiones y definiciones ya aprobadas se conservan como base de su planificacio
 | Pantallas de resolucion en el acto con derechos (COM_IMMEDIATE y ATTENTION_CREATE con resolve_now) (resuelto en 0.9.2, B05) | - | GO de E09, decision D |
 | Caracterizacion de la COM en la ficha de la SOL (evita leer la ficha de la COM en el descarte) (resuelto en 0.9.2, B05) | - | hallazgo de E09 |
 | Corte sin lock global: instantanea consistente con bloqueo de milisegundos (opcion D de la detencion de E10), si el volumen se acerca al plazo | - | detencion de E10 |
-| Microdatos a nivel de actuacion y de Caso en el paquete estadistico | - | GO de E11 |
-| Paquete ZIP escrito por flujo a un temporal (menos memoria; opcion 4 de la detencion de E11) | - | detencion de E11 |
-| Figura 1 en un solo libro XLSX (cuatro hojas) | - | GO de E12 |
+| Microdatos a nivel de actuacion y de Caso en el paquete estadistico (resuelto en 0.9.2, B06) | - | GO de E11 |
+| Paquete ZIP escrito por flujo a un temporal (menos memoria; opcion 4 de la detencion de E11) (resuelto en 0.9.2, B06) | - | detencion de E11 |
+| Figura 1 en un solo libro XLSX (cuatro hojas) (resuelto en 0.9.2, B06) | - | GO de E12 |
 | Reportes de gestion y su exportacion (`Reports`) que excluyan a una cuenta TI con una concesion inconsistente (TI con REPORTES insertada por SQL; la aplicacion no permite crearla y Administracion avisa `TI_INCOMPATIBLE`); en 0.8.0 queda como excepcion explicita de `PermisosFinalesTest` (resuelto en 0.9.2, B04, D78) | - | hallazgo de E14 (preexistente desde 0.5.0) |
 | Retencion y borrado del esquema siger_a_restore_* que deja el paso U en produccion | - | auditoria E16 |
 | Division del codigo del frontend (code splitting; 508 kB) | - | auditoria E16 |

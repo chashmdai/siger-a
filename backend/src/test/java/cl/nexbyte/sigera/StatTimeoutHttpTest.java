@@ -34,6 +34,7 @@ class StatTimeoutHttpTest {
     @Autowired PasswordEncoder passwords;
     @Autowired Workflow flow;
     @Autowired StatGuard guard;
+    @Autowired StatExport statExport;
     final JsonMapper mapper=JsonMapper.builder().build();
 
     @BeforeEach void slowView(){
@@ -107,5 +108,8 @@ class StatTimeoutHttpTest {
         assertEquals(guard.timeoutMessage(),mapper.readTree(r.body()).path("message").asString());
         assertEquals(cancelled+1,count(StatGuard.CANCELLED));assertEquals(exports,count("STAT_EXPORTACION"));
         assertEquals(guard.maxConcurrent(),guard.available());assertTrue(guard.active().isEmpty());
+        // B06: un 503 no deja temporal del paquete.
+        var dir=statExport.temporaryDirectory();
+        if(java.nio.file.Files.isDirectory(dir))try(var files=java.nio.file.Files.list(dir)){assertEquals(List.of(),files.toList());}
     }
 }

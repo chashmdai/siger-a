@@ -7,7 +7,7 @@ import {Callout, ErrorMessage, Panel, Skeleton} from '../../components/Primitive
 import {downloadPost} from '../../lib/api';
 import {filenameOf} from '../reports/reportsModel';
 import type {Query, StatsCatalog} from './statsModel';
-import {breakdownView, chileDay, databarWidth, emptyQuery, encodeRoute, errorText, FIGURE_DIMS, FIGURE_TITLES, figureRows, figureTable, fileStem, fmtInt, fmtPct, howToRead, periodLabel, publicAccount, publicYearOf,
+import {breakdownView, chileDay, databarWidth, emptyQuery, encodeRoute, errorText, FIGURE_BOOK_LABEL, FIGURE_DIMS, FIGURE_TITLES, figureBook, figureRows, figureTable, fileStem, fmtInt, fmtPct, howToRead, periodLabel, publicAccount, publicYearOf,
   readResult, requestBody, sameMinute, sourceFooter} from './statsModel';
 import {queue, useStat} from './statQuery';
 import {Freshness, HowToRead} from './ResultView';
@@ -32,7 +32,7 @@ function Breakdown({n, ctx, cat, dim, year, scope, exporter, report, ownFresh}: 
   // Encabezado numerado del desglose (0.8.1, seccion 3.4); el numero es solo apoyo visual.
   const heading = <><span className="stat-breakdown-n" aria-hidden="true">{n}</span>{FIGURE_TITLES[dim]}</>;
   const title = `Figura 1, ${FIGURE_TITLES[dim].toLocaleLowerCase('es-CL')}: Cuenta Pública ${year}-${year + 1}`;
-  const download = (format: 'csv' | 'xlsx') => {
+  const download = (format: 'csv') => {
     setBusy(format);
     setError('');
     queue.run(() => downloadPost('/stats/export/' + format, body, fileStem(title) + '.' + format, filenameOf))
@@ -47,10 +47,8 @@ function Breakdown({n, ctx, cat, dim, year, scope, exporter, report, ownFresh}: 
   const percent = (key: string) => r.cells.find(c => c.row[0] === key)?.percent ?? 0;
   const source = sourceFooter({at: s.at, scope, basis: 'RECEPCION', mode: 'VIGENTE'});
   const tableId = 'figura-' + dim.toLowerCase();
-  return <Panel className="stat-breakdown-panel" title={heading} actions={exporter ? <>
-    <button type="button" className="sm" disabled={busy !== ''} onClick={() => download('csv')}><Icon name="file" size={16}/>{busy === 'csv' ? 'Generando…' : 'CSV'}</button>
-    <button type="button" className="sm" disabled={busy !== ''} onClick={() => download('xlsx')}><Icon name="fileSpreadsheet" size={16}/>{busy === 'xlsx' ? 'Generando…' : 'XLSX'}</button>
-  </> : undefined}>
+  return <Panel className="stat-breakdown-panel" title={heading} actions={exporter ?
+    <button type="button" className="sm" disabled={busy !== ''} onClick={() => download('csv')}><Icon name="file" size={16}/>{busy === 'csv' ? 'Generando…' : 'CSV'}</button> : undefined}>
     {error && <ErrorMessage>{error}</ErrorMessage>}
     {/* F02b: el desglose decide por su propio ancho (@container) si el grafico cabe a su tamano natural junto a la tabla. */}
     <div className="stat-breakdown-box"><div className="stat-breakdown">
@@ -81,7 +79,8 @@ function Breakdown({n, ctx, cat, dim, year, scope, exporter, report, ownFresh}: 
  * orden institucional; los estados especiales sin registros van en una nota (E13, ajuste 1). Tabla y grafico lado a lado
  * solo si el grafico cabe a su tamano natural (F02b; si no, bajo la tabla) y "Datos de las HH:MM" una sola vez si los
  * cuatro desgloses son del mismo momento (ajuste 6).
- * Cada desglose suma el total y se descarga en CSV y XLSX con la funcion Exportacion; con Gestion estadistica se congela.
+ * Cada desglose suma el total y se descarga en CSV con la funcion Exportacion; la Figura completa, en un libro XLSX de cuatro
+ * hojas (B06, figureBook); con Gestion estadistica se congela.
  */
 export default function Informes({ctx, cat, scope, params}: {ctx: Context; cat: StatsCatalog; scope: string; params: URLSearchParams}) {
   const years = figureYears(chileDay());
@@ -100,6 +99,14 @@ export default function Informes({ctx, cat, scope, params}: {ctx: Context; cat: 
   const common = sameMinute(dims.map(d => ats[d] ?? 0));
   // Total del periodo para el encabezado: el que entrega el servidor en el primer desglose (todos suman lo mismo); sin consulta propia.
   const total = dims.map(d => totals[d]).find(n => n != null);
+  const [bookBusy, setBookBusy] = useState(false), [bookError, setBookError] = useState('');
+  const book = () => {
+    const f = figureBook(year, cat);
+    setBookBusy(true);
+    setBookError('');
+    queue.run(() => downloadPost(f.path, f.body, f.file, filenameOf))
+      .then(() => ctx.message('Archivo generado.'), (e: Error & {status?: number}) => setBookError(errorText(e))).finally(() => setBookBusy(false));
+  };
   return <section aria-label="Informes">
     <div className="stat-section-head stat-report-head">
       <div className="stat-section-lead">
@@ -112,11 +119,13 @@ export default function Informes({ctx, cat, scope, params}: {ctx: Context; cat: 
           {years.map(y => <option key={y} value={y}>{`Julio de ${y} a junio de ${y + 1}`}</option>)}
         </select></label>
         {common != null && <Freshness at={common} refresh={() => known.current.forEach(k => k.refresh())}/>}
+        {exporter && <button type="button" className="sm" disabled={bookBusy} onClick={book}><Icon name="fileSpreadsheet" size={16}/>{bookBusy ? 'Generando…' : FIGURE_BOOK_LABEL}</button>}
         {ctx.user.can_manage_stats === true && <button type="button" className="sm" onClick={() => {location.hash = encodeRoute('cortes', {...q, rows: [], percent: ''}, {nuevo: '1'});}}>
           <Icon name="snowflake" size={16}/>Congelar estas cifras</button>}
       </div>
     </div>
     {!exporter && <Callout tone="neutral">Para descargar estas tablas en CSV o XLSX necesitas la función Exportación.</Callout>}
+    {bookError && <ErrorMessage>{bookError}</ErrorMessage>}
     <div className="stat-figure">
       {dims.map((d, i) => <Breakdown key={d + year} n={i + 1} ctx={ctx} cat={cat} dim={d} year={year} scope={scope} exporter={exporter} report={report} ownFresh={common == null}/>)}
     </div>

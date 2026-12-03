@@ -2,6 +2,8 @@ package cl.nexbyte.sigera;
 
 import java.io.*;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.*;
+import java.security.DigestOutputStream;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.sql.ResultSet;
@@ -19,7 +21,11 @@ import cl.nexbyte.sigera.Access.Actor;
 import cl.nexbyte.sigera.StatSource.*;
 import static cl.nexbyte.sigera.Db.*;
 
-/** Descargas de resultados del motor y de series agregadas. Construye el archivo íntegro antes de responder. */
+/**
+ * Descargas de resultados del motor y de series agregadas. Construye el archivo íntegro antes de responder: CSV y XLSX en
+ * memoria; el paquete ZIP (B06) escrito por flujo a un temporal propio en siger.data/tmp/estadistica, que se borra si la
+ * generación falla y después de entregarlo (también si la descarga se corta).
+ */
 @Service
 final class StatExport {
     private static final String GROUP="GRUPO_PRIORITARIO",GROUP_STATE="ESTADO_"+GROUP;
@@ -35,6 +41,18 @@ final class StatExport {
     private static final String RESERVED="Las constancias reservadas se excluyen después de identificar la versión vigente. No cuentan en los agregados de actuaciones.";
     private static final String PRIVACY="Los folios y los cruces de categorías infrecuentes conservan un riesgo residual de reidentificación. Uso interno según las facultades de la cuenta.";
     private static final String OMIT="Estado y valores de grupos prioritarios omitidos del microdato. Requieren REPORTES_PERSONAS y EXPORTACION en el mismo ámbito.";
+    // Microdatos de actuaciones y de Casos (B06): correlativos dentro del folio por id interno ascendente, sin ids internos.
+    static final List<String> ACTION_COLUMNS=List.of("folio","actuacion","registro","caso","TIPO_ACTUACION","rotulo","version_catalogo","ORIGEN_ACTUACION","instituciones");
+    static final List<String> CASE_COLUMNS=List.of("folio","caso","creado","actuaciones");
+    private static final String ACTIONS_FILE="microdatos_actuaciones.csv",CASES_FILE="microdatos_casos.csv";
+    private static final String ACTIONS_TEXT="Una fila por actuación vigente no reservada de cada folio (incluida la primera atención), con un correlativo dentro del folio en orden de registro; registro REQ o CAS y, si es de un Caso, su correlativo en microdatos_casos.csv; tipo, versión de su catálogo, origen y cantidad de instituciones. Sin fecha de la actuación ni identificadores internos.";
+    private static final String CASES_TEXT="Una fila por Caso del alcance de cada folio (también los creados fuera del periodo), con un correlativo dentro del folio en orden de creación, el día de creación en hora de Chile y la cantidad de actuaciones del Caso en microdatos_actuaciones.csv. Sin identificadores internos.";
+    // Figura 1 en un libro (B06): los cuatro desgloses de ingresos de la Cuenta Pública, una hoja por desglose.
+    static final List<String> FIGURE=List.of("TIPO_SOLICITUD","TIPO_REQUIRENTE","VIA_INGRESO","ADSCRIPCION_INICIAL");
+    static final List<String> FIGURE_SHEETS=List.of("Por tipo de solicitud","Por tipo de requirente","Por vía de ingreso","Por adscripción institucional");
+    /** Nombre propio del temporal del paquete: la limpieza al arrancar solo borra archivos con este nombre en su carpeta. */
+    static final java.util.regex.Pattern TEMPORARY=java.util.regex.Pattern.compile("siger-zip-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\.tmp");
+    private static final org.slf4j.Logger LOG=org.slf4j.LoggerFactory.getLogger(StatExport.class);
     private final Db db;
     private final JdbcTemplate jdbc;
     private final Reports reports;
@@ -43,26 +61,64 @@ final class StatExport {
     private final StatCuts cuts;
     private final StatSeries series;
     private final int maxRows,maxRelations;
+    private final Path temp;
     /** Un paquete ZIP a la vez en la instancia (detencion de E11): cupo propio, ademas del de StatGuard, sin cola. */
     private final java.util.concurrent.Semaphore zipSlot=new java.util.concurrent.Semaphore(1);
     static final String ZIP_BUSY="Ya se está generando un paquete ZIP en SIGER. Espera a que termine y vuelve a intentarlo.";
 
     StatExport(Db db,Reports reports,StatGuard guard,StatEngine engine,StatCuts cuts,StatSeries series,
         @Value("${siger.stats.export.max-rows:30000}")int maxRows,
-        @Value("${siger.stats.export.max-relations:500000}")int maxRelations){
+        @Value("${siger.stats.export.max-relations:500000}")int maxRelations,@Value("${siger.data:./var}")String data){
         if(maxRows<1||maxRows>=Xlsx.MAX_ROWS||maxRelations<1||maxRelations>=Xlsx.MAX_ROWS)throw new IllegalArgumentException("Límites de exportación inválidos.");
         this.db=db;this.jdbc=new JdbcTemplate(db.dataSource());this.reports=reports;this.guard=guard;this.engine=engine;
         this.cuts=cuts;this.series=series;this.maxRows=maxRows;this.maxRelations=maxRelations;
+        this.temp=Path.of(data).toAbsolutePath().normalize().resolve("tmp").resolve("estadistica");
+        sweepTemporaries();
+    }
+    /** Carpeta de los temporales del paquete (pruebas). */
+    Path temporaryDirectory(){return temp;}
+    /** Al arrancar: borra los temporales de paquetes que dejó una caída (solo archivos con el nombre propio, en su carpeta). */
+    private void sweepTemporaries(){
+        if(!Files.isDirectory(temp,LinkOption.NOFOLLOW_LINKS))return;
+        try(var files=Files.list(temp)){
+            for(var f:files.toList())
+                if(TEMPORARY.matcher(f.getFileName().toString()).matches()&&Files.isRegularFile(f,LinkOption.NOFOLLOW_LINKS))Files.deleteIfExists(f);
+        }catch(IOException e){LOG.warn("TEMPORALES_ESTADISTICA_NO_BORRADOS: {}",e.getClass().getSimpleName());}
     }
 
     enum Format {
-        CSV("text/csv; charset=UTF-8"),XLSX("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"),ZIP("application/zip");
+        CSV("text/csv; charset=UTF-8"),XLSX("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"),ZIP("application/zip"),
+        /** Figura 1 de Informes en un libro XLSX de cuatro hojas (B06). */
+        FIGURA(XLSX.mime);
         final String mime;
         Format(String mime){this.mime=mime;}
-        String extension(){return name().toLowerCase(Locale.ROOT);}
-        static Format parse(String f){return switch(f){case "csv"->CSV;case "xlsx"->XLSX;case "zip"->ZIP;default->throw new Problem(400,"Formato de exportación no reconocido.");};}
+        String extension(){return this==FIGURA?"xlsx":name().toLowerCase(Locale.ROOT);}
+        static Format parse(String f){return switch(f){case "csv"->CSV;case "xlsx"->XLSX;case "zip"->ZIP;case "figura"->FIGURA;default->throw new Problem(400,"Formato de exportación no reconocido.");};}
     }
-    record Download(String name,String contentType,byte[] bytes){}
+    /** Archivo listo: en memoria (content) o en el temporal del paquete (file), que se borra al leerlo o transferirlo. */
+    record Download(String name,String contentType,byte[] content,Path file){
+        long size(){
+            if(file==null)return content.length;
+            try{return Files.size(file);}catch(IOException e){throw new UncheckedIOException(e);}
+        }
+        /** Los bytes completos; el temporal se borra después de leerlo. */
+        byte[] bytes(){
+            if(file==null)return content;
+            try{return Files.readAllBytes(file);}catch(IOException e){throw new UncheckedIOException(e);}
+            finally{delete(file);}
+        }
+        /** Descarta el archivo sin entregarlo. */
+        void discard(){if(file!=null)delete(file);}
+        /** Entrega por flujo; el temporal se borra al terminar, también si el destino falla (descarga cortada). */
+        void transferTo(OutputStream out)throws IOException{
+            if(file==null){out.write(content);return;}
+            try(var in=Files.newInputStream(file)){in.transferTo(out);}
+            finally{delete(file);}
+        }
+    }
+    private static void delete(Path file){
+        try{Files.deleteIfExists(file);}catch(IOException e){LOG.warn("TEMPORAL_ESTADISTICA_NO_BORRADO: {}",e.getClass().getSimpleName());}
+    }
     /**
      * Medicion (StatLoadMeasureTest): si el hilo la activa, acumula los ms de cada fase de la descarga (consulta,
      * microdatos, csv, xlsx, compresion); sin activarla no registra nada. No cambia el archivo ni la respuesta.
@@ -91,6 +147,14 @@ final class StatExport {
         finally{zipSlot.release();}
     }
     private Download export(Actor a,List<Access.Grant> grants,Format format,Map<String,Object> body){
+        if(format==Format.FIGURA)return figure(a,grants,body);
+        // Temporal del paquete: se borra en finally si la descarga no llega a entregarse (409 por límites, 503 por plazo, un
+        // error al escribir o al cerrar la transacción de lectura); entregada, la borra Download al leerla o transferirla.
+        var made=new AtomicReference<Path>();boolean delivered=false;
+        try{var file=generate(a,grants,format,body,made);delivered=true;return file;}
+        finally{if(!delivered&&made.get()!=null)delete(made.get());}
+    }
+    private Download generate(Actor a,List<Access.Grant> grants,Format format,Map<String,Object> body,AtomicReference<Path> made){
         var note=new AtomicReference<>("Exportación estadística; formato "+format.name());
         return guard.run(a.id(),()->guard.read(a.id(),note::get,()->{
             var deadline=new Deadline(guard.timeoutSeconds());long started=System.nanoTime();
@@ -109,14 +173,43 @@ final class StatExport {
                 if(parsed.cut()!=null&&cuts.exportHash(parsed.cut().id())==null)throw new Problem(409,"Este corte se generó antes de incorporar los datos del paquete ZIP. Descarga sus cifras como CSV o XLSX.");
             }
             var result=engine.calculate(parsed);var aggregate=aggregate(q,result);phase("consulta",started);
-            byte[] content=switch(format){
-                case CSV->csv(aggregate,deadline);
-                case XLSX->workbook(Map.of("Agregado",aggregate),deadline);
-                case ZIP->packageFile(a,parsed,reach,groups,result,aggregate,deadline);
-            };
+            if(format==Format.ZIP){
+                var path=packageFile(a,parsed,reach,groups,result,aggregate,deadline,made);
+                deadline.check();db.audit(a.id(),AUDIT,"SISTEMA",0,null,note.get());
+                return new Download("siger-estadisticas.zip",format.mime,null,path);
+            }
+            byte[] content=format==Format.CSV?csv(aggregate,deadline):workbook(Map.of("Agregado",aggregate),deadline);
             deadline.check();
             db.audit(a.id(),AUDIT,"SISTEMA",0,null,note.get());
             return file("siger-estadisticas",format,content);
+        }));
+    }
+
+    /**
+     * Figura 1 en un libro (B06): la consulta base (periodo, modo, filtros y corte) con cada uno de los cuatro desgloses de
+     * ingresos y el porcentaje del total; cada hoja es igual a la hoja "Agregado" del XLSX de ese desglose. Mismo permiso,
+     * StatGuard y plazo que las demás descargas, y una sola auditoría STAT_EXPORTACION.
+     */
+    private Download figure(Actor a,List<Access.Grant> grants,Map<String,Object> body){
+        var note=new AtomicReference<>("Exportación estadística; formato "+Format.FIGURA.name());
+        return guard.run(a.id(),()->guard.read(a.id(),note::get,()->{
+            var deadline=new Deadline(guard.timeoutSeconds());
+            var sheets=new LinkedHashMap<String,Table>();
+            for(int i=0;i<FIGURE.size();i++){
+                var request=new LinkedHashMap<String,Object>(body==null?Map.of():body);
+                request.put("measure","INGRESOS");request.put("rows",List.of(FIGURE.get(i)));request.put("columns",List.of());
+                request.put("percent","TOTAL");request.remove("compare");request.remove("mention_dimension");
+                var parsed=engine.parse(a,request);var q=parsed.query();
+                requireCover(reports.reach(grants),parsed);
+                if(i==0)note.set(note.get()+"; medida "+q.measure().code()+"; modo "+q.mode().name()+"; dimensiones "+String.join(",",FIGURE)
+                    +"; filtros "+String.join(",",q.filters().keySet().stream().map(Dim::code).toList()));
+                sheets.put(FIGURE_SHEETS.get(i),aggregate(q,engine.calculate(parsed)));
+                deadline.check();
+            }
+            byte[] content=workbook(sheets,deadline);
+            deadline.check();
+            db.audit(a.id(),AUDIT,"SISTEMA",0,null,note.get());
+            return file("siger-figura-1",Format.FIGURA,content);
         }));
     }
 
@@ -138,7 +231,7 @@ final class StatExport {
 
     Download series(Actor a,String requested,long id){
         var grants=exportGrants(a);var format=Format.parse(requested);guard.requireEnabled();
-        if(format==Format.ZIP)throw new Problem(400,"Exporta la serie histórica como CSV o XLSX.");
+        if(format==Format.ZIP||format==Format.FIGURA)throw new Problem(400,"Exporta la serie histórica como CSV o XLSX.");
         String audit="Serie "+id+"; formato "+format.name();
         return guard.run(a.id(),()->guard.read(a.id(),()->audit,()->{
             var deadline=new Deadline(guard.timeoutSeconds());
@@ -154,55 +247,95 @@ final class StatExport {
     }
     Download template(Actor a,String requested){
         if(!StatEngine.allowed(a)||Roles.ruling(a,Roles.GESTION_ESTADISTICA).isEmpty())Problem.denied();
-        var format=Format.parse(requested);if(format==Format.ZIP)throw new Problem(400,"Descarga la plantilla como CSV o XLSX.");
+        var format=Format.parse(requested);if(format==Format.ZIP||format==Format.FIGURA)throw new Problem(400,"Descarga la plantilla como CSV o XLSX.");
         var table=new Table(StatSeries.COLUMNS,List.of());var deadline=new Deadline(guard.timeoutSeconds());
         return file("siger-plantilla-serie",format,format==Format.CSV?csv(table,deadline):workbook(Map.of("Serie",table),deadline));
     }
-    private static Download file(String name,Format format,byte[] bytes){return new Download(name+"."+format.extension(),format.mime,bytes);}
+    private static Download file(String name,Format format,byte[] bytes){return new Download(name+"."+format.extension(),format.mime,bytes,null);}
 
-    private byte[] packageFile(Actor a,StatEngine.Parsed parsed,Reports.Reach reach,boolean groups,Map<String,Object> result,Table aggregate,Deadline deadline){
+    /**
+     * Paquete ZIP escrito por flujo (B06) al temporal propio (made); devuelve su ruta solo si quedó íntegro y cerrado. Si algo
+     * falla, export lo borra. Las entradas, su orden y sus bytes son los de 0.9.1, más microdatos_actuaciones.csv y
+     * microdatos_casos.csv antes de SHA256SUMS.txt.
+     */
+    private Path packageFile(Actor a,StatEngine.Parsed parsed,Reports.Reach reach,boolean groups,Map<String,Object> result,Table aggregate,Deadline deadline,AtomicReference<Path> made){
         var q=parsed.query();
         var singles=new ArrayList<>(StatSource.FROZEN.stream().filter(d->groups||!sensitive(d)).toList());
         q.axesDims().stream().filter(d->d.kind()==Kind.PERIODO).forEach(singles::add);
         if(q.basis()==Basis.RECEPCION)singles.add(StatSource.DIMS.get("TARDANZA"));
         var multis=StatSource.DIMS.values().stream().filter(Dim::multiple).filter(d->groups||!sensitive(d)).toList();
-        var micro=new Micro(singles,multis);long t=System.nanoTime(),m=t;
-        collect(new Plan(q).exportRows(singles,maxRows),deadline,rs->micro.row(rs,q));m=phase("microdatos.filas",m);
-        collect(new Plan(q).exportClassifications(groups),deadline,micro::classification);m=phase("microdatos.clasificaciones",m);
-        collect(new Plan(q).exportActions(),deadline,micro::action);m=phase("microdatos.actuaciones",m);
-        collect(new Plan(q).exportPersons(),deadline,micro::person);m=phase("microdatos.personas",m);
         var current=new TreeMap<String,Long>();
         if(parsed.cut()==null)db.rows("SELECT id,catalog FROM stat_catalog_version WHERE `current_catalog` IS NOT NULL").forEach(r->current.put(s(r,"catalog"),n(r,"id")));
         else current.putAll(parsed.cut().versions());
         if(!groups)current.remove(GROUP);
-        var versions=new TreeSet<>(micro.versions);versions.addAll(current.values());
-        var definitions=catalogs(versions,groups);
-        Table dictionary=dictionary(groups,definitions.rows(),singles,multis);
-        var tables=new LinkedHashMap<String,Table>();
-        tables.put("Agregado",aggregate);tables.put("Microdatos",micro.singles());tables.put("Multivalor",micro.multis(definitions,current));
-        tables.put("Diccionario",dictionary);tables.put("Catalogos",definitions.table());
-        t=phase("microdatos",t);
-        var files=new LinkedHashMap<String,byte[]>();
         String readme="Paquete estadístico de SIGER\n\n"+NOTE+"\n"+MENTIONS+"\n"+RESERVED+"\n"+PRIVACY+"\n"+(groups?"":OMIT+"\n")
             +"El microdato describe la consulta principal. Las cifras de comparación se incluyen en el agregado.\n"
-            +"CSV y XLSX son reproducibles para los mismos datos y orden. El instante de metadatos.json y su entrada en SHA256SUMS.txt cambian entre descargas.\n";
-        files.put("LEEME.txt",readme.getBytes(StandardCharsets.UTF_8));
-        files.put("metadatos.json",metadata(a,parsed,reach,result,current).getBytes(StandardCharsets.UTF_8));
-        files.put("agregado.csv",csv(aggregate,deadline));
-        t=phase("csv",t);
-        files.put("agregado.xlsx",workbook(tables,deadline));
-        t=phase("xlsx",t);
-        files.put("microdatos.csv",csv(tables.get("Microdatos"),deadline));
-        files.put("microdatos_multivalor.csv",csv(tables.get("Multivalor"),deadline));
-        files.put("diccionario.csv",csv(dictionary,deadline));
-        files.put("catalogos.csv",csv(definitions.table(),deadline));
-        var sums=new StringBuilder();
-        files.forEach((name,bytes)->{deadline.check();sums.append(sha(bytes)).append("  ").append(name).append('\n');});
-        files.put("SHA256SUMS.txt",sums.toString().getBytes(StandardCharsets.UTF_8));
-        t=phase("csv",t);
-        var zip=Xlsx.zip(files);
-        phase("compresion",t);
-        return zip;
+            +"CSV y XLSX son reproducibles para los mismos datos y orden. El instante de metadatos.json y su entrada en SHA256SUMS.txt cambian entre descargas.\n"
+            +ACTIONS_FILE+": "+ACTIONS_TEXT+"\n"+CASES_FILE+": "+CASES_TEXT+"\n";
+        String metadata=metadata(a,parsed,reach,result,current);
+        try{
+            Files.createDirectories(temp);
+            Path path=temp.resolve("siger-zip-"+UUID.randomUUID()+".tmp");made.set(path);
+            try(var out=new BufferedOutputStream(Files.newOutputStream(path,StandardOpenOption.CREATE_NEW),1<<16);var pkg=new Package(out,deadline)){
+                long t=System.nanoTime(),m;
+                pkg.entry("LEEME.txt",o->o.write(readme.getBytes(StandardCharsets.UTF_8)));
+                pkg.entry("metadatos.json",o->o.write(metadata.getBytes(StandardCharsets.UTF_8)));
+                pkg.entry("agregado.csv",o->csv(aggregate,deadline,o));
+                t=phase("csv",t);m=t;
+                var micro=new Micro(singles,multis);
+                collect(new Plan(q).exportRows(singles,maxRows),deadline,rs->micro.row(rs,q));m=phase("microdatos.filas",m);
+                collect(new Plan(q).exportClassifications(groups),deadline,micro::classification);m=phase("microdatos.clasificaciones",m);
+                collect(new Plan(q).exportCases(),deadline,micro::caseRow);m=phase("microdatos.casos",m);
+                collect(new Plan(q).exportActions(),deadline,micro::action);m=phase("microdatos.actuaciones",m);
+                collect(new Plan(q).exportPersons(),deadline,micro::person);m=phase("microdatos.personas",m);
+                var versions=new TreeSet<>(micro.versions);versions.addAll(current.values());
+                var definitions=catalogs(versions,groups);
+                Table dictionary=dictionary(groups,definitions.rows(),singles,multis);
+                var tables=new LinkedHashMap<String,Table>();
+                tables.put("Agregado",aggregate);tables.put("Microdatos",micro.singles());tables.put("Multivalor",micro.multis(definitions,current));
+                tables.put("Diccionario",dictionary);tables.put("Catalogos",definitions.table());
+                tables.put("Actuaciones",micro.actions(definitions,current));tables.put("Casos",micro.cases());
+                t=phase("microdatos",t);
+                pkg.entry("agregado.xlsx",o->Xlsx.write(sheets(tables,deadline),o));
+                t=phase("xlsx",t);
+                pkg.entry("microdatos.csv",o->csv(tables.get("Microdatos"),deadline,o));
+                pkg.entry("microdatos_multivalor.csv",o->csv(tables.get("Multivalor"),deadline,o));
+                pkg.entry("diccionario.csv",o->csv(dictionary,deadline,o));
+                pkg.entry("catalogos.csv",o->csv(definitions.table(),deadline,o));
+                pkg.entry(ACTIONS_FILE,o->csv(tables.get("Actuaciones"),deadline,o));
+                pkg.entry(CASES_FILE,o->csv(tables.get("Casos"),deadline,o));
+                pkg.sums();
+                t=phase("csv",t);
+                pkg.close();
+                phase("compresion",t);
+            }
+            return path;
+        }catch(IOException e){throw new UncheckedIOException(e);}
+    }
+    /** Escritor del paquete: cada entrada con la fecha fija del contenedor y su SHA-256 calculado sobre los bytes escritos. */
+    private static final class Package implements Closeable {
+        interface Body {void write(OutputStream out)throws IOException;}
+        private final java.util.zip.ZipOutputStream zip;
+        private final Deadline deadline;
+        private final StringBuilder sums=new StringBuilder();
+        private boolean closed;
+        Package(OutputStream out,Deadline deadline){zip=new java.util.zip.ZipOutputStream(out,StandardCharsets.UTF_8);this.deadline=deadline;}
+        void entry(String name,Body body)throws IOException{
+            deadline.check();
+            Xlsx.entry(zip,name);
+            var digest=new DigestOutputStream(Xlsx.open(zip),sha256());
+            body.write(digest);digest.flush();
+            zip.closeEntry();
+            sums.append(HexFormat.of().formatHex(digest.getMessageDigest().digest())).append("  ").append(name).append('\n');
+        }
+        void sums()throws IOException{
+            deadline.check();
+            Xlsx.entry(zip,"SHA256SUMS.txt");zip.write(sums.toString().getBytes(StandardCharsets.UTF_8));zip.closeEntry();
+        }
+        public void close()throws IOException{if(!closed){closed=true;zip.close();}}
+    }
+    private static MessageDigest sha256(){
+        try{return MessageDigest.getInstance("SHA-256");}catch(NoSuchAlgorithmException e){throw new IllegalStateException(e);}
     }
     private String metadata(Actor a,StatEngine.Parsed p,Reports.Reach reach,Map<String,Object> response,Map<String,Long> current){
         var out=new LinkedHashMap<>(object(response.get("metadata")));
@@ -229,6 +362,8 @@ final class StatExport {
         var rows=new ArrayList<List<?>>();
         for(String text:List.of(NOTE,MENTIONS,RESERVED,PRIVACY))rows.add(List.of("METODOLOGIA","","","",text));
         if(!groups)rows.add(List.of("PERMISO","","","",OMIT));
+        rows.add(List.of("ARCHIVO",ACTIONS_FILE,"","Actuaciones",ACTIONS_TEXT));
+        rows.add(List.of("ARCHIVO",CASES_FILE,"","Casos",CASES_TEXT));
         for(var d:singles)rows.add(List.of("VALOR_UNICO",d.code(),"",d.label(),"Un valor o estado por requerimiento."));
         for(var d:multis)rows.add(List.of("MULTIVALOR",d.code(),"",d.label(),"Una fila relacionada por folio, dimensión y código."));
         for(var r:catalogs)rows.add(List.of("CATALOGO",s(r,"catalog"),s(r,"code"),s(r,"label"),s(r,"description")));
@@ -277,6 +412,26 @@ final class StatExport {
     }
 
     private record MicroRow(String folio,Object[] fields,boolean evidence,int[] counts){}
+    private static final class CaseRow {
+        final int ordinal;final long created;int actions;
+        CaseRow(int ordinal,long created){this.ordinal=ordinal;this.created=created;}
+    }
+    private static final class ActionRow {
+        private final long com;private final int ordinal;private final String kind;private final Integer caseOrdinal;private final String type;private final Long version;private final String origin;
+        int institutions;
+        ActionRow(long com,int ordinal,String kind,Integer caseOrdinal,String type,Long version,String origin){
+            this.com=com;this.ordinal=ordinal;this.kind=kind;this.caseOrdinal=caseOrdinal;this.type=type;this.version=version;this.origin=origin;
+        }
+        long com(){return com;} int ordinal(){return ordinal;} String kind(){return kind;} Integer caseOrdinal(){return caseOrdinal;}
+        String type(){return type;} Long version(){return version;} String origin(){return origin;}
+    }
+    private static Map<String,Object> item(Dim d,String code,Long version,CatalogData catalog,Map<String,Long> current){
+        Long ver=version!=null?version:d.catalog()==null?null:current.get(d.catalog());
+        return ver==null?Map.of():catalog.keyed().getOrDefault(ver,Map.of()).getOrDefault(code,Map.of());
+    }
+    private static String label(Dim d,String code,Map<String,Object> item){
+        return item.isEmpty()?d.options().getOrDefault(code,StatSource.SPECIAL.getOrDefault(code,StatSource.IMMEDIATE.getOrDefault(code,code))):s(item,"label");
+    }
     private record RelatedKey(long com,Dim dim,String code){}
     private static final class RelatedValue {
         Long version;
@@ -303,6 +458,10 @@ final class StatExport {
         private final Map<String,Integer> multiIndex=new HashMap<>();
         private final Map<String,Integer> singleIndex=new HashMap<>();
         private long lastActionCom,lastUnit;
+        private final Map<Long,List<CaseRow>> caseRows=new HashMap<>();
+        private final Map<Long,CaseRow> caseIndex=new HashMap<>();
+        private final List<ActionRow> actionRows=new ArrayList<>();
+        private int caseCount,actionOrdinal;
 
         Micro(List<Dim> singles,List<Dim> multis){
             this.singles=singles;this.multis=multis;
@@ -324,14 +483,30 @@ final class StatExport {
         void classification(ResultSet r)throws SQLException{
             relation(r.getLong("com"),r.getString("variable"),r.getString("val"),number(r,"ver"),r.getString("record_type"),r.getLong("record_id"));
         }
+        /** Un Caso del alcance del folio (B06), en orden de id: su correlativo dentro del folio. */
+        void caseRow(ResultSet r)throws SQLException{
+            long com=r.getLong("com"),id=r.getLong("unit");
+            if(!rows.containsKey(com))throw new IllegalStateException("Caso fuera de la exportación.");
+            if(++caseCount>maxRelations)throw relationsLimit();
+            var list=caseRows.computeIfAbsent(com,k->new ArrayList<>());
+            var row=new CaseRow(list.size()+1,r.getLong("case_ms"));list.add(row);caseIndex.put(id,row);
+        }
         void action(ResultSet r)throws SQLException{
             long com=r.getLong("com"),unit=r.getLong("unit"),record=r.getLong("record_id");String kind=r.getString("record_type");
             if(com!=lastActionCom||unit!=lastUnit){
                 relation(com,"TIPO_ACTUACION",r.getString("action_type"),number(r,"ver"),kind,record);
                 relation(com,"ORIGEN_ACTUACION",r.getString("origin"),null,kind,record);
+                if(actionRows.size()>=maxRelations)throw relationsLimit();
+                actionOrdinal=com==lastActionCom?actionOrdinal+1:1;
+                CaseRow owner=kind.equals("CAS")?caseIndex.get(record):null;
+                if(owner!=null)owner.actions++;
+                actionRows.add(new ActionRow(com,actionOrdinal,kind,owner==null?null:owner.ordinal,r.getString("action_type"),number(r,"ver"),r.getString("origin")));
                 lastActionCom=com;lastUnit=unit;
             }
-            if(number(r,"institution_id")!=null)relation(com,"TIPO_INSTITUCION",Objects.toString(r.getString("type_code"),"SIN_INFORMACION"),number(r,"catalog_version_id"),kind,record);
+            if(number(r,"institution_id")!=null){
+                actionRows.getLast().institutions++;
+                relation(com,"TIPO_INSTITUCION",Objects.toString(r.getString("type_code"),"SIN_INFORMACION"),number(r,"catalog_version_id"),kind,record);
+            }
         }
         void person(ResultSet r)throws SQLException{
             long com=r.getLong("com");var keys=List.of("region_code","commune","age_years","nationality","age_bracket","nationality_group");
@@ -375,11 +550,22 @@ final class StatExport {
                 .thenComparing(e->e.getKey().dim().code()).thenComparing(e->e.getKey().code())).toList();
             return new Table(RELATED,()->order.stream().<List<?>>map(e->{
                 var k=e.getKey();var v=e.getValue();var d=k.dim();
-                Long ver=v.version!=null?v.version:d.catalog()==null?null:current.get(d.catalog());
-                var item=ver==null?Map.<String,Object>of():catalog.keyed().getOrDefault(ver,Map.of()).getOrDefault(k.code(),Map.of());
-                String label=item.isEmpty()?d.options().getOrDefault(k.code(),StatSource.SPECIAL.getOrDefault(k.code(),StatSource.IMMEDIATE.getOrDefault(k.code(),k.code()))):s(item,"label");
-                return Arrays.asList(rows.get(k.com()).folio(),d.code(),k.code(),label,item.get("level"),v.req?1:0,v.cases(),v.mentions);
+                var item=item(d,k.code(),v.version,catalog,current);
+                return Arrays.asList(rows.get(k.com()).folio(),d.code(),k.code(),label(d,k.code(),item),item.get("level"),v.req?1:0,v.cases(),v.mentions);
             }).iterator());
+        }
+        /** microdatos_actuaciones.csv (B06): una fila por actuación, en el orden de la proyección (folio y unidad). */
+        Table actions(CatalogData catalog,Map<String,Long> current){
+            var d=StatSource.DIMS.get("TIPO_ACTUACION");
+            return new Table(ACTION_COLUMNS,()->actionRows.stream().<List<?>>map(x->{
+                String type=code(d,x.type());var item=item(d,type,x.version(),catalog,current);
+                return Arrays.asList(rows.get(x.com()).folio(),x.ordinal(),x.kind(),x.caseOrdinal(),type,label(d,type,item),x.version(),x.origin(),x.institutions);
+            }).iterator());
+        }
+        /** microdatos_casos.csv (B06): una fila por Caso, por folio y correlativo. */
+        Table cases(){
+            return new Table(CASE_COLUMNS,()->rows.entrySet().stream().filter(e->caseRows.containsKey(e.getKey())).<List<?>>flatMap(e->caseRows.get(e.getKey()).stream().map(c->
+                Arrays.<Object>asList(e.getValue().folio(),c.ordinal,java.time.Instant.ofEpochMilli(c.created).atZone(BusinessCalendar.ZONE).toLocalDate().toString(),c.actions))).iterator());
         }
     }
 
@@ -402,7 +588,12 @@ final class StatExport {
 
     private static byte[] csv(Table table,Deadline deadline){
         var out=new ByteArrayOutputStream();
-        try(var writer=new BufferedWriter(new OutputStreamWriter(out,StandardCharsets.UTF_8))){
+        csv(table,deadline,out);
+        return out.toByteArray();
+    }
+    /** El CSV sobre out, sin cerrarlo (B06: dentro de una entrada del paquete). */
+    private static void csv(Table table,Deadline deadline,OutputStream out){
+        try(var writer=new BufferedWriter(new OutputStreamWriter(Xlsx.open(out),StandardCharsets.UTF_8))){
             writer.write('\ufeff');
             for(var row:table.grid()){
                 deadline.check();
@@ -410,15 +601,14 @@ final class StatExport {
                 writer.write("\r\n");
             }
         }catch(IOException e){throw new UncheckedIOException(e);}
-        return out.toByteArray();
     }
-    private static byte[] workbook(Map<String,Table> tables,Deadline deadline){
-        var sheets=tables.entrySet().stream().map(e->new Xlsx.Sheet(e.getKey(),()->new Iterator<>(){
+    private static byte[] workbook(Map<String,Table> tables,Deadline deadline){return Xlsx.write(sheets(tables,deadline));}
+    private static List<Xlsx.Sheet> sheets(Map<String,Table> tables,Deadline deadline){
+        return tables.entrySet().stream().map(e->new Xlsx.Sheet(e.getKey(),()->new Iterator<>(){
             final Iterator<List<?>> rows=e.getValue().grid().iterator();
             public boolean hasNext(){return rows.hasNext();}
             public List<?> next(){deadline.check();return rows.next();}
         })).toList();
-        return Xlsx.write(sheets);
     }
     static String sha(byte[] bytes){
         try{return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));}

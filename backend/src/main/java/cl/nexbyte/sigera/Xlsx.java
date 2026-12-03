@@ -21,13 +21,18 @@ final class Xlsx {
     private Xlsx(){}
 
     static byte[] write(List<Sheet> sheets){
+        var out=new ByteArrayOutputStream();
+        write(sheets,out);
+        return out.toByteArray();
+    }
+    /** Escribe el libro en out (B06: tambien dentro de una entrada de otro ZIP), sin cerrarlo. */
+    static void write(List<Sheet> sheets,OutputStream target){
         var names=new HashSet<String>();
         for(var sheet:sheets){
             if(sheet.name().isBlank()||sheet.name().length()>31||sheet.name().matches(".*[\\[\\]:*?/\\\\].*")||!names.add(sheet.name().toLowerCase(Locale.ROOT)))
                 throw new IllegalArgumentException("Nombre de hoja inválido.");
         }
-        var out=new ByteArrayOutputStream();
-        try(var zip=new ZipOutputStream(out,StandardCharsets.UTF_8)){
+        try(var zip=new ZipOutputStream(open(target),StandardCharsets.UTF_8)){
             StringBuilder types=new StringBuilder("<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"><Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/><Default Extension=\"xml\" ContentType=\"application/xml\"/><Override PartName=\"/xl/workbook.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml\"/>");
             StringBuilder workbook=new StringBuilder("<workbook xmlns=\""+MAIN+"\" xmlns:r=\""+REL+"\"><sheets>");
             StringBuilder rels=new StringBuilder("<Relationships xmlns=\""+PACKAGE+"\">");
@@ -43,7 +48,13 @@ final class Xlsx {
             xml(zip,"xl/_rels/workbook.xml.rels",rels.append("</Relationships>").toString());
             for(int i=1;i<=sheets.size();i++)sheet(zip,"xl/worksheets/sheet"+i+".xml",sheets.get(i-1));
         }catch(IOException e){throw new UncheckedIOException(e);}
-        return out.toByteArray();
+    }
+    /** El mismo flujo, sin cerrarlo al cerrar quien escribe sobre el (el ZIP del libro o un escritor de texto). */
+    static OutputStream open(OutputStream out){
+        return new FilterOutputStream(out){
+            @Override public void write(byte[] b,int off,int len)throws IOException{out.write(b,off,len);}
+            @Override public void close()throws IOException{flush();}
+        };
     }
 
     private static String relationship(int id,String type,String path){
@@ -59,7 +70,7 @@ final class Xlsx {
         }catch(IOException e){throw new UncheckedIOException(e);}
         return out.toByteArray();
     }
-    private static void entry(ZipOutputStream zip,String name)throws IOException{
+    static void entry(ZipOutputStream zip,String name)throws IOException{
         var e=new ZipEntry(name);e.setTimeLocal(ZIP_TIME);zip.putNextEntry(e);
     }
 

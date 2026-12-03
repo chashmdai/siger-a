@@ -35,6 +35,7 @@ import static org.junit.jupiter.api.Assertions.*;
 @ActiveProfiles("test")
 @EnabledIfSystemProperty(named="siger.stats.measure",matches="true")
 public class StatLoadMeasureTest extends StatFixture {
+    @org.springframework.beans.factory.annotation.Value("${siger.data}") String data;
     static final long TOTAL=50_005;
     static final long START_FREE=20L<<30,STOP_FREE=15L<<30;
     static final long FROM=java.time.OffsetDateTime.parse("2024-07-01T04:00:00Z").toInstant().toEpochMilli();
@@ -236,7 +237,7 @@ public class StatLoadMeasureTest extends StatFixture {
             var cdb=new Db(new org.springframework.jdbc.core.JdbcTemplate(capture));
             var creports=new Reports(cdb);var ccuts=new StatCuts(cdb,creports,guard);var cengine=new StatEngine(cdb,creports,guard,ccuts,20000);
             var cseries=new StatSeries(cdb,creports,ccuts,cengine,2097152,20000,96,33554432,160);
-            var cexport=new StatExport(cdb,creports,guard,cengine,ccuts,cseries,30000,500000);
+            var cexport=new StatExport(cdb,creports,guard,cengine,ccuts,cseries,30000,500000,data);
             // Fase 1: lecturas del motor sobre stat_declared_* recien llenadas.
             for(var q:consultas()){capture.phase("motor: "+q.name());cengine.query(rep,q.body());}
             long cut=cut(gest,null,cp());
@@ -461,6 +462,9 @@ public class StatLoadMeasureTest extends StatFixture {
             for(String name:List.of("vigente Cuenta Publica","corte Cuenta Publica")){
                 var z=zips.stream().filter(x->x.name().equals(name)).findFirst().orElseThrow();
                 assertNull(z.error(),name+": "+z.error());assertTrue(z.ms()<=25_000,name+": supera 25 s");
+                // B06 (GO del 2026-12-03): con el ZIP por flujo, memoria despues de recolectar no mayor que la de E14.
+                long e14=name.startsWith("vigente")?431L<<20:419L<<20;
+                assertTrue(z.afterGc()<=e14,name+": memoria despues de recolectar sobre la de E14 ("+(e14>>20)+" MiB)");
             }
             assertEquals("HTTP 409",zips.stream().filter(x->x.name().startsWith("vigente 2024")).findFirst().orElseThrow().error(),"dos anios superan 30.000 folios");
             var pairs=zips.stream().filter(x->x.name().startsWith("simultaneo")).toList();
@@ -481,12 +485,16 @@ public class StatLoadMeasureTest extends StatFixture {
         var phases=new LinkedHashMap<String,Long>();StatExport.PHASES.set(phases);
         long start=System.nanoTime();
         try{
-            var d=exportService.export(actor,"zip",q);
-            return new Zip(name,(System.nanoTime()-start)/1_000_000,d.bytes().length,new LinkedHashMap<>(phases),null,0,0,0);
+            // B06: como la respuesta HTTP, se entrega por flujo desde el temporal (sin cargar el paquete en memoria) y se borra.
+            var d=exportService.export(actor,"zip",q);long size=d.size();
+            d.transferTo(java.io.OutputStream.nullOutputStream());
+            return new Zip(name,(System.nanoTime()-start)/1_000_000,size,new LinkedHashMap<>(phases),null,0,0,0);
         }catch(Problem p){
             return new Zip(name,(System.nanoTime()-start)/1_000_000,0,new LinkedHashMap<>(phases),"HTTP "+p.status,0,0,0);
         }catch(OutOfMemoryError e){
             return new Zip(name,(System.nanoTime()-start)/1_000_000,0,new LinkedHashMap<>(phases),"OutOfMemoryError",0,0,0);
+        }catch(java.io.IOException e){
+            return new Zip(name,(System.nanoTime()-start)/1_000_000,0,new LinkedHashMap<>(phases),"IOException",0,0,0);
         }finally{StatExport.PHASES.remove();}
     }
     /**

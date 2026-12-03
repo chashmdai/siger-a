@@ -134,4 +134,30 @@ class StatCutHttpTest {
         assertEquals(405,manager.send("GET","/stats/series/"+id+"/export/xlsx",null,null,false).statusCode());
         assertEquals(200,manager.send("POST","/stats/series/"+id+"/export/xlsx",null,null,true).statusCode());
     }
+
+    @Autowired StatExport exports;
+    // B06: el paquete ZIP sale por flujo desde su temporal (que queda borrado al terminar la respuesta) con los mismos
+    // encabezados de toda descarga; la Figura 1 sale en un libro por la misma ruta. Sin CSRF, 403; por GET, 405.
+    @Test void paqueteZipYFiguraUnoPorHttp()throws Exception{
+        var manager=new Browser(account("estat.zip.http","REPORTES","EXPORTACION"));
+        String q="{\"measure\":\"INGRESOS\",\"rows\":[\"CANAL\"],\"period\":"+PERIOD+"}";
+        for(String format:List.of("zip","figura")){
+            assertEquals(403,manager.send("POST","/stats/export/"+format,"application/json",q,false).statusCode());
+            assertEquals(405,manager.send("GET","/stats/export/"+format,null,null,false).statusCode());
+            var b=HttpRequest.newBuilder(URI.create("http://127.0.0.1:"+port+"/api/stats/export/"+format)).header(manager.header,manager.token)
+                .header("Content-Type","application/json").POST(HttpRequest.BodyPublishers.ofString(q));
+            var r=manager.http.send(b.build(),HttpResponse.BodyHandlers.ofByteArray());
+            assertEquals(200,r.statusCode());
+            String name=format.equals("zip")?"siger-estadisticas.zip":"siger-figura-1.xlsx";
+            assertTrue(r.headers().firstValue("Content-Disposition").orElseThrow().contains("attachment; filename=\""+name+"\""),format);
+            assertEquals("no-store",r.headers().firstValue("Cache-Control").orElseThrow());assertEquals("nosniff",r.headers().firstValue("X-Content-Type-Options").orElseThrow());
+            assertEquals(format.equals("zip")?"application/zip":"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",r.headers().firstValue("Content-Type").orElseThrow());
+            assertEquals(String.valueOf(r.body().length),r.headers().firstValue("Content-Length").orElseThrow());
+            var entries=StatExportTest.unzip(r.body()).keySet();
+            assertTrue(entries.contains(format.equals("zip")?"SHA256SUMS.txt":"xl/worksheets/sheet4.xml"),format);
+        }
+        var dir=exports.temporaryDirectory();
+        assertTrue(java.nio.file.Files.isDirectory(dir));
+        try(var files=java.nio.file.Files.list(dir)){assertEquals(List.of(),files.toList(),"temporal borrado tras la respuesta");}
+    }
 }

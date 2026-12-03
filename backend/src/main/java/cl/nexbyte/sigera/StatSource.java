@@ -616,18 +616,24 @@ final class StatSource {
                 +" WHERE mn.action_type IS NOT NULL"+cut+" AND NOT EXISTS(SELECT 1 FROM management_note rx WHERE rx.requirement_id=mn.requirement_id AND rx.rectifies_id=mn.id"+later+") AND mn.reserved=FALSE AND (mn.case_id IS NULL OR "+caseReach("cc.matter","cs")+")"
                 +" UNION ALL SELECT y.com,y.unit,y.action_type,'PRIMERA_ATENCION',NULL,NULL FROM (SELECT "+FIXED+"b.id AS com,rq.id*2+1 AS unit,"+immediate("rq")+" AS action_type FROM base0 b JOIN requirement rq ON rq.id=b.req+0) y WHERE y.action_type IS NOT NULL");
         }
+        /**
+         * Casos del alcance de cada COM (la unidad CASO): en vivo, los de case_record que el alcance cubre (y, a una fecha,
+         * creados hasta ella); sobre un corte, los congelados. Con la base de creacion del Caso, la medida los acota al periodo.
+         */
+        private String caseUnits(boolean period){
+            String span=period&&q.basis()==Basis.CREACION_CASO?" AND cc.created_ms>="+q.span().from()+" AND cc.created_ms<"+q.span().to():"";
+            return cut!=null
+                ?"SELECT "+fixed("INDEX(cc "+CUT_CASE_INDEX+")")+"b.id AS com,cc.case_id AS unit,cc.created_ms AS case_ms FROM base0 b JOIN stat_cut_case cc ON cc.cut_id="+cut+" AND cc.communication_id=b.id+0 WHERE 1=1"+span
+                :"SELECT "+FIXED+"b.id AS com,cc.id AS unit,cc.created_ms AS case_ms FROM base0 b JOIN case_record cc ON cc.requirement_id=b.req+0 JOIN org_scope cs ON cs.id=cc.scope_id WHERE "+caseReach("cc.matter","cs")
+                    +(q.mode()==Mode.FECHA?" AND cc.created_ms<="+q.at():"")+span;
+        }
         /** Relacion u de las unidades de la medida. */
         private void units(){
             if(tables.containsKey("u"))return;
             switch(q.measure().unit()){
                 case ACTUACION -> {actions();tables.put("u","SELECT y.com AS com,y.unit AS unit,y.action_type AS d_TIPO_ACTUACION,y.origin AS d_ORIGEN_ACTUACION,y.note AS note FROM acts y");}
                 case CLASIFICACION -> tables.put("u",rights("e.val",",e.event AS unit,"+level("DERECHO_EJE")+" AS d_DERECHO_EJE,"+level("DERECHO")+" AS d_DERECHO,COALESCE("+level("DERECHO_SUBCATEGORIA")+",'SIN_DESGLOSE') AS d_DERECHO_SUBCATEGORIA"));
-                case CASO -> tables.put("u",cut!=null
-                    ?"SELECT "+fixed("INDEX(cc "+CUT_CASE_INDEX+")")+"b.id AS com,cc.case_id AS unit,cc.created_ms AS case_ms FROM base0 b JOIN stat_cut_case cc ON cc.cut_id="+cut+" AND cc.communication_id=b.id+0 WHERE 1=1"
-                        +(q.basis()==Basis.CREACION_CASO?" AND cc.created_ms>="+q.span().from()+" AND cc.created_ms<"+q.span().to():"")
-                    :"SELECT "+FIXED+"b.id AS com,cc.id AS unit,cc.created_ms AS case_ms FROM base0 b JOIN case_record cc ON cc.requirement_id=b.req+0 JOIN org_scope cs ON cs.id=cc.scope_id WHERE "+caseReach("cc.matter","cs")
-                    +(q.mode()==Mode.FECHA?" AND cc.created_ms<="+q.at():"")
-                    +(q.basis()==Basis.CREACION_CASO?" AND cc.created_ms>="+q.span().from()+" AND cc.created_ms<"+q.span().to():""));
+                case CASO -> tables.put("u",caseUnits(true));
                 case VARIABLE -> {
                     for(String v:VARIABLES)column(variableState(v));
                     tables.put("u","SELECT b.id AS com,b.id*10+vv.pos AS unit,vv.name AS d_VARIABLE,CASE vv.name"
@@ -835,6 +841,12 @@ final class StatSource {
             return exportStatement("SELECT "+fixed(institutionIndex("ni"))+"y.com,y.unit,y.action_type,y.origin,y.ver,"+record+",ni.type_code,ni.catalog_version_id,ni."
                 +(cut==null?"id":"institution_id")+" AS institution_id FROM acts y JOIN pop b ON b.id+0=y.com+0"+provenance
                 +" LEFT JOIN "+institution("ni","y.note+0")+" ORDER BY y.com,y.unit,institution_id");
+        }
+
+        /** Microdatos de Casos (B06): todos los Casos del alcance de cada folio, por id ascendente (el mismo orden en vivo y en un corte). */
+        Sql exportCases(){
+            tables.put("cx",caseUnits(false));
+            return exportStatement("SELECT "+FIXED+"k.com,k.unit,k.case_ms FROM cx k JOIN pop b ON b.id+0=k.com+0 ORDER BY k.com,k.unit");
         }
 
         Sql exportPersons(){

@@ -91,7 +91,9 @@ public class Api {
     @PostMapping("/stats/cuts/{id}/verify") public Map<String,Object> verifyCut(Authentication a,@PathVariable long id){return cuts.verify(access.actor(name(a)),id);}
     @GetMapping("/stats/views") public List<Map<String,Object>> statViews(Authentication a){return views.list(access.actor(name(a)));}
     @PostMapping(value="/stats/export/{format}",consumes=MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<byte[]> statsExport(Authentication a,@PathVariable String format,@RequestBody Map<String,Object> query){return download(statsExport.export(access.actor(name(a)),format,query));}
+    public void statsExport(Authentication a,@PathVariable String format,@RequestBody Map<String,Object> query,jakarta.servlet.http.HttpServletResponse response)throws java.io.IOException{
+        stream(statsExport.export(access.actor(name(a)),format,query),response);
+    }
     @GetMapping("/stats/series") public List<Map<String,Object>> statSeries(Authentication a){return statSeries.list(access.actor(name(a)));}
     @GetMapping("/stats/series/{id:\\d+}") public Map<String,Object> statSeries(Authentication a,@PathVariable long id){return statSeries.detail(access.actor(name(a)),id);}
     @GetMapping("/stats/series/template/{format}") public ResponseEntity<byte[]> seriesTemplate(Authentication a,@PathVariable String format){return download(statsExport.template(access.actor(name(a)),format));}
@@ -101,6 +103,18 @@ public class Api {
     public Map<String,Object> seriesCompare(Authentication a,@RequestBody Map<String,Object> query){return statSeries.compare(access.actor(name(a)),query);}
     @PostMapping("/stats/series/{id}/export/{format}")
     public ResponseEntity<byte[]> seriesExport(Authentication a,@PathVariable long id,@PathVariable String format){return download(statsExport.series(access.actor(name(a)),format,id));}
+    /**
+     * La descarga ya generada (B06): el paquete ZIP se copia por flujo desde su temporal, que se borra al terminar, también
+     * si el cliente corta la descarga. Mismos encabezados que download().
+     */
+    private static void stream(StatExport.Download file,jakarta.servlet.http.HttpServletResponse response)throws java.io.IOException{
+        try{
+            response.setStatus(200);response.setContentType(file.contentType());response.setContentLengthLong(file.size());
+            response.setHeader("Cache-Control",CacheControl.noStore().getHeaderValue());response.setHeader("X-Content-Type-Options","nosniff");
+            response.setHeader("Content-Disposition",ContentDisposition.attachment().filename(file.name()).build().toString());
+        }catch(RuntimeException e){file.discard();throw e;}
+        file.transferTo(response.getOutputStream());
+    }
     private static ResponseEntity<byte[]> download(StatExport.Download file){
         return ResponseEntity.ok().contentType(MediaType.parseMediaType(file.contentType())).contentLength(file.bytes().length)
             .cacheControl(CacheControl.noStore()).header("X-Content-Type-Options","nosniff")

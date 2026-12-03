@@ -631,6 +631,14 @@ export function rightsTree(levels: Partial<Record<typeof RIGHTS_LEVELS[number], 
 export const FIGURE_DIMS = ['TIPO_SOLICITUD', 'TIPO_REQUIRENTE', 'VIA_INGRESO', 'ADSCRIPCION_INICIAL'];
 export const FIGURE_TITLES: Record<string, string> = {TIPO_SOLICITUD: 'Por tipo de solicitud', TIPO_REQUIRENTE: 'Por tipo de requirente', VIA_INGRESO: 'Por vía de ingreso',
   ADSCRIPCION_INICIAL: 'Por adscripción institucional'};
+/**
+ * Figura 1 en un solo libro (0.9.2, B06): POST /stats/export/figura con la consulta base de la Cuenta Publica (periodo,
+ * modo, filtros); el servidor arma los cuatro desgloses (una hoja cada uno, igual al XLSX de ese desglose).
+ */
+export const FIGURE_BOOK_LABEL = 'XLSX de la Figura 1 (4 hojas)';
+export function figureBook(year: number, cat?: StatsCatalog | null): {path: string; body: Row; file: string} {
+  return {path: '/stats/export/figura', body: requestBody(emptyQuery(publicAccount(year)), cat), file: fileStem(`Figura 1, Cuenta Pública ${year}-${year + 1}`) + '.xlsx'};
+}
 const SPECIAL_ORDER = ['PENDIENTE', 'SIN_INFORMACION', 'NO_DECLARADO', 'NO_APLICA'];
 /**
  * Categorias de la Figura 1 (GO de E12, C): todas las de /api/catalog para la dimension, con 0 si no hay registros, para

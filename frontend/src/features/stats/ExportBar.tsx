@@ -13,7 +13,7 @@ import {queue} from './statQuery';
 /** Icono del tipo de archivo de cada descarga (0.8.1, seccion 3.3). */
 const FILE_ICONS: Record<'csv' | 'xlsx' | 'zip', IconName> = {csv: 'file', xlsx: 'fileSpreadsheet', zip: 'fileArchive'};
 export const EXPORT_NEEDS = 'Para descargar estas cifras en CSV, XLSX o el paquete ZIP necesitas la función Exportación.';
-export const ZIP_HELP = 'El paquete ZIP trae el agregado, los microdatos (un folio por requerimiento, sin datos de personas), el diccionario, los catálogos y sus huellas. Se genera uno a la vez en SIGER.';
+export const ZIP_HELP = 'El paquete ZIP trae el agregado, los microdatos (un folio por requerimiento, con sus actuaciones y sus Casos, sin datos de personas), el diccionario, los catálogos y sus huellas. Se genera uno a la vez en SIGER.';
 
 /**
  * Descargas de una vista (E13; DISENO 10.3): CSV y XLSX del agregado y el paquete ZIP, con la funcion Exportacion y en la

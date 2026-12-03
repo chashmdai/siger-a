@@ -16,7 +16,8 @@ coma decimal y protección de fórmulas. XLSX guarda el texto como texto y prote
 El ZIP admite medidas de requerimientos computables. Si la medida requiere unidades de actuación, Caso, clasificación
 o completitud, o mide excluidas o antecedentes, la descarga devuelve 400 y ofrece CSV o XLSX. El paquete contiene
 `LEEME.txt`, `metadatos.json`, `agregado.csv`, `agregado.xlsx`, `microdatos.csv`, `microdatos_multivalor.csv`,
-`diccionario.csv`, `catalogos.csv` y `SHA256SUMS.txt`. El libro incorpora las cinco tablas del paquete en hojas. El
+`diccionario.csv`, `catalogos.csv`, `microdatos_actuaciones.csv` y `microdatos_casos.csv` (desde 0.9.2) y
+`SHA256SUMS.txt`. El libro incorpora las siete tablas del paquete en hojas (desde 0.9.2, «Actuaciones» y «Casos»). El
 manifiesto verifica los bytes de cada entrada, incluidas las comillas, BOM y saltos de línea donde corresponden.
 Los miembros se crean en orden estable y con fechas internas fijas. El instante de `metadatos.json` cambia en cada
 cálculo y cambia su huella en `SHA256SUMS.txt`.
@@ -55,6 +56,33 @@ de 15.000 al año con picos estacionales), de modo que 30.000 folios cubren unos
 Cuenta Pública cabe con holgura; se fijó sin calibrar 40.000.
 CSV y XLSX agregados no tienen ese límite. `siger.stats.export.max-relations` (500.000) limita las filas del archivo
 relacionado y también responde 409.
+
+## Extensión aditiva de 0.9.2 (B06)
+
+Las entradas de 0.9.1, su orden y sus bytes no cambian; cambian, por los archivos nuevos, `LEEME.txt`, el diccionario
+(filas `ARCHIVO`), `agregado.xlsx` (dos hojas más), `metadatos.json` (su instante) y `SHA256SUMS.txt`. La regla del
+ZIP para las medidas de actuación o de Caso (400) no cambia: los archivos nuevos van en todo ZIP.
+
+- `microdatos_actuaciones.csv`: una fila por actuación vigente no reservada de cada folio de la consulta principal
+  (incluida la primera atención), con las columnas `folio`, `actuacion` (correlativo dentro del folio), `registro`
+  (`REQ` o `CAS`), `caso` (correlativo del Caso en `microdatos_casos.csv`, vacío en el REQ), `TIPO_ACTUACION`, `rotulo`,
+  `version_catalogo`, `ORIGEN_ACTUACION` e `instituciones` (cantidad). Mismo alcance y regla de reserva que el agregado
+  de actuaciones: reagregado por tipo, da la medida Actuaciones de la misma consulta.
+- `microdatos_casos.csv`: una fila por Caso del alcance de cada folio (también los creados fuera del periodo), con
+  `folio`, `caso` (correlativo dentro del folio), `creado` (día de creación en hora de Chile) y `actuaciones`
+  (cantidad). Con la base de recepción, sus filas son la medida Casos de la misma consulta.
+- Los correlativos siguen el id interno ascendente (el mismo orden en vivo y sobre un corte) y no se publica ningún id
+  interno, fecha de actuación, texto ni dato de personas. Las filas de cada archivo cuentan para
+  `siger.stats.export.max-relations` (409 por sobre él).
+- El paquete se escribe por flujo a un temporal propio en `<siger.data>/tmp/estadistica` (la unidad de la instancia) y
+  se entrega desde él; el temporal se borra al terminar la descarga, también si se corta, y si la generación falla
+  (409, 429, 503 o error). Al arrancar, SIGER borra solo los temporales con su nombre propio en esa carpeta. Un solo
+  ZIP a la vez, con su cupo hasta cerrar el temporal.
+- `POST /api/stats/export/figura` (la misma ruta de las descargas) recibe la consulta base de la Figura 1 (periodo,
+  modo, filtros y corte) y devuelve un libro XLSX de cuatro hojas («Por tipo de solicitud», «Por tipo de requirente»,
+  «Por vía de ingreso» y «Por adscripción institucional»), cada una igual a la hoja «Agregado» del XLSX de ese
+  desglose (ingresos con porcentaje del total), con el mismo permiso, `StatGuard` y plazo, y una sola auditoría
+  `STAT_EXPORTACION` con formato `FIGURA`.
 
 ## Cortes de V23 y V24
 

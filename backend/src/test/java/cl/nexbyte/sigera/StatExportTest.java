@@ -238,12 +238,13 @@ class StatExportTest extends StatFixture {
     }
 
     // Matriz (h): un archivo alterado dentro del ZIP (el paquete reescrito con ese archivo cambiado) no coincide con
-    // SHA256SUMS.txt y los demas siguen coincidiendo. Paquete de 9 archivos; el manifiesto declara los 8 restantes.
+    // SHA256SUMS.txt y los demas siguen coincidiendo. Paquete de 11 archivos (B06: mas microdatos_actuaciones.csv y
+    // microdatos_casos.csv); el manifiesto declara los 10 restantes.
     @Test void archivoAlteradoDentroDelZipNoCoincideConSha256Sums() throws Exception {
         var original=unzip(download(EXPORT,"zip",body("INGRESOS","CANAL")));
         assertEquals(List.of("LEEME.txt","metadatos.json","agregado.csv","agregado.xlsx","microdatos.csv","microdatos_multivalor.csv",
-            "diccionario.csv","catalogos.csv","SHA256SUMS.txt"),List.copyOf(original.keySet()));
-        assertEquals(8,manifest(original).size());
+            "diccionario.csv","catalogos.csv","microdatos_actuaciones.csv","microdatos_casos.csv","SHA256SUMS.txt"),List.copyOf(original.keySet()));
+        assertEquals(10,manifest(original).size());
         assertEquals(Set.of(),mismatches(original));
         int altered=0;
         for(String name:original.keySet()){
@@ -254,7 +255,7 @@ class StatExportTest extends StatFixture {
             assertEquals(Set.of(name),mismatches(reread),name);
             altered++;
         }
-        assertEquals(8,altered);
+        assertEquals(10,altered);
         var extra=new LinkedHashMap<>(original);extra.put("agregado2.csv",original.get("agregado.csv"));
         assertEquals(Set.of("agregado2.csv"),mismatches(unzip(Xlsx.zip(extra))));
         var missing=new LinkedHashMap<>(original);missing.remove("microdatos.csv");
@@ -263,7 +264,8 @@ class StatExportTest extends StatFixture {
 
     // Barrido del cierre de E11: ningun archivo del ZIP, ninguna parte ni hoja de un XLSX (encabezados y contenido) y ningun
     // CSV lleva nombres, RUN, documento, contacto, domicilio, relato ni fecha de nacimiento; la edad si viaja (NNA de A: 11).
-    // 2 cuentas (sin y con REPORTES_PERSONAS) x 5 consultas x (ZIP: 8 archivos + 9 partes de agregado.xlsx; CSV: 1; XLSX: 5) = 230 partes.
+    // 2 cuentas (sin y con REPORTES_PERSONAS) x 5 consultas x (ZIP: 10 archivos + 11 partes de agregado.xlsx; CSV: 1; XLSX: 5) = 270
+    // partes (B06: los dos archivos de microdatos nuevos y sus dos hojas).
     @Test void barridoDeDatosCiudadanosEnTodosLosArchivosYHojas() throws Exception {
         var queries=new ArrayList<Map<String,Object>>();
         queries.add(body("INGRESOS","CANAL"));
@@ -274,7 +276,7 @@ class StatExportTest extends StatFixture {
         int swept=0;
         for(String who:List.of(EXPORT,PEOPLE))for(var q:queries)for(String format:List.of("zip","csv","xlsx"))
             for(var part:parts(format,download(who,format,q)).entrySet()){sweep(part.getKey(),part.getValue());swept++;}
-        assertEquals(230,swept);
+        assertEquals(270,swept);
         var acts=body("ACTUACIONES","TIPO_ACTUACION");
         for(String format:List.of("csv","xlsx"))for(var part:parts(format,download(PEOPLE,format,acts)).entrySet())sweep(part.getKey(),part.getValue());
         var relation=csv(unzip(download(PEOPLE,"zip",body("INGRESOS","TRAMO_EDAD_NNA"))).get("microdatos_multivalor.csv"));
@@ -310,6 +312,7 @@ class StatExportTest extends StatFixture {
 
     @Autowired StatSeries seriesService;
     @org.springframework.beans.factory.annotation.Value("${siger.stats.export.max-rows}") int maxRows;
+    @org.springframework.beans.factory.annotation.Value("${siger.data}") String data;
 
     // Decision 3: siger.stats.export.max-rows = 30.000 (SIGER_STATS_EXPORT_MAX_ROWS). Con la poblacion de 4 folios, un
     // limite de 4 genera el paquete y uno de 3 responde 409 sin archivo; CSV y XLSX agregados no tienen ese limite.
@@ -318,9 +321,9 @@ class StatExportTest extends StatFixture {
         var properties=new String(getClass().getResourceAsStream("/application.properties").readAllBytes(),StandardCharsets.UTF_8);
         assertTrue(properties.contains("siger.stats.export.max-rows=${SIGER_STATS_EXPORT_MAX_ROWS:30000}"));
         var q=body("INGRESOS","CANAL");
-        var four=new StatExport(db,reports,guard,engine,cuts,seriesService,4,500_000);
+        var four=new StatExport(db,reports,guard,engine,cuts,seriesService,4,500_000,data);
         assertEquals(4,csv(unzip(four.export(access.actor(EXPORT),"zip",q).bytes()).get("microdatos.csv")).size());
-        var three=new StatExport(db,reports,guard,engine,cuts,seriesService,3,500_000);
+        var three=new StatExport(db,reports,guard,engine,cuts,seriesService,3,500_000,data);
         var over=assertThrows(Problem.class,()->three.export(access.actor(EXPORT),"zip",q));
         assertEquals(409,over.status);assertEquals("El paquete supera el máximo de 3 folios. Acota el periodo o los filtros.",over.getMessage());
         assertEquals(of("CORREO",2,"PRESENCIAL",1,"TELEFONO",1),aggregate(csv(three.export(access.actor(EXPORT),"csv",q).bytes())));
@@ -346,6 +349,39 @@ class StatExportTest extends StatFixture {
         for(var sql:List.of(classifications,actions))
             for(var r:db.rows("EXPLAIN "+sql.text(),sql.args()))if(expected.containsKey(s(r,"table")))seen.computeIfAbsent(s(r,"table"),k->new TreeSet<>()).add(s(r,"key"));
         assertEquals(Map.of("e",Set.of("ix_stat_cut_event_com"),"a",Set.of("ix_stat_cut_action_com"),"ni",Set.of("ix_stat_cut_institution_note")),seen);
+    }
+
+    // Equivalencia con 0.9.1 (B06): las entradas que ya existian son identicas en bytes a las de 0.9.1, y en agregado.xlsx
+    // las hojas Agregado, Microdatos, Multivalor y Catalogos. Huellas tomadas sobre la base 4164cd2 (0.9.1 + B01-B05) con
+    // los folios y las versiones de catalogo normalizados (sus ids dependen del motor de base de datos).
+    static final List<String> UNCHANGED=List.of("agregado.csv","microdatos.csv","microdatos_multivalor.csv","catalogos.csv",
+        "agregado.xlsx!xl/worksheets/sheet1.xml","agregado.xlsx!xl/worksheets/sheet2.xml","agregado.xlsx!xl/worksheets/sheet3.xml","agregado.xlsx!xl/worksheets/sheet5.xml");
+    @Test void entradasExistentesIdenticasA091() throws Exception {
+        var rights=body("REQUERIMIENTOS_CON_VALOR","DERECHO");rights.put("columns",List.of("CONTEXTO"));
+        var frozen=body("INGRESOS","CANAL");frozen.put("cut_id",cut);
+        var cases=new LinkedHashMap<String,byte[]>();
+        cases.put("vigente",download(EXPORT,"zip",body("INGRESOS","CANAL")));cases.put("derechos",download(PEOPLE,"zip",rights));cases.put("corte",download(EXPORT,"zip",frozen));
+        var lines=new ArrayList<String>();
+        for(var c:cases.entrySet()){
+            var parts=parts("zip",c.getValue());
+            for(String name:UNCHANGED)lines.add(c.getKey()+" "+name+" "+sha(normalized(parts.get(name)).getBytes(StandardCharsets.UTF_8)));
+        }
+        var expected=java.nio.file.Files.readAllLines(DIR.resolve("b06-zip-091.txt"),StandardCharsets.UTF_8);
+        assertEquals(expected,lines);
+    }
+    /** Folios por su letra y versiones de catalogo por su orden de aparicion (columna 2 de catalogos y columna B de su hoja). */
+    String normalized(byte[] bytes){
+        String text=new String(bytes,StandardCharsets.UTF_8);
+        var letters=Map.of(a,"A",b,"B",c,"C",d,"D",e,"E");
+        for(var l:letters.entrySet())text=text.replace(comFolio(l.getKey()),"FOLIO-"+l.getValue());
+        var ranks=new HashMap<String,String>();
+        var m=java.util.regex.Pattern.compile("(?m)(^[A-Z_]+;)(\\d+)(;)|(<c r=\"B\\d+\"><v>)(\\d+)(</v>)").matcher(text);
+        var out=new StringBuilder();
+        while(m.find()){
+            int g=m.group(2)!=null?2:5;String rank=ranks.computeIfAbsent(m.group(g),k->"V"+ranks.size());
+            m.appendReplacement(out,java.util.regex.Matcher.quoteReplacement(m.group(g-1)+rank+m.group(g+1)));
+        }
+        return m.appendTail(out).toString();
     }
 
     /** Partes legibles de una descarga: cada archivo del ZIP y cada parte XML de un XLSX (tambien del que va dentro del ZIP). */

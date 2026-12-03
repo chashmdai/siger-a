@@ -245,6 +245,7 @@ Valores comunes: `docs/agentes/PROTOCOLO.md` §4.
   en su catálogo, o manual según la sección 5) y la comprobación en una sesión nueva del navegador.
 - Traspaso: DESPLIEGUE_VM.md documenta UV-0.9.2 antes de U-0.9.2 (precisión de D14 del 2026-12-02).
 - Traspaso de B03: medir con volumen real las subconsultas de OriginRegion.formularioSql (recorren external_field completa en el EXPLAIN de B03; ahora también en el filtro territorial).
+- Traspaso de B06: Panorama "caracterización completa" y STAT_CUT_CREATE quedaron en el límite de la regla 15 en TEST-SIGER, también en la base sin B06. B08 los mide en condición de cierre; si siguen fuera, se consulta al responsable (optimización o criterio) antes de cerrar la versión.
 
 **B09 - Auditoría independiente** (EXTERNO): Claude Padre, sobre el commit de B08. Traspaso de B00: audita el contrato
 entre los scripts y SIGER Updater 1.0.6 (`ScriptsUpdaterContractTest` y los traspasos de B07), no el código del Updater.
