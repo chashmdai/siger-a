@@ -57,7 +57,7 @@ ejecutadas y 4 omitidas; MySQL 8.4 463 ejecutadas y 4 omitidas; frontend 283; `C
 2. **Formulario**: `formulario-web` solo se lee, salvo en el gate BF1 [FORMULARIO] y dentro de su alcance. La recepción
    de SIGER (clases de la regla 2 de `PLAN_0_9_1.md`) no cambia: `git diff v0.9.1` vacío para ellas.
 3. **Scripts**: `git diff v0.9.1 -- scripts/ .mvn/` vacío salvo en B07 (y la generación del paquete en B10).
-4. **Migraciones**: V1-V26 no se modifican; cada cambio es la siguiente `Vn__...` aditiva y portable;
+4. **Migraciones**: Ninguna migración existente se modifica (al iniciar 0.9.2, V1-V26); cada cambio es la siguiente `Vn__...` aditiva y portable;
    `MySql84UpgradeTest` (desde 0.4.0, 0.7.0, 0.8.0 y 0.9.1, con los pares H2 de 0.8.0 y 0.9.1) pasa hasta la
    última.
 5. **Escritura y lectura**: toda escritura por `Workflow.run`; ninguna lectura recibe rol, autor ni alcance del

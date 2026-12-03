@@ -53,7 +53,7 @@ complemento `stat_export_cut_*` congela folios, procedencia REQ/CAS e integridad
 `CONTRATO_EXPORTACION_SERIES_0_8_0.md`.
 V25: `case_invitation`, `invitation_sync`, `citizen_mail`, `citizen_mail_attempt` y la marca del aviso de
 cierre en `case_record`. V26: `integration_channel_status` (estado del canal de invitaciones, sin CHECK).
-Las migraciones existentes no se modifican nunca (hoy V1-V26; la última en `docs/agentes/ESTADO.md`); un cambio nuevo es la siguiente `Vn__...` aditiva y portable (H2 y MySQL, sin CHECK). Ninguna
+**Ninguna migración existente en `backend/src/main/resources/db/migration` se modifica nunca**; un cambio nuevo es la siguiente `Vn__...` aditiva y portable (H2 y MySQL, sin CHECK). Ninguna
 migracion siembra sedes, regiones, feriados, catalogos ni personas reales. La actualizacion desde 0.4.0, 0.7.0, 0.8.0 y
 0.9.1 se prueba con volcados sinteticos (`MySql84UpgradeTest`, `MySql84Upgrade070Test`,
 `MySql84Upgrade080Test`/`H2Upgrade080Test`, `MySql84Upgrade091Test`/`H2Upgrade091Test`); una rutina de arranque nueva

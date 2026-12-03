@@ -12,7 +12,7 @@ SIGER (antes SIGER A; Nexbyte, Defensoria de la Ninez de Chile) es un monolito S
 
 - **No se trabaja sin instruccion del responsable**: ni cambios de codigo o documentos por iniciativa propia. Una sesion nueva espera su pedido explicito.
 - No se guardan datos sensibles en localStorage. La unica excepcion aprobada es el texto de busqueda en `sessionStorage` de la pestana: el termino del buscador y el de las bandejas, que se borran al cerrar o perder la sesion. Ningun texto de busqueda va en una ruta ni en una URL de consulta.
-- Migraciones Flyway en `backend/src/main/resources/db/migration`. **Las migraciones existentes no se modifican nunca** (hoy V1-V26; la última en `docs/agentes/ESTADO.md`); un cambio nuevo es la siguiente `Vn__...` aditiva y portable (H2 y MySQL, sin CHECK).
+- **Ninguna migración existente en `backend/src/main/resources/db/migration` se modifica nunca**; un cambio nuevo es la siguiente `Vn__...` aditiva y portable (H2 y MySQL, sin CHECK).
 
 ### Reglas de dominio que no deben romperse
 
@@ -109,7 +109,7 @@ trazabilidad de BD1 (`docs/agentes/MATRIZ_TRAZABILIDAD.md`, sección «Obligacio
   401 sin sesión.
 - **Lectura o visibilidad**: la misma regla en `Access` y en `BoardQueries.Visibility`, con
   `InstitutionalReaderTest.bandejasEquivalentesAAccess`; nada ilegible se muestra ni se cuenta.
-- **Migración**: la siguiente `Vn__` aditiva y portable (H2 y MySQL, sin CHECK); V1-V26 intactas; pruebas de
+- **Migración**: la siguiente `Vn__` aditiva y portable (H2 y MySQL, sin CHECK); migraciones existentes intactas; pruebas de
   actualización desde 0.4.0, 0.7.0, 0.8.0 y 0.9.1 (`MySql84UpgradeTest`, `MySql84Upgrade070Test`,
   `MySql84Upgrade080Test`/`H2Upgrade080Test`, `MySql84Upgrade091Test`/`H2Upgrade091Test`).
 - **Rutina de arranque nueva** (`Bootstrap`, con marcador en `application_marker`): corre también con `migrate-only` si

@@ -1,6 +1,7 @@
 # Matriz de trazabilidad de BD1
 
 Destino de cada párrafo de `CLAUDE.md` en `a945efe` (numeración de líneas de ese archivo) y de cada obligación heredada.
+Citas: a un documento vivo, por sección o entrada, sin número de línea; a un documento cerrado, archivo y línea.
 Se retira al cierre de 0.9.2, después de B09. No es documento de carga: lo usan la verificación de Claude Padre y la
 auditoría.
 
@@ -17,7 +18,7 @@ del texto se conservan. El texto de `ARQUITECTURA.md` se movió tal cual a la se
 | 3 | This file provides guidance to Claude Code (clau | Retirada: fórmula genérica de Claude Code; la reemplaza la entrada de `AGENTS.md` |  |
 | 5 | SIGER (antes SIGER A; Nexbyte, Defensoria de la  | `AGENTS.md` § AGENTS.md |  |
 | 7 | ## Estado: plan 0.9.2 en curso (serie 0.9.x, 'do | Estado: `docs/agentes/ESTADO.md` (versiones, producción, etiquetas, pasos pendientes). Historia: `docs/BITACORA_0_9_1.md:285`, `docs/BITACORA_0_8_1.md:144`, `docs/BITACORA_0_8_0.md:1657`, `docs/BITACORA_0_7_0.md:266` |  |
-| 9 | - **Serie 0.9.x** ('docs/PLAN_0_9_0.md', plazo 3 | Fragmentos movidos: `docs/arquitectura/antecedentes.md` § Contrato, habilitacion y ensayo (contrato, fixtures, generador, habilitación, ensayo, arnés); `docs/arquitectura/formulario.md` § Operacion del Formulario (actualizar, cambio-autorizado, inspector OPC, §10-§12); `docs/arquitectura/operacion.md` § Contrato con SIGER Updater; prompt y versión en curso: `PLAN_0_9_0.md` §5 y `docs/agentes/ESTADO.md`; etiquetas y paquetes: `ESTADO.md`. Historia: `docs/BITACORA_0_9_2.md:72` (B00), `:91` (BF1), `:110` (B01), `:126` (B02); `docs/BITACORA_0_9_1.md:285` (cierre 0.9.1, A00-A08); reglas de 0.9.1 en `docs/PLAN_0_9_1.md:89`. «Es la única versión de la serie que modifica formulario-web»: obsoleta (BF1 de 0.9.2 también lo modificó, `PLAN_0_9_0.md` §3) |  |
+| 9 | - **Serie 0.9.x** ('docs/PLAN_0_9_0.md', plazo 3 | Fragmentos movidos: `docs/arquitectura/antecedentes.md` § Contrato, habilitacion y ensayo (contrato, fixtures, generador, habilitación, ensayo, arnés); `docs/arquitectura/formulario.md` § Operacion del Formulario (actualizar, cambio-autorizado, inspector OPC, §10-§12); `docs/arquitectura/operacion.md` § Contrato con SIGER Updater; prompt y versión en curso: `PLAN_0_9_0.md` §5 y `docs/agentes/ESTADO.md`; etiquetas y paquetes: `ESTADO.md`. Historia: `docs/BITACORA_0_9_2.md`, registros de B00, BF1, B01 y B02; `docs/BITACORA_0_9_1.md:285` (cierre 0.9.1, A00-A08); reglas de 0.9.1 en `docs/PLAN_0_9_1.md:89`. «Es la única versión de la serie que modifica formulario-web»: obsoleta (BF1 de 0.9.2 también lo modificó, `PLAN_0_9_0.md` §3) |  |
 | 10 | - El plan 'docs/PLAN_0_8_1.md' (decisiones D52-D | Condiciones: `docs/agentes/PROTOCOLO.md` §9 (textual); paquete y etiqueta: `ESTADO.md`; U81: `ESTADO.md`. Historia: `docs/BITACORA_0_8_1.md:144`; condiciones en `docs/PLAN_0_8_1.md:73` |  |
 | 12 | - El plan 'docs/PLAN_0_8_0.md' (decisiones D25-D | «Un trabajo nuevo sobre 0.8.0...»: `docs/agentes/PROTOCOLO.md` §9 (textual); paquete, etiqueta y U7: `ESTADO.md`. Historia: `docs/BITACORA_0_8_0.md:1657`. «`AGENTS.md` remite a este archivo»: obsoleta (ahora `CLAUDE.md` importa `AGENTS.md`) |  |
 | 14 | - El plan 'docs/PLAN_0_7_0.md' (decisiones D18-D | Condiciones: `docs/agentes/PROTOCOLO.md` §9 (textual); paquete y etiqueta: `ESTADO.md`. Historia: `docs/BITACORA_0_7_0.md:266`; corte del 07/12 en `docs/PLAN_0_7_0.md:198` |  |
@@ -25,7 +26,7 @@ del texto se conservan. El texto de `ARQUITECTURA.md` se movió tal cual a la se
 | 17 | - El plan 'docs/PLAN_0_6_0.md' (decisiones D10-D | Paquete, etiquetas y V0-V6: `ESTADO.md` (V0-V6 sin registros; producción opera). Historia: `docs/BITACORA_0_6_0.md:397` |  |
 | 18 | - **No se trabaja sin instruccion del responsabl | `AGENTS.md` § Reglas permanentes |  |
 | 19 | - En Linux: 'sh ./mvnw -B -ntp -f backend/pom.xm | `AGENTS.md` § Comandos |  |
-| 20 | - MySQL 8.4 (G13), solo con un servidor AISLADO  | `docs/arquitectura/pruebas.md` § Pruebas: MySQL desechable, barridos y pruebas manuales | G13 -> `docs/BITACORA_0_5_0.md:419`; Corrección (3): E01 -> `docs/BITACORA_0_8_0.md:849`; E00 -> `docs/BITACORA_0_8_0.md:832`; B00 -> `docs/BITACORA_0_9_2.md:74`; A00 -> `docs/BITACORA_0_9_1.md:84`; E08b y E08 -> `docs/BITACORA_0_8_0.md:1091` y `:70`. Agregado «Se levanta con pwsh…»: `docs/BITACORA_0_9_2.md:123` (B01, desvío 2) |
+| 20 | - MySQL 8.4 (G13), solo con un servidor AISLADO  | `docs/arquitectura/pruebas.md` § Pruebas: MySQL desechable, barridos y pruebas manuales | G13 -> `docs/BITACORA_0_5_0.md:419`; Corrección (3): E01 -> `docs/BITACORA_0_8_0.md:849`; E00 -> `docs/BITACORA_0_8_0.md:832`; B00 -> `docs/BITACORA_0_9_2.md`, registro de B00; A00 -> `docs/BITACORA_0_9_1.md:84`; E08b y E08 -> `docs/BITACORA_0_8_0.md:1091` y `:70`. Agregado «Se levanta con pwsh…»: `docs/BITACORA_0_9_2.md`, Desvíos del plan (B01), desvío 2 |
 | 22 | ## Comandos | `AGENTS.md` § Comandos |  |
 | 24 | Las herramientas son portables y viven en '.tool | `AGENTS.md` § Comandos |  |
 | 26 | '''powershell | `README.md` § Desarrollo en el PC |  |
@@ -65,8 +66,8 @@ del texto se conservan. El texto de `ARQUITECTURA.md` se movió tal cual a la se
 | 76 | **Consumidor del Formulario (PULL/ACK, V8)**: in | `docs/arquitectura/formulario.md` § Formulario Publico: recepcion, PULL/ACK y operacion continua |  |
 | 78 | **Operacion permanente (V9)**: 'siger.formulario | `docs/arquitectura/formulario.md` § Formulario Publico: recepcion, PULL/ACK y operacion continua |  |
 | 80 | **'PersonIndex'** (0.5.0, D5, V12): indice de co | `docs/arquitectura/personas.md` § Indice de personas, buscador y seguimiento | 0.5.0 -> `docs/BITACORA_0_5_0.md:488` |
-| 82 | **'PersonSearch'** (0.5.0, G08a): 'POST /api/sea | `docs/arquitectura/personas.md` § Indice de personas, buscador y seguimiento | 0.5.0 -> `docs/BITACORA_0_5_0.md:488`; G08a -> `docs/BITACORA_0_5_0.md:310`; G08c -> `docs/BITACORA_0_5_0.md:338`; G08b -> `docs/BITACORA_0_5_0.md:324`; B01 -> `docs/BITACORA_0_9_2.md:111`; G08b -> `docs/BITACORA_0_5_0.md:324`; G08c -> `docs/BITACORA_0_5_0.md:338` |
-| 84 | **Seguimiento de la gestion por folio** (0.9.2,  | `docs/arquitectura/personas.md` § Indice de personas, buscador y seguimiento | 0.9.2 -> `docs/BITACORA_0_9_2.md:1` (version en curso); B01 -> `docs/BITACORA_0_9_2.md:111` |
+| 82 | **'PersonSearch'** (0.5.0, G08a): 'POST /api/sea | `docs/arquitectura/personas.md` § Indice de personas, buscador y seguimiento | 0.5.0 -> `docs/BITACORA_0_5_0.md:488`; G08a -> `docs/BITACORA_0_5_0.md:310`; G08c -> `docs/BITACORA_0_5_0.md:338`; G08b -> `docs/BITACORA_0_5_0.md:324`; B01 -> `docs/BITACORA_0_9_2.md`, registro de B01; G08b -> `docs/BITACORA_0_5_0.md:324`; G08c -> `docs/BITACORA_0_5_0.md:338` |
+| 84 | **Seguimiento de la gestion por folio** (0.9.2,  | `docs/arquitectura/personas.md` § Indice de personas, buscador y seguimiento | 0.9.2 -> `docs/BITACORA_0_9_2.md` (version en curso); B01 -> `docs/BITACORA_0_9_2.md`, registro de B01 |
 | 86 | **Catalogos estadisticos** (0.8.0, D27, E01, V17 | `docs/arquitectura/catalogos.md` § Catalogos estadisticos | 0.8.0 -> `docs/BITACORA_0_8_0.md:1657`; E01 -> `docs/BITACORA_0_8_0.md:849`; E06 -> `docs/BITACORA_0_8_0.md:936`; E06 -> `docs/BITACORA_0_8_0.md:936`; E06 -> `docs/BITACORA_0_8_0.md:936` |
 | 88 | **Calendario habil** (0.5.0, D6, G09, V13): 'bus | `docs/arquitectura/territorio.md` § Territorio, calendario habil y bandeja de comunicaciones | 0.5.0 -> `docs/BITACORA_0_5_0.md:488`; G09 -> `docs/BITACORA_0_5_0.md:354` |
 | 90 | **Hitos** (0.5.0, D6, G10, V14): 'milestone' ('e | `docs/arquitectura/reportes.md` § Hitos, reportes y filtro de pendientes | 0.5.0 -> `docs/BITACORA_0_5_0.md:488`; G10 -> `docs/BITACORA_0_5_0.md:371`; G11 -> `docs/BITACORA_0_5_0.md:386` |
@@ -103,7 +104,7 @@ del texto se conservan. El texto de `ARQUITECTURA.md` se movió tal cual a la se
 | 143 | - Correcciones de presentacion (0.8.0, E14): el  | `docs/arquitectura/frontend-explorador.md` § Frontend: explorador estadistico | 0.8.0 -> `docs/BITACORA_0_8_0.md:1657`; E14 -> `docs/BITACORA_0_8_0.md:1559` |
 | 144 | - Rediseno visual del explorador (0.8.1, F01; se | `docs/arquitectura/frontend.md` § Frontend: estructura y convenciones | 0.8.1 -> `docs/BITACORA_0_8_1.md:144`; F01 -> `docs/BITACORA_0_8_1.md:59` |
 | 145 | - Explorador, segunda parte (0.8.0, E13; DISENO  | `docs/arquitectura/frontend-explorador.md` § Frontend: explorador estadistico | 0.8.0 -> `docs/BITACORA_0_8_0.md:1657`; E13 -> `docs/BITACORA_0_8_0.md:1462` |
-| 146 | - Vinculo con buscador y distribucion agil (0.9. | `docs/arquitectura/frontend-captura.md` § Frontend: captura, persona y vinculo | 0.9.2 -> `docs/BITACORA_0_9_2.md:1` (version en curso); B02 -> `docs/BITACORA_0_9_2.md:127` |
+| 146 | - Vinculo con buscador y distribucion agil (0.9. | `docs/arquitectura/frontend-captura.md` § Frontend: captura, persona y vinculo | 0.9.2 -> `docs/BITACORA_0_9_2.md` (version en curso); B02 -> `docs/BITACORA_0_9_2.md`, registro de B02 |
 | 147 | - Las pantallas viven en 'features/': 'attention | `docs/arquitectura/frontend.md` § Frontend: estructura y convenciones |  |
 | 148 | - Windows no distingue mayusculas: en una misma  | `docs/arquitectura/frontend.md` § Frontend: estructura y convenciones |  |
 | 149 | - Al partir JSX en varias lineas se pierden los  | `docs/arquitectura/frontend.md` § Frontend: estructura y convenciones |  |
@@ -113,7 +114,7 @@ del texto se conservan. El texto de `ARQUITECTURA.md` se movió tal cual a la se
 | 153 | - Build (G14): React va en un chunk propio ('vit | `docs/arquitectura/frontend.md` § Frontend: estructura y convenciones | G14 -> `docs/BITACORA_0_5_0.md:448` |
 | 154 | - El escudo ('src/assets/emblema-*.png', derivad | `docs/arquitectura/frontend.md` § Frontend: estructura y convenciones |  |
 | 156 | ## Base de datos y perfiles | `docs/arquitectura/migraciones.md` (título); regla de migraciones en `AGENTS.md` § Reglas permanentes |  |
-| 158 | - Migraciones Flyway en 'backend/src/main/resour | `AGENTS.md` § Reglas permanentes y `docs/arquitectura/migraciones.md` § Panorama, reescrita en la Corrección (3): «Las migraciones existentes no se modifican nunca (hoy V1-V26…)»; el texto de `a945efe` venía desactualizado desde 0.9.1 | A01 -> `docs/BITACORA_0_9_1.md:100`; A02 -> `docs/BITACORA_0_9_1.md:116`; A00 (hallazgo de H2) -> `docs/BITACORA_0_9_1.md:84` |
+| 158 | - Migraciones Flyway en 'backend/src/main/resour | `AGENTS.md` § Reglas permanentes y `docs/arquitectura/migraciones.md` § Panorama, reescrita en las Correcciones (3) y (4): «Ninguna migración existente en `backend/src/main/resources/db/migration` se modifica nunca»; el texto de `a945efe` venía desactualizado desde 0.9.1 | A01 -> `docs/BITACORA_0_9_1.md:100`; A02 -> `docs/BITACORA_0_9_1.md:116`; A00 (hallazgo de H2) -> `docs/BITACORA_0_9_1.md:84` |
 | 159 | - 'MigrationGuard' rechaza migrar MySQL si el es | `docs/arquitectura/migraciones.md` § Base de datos, perfiles, version y migraciones |  |
 | 160 | - Hay tres perfiles. 'application.properties' (V | `docs/arquitectura/migraciones.md` § Base de datos, perfiles, version y migraciones |  |
 | 161 | - La version ('0.9.1', desde A05) se declara sol | `docs/arquitectura/migraciones.md` § Base de datos, perfiles, version y migraciones | A05 -> `docs/BITACORA_0_9_1.md:166` |
@@ -137,7 +138,7 @@ del texto se conservan. El texto de `ARQUITECTURA.md` se movió tal cual a la se
 | 183 | - Rotacion de la cuenta de servicio (0.6.0, H06r | `docs/arquitectura/operacion.md` § Operacion en Windows y scripts | 0.6.0 -> `docs/BITACORA_0_6_0.md:397`; H06r y H06s -> `docs/BITACORA_0_6_0.md:318` y `docs/BITACORA_0_6_0.md:342`; H06r2 -> `docs/BITACORA_0_6_0.md:330` |
 | 184 | - 'SOURCE_SHA256.txt' es el manifiesto de hashes | `AGENTS.md` § Operación y archivos sensibles |  |
 | 185 | - Instalacion en la VM: 'docs/INSTALACION_VM.md' | `docs/arquitectura/operacion.md` § Operacion en Windows y scripts |  |
-| 186 | - Las pruebas manuales por version estan en 'doc | `docs/arquitectura/pruebas.md` § Pruebas: MySQL desechable, barridos y pruebas manuales || Corrección (3): retirada «la validacion de la VM no se actualiza … no se ejecuta)», reemplazada por la precisión de D14 del 2026-12-02 (`docs/DECISIONES_FUNCIONALES.md:214`); historia en `docs/PLAN_0_6_0.md:25` y `docs/PLAN_0_7_0.md:198` |
+| 186 | - Las pruebas manuales por version estan en 'doc | `docs/arquitectura/pruebas.md` § Pruebas: MySQL desechable, barridos y pruebas manuales || Corrección (3): retirada «la validacion de la VM no se actualiza … no se ejecuta)», reemplazada por la precisión de D14 del 2026-12-02 (`docs/DECISIONES_FUNCIONALES.md`, precisión del responsable del 2026-12-02, «Precisión de D14»); historia en `docs/PLAN_0_6_0.md:25` y `docs/PLAN_0_7_0.md:198` |
 
 ## Faltantes del barrido, justificados
 
@@ -155,7 +156,7 @@ del texto se conservan. El texto de `ARQUITECTURA.md` se movió tal cual a la se
 
 | Línea | Oración | Justificación |
 |---|---|---|
-| 9 | «B02 cerrado: … solo interfaz …» y «B00 cerrado: …» | Estado de gates: historia en `docs/BITACORA_0_9_2.md:126` y `:72` |
+| 9 | «B02 cerrado: … solo interfaz …» y «B00 cerrado: …» | Estado de gates: historia en `docs/BITACORA_0_9_2.md`, registros de B02 y B00 |
 | 9 | «Es la unica version de la serie que modifica `formulario-web` (…): contrato …» | Movida a `antecedentes.md` sin la primera cláusula, obsoleta (BF1 de 0.9.2 también modificó el Formulario) |
 | 9 | «Reglas de la version en la seccion 2 de su plan (…)» | Reglas de 0.9.1, versión cerrada: `docs/PLAN_0_9_1.md:89` |
 | 9 | «Ensayo de punta a punta de A05 (CachyOS): …» | Movida a `antecedentes.md` sin la marca `A05` (historia: registro de A05 en `docs/BITACORA_0_9_1.md`) |
@@ -185,20 +186,20 @@ El Panorama deja solo el estado vigente (tablas y reglas). Cada narración retir
 
 | Lista de `AGENTS.md` | Origen |
 |---|---|
-| Comando nuevo | `CLAUDE.md` a945efe:62 y :102 (`ImmutabilityTest`), :66 (barrido de `InstitutionalReaderTest`); `PLAN_0_9_2.md:67` (regla 7) |
-| Ruta `/api` nueva | `CLAUDE.md` a945efe:118; `BITACORA_0_9_2.md:122` (B01, hallazgo 2) y `:138` (B02, hallazgo 3); `PermisosFinalesTest.java:165,188,205` |
-| Lectura o visibilidad | `PLAN_0_9_2.md:63` (regla 5); `CLAUDE.md` a945efe:66 |
-| Migración | `CLAUDE.md` a945efe:158; `PLAN_0_9_2.md:60` (regla 4); `BITACORA_0_9_2.md:86` (B00, hallazgo 4) |
-| Rutina de arranque nueva | `BITACORA_0_9_2.md:86` (B00, hallazgo 4: `NEW_MARKERS`); `MySql84Upgrade091Test.java:28` |
+| Comando nuevo | `CLAUDE.md` a945efe:62 y :102 (`ImmutabilityTest`), :66 (barrido de `InstitutionalReaderTest`); `PLAN_0_9_2.md`, sección 2, regla 7 |
+| Ruta `/api` nueva | `CLAUDE.md` a945efe:118; `BITACORA_0_9_2.md`, Hallazgos para gates siguientes (B01, hallazgo 2; B02, hallazgo 3); `PermisosFinalesTest.java:165,188,205` |
+| Lectura o visibilidad | `PLAN_0_9_2.md`, sección 2, regla 5; `CLAUDE.md` a945efe:66 |
+| Migración | `CLAUDE.md` a945efe:158; `PLAN_0_9_2.md`, sección 2, regla 4; `BITACORA_0_9_2.md`, Hallazgos para gates siguientes (B00), hallazgo 4 |
+| Rutina de arranque nueva | `BITACORA_0_9_2.md`, Hallazgos para gates siguientes (B00), hallazgo 4 (`NEW_MARKERS`); `MySql84Upgrade091Test.java:28` |
 | SQL nuevo o cambiado | `CLAUDE.md` a945efe:20; `PLAN_0_9_1.md` §5.5 (hoy `PROTOCOLO.md` §4.5) |
-| Motor estadístico o exportaciones | `PLAN_0_9_2.md:77` (regla 15); `CLAUDE.md` a945efe:106 |
-| `scripts/` | `CLAUDE.md` a945efe:182; `BITACORA_0_9_2.md:86` (B00, hallazgo 3); `PLAN_0_9_2.md`, B07 (traspasos) |
-| Documento con órdenes `-File` | `PLAN_0_9_2.md:76` (regla 14); `BITACORA_0_9_2.md:106` (BF1, hallazgo 1); `BITACORA_0_9_1.md:180`, `:196`, `:219`, `:281` |
-| Interfaz | `CLAUDE.md` a945efe:148; `PLAN_0_9_2.md:73` (regla 12) y `:71` (regla 10) |
+| Motor estadístico o exportaciones | `PLAN_0_9_2.md`, sección 2, regla 15; `CLAUDE.md` a945efe:106 |
+| `scripts/` | `CLAUDE.md` a945efe:182; `BITACORA_0_9_2.md`, Hallazgos para gates siguientes (B00), hallazgo 3; `PLAN_0_9_2.md`, B07 (traspasos) |
+| Documento con órdenes `-File` | `PLAN_0_9_2.md`, sección 2, regla 14; `BITACORA_0_9_2.md`, Hallazgos para gates siguientes (BF1), hallazgo 1; `BITACORA_0_9_1.md:180`, `:196`, `:219`, `:281` |
+| Interfaz | `CLAUDE.md` a945efe:148; `PLAN_0_9_2.md`, sección 2, reglas 12 y 10 |
 | Archivo de catálogo de referencia | `CLAUDE.md` a945efe:86 |
 | Textos marcadores | `CLAUDE.md` a945efe:129 |
 | Versión | `CLAUDE.md` a945efe:161 |
-| Entrega (gate de build) | `CLAUDE.md` a945efe:184; `BITACORA_0_9_2.md:106` y `:122` (B01, hallazgo 3); `BITACORA_0_9_1.md:245`; `BITACORA_0_8_0.md:1653` (c) |
+| Entrega (gate de build) | `CLAUDE.md` a945efe:184; `BITACORA_0_9_2.md`, Hallazgos para gates siguientes (BF1, hallazgo 1; B01, hallazgo 3); `BITACORA_0_9_1.md:245`; `BITACORA_0_8_0.md:1653` (c) |
 | Documentación | GO de BD1, puntos 4 y 7 |
 
 Las condiciones de gates concretos (traspasos de B00 a B03, B04, B07, B08, B09 y B10) siguen solo en el detalle de su
