@@ -14,7 +14,7 @@ import {humanize, ROLE_LABELS, SCOPE_STATE_LABELS, SITE_ROLE_LABELS} from '../..
 import {grantOf} from './profile';
 import type {EffectLine, Period, ScopeRow, TerritorialKind} from './structureModel';
 import {actionsFor, canEditCoverage, codes, confirmationOf, coverageOf, effectLines, membersOf, missingRegion, periodsOf, previewBody,
-  regionLabel, structureGroups, territorialOrders, volume} from './structureModel';
+  regionLabel, siteDateLines, structureGroups, territorialOrders, volume} from './structureModel';
 
 /**
  * Panel Estructura (R03b, TI): nivel central y sedes regionales con su cabeza vigente, subrogancia, dotacion y
@@ -45,8 +45,7 @@ export function Structure({ctx, rows, users, grants, central: centralCoverage, o
   // Editar, Cerrar, Cobertura y la cobertura del nivel central (con su revision territorial): structureModel.ts.
   const orders = territorialOrders({regions, central: centralCoverage, reason, reviewer: territorial, failed: reloadOn409});
   const edit = (r: ScopeRow) => ctx.act(orders.edit(r));
-  const activate = (r: ScopeRow) => ctx.act({title: 'Activar sede ' + r.code, type: 'SCOPE_ACTIVATE', id: r.id, revision: number(r, 'revision'), fields: [reason],
-    note: `La sede pasa a recibir SOL, peticiones entre unidades y entregas. Su dotación preparada (${number(r, 'staff')} ${number(r, 'staff') === 1 ? 'cuenta' : 'cuentas'}) empieza a regir y esas sesiones se renuevan.`});
+  const activate = (r: ScopeRow) => ctx.act(orders.activate(r));
   const close = (r: ScopeRow) => ctx.act(orders.close(r));
   const coverage = (r: ScopeRow) => ctx.act(orders.coverage(r));
   const editCentral = () => ctx.act(orders.central());
@@ -104,7 +103,8 @@ export function Structure({ctx, rows, users, grants, central: centralCoverage, o
     <Table rows={sites} empty="No hay sedes regionales registradas." emptyIcon="layers" columns={[
       {name: 'Sede', render: r => scopeCell(r as ScopeRow)},
       {name: 'Región y cobertura', render: r => regionCell(r as ScopeRow)},
-      {name: 'Estado', render: r => <div>{state(r as ScopeRow)}{number(r, 'opens_ms') > 0 && <small className="structure-sub muted">Apertura <span className="nowrap">{when(r.opens_ms)}</span></small>}</div>},
+      {name: 'Estado', render: r => <div>{state(r as ScopeRow)}{siteDateLines(r as ScopeRow, ms => when(ms)).map(d =>
+        <small key={d.label} className="structure-sub muted">{d.label}: <span className="nowrap">{d.value}</span></small>)}</div>},
       {name: 'Coordinación regional', render: r => <div>{head(r as ScopeRow)}{subrogated(r as ScopeRow)}</div>},
       {name: 'Dotación y volumen abierto', render: r => load(r as ScopeRow)},
       {name: 'Acciones', render: r => actions(r as ScopeRow)},

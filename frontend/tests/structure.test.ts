@@ -164,3 +164,39 @@ test('las órdenes con efecto territorial pasan por la revisión: CIERRE, COBERT
   // Un ambito del nivel central se edita sin revision territorial (no tiene region fisica).
   assert.equal(orders.edit(scopeRow(rows[0])).review, undefined);
 });
+
+// Fechas de las sedes (0.9.2, D44, DI-06; gate B03): proyectada, efectiva y activacion en SIGER.
+test('fechas de la sede: proyectada, efectiva (o sin declarar) y activacion (reconstruida o sin registro)', async () => {
+  const {siteDates, siteDateLines, dayText} = await import('../src/features/admin/structureModel.ts');
+  const fmt = (ms: number) => 'T' + ms;
+  const active = scopeRow({id: 3, code: 'REG-VAL', level: 'REGIONAL', state: 'ACTIVA', region_code: '05', opens_ms: 100, opened_day: '2026-11-30', activated_ms: 200, activation_reconstructed: false});
+  assert.deepEqual(siteDates(active), {projected: 100, effective: '2026-11-30', activated: 200, reconstructed: false});
+  assert.deepEqual(siteDateLines(active, fmt), [{label: 'Apertura proyectada', value: 'T100'}, {label: 'Apertura efectiva', value: '30-11-2026'}, {label: 'Activación en SIGER', value: 'T200'}]);
+  const old = scopeRow({id: 4, code: 'REG-OLD', level: 'REGIONAL', state: 'ACTIVA', region_code: '08', opens_ms: null, opened_day: null, activated_ms: 300, activation_reconstructed: true});
+  assert.deepEqual(siteDateLines(old, fmt), [{label: 'Apertura efectiva', value: 'sin declarar'}, {label: 'Activación en SIGER', value: 'T300 (reconstruida)'}]);
+  const none = scopeRow({id: 5, code: 'REG-SEM', level: 'REGIONAL', state: 'CERRADA', region_code: '12', opened_day: '', activated_ms: null});
+  assert.deepEqual(siteDateLines(none, fmt).map(d => d.value), ['sin declarar', 'sin registro']);
+  const projected = scopeRow({id: 6, code: 'REG-BIO', level: 'REGIONAL', state: 'PROYECTADA', region_code: '08', opens_ms: 400});
+  assert.deepEqual(siteDateLines(projected, fmt), [{label: 'Apertura proyectada', value: 'T400'}], 'una sede proyectada solo tiene la proyectada');
+  assert.deepEqual(siteDateLines(scopeRow({id: 1, code: 'UPR', level: 'CENTRAL', state: 'ACTIVA', opened_day: '2026-01-01'}), fmt), [], 'el nivel central no tiene fechas de sede');
+  assert.equal(dayText('2026-03-09'), '09-03-2026');
+});
+
+test('activar pide la apertura efectiva (hoy por defecto) y editar la corrige solo en una sede activa', async () => {
+  const reason = {key: 'reason', label: 'Fundamento', type: 'textarea' as const, required: true};
+  const orders = territorialOrders({regions: REGIONS, central: {regions: [], revision: 0}, reason, reviewer: () => async () => null, failed: () => {}});
+  const projected = scopeRow({id: 6, code: 'REG-BIO', level: 'REGIONAL', state: 'PROYECTADA', region_code: '08', staff: 2, revision: 3});
+  const activate = orders.activate(projected, '2026-12-03');
+  assert.deepEqual([activate.type, activate.id, activate.revision], ['SCOPE_ACTIVATE', 6, 3]);
+  assert.deepEqual(activate.fields.map(f => [f.key, f.type, f.value, f.required]), [['opened_day', 'date', '2026-12-03', undefined], ['reason', 'textarea', undefined, true]]);
+  assert.match(activate.note ?? '', /2 cuentas/);
+  assert.match(String(orders.activate(projected).fields[0].value), /^\d{4}-\d{2}-\d{2}$/, 'por defecto, hoy en Chile');
+  const active = scopeRow({id: 3, code: 'REG-VAL', level: 'REGIONAL', state: 'ACTIVA', region_code: '05', opened_day: '2026-11-30', revision: 7});
+  const edit = orders.edit(active);
+  const opened = edit.fields.find(f => f.key === 'opened_day');
+  assert.deepEqual([opened?.type, opened?.value], ['date', '2026-11-30']);
+  assert.equal(orders.edit(scopeRow({...active, opened_day: null})).fields.find(f => f.key === 'opened_day')?.value, '', 'sin declarar');
+  assert.ok(!orders.edit(projected).fields.some(f => f.key === 'opened_day'), 'proyectada: sin apertura efectiva');
+  assert.ok(!orders.edit(scopeRow({id: 1, code: 'UPR', level: 'CENTRAL', state: 'ACTIVA'})).fields.some(f => f.key === 'opened_day'), 'nivel central');
+  assert.equal(edit.fields.find(f => f.key === 'opens_at')?.label, 'Apertura proyectada (opcional)');
+});

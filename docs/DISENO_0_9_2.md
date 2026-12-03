@@ -81,6 +81,21 @@ Precisión (BD1, 2026-12-02). Devoluciones (código vigente): una SOL devuelta d
 (IntakeCommands.java:293-297; bandeja «SOL devueltas», sol:returned); un antecedente devuelto devuelve la COM a NUEVA
 (:376-377; «Por distribuir», com:pending). DISENO_0_8_0.md 15.2 lo simplifica como 'vuelve a NUEVA'.
 
+Precisión de D44 y D45 (GO de B03, 2026-12-03, decisiones P1-P5 del responsable):
+- P1: la coordinación territorial lee y distribuye una COM del Formulario solo mientras está «por distribuir»: NUEVA
+  (también la que vuelve por un antecedente devuelto) o con una SOL DEVUELTA (la COM sigue ENVIADA). Aparece en
+  «Por distribuir» y su SOL en «SOL devueltas»; se reencamina con SOL_ROUTE. Después rigen solo las reglas de siempre.
+- P2: distribuye a cualquier destino válido, como la distribución central; el límite a la propia sede sigue siendo
+  solo para el origen regional.
+- P3: COM_ROUTE, COM_DISCARD y COM_LINK, antes de la lectura y de la revisión: si la COM ya no está por distribuir y
+  la cuenta la distribuye, 409 «Esta comunicación ya no está por distribuir.»; cualquier otra cuenta recibe la
+  respuesta de hoy (403, o 404 si no existe). Reemplaza, como respuesta de concurrencia, el mensaje de 15.2.
+- P4: la apertura efectiva es un día en hora de Chile, `org_scope.opened_day` CHAR(10) `aaaa-mm-dd` (DISENO_0_8_0.md
+  3.6 la llamaba `opened_ms`), solo en sedes regionales; una sede regional creada ACTIVA (comando o archivo inicial)
+  queda con apertura efectiva hoy y activada por quien la crea (en el archivo inicial, la TI inicial).
+- P5: la parte territorial vive dentro de `Access.canDistribute` y hereda todos sus usos, solo mientras la COM está
+  por distribuir; ninguna facultad nueva fuera de esa regla.
+
 ## 6. Correo de avisos, índice y reportes (B04, D46, D48, D78)
 
 - D46 y D48: `DISENO_0_8_0.md` 15.3 y 15.4. Las plantillas ciudadanas de 0.9.1 quedan fuera del cambio de asuntos.

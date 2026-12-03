@@ -43,6 +43,7 @@ public class Bootstrap implements ApplicationRunner {
         }
         suppressAuthority();
         convertRegionalHeads();
+        activations(); // Activacion de las sedes desde la auditoria (V27, D44), una sola vez.
         persons.rebuild(); // Carga inicial del indice de personas (V12), una sola vez.
         milestones.rebuild(); // Carga historica de hitos (V14), una sola vez; cuenta lo que no reconoce.
         regions.rebuild(); // Region de cada version de la ficha (V16, D21), una sola vez.
@@ -262,6 +263,10 @@ public class Bootstrap implements ApplicationRunner {
             }
             long tiId=account(ti,ids,csv);
             db.update("INSERT INTO role_assignment(user_id,role_code,scope_id,valid_from,basis) VALUES(?,'TI',NULL,?,?)",tiId,System.currentTimeMillis(),"INICIALIZACION INSTITUCIONAL. "+basis);
+            // Sedes regionales creadas ACTIVA (0.9.2, D44, P4 de B03): activadas y abiertas hoy a nombre de la TI inicial.
+            for(var sc:scopes){String code=text(sc,"codigo",48,true);var site=site(sc,code);
+                if(site.regional()&&site.state().equals(Access.ACTIVE))
+                    db.update("UPDATE org_scope SET opened_day=?,activated_ms=?,activated_by=? WHERE id=?",Personnel.today(),System.currentTimeMillis(),tiId,ids.get(code));}
             // Cobertura territorial inicial (0.7.0, D19): periodos abiertos a nombre de la cuenta TI inicial, con el fundamento del archivo.
             long now=System.currentTimeMillis();String coverageBasis="INICIALIZACION INSTITUCIONAL. "+basis;
             for(var sc:scopes){String code=text(sc,"codigo",48,true);
@@ -358,6 +363,28 @@ public class Bootstrap implements ApplicationRunner {
                 LOG.info("Supresion de AUTORIDAD: {} concesiones revocadas en {} cuentas.",live.size(),users.size());
             }
             db.update("INSERT INTO application_marker(code,applied_ms) VALUES(?,?)",AUTHORITY_MARKER,now);
+        });
+    }
+    // --- Activacion de las sedes desde la auditoria (0.9.2, V27, D44, DI-06; gate B03) ---------------------
+    static final String ACTIVATION_MARKER="ACTIVACION_SEDES_V27";
+    /**
+     * Rutina idempotente de arranque (tambien con migrate-only): cada sede sin activated_ms toma el instante y la cuenta
+     * del primer AMBITO_ACTIVADO de la auditoria y queda marcada como reconstruida; sin esa evidencia queda "sin registro".
+     * La apertura efectiva (opened_day) no se reconstruye. Deja el marcador.
+     */
+    void activations(){
+        tx.executeWithoutResult(status->{
+            db.lock();
+            if(db.count("SELECT COUNT(*) FROM application_marker WHERE code=?",ACTIVATION_MARKER)>0)return;
+            int loaded=0;
+            for(var s:db.rows("SELECT id FROM org_scope WHERE activated_ms IS NULL ORDER BY id")){
+                var first=db.rows("SELECT at_ms,actor_id FROM audit_event WHERE id=(SELECT MIN(e.id) FROM audit_event e WHERE e.action='AMBITO_ACTIVADO' AND e.resource_type='AMBITO' AND e.resource_id=?)",n(s,"id"));
+                if(first.isEmpty())continue;
+                db.update("UPDATE org_scope SET activated_ms=?,activated_by=?,activation_reconstructed=TRUE WHERE id=? AND activated_ms IS NULL",n(first.getFirst(),"at_ms"),n(first.getFirst(),"actor_id"),n(s,"id"));
+                loaded++;
+            }
+            if(loaded>0)LOG.info("Activacion de sedes: {} reconstruidas desde la auditoria.",loaded);
+            db.update("INSERT INTO application_marker(code,applied_ms) VALUES(?,?)",ACTIVATION_MARKER,System.currentTimeMillis());
         });
     }
     // --- Coordinacion regional como Direccion de la sede (0.5.0, D7) ---------------------------------

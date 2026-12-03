@@ -75,11 +75,16 @@ public class Holidays {
         String problem=entryProblem(day,region,name);if(problem!=null)throw new Problem(400,problem);
         return new Entry(LocalDate.parse(day),region.isEmpty()?null:region,name);
     }
-    private static String entryProblem(String day,String region,String name){
+    /** Dia aaaa-mm-dd que existe, entre 2000 y 2099; nulo si es valido (tambien la apertura efectiva de una sede, D44). */
+    static String dayProblem(String day){
         LocalDate d;
         try{if(!day.matches("\\d{4}-\\d{2}-\\d{2}"))throw new DateTimeParseException("",day,0);d=LocalDate.parse(day);}
         catch(DateTimeParseException ex){return "Fecha inválida: usa aaaa-mm-dd con un día que exista.";}
         if(d.getYear()<2000||d.getYear()>2099)return "La fecha debe estar entre 2000 y 2099.";
+        return null;
+    }
+    private static String entryProblem(String day,String region,String name){
+        String dayProblem=dayProblem(day);if(dayProblem!=null)return dayProblem;
         if(!region.isEmpty()&&!AdultIdentity.validRegion(region))return "Región desconocida: usa el código de región del Formulario (por ejemplo 15).";
         if(name.isBlank()||name.length()>120)return "Indica el nombre del feriado (máximo 120 caracteres).";
         if(name.chars().anyMatch(Character::isISOControl))return "El nombre del feriado tiene caracteres no admitidos.";

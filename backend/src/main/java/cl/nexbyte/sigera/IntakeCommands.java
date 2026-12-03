@@ -193,7 +193,21 @@ public class IntakeCommands {
         return done("REQ",req);
     }
 
+    /** P3 de B03: la primera oracion de NOT_ROUTABLE de la interfaz (comActions.tsx). */
+    static final String NOT_TO_DISTRIBUTE="Esta comunicación ya no está por distribuir.";
+    /**
+     * Antes de la lectura y de la revision (COM_ROUTE, COM_DISCARD, COM_LINK): una COM que ya no esta por distribuir
+     * responde 409 a quien la distribuye (regla de siempre o coordinacion del territorio, sin mirar el estado); cualquier
+     * otra cuenta sigue el flujo de hoy (403 de comForRead) y una COM inexistente, el 404 de Db.one.
+     */
+    private void stillToDistribute(Actor a,long id){
+        var c=db.one("SELECT * FROM communication WHERE id=?",id);
+        if(access.pendingDistribution(id))return;
+        if(access.distributesAnyState(a,c))throw new Problem(409,NOT_TO_DISTRIBUTE);
+    }
+
     private Result routeCom(Actor a,long id,Long expected,Input in){
+        stillToDistribute(a,id);
         var com=access.comForRead(a,id);
         revision(com,expected);
         if(!access.canDistribute(a,com))Problem.denied();
@@ -219,6 +233,7 @@ public class IntakeCommands {
     }
 
     private Result discardCom(Actor a,long id,Long expected,Input in){
+        stillToDistribute(a,id);
         var com=access.comForRead(a,id);
         if(!access.canDistribute(a,com))Problem.denied();
         revision(com,expected);
@@ -323,6 +338,7 @@ public class IntakeCommands {
     }
 
     private Result link(Actor a,long com,Long expected,Input in){
+        stillToDistribute(a,com);
         var c=access.comForRead(a,com);
         revision(c,expected);
         if(!access.canDistribute(a,c)&&!a.head(n(c,"origin_scope")))Problem.denied();

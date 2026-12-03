@@ -7,6 +7,7 @@ import type {Grant, Level} from './profile.ts';
 import {groupScopes, liveGrants} from './profile.ts';
 import type {Action, Field, Review} from '../../components/ActionDialog';
 import {localInput} from '../../lib/rows.ts';
+import {chileToday} from '../reports/reportsModel.ts';
 
 type Region = {code: string; name: string};
 /** Fila de administration.structure, con la region normalizada para agrupar. */
@@ -133,6 +134,31 @@ export const periodsOf = (history: Record<string, unknown>[], regions: Region[])
   until: p.until_ms == null ? null : Number(p.until_ms), untilBy: p.until_by == null ? null : Number(p.until_by), untilBasis: String(p.until_basis ?? ''),
 }));
 
+/**
+ * Fechas de una sede (D44, DI-06): apertura proyectada (opens_ms), apertura efectiva (opened_day, dia aaaa-mm-dd que TI
+ * declara al activar) y activacion en SIGER (activated_ms; reconstruida desde la auditoria o sin registro). Solo sedes.
+ */
+export type SiteDates = {projected: number | null; effective: string | null; activated: number | null; reconstructed: boolean};
+export function siteDates(r: Record<string, unknown>): SiteDates {
+  const ms = (k: string) => r[k] == null || Number(r[k]) <= 0 ? null : Number(r[k]);
+  const day = typeof r.opened_day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(r.opened_day) ? r.opened_day : null;
+  return {projected: ms('opens_ms'), effective: day, activated: ms('activated_ms'), reconstructed: r.activation_reconstructed === true};
+}
+/** Textos de las tres fechas, en el orden en que se muestran; `when` da formato a un instante. */
+export function siteDateLines(r: ScopeRow, when: (ms: number) => string): {label: string; value: string}[] {
+  if (r.level !== 'REGIONAL') return [];
+  const d = siteDates(r);
+  const out = [];
+  if (d.projected != null) out.push({label: 'Apertura proyectada', value: when(d.projected)});
+  if (r.state !== 'PROYECTADA') {
+    out.push({label: 'Apertura efectiva', value: d.effective == null ? 'sin declarar' : dayText(d.effective)});
+    out.push({label: 'Activación en SIGER', value: d.activated == null ? 'sin registro' : when(d.activated) + (d.reconstructed ? ' (reconstruida)' : '')});
+  }
+  return out;
+}
+/** Dia aaaa-mm-dd como dd-mm-aaaa, sin pasar por zonas horarias. */
+export const dayText = (day: string) => day.split('-').reverse().join('-');
+
 /** Vista previa del efecto territorial de una orden (Structure.tsx la pide al servidor y arma su contenido). */
 export type Reviewer = (kind: TerritorialKind, scope: number | null) => (payload: Record<string, unknown>) => Promise<Review>;
 /**
@@ -148,11 +174,18 @@ export function territorialOrders({regions, central, reason, reviewer, failed}: 
     edit: (r: ScopeRow): Action => ({title: 'Editar ' + (r.level === 'REGIONAL' ? 'sede ' : 'ámbito ') + r.code, type: 'SCOPE_UPDATE', id: r.id, revision: num(r, 'revision'), fields: [
       {key: 'name', label: 'Nombre', required: true, max: 160, value: String(r.name ?? '')},
       ...(r.level === 'REGIONAL' ? [{key: 'region_code', label: 'Región', type: 'select' as const, required: true, value: r.region ?? '', options: options(regions)}] : []),
-      {key: 'opens_at', label: 'Fecha de apertura (opcional)', type: 'datetime-local', value: localInput(num(r, 'opens_ms') || null), exact: num(r, 'opens_ms') || null},
+      {key: 'opens_at', label: 'Apertura proyectada (opcional)', type: 'datetime-local', value: localInput(num(r, 'opens_ms') || null), exact: num(r, 'opens_ms') || null},
+      ...(r.level === 'REGIONAL' && r.state === 'ACTIVA' ? [{key: 'opened_day', label: 'Apertura efectiva', type: 'date' as const, value: siteDates(r).effective ?? '',
+        help: 'Día en que la sede empezó a atender. Corregirlo queda en la auditoría con el fundamento; no puede ser una fecha futura.'}] : []),
       reason,
     ], note: 'El nivel, la unidad y el código no cambian. ' + (r.level === 'REGIONAL' ? 'La región física siempre la cubre la sede y permite proponerla al elegir un destino; si cambia, antes de confirmar se muestra el efecto territorial.' : ''),
     review: r.level === 'REGIONAL' ? payload => regionChanged(r, payload) ? reviewer('REGION', r.id)(payload) : Promise.resolve(null) : undefined,
     failed: r.level === 'REGIONAL' ? failed : undefined}),
+    activate: (r: ScopeRow, today = chileToday()): Action => ({title: 'Activar sede ' + r.code, type: 'SCOPE_ACTIVATE', id: r.id, revision: num(r, 'revision'), fields: [
+      {key: 'opened_day', label: 'Apertura efectiva', type: 'date', value: today,
+        help: 'Día en que la sede empieza a atender. Por defecto, hoy; puede ser anterior, nunca futuro. Si lo dejas vacío, se registra hoy.'},
+      reason,
+    ], note: `La sede pasa a recibir SOL, peticiones entre unidades y entregas. Su dotación preparada (${num(r, 'staff')} ${num(r, 'staff') === 1 ? 'cuenta' : 'cuentas'}) empieza a regir y esas sesiones se renuevan. SIGER registra además el instante de la activación y quién la hizo; la apertura proyectada no cambia.`}),
     close: (r: ScopeRow): Action => ({title: 'Cerrar sede ' + r.code, type: 'SCOPE_CLOSE', id: r.id, revision: num(r, 'revision'), fields: [reason],
       note: 'La sede deja de recibir comunicaciones, cuentas y funciones. Sus expedientes siguen legibles. Su cobertura adicional termina en el mismo acto; antes de confirmar se muestra el efecto territorial.',
       review: reviewer('CIERRE', r.id), failed}),

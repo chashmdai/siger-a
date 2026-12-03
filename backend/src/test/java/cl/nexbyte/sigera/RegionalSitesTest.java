@@ -140,7 +140,7 @@ class RegionalSitesTest {
         assertTrue(refusal("ti","SCOPE_ACTIVATE",sur,rev("org_scope",sur)-1,reason()).contains("cambio"));
         run("ti","SCOPE_ACTIVATE",sur,rev("org_scope",sur),reason());
         row=db.one("SELECT * FROM org_scope WHERE id=?",sur);
-        assertEquals("ACTIVA",s(row,"state"));assertTrue(b(row,"enabled"));assertNotNull(row.get("opens_ms"));
+        assertEquals("ACTIVA",s(row,"state"));assertTrue(b(row,"enabled"));assertNull(row.get("opens_ms"),"activar no rellena la apertura proyectada (D44)");
         assertEquals(before+1,version(coord));
         assertTrue(access.actor("coord.sur").head(sur));assertTrue(access.actor("prof.sur").professional(sur));
         assertEquals(Queries.DESTINATION_OPERATIONS,published(sur).get("receives"));

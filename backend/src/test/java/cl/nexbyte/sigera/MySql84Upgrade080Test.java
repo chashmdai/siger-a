@@ -24,7 +24,7 @@ class MySql84Upgrade080Test {
     /** Tablas de la recepcion del Formulario que ningun codigo actualiza ni borra (regla 2 del plan 0.9.1). */
     static final List<String> ORIGINALS=List.of("communication_original","external_person","external_attribute","external_field","external_document");
     /** Marcadores de las rutinas de arranque agregadas despues de 0.8.0 (ninguna todavia). */
-    static final List<String> NEW_MARKERS=List.of();
+    static final List<String> NEW_MARKERS=List.of(Bootstrap.ACTIVATION_MARKER);
     @BeforeAll static void requireIsolatedMySql(){MySql84IntegrationTest.requireIsolatedMySql();}
 
     interface Source{Connection open()throws SQLException;}

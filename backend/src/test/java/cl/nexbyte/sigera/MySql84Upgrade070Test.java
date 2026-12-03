@@ -27,7 +27,7 @@ class MySql84Upgrade070Test {
      * Marcadores de las rutinas de arranque agregadas despues de 0.7.0: es lo unico que cambia la cantidad de filas de
      * una tabla existente (application_marker) al actualizar (E03: resumen de cambios de la ficha, V18).
      */
-    static final List<String> NEW_MARKERS=List.of(Attention.SUMMARY_MARKER,Attention.RESULT_MARKER,PersonDims.MARKER);
+    static final List<String> NEW_MARKERS=List.of(Attention.SUMMARY_MARKER,Attention.RESULT_MARKER,PersonDims.MARKER,Bootstrap.ACTIVATION_MARKER);
     @BeforeAll static void requireIsolatedMySql(){MySql84IntegrationTest.requireIsolatedMySql();}
 
     /** Mayor version de las migraciones del codigo (Vn__*.sql). */

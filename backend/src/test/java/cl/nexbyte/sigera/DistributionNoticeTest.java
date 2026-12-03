@@ -139,6 +139,21 @@ class DistributionNoticeTest {
         }finally{for(long d:distributors())db.update("UPDATE staff SET enabled=TRUE WHERE id=?",d);}
     }
 
+    /** Aviso territorial (0.9.2, D45, gate B03): tambien la coordinacion de la sede que atiende la region vigente. */
+    @Test void avisoTerritorialALaCoordinacionYALaDistribucionCentral(){
+        var doc=cuVulneration();var campos=(ObjectNode)doc.path("datos").path("campos");
+        campos.put("adult-region","05");campos.remove("riesgo");
+        long com=flow.conserveExternal("administrativo",scope("UPR-REQ"),sign(doc)).id();
+        long other=formulario(null);
+        assertEquals("05",s(db.one("SELECT region_code FROM org_scope WHERE code='REG-DEMO'"),"region_code"));
+        assertEquals(2,notices.deliver());
+        assertEquals(1,notices(com,user("coordinacion.regional"),DistributionNotices.TEXT),"coordinacion del territorio");
+        for(long d:distributors())assertEquals(1,notices(com,d,DistributionNotices.TEXT),"respaldo central");
+        assertEquals(3,db.count(NOTICES,com));
+        assertEquals(0,notices(other,user("coordinacion.regional"),DistributionNotices.TEXT),"region 13: sin sede activa");
+        assertEquals(2,db.count(NOTICES,other));
+    }
+
     @Test void tareaPeriodicaCadaMinutoEnUnaTransaccion()throws Exception{
         var method=DistributionNotices.class.getMethod("deliver");
         var scheduled=method.getAnnotation(Scheduled.class);

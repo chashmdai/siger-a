@@ -1,6 +1,7 @@
 package cl.nexbyte.sigera;
 
 import java.util.*;
+import java.time.LocalDate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import cl.nexbyte.sigera.Access.Actor;
@@ -75,26 +76,40 @@ public class Personnel {
                 require(regional||state.equals(Access.ACTIVE),"Solo una sede regional puede crearse proyectada.");
                 long opens=in.instant("opens_at",false);Long opensMs=null;
                 if(opens>0)opensMs=opens;else if(regional&&state.equals(Access.ACTIVE))opensMs=System.currentTimeMillis();
+                // P4 de B03: una sede creada ACTIVA queda activada y abierta hoy; la creacion no acepta otra fecha efectiva.
+                if(!in.text("opened_day",10,false).isEmpty())throw new Problem(400,"La apertura efectiva se declara al activar una sede proyectada; una sede creada activa abre hoy.");
                 long scope=db.insert("INSERT INTO org_scope(code,name,unit_code,area_code,site_code,regional,region_code,state,enabled,opens_ms) VALUES(?,?,?,?,?,?,?,?,?,?)",
                     code,in.text("name",160,true),unit,in.text("area_code",48,false),in.text("site_code",48,true),regional,region,state,state.equals(Access.ACTIVE),opensMs);
+                if(regional&&state.equals(Access.ACTIVE))activated(scope,today(),a.id());
                 audit(a,"AMBITO_CREADO","AMBITO",scope,scope,(regional?"Sede "+state+", region "+region+". ":"")+in.reason());return Workflow.done("AMBITO",scope);
             }
             case "SCOPE_UPDATE" -> {
                 ti(a);var s=db.one("SELECT * FROM org_scope WHERE id=?",id);Db.revision(s,revision);
                 require(!s(s,"state").equals(Access.CLOSED),"El ambito esta cerrado: no se edita.");
                 String name=in.text("name",160,true),region=region(in,b(s,"regional"));long opens=in.instant("opens_at",false);Long opensMs=opens>0?opens:null;
-                require(!name.equals(s(s,"name"))||!Objects.equals(region,s.get("region_code"))||!Objects.equals(opensMs,nullableId(s,"opens_ms")),"El ambito no tiene cambios.");
+                // Apertura efectiva (D44): solo en una sede regional ACTIVA; sin el campo se conserva la declarada.
+                String opened=(String)s.get("opened_day"),openedDay=opened;
+                if(!in.text("opened_day",10,false).isEmpty()){
+                    require(b(s,"regional")&&s(s,"state").equals(Access.ACTIVE),"La apertura efectiva se declara solo en una sede regional activa.");
+                    openedDay=openedDay(in);
+                }
+                require(!name.equals(s(s,"name"))||!Objects.equals(region,s.get("region_code"))||!Objects.equals(opensMs,nullableId(s,"opens_ms"))||!Objects.equals(openedDay,opened),"El ambito no tiene cambios.");
                 // Cambio de region fisica (D19): nunca una region de su cobertura adicional; efecto territorial si la sede atiende hoy.
                 boolean moved=b(s,"regional")&&!Objects.equals(region,s.get("region_code"));
                 var effect=moved?regionChange(id,region):List.<Map<String,Object>>of();Territory.confirm(in,effect);
-                db.update("UPDATE org_scope SET name=?,region_code=?,opens_ms=?,revision=revision+1 WHERE id=?",name,region,opensMs,id);
-                audit(a,"AMBITO_ACTUALIZADO","AMBITO",id,id,(moved?"Region: "+s(s,"region_code")+" -> "+region+". "+suffix(Territory.describe(effect)):"")+in.reason());return Workflow.done("AMBITO",id);
+                String reason=in.reason();
+                db.update("UPDATE org_scope SET name=?,region_code=?,opens_ms=?,opened_day=?,revision=revision+1 WHERE id=?",name,region,opensMs,openedDay,id);
+                String correction=Objects.equals(openedDay,opened)?"":"Apertura efectiva: "+(opened==null?"sin declarar":opened)+" -> "+openedDay+". ";
+                audit(a,"AMBITO_ACTUALIZADO","AMBITO",id,id,(moved?"Region: "+s(s,"region_code")+" -> "+region+". "+suffix(Territory.describe(effect)):"")+correction+reason);return Workflow.done("AMBITO",id);
             }
             case "SCOPE_ACTIVATE" -> {
                 ti(a);var s=site(id,revision);
                 require(s(s,"state").equals(Access.PROJECTED),"Solo una sede proyectada se activa.");
                 require(AdultIdentity.validRegion(s(s,"region_code")),"Indica la region de la sede antes de activarla.");
-                db.update("UPDATE org_scope SET state=?,enabled=TRUE,opens_ms=COALESCE(opens_ms,?),revision=revision+1 WHERE id=?",Access.ACTIVE,System.currentTimeMillis(),id);
+                // D44: la apertura efectiva es un dia (hoy por defecto, nunca futuro); la proyectada (opens_ms) no cambia.
+                String opened=openedDay(in);
+                db.update("UPDATE org_scope SET state=?,enabled=TRUE,revision=revision+1 WHERE id=?",Access.ACTIVE,id);
+                activated(id,opened,a.id());
                 // La dotacion preparada empieza a regir: las sesiones de esas cuentas se renuevan.
                 staffedIn(id).forEach(this::epoch);
                 audit(a,"AMBITO_ACTIVADO","AMBITO",id,id,in.reason());return Workflow.done("AMBITO",id);
@@ -201,6 +216,20 @@ public class Personnel {
         if(regional)require(AdultIdentity.validRegion(region),"Indica la region de la sede (codigo del Formulario).");
         else require(region.isEmpty(),"Solo las sedes regionales tienen region.");
         return regional?region:null;
+    }
+    // --- Fechas de las sedes (0.9.2, D44, DI-06; gate B03) -------------------------------------------
+    static String today(){return LocalDate.now(BusinessCalendar.ZONE).toString();}
+    /** Apertura efectiva pedida: vacia = hoy en Chile; un dia valido (Holidays.dayProblem, 400) y nunca futuro (409). */
+    static String openedDay(Input in){
+        String day=in.text("opened_day",10,false);
+        if(day.isEmpty())return today();
+        String problem=Holidays.dayProblem(day);if(problem!=null)throw new Problem(400,problem);
+        require(!LocalDate.parse(day).isAfter(LocalDate.now(BusinessCalendar.ZONE)),"La apertura efectiva no puede ser una fecha futura.");
+        return day;
+    }
+    /** Activacion en SIGER (instante y cuenta) con la apertura efectiva declarada. */
+    private void activated(long scope,String opened,long actor){
+        db.update("UPDATE org_scope SET opened_day=?,activated_ms=?,activated_by=?,activation_reconstructed=FALSE WHERE id=?",opened,System.currentTimeMillis(),actor,scope);
     }
     /** Sede regional con revision vigente: activar y cerrar solo aplican a sedes (D8). */
     private Map<String,Object> site(long id,Long revision){

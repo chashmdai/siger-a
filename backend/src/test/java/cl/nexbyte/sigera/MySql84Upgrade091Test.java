@@ -25,7 +25,7 @@ class MySql84Upgrade091Test {
     static final List<String> UNTOUCHED=List.of("communication_original","external_person","external_attribute","external_field","external_document",
         "case_invitation","invitation_sync","citizen_mail","citizen_mail_attempt","integration_channel_status");
     /** Marcadores de las rutinas de arranque agregadas despues de 0.9.1 (ninguna todavia). */
-    static final List<String> NEW_MARKERS=List.of();
+    static final List<String> NEW_MARKERS=List.of(Bootstrap.ACTIVATION_MARKER);
     @BeforeAll static void requireIsolatedMySql(){MySql84IntegrationTest.requireIsolatedMySql();}
 
     /** SHA-256 de todas las columnas de todas las filas, en orden de la clave (primera columna), de cada tabla de UNTOUCHED. */

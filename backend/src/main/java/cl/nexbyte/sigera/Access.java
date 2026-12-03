@@ -205,11 +205,48 @@ public class Access {
         return !b(target,"regional")&&s(principal,"unit_code").equals(s(target,"unit_code"))
             &&s(principal,"site_code").equals(s(target,"site_code"));
     }
+    /** Distribuye la COM: la regla de siempre o, mientras esta por distribuir, la coordinacion de su territorio (D45). */
     public boolean canDistribute(Actor a,Map<String,Object> com) {
         long origin=n(com,"origin_scope");
-        return distributes(a,origin,regional(origin));
+        return distributes(a,origin,regional(origin))||territorial(a,n(com,"id"),false);
+    }
+    /** La distribuiria sin mirar su estado (P3 de B03): para responder 409 solo a quien distribuye. */
+    public boolean distributesAnyState(Actor a,Map<String,Object> com) {
+        long origin=n(com,"origin_scope");
+        return distributes(a,origin,regional(origin))||territorial(a,n(com,"id"),true);
     }
     private static boolean distributes(Actor a,long origin,boolean regional){return regional?a.head(origin):a.role("DISTRIBUIDOR");}
+    // --- Distribucion territorial del Formulario (0.9.2, D45, DI-05; gate B03, P1-P5) --------------------
+    /**
+     * Regiones que hoy atiende la cuenta como coordinacion territorial: union de Territory.attendedBy de cada sede ACTIVA
+     * donde es jefatura (titular o subrogante). Calculo unico de canDistribute, notifyDistributors y
+     * BoardQueries.Visibility; solo codigos del catalogo (van como literales SQL): si no, falla cerrado.
+     */
+    static List<String> territorialRegions(Actor a,Territory.Snapshot t){
+        var out=new TreeSet<String>();
+        for(var s:t.sites().values())if(s.active()&&a.head(s.id()))out.addAll(t.attendedBy(s.id()));
+        for(String r:out)if(!r.matches("[0-9]{2}")||!AdultIdentity.validRegion(r))throw new IllegalStateException("Region territorial inesperada.");
+        return List.copyOf(out);
+    }
+    /** Datos de la regla de una COM, leidos de la base por id (nunca del registro recibido, que puede ser anterior). */
+    record TerritorialCom(boolean candidate,boolean pending,String region){}
+    private static final String TERRITORIAL_COM="SELECT c.state,c.external_source,o.regional,(SELECT COUNT(*) FROM solicitation td WHERE td.communication_id=c.id AND td.state='DEVUELTA') AS returned,"
+        +OriginRegion.formularioSql("c")+" AS region FROM communication c JOIN org_scope o ON o.id=c.origin_scope WHERE c.id=?";
+    /** Candidata: COM del Formulario (external_source, la regla de Reports.INTAKE) con origen no regional. */
+    TerritorialCom territorialCom(long com){
+        var r=db.one(TERRITORIAL_COM,com);
+        boolean pending=s(r,"state").equals("NUEVA")||n(r,"returned")>0;
+        return new TerritorialCom(r.get("external_source")!=null&&!b(r,"regional"),pending,r.get("region")==null?null:s(r,"region"));
+    }
+    /** Por distribuir (P1): NUEVA, tambien tras un antecedente devuelto, o con una SOL DEVUELTA. */
+    public boolean pendingDistribution(long com){return territorialCom(com).pending();}
+    private boolean territorial(Actor a,long com,boolean anyState){
+        if(a.grants().stream().noneMatch(g->g.scope()!=null&&(g.role().equals("JEFATURA")||g.role().equals("DIRECCION"))))return false;
+        var t=territorialCom(com);
+        if(!t.candidate()||t.region()==null)return false;
+        if(!anyState&&!t.pending())return false;
+        return territorialRegions(a,Territory.load(db)).contains(t.region());
+    }
     public boolean member(Actor a,Map<String,Object> c) {
         long scope=n(c,"scope_id");
         return a.professional(scope)&&(n(c,"responsible_id")==a.id()||db.count("SELECT COUNT(*) FROM case_member WHERE case_id=? AND user_id=?",n(c,"id"),a.id())>0);
@@ -338,8 +375,11 @@ public class Access {
     }
     public void notifySolReceivers(long scope,String text,long id) { notifyReceivers(scope,text,"SOL",id); }
     public void notifyHeads(long scope,String text,String kind,long id) { notifyWhere(a->a.head(scope),text,kind,id); }
+    /** Quien distribuye la COM: la distribucion de siempre y, si esta por distribuir, la coordinacion de su territorio (D45). */
     public void notifyDistributors(Map<String,Object> com,String text) {
         long origin=n(com,"origin_scope");boolean regional=regional(origin);
-        notifyWhere(a->distributes(a,origin,regional),text,"COM",n(com,"id"));
+        var t=territorialCom(n(com,"id"));
+        var snapshot=t.candidate()&&t.pending()&&t.region()!=null?Territory.load(db):null;
+        notifyWhere(a->distributes(a,origin,regional)||snapshot!=null&&territorialRegions(a,snapshot).contains(t.region()),text,"COM",n(com,"id"));
     }
 }

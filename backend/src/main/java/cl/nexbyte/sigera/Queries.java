@@ -360,8 +360,9 @@ public class Queries {
         for(var p:db.rows("SELECT scope_id,id,region_code,from_ms,from_by,from_basis,until_ms,until_by,until_basis FROM territorial_coverage WHERE scope_id IS NOT NULL ORDER BY id DESC")){
             var m=new LinkedHashMap<String,Object>(p);long scope=n(p,"scope_id");m.remove("scope_id");periods.computeIfAbsent(scope,k->new ArrayList<>()).add(m);
         }
-        return db.rows("SELECT id,code,name,unit_code,area_code,site_code,regional,region_code,state,enabled,opens_ms,revision FROM org_scope ORDER BY id").stream().map(x->{
+        return db.rows("SELECT id,code,name,unit_code,area_code,site_code,regional,region_code,state,enabled,opens_ms,opened_day,activated_ms,activation_reconstructed,revision FROM org_scope ORDER BY id").stream().map(x->{
             long id=n(x,"id");var row=new LinkedHashMap<String,Object>(x);
+            row.put("activation_reconstructed",b(x,"activation_reconstructed")); // Fechas de la sede (D44): proyectada, efectiva y activacion.
             row.put("level",b(x,"regional")?"REGIONAL":"CENTRAL");
             row.put("head_id",heads.get(id));row.put("head_role",headRoles.get(id));row.put("substitution",subs.get(id));
             row.put("staff",staffed.getOrDefault(id,0L));
