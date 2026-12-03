@@ -9,7 +9,7 @@ T06b esta CERRADO, existe la etiqueta `v0.7.0` y el responsable lo aprueba de fo
 con `powershell.exe ... -File`, desde una consola de PowerShell. `FECHA` es el sufijo del ZIP (`SIGER-FECHA.zip`). El
 detalle tecnico de cada script esta en `docs/INSTALACION_VM.md` y en su encabezado. La actualizacion de produccion a 0.8.0 (paso U) esta en la seccion 5, a 0.8.1 (paso U81)
 en la seccion 6 y a 0.9.1 (paso U-0.9.1), con el encendido del aviso de cierre y de las solicitudes de antecedentes, en
-la seccion 7.
+la seccion 7. Para 0.9.2, la sección 8 describe la actualización de SIGER Validación y luego la de producción.
 
 Valores de esta VM: validacion `D:\SIGER-VALIDACION` (0.4.0, esquema V10), produccion `D:\SIGER`, cuenta de servicio
 `DDN-SIGER\svc-siger` (la misma en ambas, duena de DPAPI), motor `D:\Herramientas\mysql-8.4` (compartido: nunca se
@@ -1172,3 +1172,60 @@ Primero el Formulario y despues SIGER, y solo cuando no queden entregas `ANT-1.0
 
 Las solicitudes vigentes al apagar no reviven al volver a encender: vencen por su plazo. El aviso de cierre se apaga por
 separado con `siger.mail.citizen.enabled=false`, que exige tener antes apagadas las solicitudes.
+
+## 8. Actualización a 0.9.2 (UV-0.9.2 y U-0.9.2)
+
+Partir de 0.9.1 con esquema 26. La candidata 0.9.2 aplica V27 (fechas y activación de sedes) y V28 (índice de avisos).
+Mantener la configuración de las integraciones durante la actualización. Las entregas sin ACK esperan en la cola del
+Formulario según la sección 5.
+
+1. **UV-0.9.2.** Con la entrega de B10 disponible y una ventana autorizada, el responsable actualiza SIGER Validación
+   en DDN-TEST-SIGER (`D:\sigervalidacion`). Usar su cuenta propietaria, su motor, un respaldo propio y destinos nuevos.
+   Aplicar el mismo paquete y la misma vía que se usará en producción. Verificar la actualización en una sesión nueva
+   del navegador y ejecutar `docs/PRUEBAS_MANUALES_0_9_2.md` con sus datos sintéticos. Si falla, detenerse e informar.
+2. **U-0.9.2.** Con UV-0.9.2 conforme, el responsable autoriza la ventana y actualiza en DDN-SIGER desde la unidad `D:`.
+   Acordar la ventana sin usuarios. Verificar la huella del ZIP contra la entrega de B10 y comprobar en el manifiesto
+   la versión 0.9.2, el esquema 28, el commit de origen y `automatedTestsExecuted=true`. Con las consultas de solo
+   lectura de U2 (sección 5), comprobar las rutas de MySQL y el espacio libre. Añadir el conteo de `inbox_notice`
+   al inventario previo para dimensionar la creación del índice V28. Registrar cifras, sin filas de avisos.
+
+### Vías de actualización
+
+- **SIGER Updater 1.0.6.** Verificar que la entrega esté registrada en el catálogo del Updater y que coincidan el
+  paquete, las huellas, la versión y el esquema. Usar el flujo de actualización del Updater. Antes de aplicar la
+  candidata, debe haber respaldo vigente y restauración verificada con `Restore-Check.ps1` del paquete candidato.
+  Verificar que el proceso llegó a `COMPLETE`. Ante un rechazo previo a Flyway, evaluar la vía de reintento manual
+  descrita abajo con el responsable.
+- **Manual.** Usar los pasos U3 a U5 de la sección 5 con la cuenta propietaria. Detener SIGER y mantener su MySQL
+  operativo. Tomar un respaldo en un destino nuevo. En la misma ventana, ensayarlo con `Restore-Check.ps1` del paquete
+  candidato y comprobar `restore-result.json` con `completed=true` antes de ejecutar el `Update.ps1` instalado, que
+  delega la migración al paquete. Ejemplo para producción, con `FECHA092` como sufijo del ZIP verificado de B10.
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File 'D:\SIGER\scripts\Backup.ps1' -Root 'D:\SIGER' -Destination 'D:\Respaldos-SIGER\previo-0.9.2'
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File 'D:\Entregas\SIGER-FECHA092\scripts\Restore-Check.ps1' -Root 'D:\SIGER' -BackupDirectory 'D:\Respaldos-SIGER\previo-0.9.2' -Destination 'D:\SIGER-RESTORE-PREVIO-092'
+```
+
+Con el respaldo y su restauración conformes, ejecutar `Update.ps1` y, al quedar en `PENDING_START`, iniciar SIGER.
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File 'D:\SIGER\scripts\Update.ps1' -Root 'D:\SIGER' -Release 'D:\Entregas\SIGER-FECHA092' -BackupDirectory 'D:\Respaldos-SIGER\previo-0.9.2'
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File 'D:\SIGER\scripts\Start.ps1' -Root 'D:\SIGER'
+```
+
+**Falla de actualización.** Si `MIGRATION_FAILED` se debió únicamente al rechazo del respaldo antes de Flyway y
+coinciden el diario y la constancia privada, seguir «Respaldo vigente y reintento tras un rechazo previo a Flyway»
+(sección 4). Usar la misma candidata, un respaldo nuevo, su restauración comprobada con el paquete y
+`-RetryBackupRejected` del `Update.ps1` del paquete. Ante otra falla, detenerse, conservar el respaldo, el descriptor,
+el diario y los logs, e informar según U5.
+
+### Comprobación de ambas instancias
+
+Confirmar en `Estado.ps1` la salud `UP`, versión 0.9.2, esquema 28 y `COMPLETE`. Hacer las verificaciones de solo
+lectura de U6 y confirmar el marcador `ACTIVACION_SEDES_V27` y el índice `ix_notice_resource`. Si entraron entregas
+después del arranque, contabilizarlas al comparar la base activa con el ensayo de restauración, según U6.
+
+Abrir una sesión nueva del navegador, verificar la versión en la interfaz y que el Explorador estadístico carga con
+una cuenta con Reportes. En producción, comprobar en Auditoría y operación que la integración mantiene el modo
+previo y que el Formulario vuelve a sondear si estaba en automático. Registrar el resultado y la vía usada en la
+bitácora de producción, sin datos ciudadanos ni secretos.

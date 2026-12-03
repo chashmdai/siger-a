@@ -215,6 +215,8 @@ Clasificacion de los pendientes anteriores para 0.9.2 (DI-24, respuesta del resp
 | HEIC, HEVC y `.ods` | Postergado: decision de producto no tomada |
 | `prototipo.css:3725` del Formulario | Postergado |
 
+Pendiente asignado a 0.9.3 (decision del responsable del 2026-12-03, B08): optimizar la "caracterizacion completa" del Panorama (exclusion de PENDIENTE sin consolidar Derecho y Contexto, con equivalencia de cifras); en B08 midio 2.909, 3.105 y 2.802 ms con 50.005 COM (umbral < 3 s), desvio aceptado sin cambiar la regla 15.
+
 Pendiente asignado a 0.9.3 (decision del responsable del 2026-12-03, B05): mostrar en `Estado.ps1`, `Start.ps1` y `Test-Service.ps1` los codigos `invitaciones` y `correo_ciudadano` de `/api/health` (hallazgo (1) de B04); no entra en B07.
 
 Hoja de ruta 0.9.0 (postergado por decision del responsable del 2026-11-24, `docs/PLAN_0_8_0.md` seccion 9; las

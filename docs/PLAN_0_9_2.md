@@ -116,7 +116,7 @@ contenedores volátiles). Equipo: **TEST-SIGER en todos los gates salvo BF1 (Cac
 | B05 | Captura: resolución en el acto con derechos y caracterización de la COM en la ficha de la SOL | B00 | 7 | captura, derechos-dimensiones, flujo, frontend, frontend-captura |
 | B06 | Estadística: microdatos de actuaciones y Casos, ZIP por flujo y Figura 1 en un XLSX (servidor e interfaz) | B00 | 8 | cortes-exportaciones, estadistica-motor, frontend, frontend-explorador, pruebas; `CONTRATO_EXPORTACION_SERIES_0_8_0.md` |
 | B07 | Scripts: antigüedad del respaldo, acceso por red y retención del esquema de restauración | B00 | 9 | operacion, migraciones, pruebas; `DISENO_0_8_0.md` 15.5 |
-| B08 | Integración MySQL, rendimiento, aceptación y cierre de versión | B01-B07 | 10 | pruebas, migraciones, operacion, frontend y los de B01-B07 para el humo |
+| B08 | Integración MySQL, rendimiento, aceptación y cierre de versión | B01-B07 | 10 | pruebas, migraciones, operacion, frontend, personas y los de B01-B07 para el humo |
 | B09 | Auditoría independiente (EXTERNO) | B08 | todo | todos |
 | B10 | Build de entrega y etiqueta | Ciclo de B09 cerrado | 10 | operacion, migraciones |
 
