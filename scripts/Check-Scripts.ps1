@@ -106,6 +106,24 @@ try{
     Test-B07 'respaldo antiguo' {(Get-B07BackupOutcome $b07Old @{}) -like '*supera*'}
     Test-B07 'limite configurable' {(Get-B07BackupOutcome $b07Old @{} 25) -ceq 'OK'}
     Test-B07 'limite cero' {(Get-B07BackupOutcome $b07Boundary @{} 0) -like '*positivo*'}
+    Test-B07 'Update y Migrate validan el limite de 1 a 168 antes de ejecutar' {
+        $emptyRoot=Join-Path $b07Root 'sin-instancia'
+        [IO.Directory]::CreateDirectory($emptyRoot) | Out-Null
+        foreach($name in @('Update.ps1','Migrate.ps1')){
+            $entry=Join-Path $PSScriptRoot $name
+            $arguments=@{Root=$emptyRoot;BackupDirectory=(Join-Path $emptyRoot 'respaldo')}
+            if($name -ceq 'Update.ps1'){$arguments.Release=Join-Path $emptyRoot 'paquete'}
+            foreach($hours in @(0,1,168,169)){
+                $arguments.MaxBackupAgeHours=$hours
+                $failure=try{& $entry @arguments; $null}catch{$_}
+                if(-not $failure){return $false}
+                if($hours -in @(0,169)){
+                    if($failure.CategoryInfo.Reason -cne 'ParameterBindingValidationException'){return $false}
+                }elseif($failure.Exception.Message -cne 'Instancia no inicializada.'){return $false}
+            }
+        }
+        return @(Get-ChildItem -LiteralPath $emptyRoot -Force).Count -eq 0
+    }
     Test-B07 'fecha futura' {(Get-B07BackupOutcome ($b07Now.UtcDateTime.AddSeconds(1).ToString('o')) @{}) -like '*futura*'}
     Test-B07 'fecha invalida' {(Get-B07BackupOutcome 'ayer' @{}) -like '*createdUtc*'}
     Test-B07 'sin evidencia aun con limite ampliado' {(Get-B07BackupOutcome $b07Old $null 25) -like '*Falta evidencia*'}

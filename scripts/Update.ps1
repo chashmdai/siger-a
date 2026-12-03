@@ -1,5 +1,5 @@
 ﻿[CmdletBinding(SupportsShouldProcess=$true)]
-param([string]$Root='D:\SIGER-A',[Parameter(Mandatory=$true)][string]$Release,[Parameter(Mandatory=$true)][string]$BackupDirectory,[int]$MaxBackupAgeHours=24,[switch]$RetryBackupRejected)
+param([string]$Root='D:\SIGER-A',[Parameter(Mandatory=$true)][string]$Release,[Parameter(Mandatory=$true)][string]$BackupDirectory,[ValidateRange(1,168)][int]$MaxBackupAgeHours=24,[switch]$RetryBackupRejected)
 . (Join-Path $PSScriptRoot 'Common.ps1')
 $s=Read-Settings $Root
 if(App-Running $s){throw 'Deten solo SIGER antes de actualizar.'}

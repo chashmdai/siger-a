@@ -652,7 +652,9 @@ Desde U-0.9.2, generar el respaldo de la instancia detenida y ejecutar `Restore-
 candidato**. El ensayo guarda su `restore-result.json` en el destino indicado y la evidencia de ese respaldo en el
 directorio privado `run\restore-evidence` de la instancia. Al actualizar, el paquete comprueba el `createdUtc` original
 de `backup.json`, su integridad y la constancia del mismo respaldo. El límite predeterminado es de 24 horas inclusive.
-En la vía manual se puede indicar otro límite positivo con `-MaxBackupAgeHours` en `Update.ps1` del paquete candidato.
+En la vía manual se puede indicar un límite entero de 1 a 168 horas, inclusive, con `-MaxBackupAgeHours` en
+`Update.ps1` del paquete candidato. Tanto `Update.ps1` como `Migrate.ps1` rechazan los valores fuera del rango antes
+de efectuar cambios.
 
 Si el `Update.ps1` instalado de 0.9.1 alcanza a escribir el diario y el paquete rechaza el respaldo, el diario queda
 en `MIGRATION_FAILED`. Si el error ocurrió al comprobar el respaldo **antes de Flyway**, `Migrate.ps1` deja además

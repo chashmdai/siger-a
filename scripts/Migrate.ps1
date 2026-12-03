@@ -1,5 +1,5 @@
 ﻿[CmdletBinding()]
-param([string]$Root='D:\SIGER-A',[switch]$Initial,[string]$BackupDirectory,[string]$CandidateJar,[string]$CandidateSha256,[int]$MaxBackupAgeHours=24)
+param([string]$Root='D:\SIGER-A',[switch]$Initial,[string]$BackupDirectory,[string]$CandidateJar,[string]$CandidateSha256,[ValidateRange(1,168)][int]$MaxBackupAgeHours=24)
 . (Join-Path $PSScriptRoot 'Environment.ps1')
 $s=Read-Settings $Root
 if(App-Running $s){throw 'Deten solo SIGER antes de migrar.'}
