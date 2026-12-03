@@ -219,6 +219,10 @@ Pendiente asignado a 0.9.3 (decision del responsable del 2026-12-03, B08): optim
 
 Pendiente asignado a 0.9.3 (decision del responsable del 2026-12-03, B05): mostrar en `Estado.ps1`, `Start.ps1` y `Test-Service.ps1` los codigos `invitaciones` y `correo_ciudadano` de `/api/health` (hallazgo (1) de B04); no entra en B07.
 
+Pendiente asignado a 0.9.3 (hallazgo (3) de B09): conservar en el §2.1 del plan la regla de inmutabilidad de etiquetas y paquetes anteriores.
+
+Pendiente asignado a 0.9.3 (hallazgo (4) de B09): definir la retención de las carpetas de destino de `Restore-Check.ps1`, que guardan copias de documentos.
+
 Hoja de ruta 0.9.0 (postergado por decision del responsable del 2026-11-24, `docs/PLAN_0_8_0.md` seccion 9; las
 decisiones y definiciones ya aprobadas se conservan como base de su planificacion; diseno de cada punto en
 `docs/DISENO_0_8_0.md` seccion 15; ningun gate de 0.8.0 los implementa):

@@ -18,7 +18,7 @@ Estado vivo de `docs/PLAN_0_9_2.md` (diseño: `docs/DISENO_0_9_2.md`; serie: `do
 | B06 | Estadística: microdatos de actuaciones y Casos, ZIP por flujo y Figura 1 en un XLSX | CERRADO |
 | B07 | Scripts: antigüedad del respaldo, acceso por red y retención del esquema de restauración | CERRADO |
 | B08 | Integración MySQL, rendimiento, aceptación y cierre de versión | CERRADO |
-| B09 | Auditoría independiente | EXTERNO |
+| B09 | Auditoría independiente | CERRADO |
 | B10 | Build de entrega y etiqueta | ABIERTO |
 
 0.9.2 empieza con A08 de 0.9.1 CERRADO (`docs/agentes/ESTADO.md`). Equipo: TEST-SIGER (`C:\sigera`) en todos los gates salvo
@@ -268,3 +268,21 @@ BF1, que va en CachyOS (`~/sigera` y `~/formulario-web`; DI-17 de 0.9.1).
 - Hallazgos para gates siguientes: B10 regenera `SOURCE_SHA256.txt` y actualiza `ESTADO.md`; el manifiesto del paquete debe mostrar 0.9.2, esquema 28 y `sourceCommit` (lo verifica U-0.9.2).
 - Pendientes: B09 (EXTERNO) → Claude Padre; borrar la rama `wip/B08-codex` tras la verificación → Claude Padre; borrar `D:\Ensayo-B08` tras la verificación → responsable; optimización del Panorama → 0.9.3.
 - Verificación manual sugerida al usuario: revisar `DESPLIEGUE_VM.md` §8 y `PRUEBAS_MANUALES_0_9_2.md`; `D:\Ensayo-B08\medicion-e14.txt` y `humo-navegador.json`.
+
+### B09 - Auditoría independiente (EXTERNO)   (CERRADO)
+- Fecha: 2026-12-03 (commit SIGER `docs: registro de B09 (auditoria independiente)`), Claude Padre en conversación sin implementación; transcribe el ejecutor por encargo del responsable; base `bf75808` (B08).
+- GO del responsable: auditoría independiente sobre el commit de B08: diff v0.9.1..bf75808; contrato scripts-SIGER Updater 1.0.6 (no su código); observación de B02 sobre COM_LINK; MATRIZ de BD1.
+- Hecho: revisión estática completa (57 archivos de código y scripts, V27-V28, documentos). Permisos: regla territorial única en Access.territorialRegions, usada por canDistribute, notifyDistributors y Visibility; estado leído por id; 409 de P3 solo a quien distribuye; Tracking con el predicado de Visibility (404 igual para inexistente e ilegible) y ruta clasificada (40); D78 en canReport, peopleGrants y exportGrants; characterization de la SOL sobre comForRead. Integridad: V27-V28 aditivas; ACTIVACION_SEDES_V27 idempotente en NEW_MARKERS. Privacidad: correo con asunto de lista cerrada y folio de su columna; microdatos sin reservadas ni ids; temporales del ZIP con nombre exacto y borrado en finally.
+- Contrato con SIGER Updater 1.0.6: Run-Official pasa los mismos parámetros (Update sin -MaxBackupAgeHours: 24 h por defecto); check_restore valida campos que se conservan (sourceBackupSha256 es aditivo); versión y esquema salen del catálogo; el Updater no reintenta y DESPLIEGUE_VM.md §8 deriva al reintento manual. ScriptsUpdaterContractTest sin cambios desde B00.
+- Observación de B02 (IntakeCommands.java, link): COM_LINK por folio exacto sin leer el REQ se mantiene (D75 y decisión A de B02). La admisión la decide la jefatura del REQ; el riesgo residual es saber si un folio existe. Desde B03 alcanza también a la coordinación territorial mientras la COM está por distribuir. Aceptable.
+- MATRIZ de BD1: las 186 líneas de CLAUDE.md en a945efe tienen fila; el texto y las oraciones con marcador normativo están en los documentos vigentes, salvo las reescrituras autorizadas (líneas 158 y 186, correcciones (3) y (4)) y la historia movida a ESTADO.md y a las bitácoras.
+- Migraciones: no aplica (auditoría).
+- Verificación: sin corridas propias (el entorno de la auditoría no compila Java 25); se apoya en la evidencia de B08 (H2 508/5, MySQL 514/5, frontend 328, Check-Scripts, humo 32), válida por §6.5.
+- Evidencia de mutación: no aplica.
+- Condiciones de la sección 2: verificadas en B08 y revisadas en el diff.
+- Facilidad de uso: no aplica.
+- Definiciones usadas: DI-21, DI-22 y DI-24; decisiones del responsable de B03-B08.
+- Desvíos del plan: ninguno. Desvío aceptado vigente: regla 15, «caracterización completa» (B06, B08).
+- Hallazgos para gates siguientes: (1) B10: Build.ps1 registra sourceCommit aunque el árbol tenga cambios sin commit; el build de entrega se hace con git status --porcelain vacío, y se registra. (2) B10: retirar docs/agentes/MATRIZ_TRAZABILIDAD.md. (3) 0.9.3: la inmutabilidad de etiquetas y paquetes anteriores vive en el §2.1 de cada plan (la matriz, filas 10 y 12, la sitúa en ESTADO.md); el plan de 0.9.3 la conserva. (4) 0.9.3: las carpetas de destino de Restore-Check.ps1 guardan copias de documentos y se conservan sin retención. (5) Fuera de SIGER: el repositorio público siger-updater expone la IP privada de producción y la cuenta de servicio en siger_updater/contracts.py.
+- Pendientes: B10 -> TEST-SIGER; (3) y (4) -> ALCANCE_Y_PENDIENTES.md (0.9.3); (5) -> responsable, en siger-updater.
+- Verificación manual sugerida al usuario: no aplica.

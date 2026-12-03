@@ -254,6 +254,7 @@ entre los scripts y SIGER Updater 1.0.6 (`ScriptsUpdaterContractTest` y los tras
 EN CURSO en `docs/agentes/ESTADO.md`, con la producción y las etiquetas. Cierre "Cierre del plan 0.9.2". Traspaso de B00: registra lo que exige el catálogo del
 Updater: nombre, tamaño y SHA-256 del ZIP, número de archivos del ZIP, SHA-256 del JAR, versión, esquema y SHA-256 de
 `scripts\Test-ServiceIdentity.ps1` del paquete.
+- Traspaso de B09: build de entrega con `git status --porcelain` vacío en el commit etiquetado (registrarlo); retirar `docs/agentes/MATRIZ_TRAZABILIDAD.md`.
 
 ## 7. Formato del registro de cierre
 
