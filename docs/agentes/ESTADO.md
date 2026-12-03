@@ -11,10 +11,10 @@ Actualizado: 2026-12-02 (BD1).
 
 | Versión | Estado | Plan | Bitácora | Diseño |
 |---|---|---|---|---|
-| 0.9.1 | CERRADA | `PLAN_0_9_1.md` | `BITACORA_0_9_1.md` | `DISENO_0_9_1.md` |
-| 0.9.2 | **EN CURSO** | `PLAN_0_9_2.md` | `BITACORA_0_9_2.md` | `DISENO_0_9_2.md` |
-| 0.9.3 | PLANIFICADA (gates por definir) | `PLAN_0_9_3.md` | `BITACORA_0_9_3.md` | - |
-| PDF/SMS (siguiente número libre) | BLOQUEADA (insumos institucionales) | `PLAN_0_9_X_PDF_SMS.md` | - | - |
+| 0.9.1 | CERRADA | `docs/PLAN_0_9_1.md` | `docs/BITACORA_0_9_1.md` | `docs/DISENO_0_9_1.md` |
+| 0.9.2 | **EN CURSO** | `docs/PLAN_0_9_2.md` | `docs/BITACORA_0_9_2.md` | `docs/DISENO_0_9_2.md` |
+| 0.9.3 | PLANIFICADA (gates por definir) | `docs/PLAN_0_9_3.md` | `docs/BITACORA_0_9_3.md` | - |
+| PDF/SMS (siguiente número libre) | BLOQUEADA (insumos institucionales) | `docs/PLAN_0_9_X_PDF_SMS.md` | - | - |
 
 Versión declarada en el código (`backend/pom.xml`, `frontend/package.json`): 0.9.1. Última migración: V26 (esquema 26).
 

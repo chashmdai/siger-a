@@ -1,0 +1,186 @@
+# Matriz de trazabilidad de BD1
+
+Destino de cada párrafo de `CLAUDE.md` en `a945efe` (numeración de líneas de ese archivo) y de cada obligación heredada.
+Se retira al cierre de 0.9.2, después de B09. No es documento de carga: lo usan la verificación de Claude Padre y la
+auditoría.
+
+Método: el texto se movió por programa, sin reescribir. Solo se quitan (1) en la etiqueta inicial de un párrafo
+(`**Título** (…)` o `- Título (…)`) los elementos que son una versión (`0.8.0`) o un gate (`E05`, `H06r y H06s`), y (2)
+una lista cerrada de 30 frases «desde <gate>» o «(<gate>)» sin otro contenido. Cada marca retirada lleva el registro
+donde consta su historia (encabezado del gate en su bitácora o «Cierre del plan»). Las demás menciones de gates dentro
+del texto se conservan. El texto de `ARQUITECTURA.md` se movió tal cual a la sección «Panorama» de cada módulo (líneas
+3-6 en el índice); el barrido comprueba que cada línea tenga destino.
+
+| Línea | Inicio | Destino | Historia retirada -> registro |
+|---|---|---|---|
+| 1 | # CLAUDE.md | `CLAUDE.md` (ahora solo `@AGENTS.md`); título de `AGENTS.md` |  |
+| 3 | This file provides guidance to Claude Code (clau | Retirada: fórmula genérica de Claude Code; la reemplaza la entrada de `AGENTS.md` |  |
+| 5 | SIGER (antes SIGER A; Nexbyte, Defensoria de la  | `AGENTS.md` § AGENTS.md |  |
+| 7 | ## Estado: plan 0.9.2 en curso (serie 0.9.x, 'do | Estado: `docs/agentes/ESTADO.md` (versiones, producción, etiquetas, pasos pendientes). Historia: `docs/BITACORA_0_9_1.md:285`, `docs/BITACORA_0_8_1.md:144`, `docs/BITACORA_0_8_0.md:1657`, `docs/BITACORA_0_7_0.md:266` |  |
+| 9 | - **Serie 0.9.x** ('docs/PLAN_0_9_0.md', plazo 3 | Fragmentos movidos: `docs/arquitectura/antecedentes.md` § Contrato, habilitacion y ensayo (contrato, fixtures, generador, habilitación, ensayo, arnés); `docs/arquitectura/formulario.md` § Operacion del Formulario (actualizar, cambio-autorizado, inspector OPC, §10-§12); `docs/arquitectura/operacion.md` § Contrato con SIGER Updater; prompt y versión en curso: `PLAN_0_9_0.md` §5 y `docs/agentes/ESTADO.md`; etiquetas y paquetes: `ESTADO.md`. Historia: `docs/BITACORA_0_9_2.md:72` (B00), `:91` (BF1), `:110` (B01), `:126` (B02); `docs/BITACORA_0_9_1.md:285` (cierre 0.9.1, A00-A08); reglas de 0.9.1 en `docs/PLAN_0_9_1.md:89`. «Es la única versión de la serie que modifica formulario-web»: obsoleta (BF1 de 0.9.2 también lo modificó, `PLAN_0_9_0.md` §3) |  |
+| 10 | - El plan 'docs/PLAN_0_8_1.md' (decisiones D52-D | Condiciones: `docs/agentes/PROTOCOLO.md` §9 (textual); paquete y etiqueta: `ESTADO.md`; U81: `ESTADO.md`. Historia: `docs/BITACORA_0_8_1.md:144`; condiciones en `docs/PLAN_0_8_1.md:73` |  |
+| 12 | - El plan 'docs/PLAN_0_8_0.md' (decisiones D25-D | «Un trabajo nuevo sobre 0.8.0...»: `docs/agentes/PROTOCOLO.md` §9 (textual); paquete, etiqueta y U7: `ESTADO.md`. Historia: `docs/BITACORA_0_8_0.md:1657`. «`AGENTS.md` remite a este archivo»: obsoleta (ahora `CLAUDE.md` importa `AGENTS.md`) |  |
+| 14 | - El plan 'docs/PLAN_0_7_0.md' (decisiones D18-D | Condiciones: `docs/agentes/PROTOCOLO.md` §9 (textual); paquete y etiqueta: `ESTADO.md`. Historia: `docs/BITACORA_0_7_0.md:266`; corte del 07/12 en `docs/PLAN_0_7_0.md:198` |  |
+| 16 | - El plan 'docs/PLAN_0_5_0.md' (decisiones D1-D9 | Etiqueta sin paquete: `ESTADO.md`. Historia: `docs/BITACORA_0_5_0.md:488` |  |
+| 17 | - El plan 'docs/PLAN_0_6_0.md' (decisiones D10-D | Paquete, etiquetas y V0-V6: `ESTADO.md` (V0-V6 sin registros; producción opera). Historia: `docs/BITACORA_0_6_0.md:397` |  |
+| 18 | - **No se trabaja sin instruccion del responsabl | `AGENTS.md` § Reglas permanentes |  |
+| 19 | - En Linux: 'sh ./mvnw -B -ntp -f backend/pom.xm | `AGENTS.md` § Comandos |  |
+| 20 | - MySQL 8.4 (G13), solo con un servidor AISLADO  | `docs/arquitectura/pruebas.md` § Pruebas: MySQL desechable, barridos y pruebas manuales | G13 -> `docs/BITACORA_0_5_0.md:419` |
+| 22 | ## Comandos | `AGENTS.md` § Comandos |  |
+| 24 | Las herramientas son portables y viven en '.tool | `AGENTS.md` § Comandos |  |
+| 26 | '''powershell | `README.md` § Desarrollo en el PC |  |
+| 27 | # Build completo: chequea scripts, npm ci + tsc  | `README.md` § Build completo: chequea scripts, npm ci + tsc + vite build, Maven clean verify (con tests) y genera release\SIGER-<fecha>.zip |  |
+| 28 | powershell.exe -NoProfile -ExecutionPolicy Bypas | `README.md` § Build completo: chequea scripts, npm ci + tsc + vite build, Maven clean verify (con tests) y genera release\SIGER-<fecha>.zip |  |
+| 29 | #   -SkipChecks omite los tests (un build asi no | `README.md` § -SkipChecks omite los tests (un build asi no acredita pruebas) |  |
+| 31 | # Ejecutar en local (requiere backend\target\sig | `README.md` § Ejecutar en local (requiere backend\target\siger-a.jar): perfil local, H2 en var\local-db, http://localhost:18543 |  |
+| 32 | powershell.exe -NoProfile -ExecutionPolicy Bypas | `README.md` § Ejecutar en local (requiere backend\target\siger-a.jar): perfil local, H2 en var\local-db, http://localhost:18543 |  |
+| 33 | ''' | `README.md` § Desarrollo en el PC |  |
+| 35 | Para iterar sin pasar por Build.ps1, en una sesi | `AGENTS.md` § Comandos |  |
+| 37 | '''powershell | `AGENTS.md` § Comandos |  |
+| 38 | $env:JAVA_HOME='C:\siger-a\.tools\java25'; $env: | `AGENTS.md` § Comandos |  |
+| 39 | .\mvnw.cmd -B -ntp -f backend\pom.xml test       | `AGENTS.md` § Comandos |  |
+| 40 | .\mvnw.cmd -B -ntp -f backend\pom.xml test -Dtes | `AGENTS.md` § Comandos |  |
+| 41 | .\mvnw.cmd -B -ntp -f backend\pom.xml test -Dtes | `AGENTS.md` § Comandos |  |
+| 42 | cd frontend; npm run typecheck   # tsc --noEmit  | `AGENTS.md` § Comandos |  |
+| 43 | cd frontend; npm run build       # genera fronte | `AGENTS.md` § Comandos |  |
+| 44 | cd frontend; npm run dev         # Vite en 127.0 | `AGENTS.md` § Comandos |  |
+| 45 | ''' | `AGENTS.md` § Comandos |  |
+| 47 | 'backend/pom.xml' copia '../frontend/dist' a 'st | `AGENTS.md` § Comandos |  |
+| 49 | Los tests usan '@SpringBootTest' + '@ActiveProfi | `AGENTS.md` § Comandos |  |
+| 51 | ## Arquitectura | `AGENTS.md` § Arquitectura esencial; índice `docs/ARQUITECTURA.md` |  |
+| 53 | El backend es un solo paquete plano 'cl.nexbyte. | `AGENTS.md` § Arquitectura esencial |  |
+| 55 | **Toda escritura de negocio pasa por 'POST /api/ | `AGENTS.md` § Arquitectura esencial |  |
+| 56 | 1. toma un lock global ('Db.lock()': 'SELECT ... | `AGENTS.md` § Arquitectura esencial |  |
+| 57 | 2. resuelve el 'Actor' desde la sesion (nunca de | `AGENTS.md` § Arquitectura esencial |  |
+| 58 | 3. aplica idempotencia con 'command_log': la mis | `AGENTS.md` § Arquitectura esencial |  |
+| 59 | 4. despacha por 'type' al servicio del dominio:  | `AGENTS.md` § Arquitectura esencial |  |
+| 60 | 5. registra el resultado. | `AGENTS.md` § Arquitectura esencial |  |
+| 62 | Un comando nuevo se agrega al 'switch' de 'Workf | `AGENTS.md` § Arquitectura esencial |  |
+| 64 | Las lecturas usan endpoints GET en 'Api.java': ' | `AGENTS.md` § Arquitectura esencial | G08c -> `docs/BITACORA_0_5_0.md:338` |
+| 66 | **Permisos ('Access')**: un 'Actor' tiene 'grant | `docs/arquitectura/acceso.md` § Acceso, permisos y errores | 0.5.0 -> `docs/BITACORA_0_5_0.md:488`; G01 -> `docs/BITACORA_0_5_0.md:75`; G02 -> `docs/BITACORA_0_5_0.md:91`; G05 -> `docs/BITACORA_0_5_0.md:157`; G06 -> `docs/BITACORA_0_5_0.md:185`; G04 -> `docs/BITACORA_0_5_0.md:126`; R03b -> `docs/BITACORA_0_5_0.md:265`; R01 -> `docs/BITACORA_0_5_0.md:203`; R02 -> `docs/BITACORA_0_5_0.md:220` |
+| 68 | **Errores**: 'Problem(status, mensaje)'. 'Proble | `docs/arquitectura/acceso.md` § Acceso, permisos y errores |  |
+| 70 | **'Rules'**: reglas de cierre puras (cierre de C | `docs/arquitectura/acceso.md` § Acceso, permisos y errores |  |
+| 72 | **'Attention'** (0.4.0): primera atencion progre | `docs/arquitectura/flujo.md` § Flujo de expedientes, primera atencion y arranque | 0.4.0 -> `docs/CONSOLIDACION_0_4_0.md:1` (0.4.0 no tiene bitacora) |
+| 74 | **Comunicaciones externas (Formulario Publico vi | `docs/arquitectura/formulario.md` § Formulario Publico: recepcion, PULL/ACK y operacion continua |  |
+| 76 | **Consumidor del Formulario (PULL/ACK, V8)**: in | `docs/arquitectura/formulario.md` § Formulario Publico: recepcion, PULL/ACK y operacion continua |  |
+| 78 | **Operacion permanente (V9)**: 'siger.formulario | `docs/arquitectura/formulario.md` § Formulario Publico: recepcion, PULL/ACK y operacion continua |  |
+| 80 | **'PersonIndex'** (0.5.0, D5, V12): indice de co | `docs/arquitectura/personas.md` § Indice de personas, buscador y seguimiento | 0.5.0 -> `docs/BITACORA_0_5_0.md:488` |
+| 82 | **'PersonSearch'** (0.5.0, G08a): 'POST /api/sea | `docs/arquitectura/personas.md` § Indice de personas, buscador y seguimiento | 0.5.0 -> `docs/BITACORA_0_5_0.md:488`; G08a -> `docs/BITACORA_0_5_0.md:310`; G08c -> `docs/BITACORA_0_5_0.md:338`; G08b -> `docs/BITACORA_0_5_0.md:324`; B01 -> `docs/BITACORA_0_9_2.md:110`; G08b -> `docs/BITACORA_0_5_0.md:324`; G08c -> `docs/BITACORA_0_5_0.md:338` |
+| 84 | **Seguimiento de la gestion por folio** (0.9.2,  | `docs/arquitectura/personas.md` § Indice de personas, buscador y seguimiento | 0.9.2 -> `docs/BITACORA_0_9_2.md:1` (version en curso); B01 -> `docs/BITACORA_0_9_2.md:110` |
+| 86 | **Catalogos estadisticos** (0.8.0, D27, E01, V17 | `docs/arquitectura/catalogos.md` § Catalogos estadisticos | 0.8.0 -> `docs/BITACORA_0_8_0.md:1657`; E01 -> `docs/BITACORA_0_8_0.md:849`; E06 -> `docs/BITACORA_0_8_0.md:936`; E06 -> `docs/BITACORA_0_8_0.md:936`; E06 -> `docs/BITACORA_0_8_0.md:936` |
+| 88 | **Calendario habil** (0.5.0, D6, G09, V13): 'bus | `docs/arquitectura/territorio.md` § Territorio, calendario habil y bandeja de comunicaciones | 0.5.0 -> `docs/BITACORA_0_5_0.md:488`; G09 -> `docs/BITACORA_0_5_0.md:354` |
+| 90 | **Hitos** (0.5.0, D6, G10, V14): 'milestone' ('e | `docs/arquitectura/reportes.md` § Hitos, reportes y filtro de pendientes | 0.5.0 -> `docs/BITACORA_0_5_0.md:488`; G10 -> `docs/BITACORA_0_5_0.md:371`; G11 -> `docs/BITACORA_0_5_0.md:386` |
+| 92 | **Reportes** (0.5.0, D6, G11, G12): roles 'REPOR | `docs/arquitectura/reportes.md` § Hitos, reportes y filtro de pendientes | 0.5.0 -> `docs/BITACORA_0_5_0.md:488`; G11 -> `docs/BITACORA_0_5_0.md:386`; G12 -> `docs/BITACORA_0_5_0.md:403`; E02 -> `docs/BITACORA_0_8_0.md:867`; G12 -> `docs/BITACORA_0_5_0.md:403` |
+| 94 | **Cobertura territorial** (0.7.0, D18-D20, T01,  | `docs/arquitectura/territorio.md` § Territorio, calendario habil y bandeja de comunicaciones | 0.7.0 -> `docs/BITACORA_0_7_0.md:266`; T01 -> `docs/BITACORA_0_7_0.md:81` |
+| 96 | **Region de origen** (0.7.0, D21-D22, T02, V16): | `docs/arquitectura/territorio.md` § Territorio, calendario habil y bandeja de comunicaciones | 0.7.0 -> `docs/BITACORA_0_7_0.md:266`; T02 -> `docs/BITACORA_0_7_0.md:93` |
+| 98 | **Normalizacion integral de la captura** (0.8.0, | `docs/arquitectura/captura.md` § Normalizacion de la captura y clasificacion de la COM | 0.8.0 -> `docs/BITACORA_0_8_0.md:1657`; E03 -> `docs/BITACORA_0_8_0.md:884`; E05 -> `docs/BITACORA_0_8_0.md:918`; E04 -> `docs/BITACORA_0_8_0.md:901` |
+| 100 | **Clasificacion estadistica de la COM** (0.8.0,  | `docs/arquitectura/captura.md` § Normalizacion de la captura y clasificacion de la COM | 0.8.0 -> `docs/BITACORA_0_8_0.md:1657`; E05 -> `docs/BITACORA_0_8_0.md:918` |
+| 102 | **Derechos y actuaciones tipificadas** (0.8.0, D | `docs/arquitectura/derechos-dimensiones.md` § Derechos, actuaciones tipificadas, dimensiones y completitud | 0.8.0 -> `docs/BITACORA_0_8_0.md:1657`; E06 -> `docs/BITACORA_0_8_0.md:936` |
+| 104 | **Dimensiones y completitud** (0.8.0, E07, V21): | `docs/arquitectura/derechos-dimensiones.md` § Derechos, actuaciones tipificadas, dimensiones y completitud | 0.8.0 -> `docs/BITACORA_0_8_0.md:1657`; E07 -> `docs/BITACORA_0_8_0.md:149` |
+| 106 | **Motor estadistico** (0.8.0, D25-D41, E08, V22) | `docs/arquitectura/estadistica-motor.md` § Motor estadistico y sus limites | 0.8.0 -> `docs/BITACORA_0_8_0.md:1657`; E08 -> `docs/BITACORA_0_8_0.md:254` |
+| 108 | **Limites del motor estadistico** (0.8.0, E08b;  | `docs/arquitectura/estadistica-motor.md` § Motor estadistico y sus limites | 0.8.0 -> `docs/BITACORA_0_8_0.md:1657`; E08b -> `docs/BITACORA_0_8_0.md:1091` |
+| 110 | **Cortes estadisticos y configuraciones guardada | `docs/arquitectura/cortes-exportaciones.md` § Cortes, vistas, exportaciones y series | 0.8.0 -> `docs/BITACORA_0_8_0.md:1657`; E10 -> `docs/BITACORA_0_8_0.md:1179` |
+| 112 | **Exportaciones y series históricas** (0.8.0, E1 | `docs/arquitectura/cortes-exportaciones.md` § Cortes, vistas, exportaciones y series | 0.8.0 -> `docs/BITACORA_0_8_0.md:1657`; E11 -> `docs/BITACORA_0_8_0.md:557` |
+| 114 | **Marca de la bandeja de comunicaciones** (0.7.0 | `docs/arquitectura/territorio.md` § Territorio, calendario habil y bandeja de comunicaciones | 0.7.0 -> `docs/BITACORA_0_7_0.md:266`; T03b -> `docs/BITACORA_0_7_0.md:117` |
+| 116 | **Filtro de datos estadisticos pendientes** (0.8 | `docs/arquitectura/reportes.md` § Hitos, reportes y filtro de pendientes | 0.8.0 -> `docs/BITACORA_0_8_0.md:1657`; E13 -> `docs/BITACORA_0_8_0.md:1462` |
+| 118 | **Barrido final de permisos y medicion de cierre | `docs/arquitectura/pruebas.md` § Pruebas: MySQL desechable, barridos y pruebas manuales | 0.8.0 -> `docs/BITACORA_0_8_0.md:1657`; E14 -> `docs/BITACORA_0_8_0.md:1559` |
+| 120 | **Desestimación de ingresos** (0.8.0, E12b, esqu | `docs/arquitectura/flujo.md` § Flujo de expedientes, primera atencion y arranque | 0.8.0 -> `docs/BITACORA_0_8_0.md:1657`; E12b -> `docs/BITACORA_0_8_0.md:803` |
+| 122 | **Antecedentes complementarios: invitaciones** ( | `docs/arquitectura/antecedentes.md` § Antecedentes complementarios | 0.9.1 -> `docs/BITACORA_0_9_1.md:285`; A01 -> `docs/BITACORA_0_9_1.md:100` |
+| 123 | ' mas los bytes exactos del cuerpo; el comproban | `docs/arquitectura/antecedentes.md` § Antecedentes complementarios |  |
+| 125 | **Antecedentes complementarios: recepcion y admi | `docs/arquitectura/antecedentes.md` § Antecedentes complementarios | 0.9.1 -> `docs/BITACORA_0_9_1.md:285`; A02 -> `docs/BITACORA_0_9_1.md:116` |
+| 127 | **Correo al ciudadano y ficha del Caso** (0.9.1, | `docs/arquitectura/correo-documentos.md` § Correo al ciudadano y documentos | 0.9.1 -> `docs/BITACORA_0_9_1.md:285`; A03 -> `docs/BITACORA_0_9_1.md:132` |
+| 129 | **Aviso a distribucion de las COM del Formulario | `docs/arquitectura/formulario.md` § Formulario Publico: recepcion, PULL/ACK y operacion continua | 0.7.0 -> `docs/BITACORA_0_7_0.md:266`; T03c -> `docs/BITACORA_0_7_0.md:201` |
+| 131 | **'Documents'**: originales privados bajo 'siger | `docs/arquitectura/correo-documentos.md` § Correo al ciudadano y documentos | G14 -> `docs/BITACORA_0_5_0.md:448`; H04c -> `docs/BITACORA_0_6_0.md:241`; H05 -> `docs/BITACORA_0_6_0.md:252` |
+| 133 | **Arranque**: 'Bootstrap' crea semillas sintetic | `docs/arquitectura/flujo.md` § Flujo de expedientes, primera atencion y arranque |  |
+| 135 | **Frontend** ('frontend/src', sin router ni libr | `docs/arquitectura/frontend.md` § Frontend: estructura y convenciones |  |
+| 136 | - 'App.tsx' maneja el ruteo por hash ('#inicio', | `docs/arquitectura/frontend.md` § Frontend: estructura y convenciones |  |
+| 137 | - 'lib/api.ts' incluye 'request()' (agrega el he | `docs/arquitectura/frontend.md` § Frontend: estructura y convenciones | R03a -> `docs/BITACORA_0_5_0.md:237` |
+| 138 | - Un comando se abre con 'ctx.act(...)' y se con | `docs/arquitectura/frontend.md` § Frontend: estructura y convenciones |  |
+| 139 | - Desde 0.7.0, 'ActionDialog' admite el campo 'c | `docs/arquitectura/frontend.md` § Frontend: estructura y convenciones | 0.7.0 -> `docs/BITACORA_0_7_0.md:266` |
+| 140 | - Normalizacion de la captura en la interfaz (0. | `docs/arquitectura/frontend-captura.md` § Frontend: captura, persona y vinculo | 0.8.0 -> `docs/BITACORA_0_8_0.md:1657`; E04 -> `docs/BITACORA_0_8_0.md:901` |
+| 141 | - Captura estadistica en el flujo (0.8.0, D28-D3 | `docs/arquitectura/frontend-captura.md` § Frontend: captura, persona y vinculo | 0.8.0 -> `docs/BITACORA_0_8_0.md:1657`; E09 -> `docs/BITACORA_0_8_0.md:1140` |
+| 142 | - Explorador estadistico (0.8.0, D38, E12; DISEN | `docs/arquitectura/frontend-explorador.md` § Frontend: explorador estadistico | 0.8.0 -> `docs/BITACORA_0_8_0.md:1657`; E12 -> `docs/BITACORA_0_8_0.md:1323` |
+| 143 | - Correcciones de presentacion (0.8.0, E14): el  | `docs/arquitectura/frontend-explorador.md` § Frontend: explorador estadistico | 0.8.0 -> `docs/BITACORA_0_8_0.md:1657`; E14 -> `docs/BITACORA_0_8_0.md:1559` |
+| 144 | - Rediseno visual del explorador (0.8.1, F01; se | `docs/arquitectura/frontend.md` § Frontend: estructura y convenciones | 0.8.1 -> `docs/BITACORA_0_8_1.md:144`; F01 -> `docs/BITACORA_0_8_1.md:59` |
+| 145 | - Explorador, segunda parte (0.8.0, E13; DISENO  | `docs/arquitectura/frontend-explorador.md` § Frontend: explorador estadistico | 0.8.0 -> `docs/BITACORA_0_8_0.md:1657`; E13 -> `docs/BITACORA_0_8_0.md:1462` |
+| 146 | - Vinculo con buscador y distribucion agil (0.9. | `docs/arquitectura/frontend-captura.md` § Frontend: captura, persona y vinculo | 0.9.2 -> `docs/BITACORA_0_9_2.md:1` (version en curso); B02 -> `docs/BITACORA_0_9_2.md:126` |
+| 147 | - Las pantallas viven en 'features/': 'attention | `docs/arquitectura/frontend.md` § Frontend: estructura y convenciones |  |
+| 148 | - Windows no distingue mayusculas: en una misma  | `docs/arquitectura/frontend.md` § Frontend: estructura y convenciones |  |
+| 149 | - Al partir JSX en varias lineas se pierden los  | `docs/arquitectura/frontend.md` § Frontend: estructura y convenciones |  |
+| 150 | - No se guardan datos sensibles en localStorage. | `AGENTS.md` § Reglas permanentes | G08b -> `docs/BITACORA_0_5_0.md:324`; G08c -> `docs/BITACORA_0_5_0.md:338` |
+| 151 | - Diseno visual (decisiones en 'docs/DISENO_0_4_ | `docs/arquitectura/frontend.md` § Frontend: estructura y convenciones |  |
+| 152 | - Los textos visibles llevan ortografia completa | `docs/arquitectura/frontend.md` § Frontend: estructura y convenciones |  |
+| 153 | - Build (G14): React va en un chunk propio ('vit | `docs/arquitectura/frontend.md` § Frontend: estructura y convenciones | G14 -> `docs/BITACORA_0_5_0.md:448` |
+| 154 | - El escudo ('src/assets/emblema-*.png', derivad | `docs/arquitectura/frontend.md` § Frontend: estructura y convenciones |  |
+| 156 | ## Base de datos y perfiles | `docs/arquitectura/migraciones.md` (título); regla de migraciones en `AGENTS.md` § Reglas permanentes |  |
+| 158 | - Migraciones Flyway en 'backend/src/main/resour | `AGENTS.md` § Reglas permanentes |  |
+| 159 | - 'MigrationGuard' rechaza migrar MySQL si el es | `docs/arquitectura/migraciones.md` § Base de datos, perfiles, version y migraciones |  |
+| 160 | - Hay tres perfiles. 'application.properties' (V | `docs/arquitectura/migraciones.md` § Base de datos, perfiles, version y migraciones |  |
+| 161 | - La version ('0.9.1', desde A05) se declara sol | `docs/arquitectura/migraciones.md` § Base de datos, perfiles, version y migraciones | A05 -> `docs/BITACORA_0_9_1.md:166` |
+| 162 | - 'Build.ps1' deriva el esquema del mayor 'Vn__* | `docs/arquitectura/migraciones.md` § Base de datos, perfiles, version y migraciones |  |
+| 163 | - El pool Hikari se ajusta con 'SIGER_DB_POOL_MA | `docs/arquitectura/migraciones.md` § Base de datos, perfiles, version y migraciones |  |
+| 165 | ## Reglas de dominio que no deben romperse | `AGENTS.md` § Reglas permanentes › Reglas de dominio que no deben romperse |  |
+| 167 | La fuente de verdad es 'docs/DECISIONES_FUNCIONA | `AGENTS.md` § Reglas de dominio que no deben romperse |  |
+| 168 | - La cadena es COM (lo recibido) → SOL (a una je | `AGENTS.md` § Reglas de dominio que no deben romperse |  |
+| 169 | - La primera atencion directa crea COM+REQ en un | `AGENTS.md` § Reglas de dominio que no deben romperse |  |
+| 170 | - La complejidad se asigna por REQ (BAJA/MEDIANA | `AGENTS.md` § Reglas de dominio que no deben romperse |  |
+| 171 | - Una tarea no terminal bloquea el cierre del Ca | `AGENTS.md` § Reglas de dominio que no deben romperse |  |
+| 172 | - Una derivacion aceptada crea el sucesor y cier | `AGENTS.md` § Reglas de dominio que no deben romperse |  |
+| 173 | - Los roles son concesiones dentro de un ambito. | `AGENTS.md` § Reglas de dominio que no deben romperse |  |
+| 175 | ## Operacion y archivos sensibles | `AGENTS.md` § Operación y archivos sensibles |  |
+| 177 | - 'var/' (DB local, documentos, 'bootstrap-usuar | `AGENTS.md` § Operación y archivos sensibles |  |
+| 178 | - H2 abre en solo lectura, sin avisar, un archiv | `AGENTS.md` § Operación y archivos sensibles |  |
+| 179 | - Una instancia en ejecucion bloquea 'backend\ta | `AGENTS.md` § Operación y archivos sensibles |  |
+| 180 | - Identidades: la instancia institucional se ini | `docs/arquitectura/operacion.md` § Operacion en Windows y scripts |  |
+| 181 | - Servicio Windows: 'Install-Service.ps1' compil | `docs/arquitectura/operacion.md` § Operacion en Windows y scripts |  |
+| 182 | - Los scripts de 'scripts/' deben funcionar en W | `docs/arquitectura/operacion.md` § Operacion en Windows y scripts | H04a -> `docs/BITACORA_0_6_0.md:214`; H06c -> `docs/BITACORA_0_6_0.md:304` |
+| 183 | - Rotacion de la cuenta de servicio (0.6.0, H06r | `docs/arquitectura/operacion.md` § Operacion en Windows y scripts | 0.6.0 -> `docs/BITACORA_0_6_0.md:397`; H06r y H06s -> `docs/BITACORA_0_6_0.md:318` y `docs/BITACORA_0_6_0.md:342`; H06r2 -> `docs/BITACORA_0_6_0.md:330` |
+| 184 | - 'SOURCE_SHA256.txt' es el manifiesto de hashes | `AGENTS.md` § Operación y archivos sensibles |  |
+| 185 | - Instalacion en la VM: 'docs/INSTALACION_VM.md' | `docs/arquitectura/operacion.md` § Operacion en Windows y scripts |  |
+| 186 | - Las pruebas manuales por version estan en 'doc | `docs/arquitectura/pruebas.md` § Pruebas: MySQL desechable, barridos y pruebas manuales |  |
+
+## Faltantes del barrido, justificados
+
+(i) Identificadores del `CLAUDE.md` anterior que no aparecen en la documentación nueva:
+
+| Línea | Identificador | Justificación |
+|---|---|---|
+| 9 | `6c6038b`, `ce9a707`, `manifiesto.json` | Commits y archivo del Formulario de A05b, A08a y A08: historia, `docs/BITACORA_0_9_1.md:285` y registros de A05b, A08a y A08 |
+| 9 | `git diff v0.8.1 -- scripts/ .mvn/` | Regla de 0.9.1, versión cerrada: `docs/PLAN_0_9_1.md:89` |
+| 10 | `ba39b7e`, `fe2c7cf` | Commits de F02c y F03: `docs/BITACORA_0_8_1.md:144` |
+| 12 | `801ac90` | Commit auditado en E16: `docs/BITACORA_0_8_0.md:1657` |
+| 86 | dos falsos fragmentos de código (` y, desde E06 (V20), ` y `, rotulos de la Tabla 2; sin el eje VII desde E06), `) | Texto entre dos acentos graves que el extractor toma como código; contiene solo las marcas retiradas `E06` (historia en `docs/BITACORA_0_8_0.md`, registro de E06) |
+
+(ii) Oraciones con marcador normativo que no aparecen textuales:
+
+| Línea | Oración | Justificación |
+|---|---|---|
+| 9 | «B02 cerrado: … solo interfaz …» y «B00 cerrado: …» | Estado de gates: historia en `docs/BITACORA_0_9_2.md:126` y `:72` |
+| 9 | «Es la unica version de la serie que modifica `formulario-web` (…): contrato …» | Movida a `antecedentes.md` sin la primera cláusula, obsoleta (BF1 de 0.9.2 también modificó el Formulario) |
+| 9 | «Reglas de la version en la seccion 2 de su plan (…)» | Reglas de 0.9.1, versión cerrada: `docs/PLAN_0_9_1.md:89` |
+| 9 | «Ensayo de punta a punta de A05 (CachyOS): …» | Movida a `antecedentes.md` sin la marca `A05` (historia: registro de A05 en `docs/BITACORA_0_9_1.md`) |
+| 10 | El párrafo del plan 0.8.1 | Las condiciones de su §2 pasan textuales a `PROTOCOLO.md` §9; el resto es historia (`docs/BITACORA_0_8_1.md:144`) |
+| 14 | «No cambia la salida a produccion de 0.6.0 salvo el paquete de V4: 0.7.0 solo con …» | Decisión del corte del 07/12, ya ejecutada (producción en 0.9.1): `docs/PLAN_0_7_0.md:198`, `docs/BITACORA_0_7_0.md:266` |
+
+## Obligaciones heredadas -> listas de verificación de `AGENTS.md`
+
+| Lista de `AGENTS.md` | Origen |
+|---|---|
+| Comando nuevo | `CLAUDE.md` a945efe:62 y :102 (`ImmutabilityTest`), :66 (barrido de `InstitutionalReaderTest`); `PLAN_0_9_2.md:67` (regla 7) |
+| Ruta `/api` nueva | `CLAUDE.md` a945efe:118; `BITACORA_0_9_2.md:122` (B01, hallazgo 2) y `:138` (B02, hallazgo 3); `PermisosFinalesTest.java:165,188,205` |
+| Lectura o visibilidad | `PLAN_0_9_2.md:63` (regla 5); `CLAUDE.md` a945efe:66 |
+| Migración | `CLAUDE.md` a945efe:158; `PLAN_0_9_2.md:60` (regla 4); `BITACORA_0_9_2.md:86` (B00, hallazgo 4) |
+| Rutina de arranque nueva | `BITACORA_0_9_2.md:86` (B00, hallazgo 4: `NEW_MARKERS`); `MySql84Upgrade091Test.java:28` |
+| SQL nuevo o cambiado | `CLAUDE.md` a945efe:20; `PLAN_0_9_1.md` §5.5 (hoy `PROTOCOLO.md` §4.5) |
+| Motor estadístico o exportaciones | `PLAN_0_9_2.md:77` (regla 15); `CLAUDE.md` a945efe:106 |
+| `scripts/` | `CLAUDE.md` a945efe:182; `BITACORA_0_9_2.md:86` (B00, hallazgo 3); `PLAN_0_9_2.md`, B07 (traspasos) |
+| Documento con órdenes `-File` | `PLAN_0_9_2.md:76` (regla 14); `BITACORA_0_9_2.md:106` (BF1, hallazgo 1); `BITACORA_0_9_1.md:180`, `:196`, `:219`, `:281` |
+| Interfaz | `CLAUDE.md` a945efe:148; `PLAN_0_9_2.md:73` (regla 12) y `:71` (regla 10) |
+| Archivo de catálogo de referencia | `CLAUDE.md` a945efe:86 |
+| Textos marcadores | `CLAUDE.md` a945efe:129 |
+| Versión | `CLAUDE.md` a945efe:161 |
+| Entrega (gate de build) | `CLAUDE.md` a945efe:184; `BITACORA_0_9_2.md:106` y `:122` (B01, hallazgo 3); `BITACORA_0_9_1.md:245`; `BITACORA_0_8_0.md:1653` (c) |
+| Documentación | GO de BD1, puntos 4 y 7 |
+
+Las condiciones de gates concretos (traspasos de B00 a B03, B04, B07, B08, B09 y B10) siguen solo en el detalle de su
+gate en `PLAN_0_9_2.md` (el plan es la única fuente del traspaso, `PROTOCOLO.md` §6.8).

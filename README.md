@@ -28,6 +28,17 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\Build.ps1 -Inc
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\Run-Local.ps1           # local con H2 y datos sinteticos
 ```
 
+### Build y ejecución local
+
+```powershell
+# Build completo: chequea scripts, npm ci + tsc + vite build, Maven clean verify (con tests) y genera release\SIGER-<fecha>.zip
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\Build.ps1 -IncludeJava
+#   -SkipChecks omite los tests (un build asi no acredita pruebas)
+
+# Ejecutar en local (requiere backend\target\siger-a.jar): perfil local, H2 en var\local-db, http://localhost:18543
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\Run-Local.ps1
+```
+
 Conservar `.tools`, `var/`, `frontend/package-lock.json` y `frontend/node_modules`. No compartir `var/bootstrap-usuarios.csv`, bases, originales ni configuracion privada.
 
 ## Instalacion en la VM

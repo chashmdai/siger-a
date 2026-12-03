@@ -1,8 +1,7 @@
 # Protocolo de sesión y gate (serie 0.9.x)
 
-Rige para todas las versiones de la serie desde 0.9.2. Reúne lo que antes estaba en `PLAN_0_9_1.md` §5, §6 (valores
-comunes) y §7, en `BITACORA_0_9_1.md` (estados) y en `PLAN_0_9_0.md` §6 (roles). En las reglas, `<P>` es el prefijo de
-gates de la versión en curso (`docs/agentes/ESTADO.md`) y `<P>NN` un gate. Cambia solo con aprobación del responsable.
+Rige para todas las versiones de la serie desde 0.9.2. `<P>` es el prefijo de gates de la versión en curso
+(`docs/agentes/ESTADO.md`) y `<P>NN` un gate. Cambia solo con aprobación del responsable.
 
 ## 1. Comunicación de los agentes
 
@@ -18,18 +17,16 @@ ABIERTO (por hacer), CERRADO (verificado, con commit y push), BLOQUEADO (detenid
 POSTERGADO (fuera del cierre por decisión expresa del responsable, con fundamento), EXTERNO (lo realiza el responsable o
 Claude Padre; el ejecutor lo salta y nunca edita su registro ni su estado).
 
-## 3. Lectura selectiva (prompt universal, `PLAN_0_9_0.md` §5)
+## 3. Lectura selectiva
 
-`AGENTS.md` (y `CLAUDE.md`, que lo importa) ya está cargado: no se relee. Se lee `ESTADO.md`, este protocolo, de la
-bitácora solo el estado vivo (Estado, Decisiones del responsable, Definiciones pendientes, GO aprobados pendientes de
-ejecución, Pasos en producción, Hallazgos del responsable) y el registro del último gate cerrado; del plan, su §2 y el
-detalle del gate; y los módulos de `docs/arquitectura/` y las secciones de diseño que declara la columna «Contexto» del
-gate. Si el gate tiene registros previos (correcciones, cortes por cuota, resguardo `wip/` o GO aprobados pendientes),
-se leen completos. Si el inventario exige un módulo no declarado en «Contexto», se lee y se declara en el plan.
+La fija el prompt universal (`PLAN_0_9_0.md` §5). Estado vivo de una bitácora: Estado, Decisiones del responsable,
+Definiciones pendientes, GO aprobados pendientes de ejecución, Pasos en producción y Hallazgos del responsable.
+«Contexto» de un gate: columna de la tabla de gates del plan con los módulos de `docs/arquitectura/` y las secciones de
+diseño que el gate exige.
 
 ## 4. Protocolo de cada sesión (gate)
 
-1. **Leer**: lo que indica la sección 3. Tomar el **primer gate ABIERTO**; se saltan CERRADO, BLOQUEADO, POSTERGADO y
+1. **Leer**: lo que indica el prompt universal (sección 3). Tomar el **primer gate ABIERTO**; se saltan CERRADO, BLOQUEADO, POSTERGADO y
    EXTERNO. Si el prompt nombra otro gate, detenerse y preguntar. Un gate por sesión. En un gate [FORMULARIO], leer
    también `AGENTS.md` y `CLAUDE.md` del clon del Formulario (ruta: DI-17).
 2. **Precondiciones**: **equipo correcto** (el que indica el plan para el gate; se comprueba con el sistema operativo y
