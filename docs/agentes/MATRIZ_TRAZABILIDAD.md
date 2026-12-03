@@ -261,3 +261,9 @@ Antes (`a945efe`) 81 y después 81; el conjunto de textos es idéntico (multicon
 | `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\Build.ps1 -IncludeJava   # build con pruebas y paquete release\SIGER-<fecha>.zip` | README.md:28 | README.md:27 |
 | `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\Run-Local.ps1` | CLAUDE.md:32 | README.md:39 |
 | `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\Run-Local.ps1           # local con H2 y datos sinteticos` | README.md:29 | README.md:28 |
+
+## Nota final
+
+El script de BD1 (reparto, barrido y matriz) era temporal: vivió fuera del repositorio, no se versiona y no se reutiliza
+para regenerar `AGENTS.md`, `ESTADO.md` ni los módulos de `docs/arquitectura/`, que son fuentes editadas a mano
+(`PROTOCOLO.md` §8).

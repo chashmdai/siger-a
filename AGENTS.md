@@ -1,5 +1,7 @@
 # AGENTS.md
 
+Fuente editada a mano; no se regenera (PROTOCOLO.md §8).
+
 Núcleo único para agentes de código (Claude Code o Codex): Codex lo carga solo y `CLAUDE.md` lo importa. No se relee al
 empezar. Estado: `docs/agentes/ESTADO.md`. Protocolo de sesión y gate, comunicación y roles: `docs/agentes/PROTOCOLO.md`.
 Responde siempre en español.

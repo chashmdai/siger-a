@@ -1,4 +1,4 @@
-# Protocolo de sesión y gate (serie 0.9.x)
+# Protocolo de sesión y gate
 
 Rige para todas las versiones de la serie desde 0.9.2. `<P>` es el prefijo de gates de la versión en curso
 (`docs/agentes/ESTADO.md`) y `<P>NN` un gate. Cambia solo con aprobación del responsable.
@@ -21,8 +21,7 @@ Claude Padre; el ejecutor lo salta y nunca edita su registro ni su estado).
 
 La fija el prompt universal (`PLAN_0_9_0.md` §5). Estado vivo de una bitácora: Estado, Decisiones del responsable,
 Definiciones pendientes, GO aprobados pendientes de ejecución, Pasos en producción y Hallazgos del responsable.
-«Contexto» de un gate: en la tabla de gates del plan, la columna DISENO (secciones del diseño de la versión) y la
-columna Contexto (módulos de `docs/arquitectura/` y otras secciones de diseño).
+«Contexto» de un gate: columnas DISENO y Contexto de la tabla de gates del plan.
 
 ## 4. Protocolo de cada sesión (gate)
 
@@ -50,14 +49,13 @@ columna Contexto (módulos de `docs/arquitectura/` y otras secciones de diseño)
    viajen archivos sensibles (`var/`, `.env`, CSV de claves, bases H2, `release/`, `.tools/`, `*.clixml`, `*.pfx`,
    `*.p12`, `*.pem`, `*.sigerpkg`, secretos o configuración privada del Formulario).
 8. **Detenerse** e informar: qué se hizo, cómo verificarlo, cuál es el gate siguiente y **en qué equipo se ejecuta**.
-   Si cambia de equipo, decirlo en la primera línea del informe ("Siguiente gate: <P>NN, en CachyOS; haz pull de ambos
-   repositorios allí"). No continuar.
+   Si cambia de equipo, decirlo en la primera línea del informe. No continuar.
 
 Valores comunes cuando un gate no los detalla: dependencias de la tabla; restricciones de la sección 2 completas;
 pruebas de la sección 5 sin bajar el número de pruebas del gate anterior; al menos una mutación por regla nueva;
 evidencia con el formato de la sección 7; cierre con estado CERRADO, commit(s) y push, y detenerse.
 
-Gates EXTERNO: no los ejecuta el ejecutor ni edita su registro o estado. Con hallazgos en un EXTERNO, el responsable lo
+Con hallazgos en un EXTERNO, el responsable lo
 deja BLOQUEADO y agrega `<P>NNb` (ABIERTO, corrección) y `<P>NNc` (EXTERNO, repetición), y así sucesivamente. El build
 de entrega exige el ciclo del EXTERNO cerrado y ningún gate de corrección ABIERTO. Un gate que resulte mayor se divide
 (`<P>NNa` cerrado con lo verificado y `<P>NNb` ABIERTO), sin reducir pruebas ni criterios. Un gate BLOQUEADO por una
@@ -134,6 +132,7 @@ Máximo 25 líneas por gate. La línea del Formulario solo en un gate [FORMULARI
   `PRUEBAS_MANUALES_0_6_0.md`, `README.md`, `CLAUDE.md`).
 - Ningún documento vivo lleva versión en el título. Tamaños máximos: `AGENTS.md` 20 KB; `ESTADO.md`, este protocolo y
   cada módulo 12 KB (un módulo mayor se divide).
+- AGENTS.md, ESTADO.md y los módulos de docs/arquitectura/ son fuentes editadas a mano: nunca se regeneran con scripts ni desde documentos anteriores (incluido el CLAUDE.md previo a BD1, que es historia en git). Todo cambio es una edición puntual revisada en su diff. Si un cambio elimina o reescribe una línea con un marcador normativo (debe, exige, nunca, solo, 'no se', siempre, 'falla cerrado', obligatori, prohib), el registro del gate lo declara y lo justifica.
 
 ## 9. Trabajo sobre una versión cerrada (rama desde su etiqueta)
 
