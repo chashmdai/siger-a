@@ -168,11 +168,7 @@ la validacion. Solo un consumidor por cola: al activar produccion, el de la vali
 
 - **Produccion, etiquetas y pasos del responsable pendientes** (C-0.9.1, H-0.9.1, U7 de 0.8.0, U81, V0-V6):
   `docs/agentes/ESTADO.md`.
-- Ejecucion en la VM de la salida a produccion (pasos V1-V6 de `docs/PLAN_0_6_0.md` y `docs/DESPLIEGUE_VM.md`): cierre
-  de la validacion 0.4.0 con sus 9 recepciones de prueba, produccion nueva (0.7.0 o 0.6.0 segun el corte) en
-  automatico, acreditacion (D13), eliminacion de la validacion con constancia y, sin entregas de prueba en produccion, la
-  primera entrega ciudadana despues del 15/12 como unica prueba de punta a punta (`docs/PRUEBAS_MANUALES_0_6_0.md`).
-  Tambien `Recover-Ti.ps1` y un envio real por Graph.
+- Salida a producción de 0.6.0 (V0-V6): SUPERADA; ver `docs/agentes/ESTADO.md`.
 
 Pendientes asignados a 0.9.2 desde 0.9.1 (A05):
 

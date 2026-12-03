@@ -14,46 +14,47 @@ Leer si el gate toca: migraciones, perfiles, version, esquema o manifest. Indice
 
 ## Panorama (texto movido de ARQUITECTURA.md)
 
-V1-V10 de versiones anteriores se conservan. 0.5.0 agrega: V11 (sedes: region, estado, apertura y `revision` de
+V11 (sedes: region, estado, apertura y `revision` de
 `org_scope`; materia sugerida de la SOL y materia del REQ), V12 (`person_reference`), V13 (`business_holiday`) y V14
 (`milestone`, `application_marker.amount`). Las rutinas de actualizacion (supresion de AUTORIDAD, conversion de las
 Coordinaciones regionales, indice de personas, hitos historicos) corren una sola vez al arrancar, por lotes con el lock
 global, y dejan un marcador.
 
-0.6.0 no agrega migraciones. 0.7.0 agrega V15 (`territorial_coverage`: periodos de cobertura de cada sede y del nivel
+V15 (`territorial_coverage`: periodos de cobertura de cada sede y del nivel
 central, con inicio, termino, actor y fundamento; `scope_id` nulo = nivel central; terminar no borra) y V16
 (`attention_revision.region_code`: region de cada version de la ficha, escrita al crearla; carga inicial por lotes con
 el lock global y marcador `REGION_FICHA_V16`, tambien con `migrate-only`).
 
-0.8.0 agrega V17 (catalogos estadisticos versionados, E01: `stat_catalog_version`, `stat_catalog_item` y
+V17 (catalogos estadisticos versionados: `stat_catalog_version`, `stat_catalog_item` y
 `stat_catalog_mapping`; una sola version VIGENTE por catalogo garantizada por el UNIQUE de `current_catalog`, que solo
 tiene valor mientras la version esta VIGENTE). TI los importa y activa con fundamento; ninguna migracion los siembra.
-Desde E02 TI lo hace en la pantalla `#catalogos` (Administracion > Catalogos estadisticos) con los archivos de
+TI lo hace en la pantalla `#catalogos` (Administracion > Catalogos estadisticos) con los archivos de
 referencia de `deploy/config-ejemplo/catalogos/` (propuesta version 1 de los 12 catalogos y modelo de derechos 2.0 de
-2022, completados en E06 con la respuesta propuesta a DI-01 a DI-04, con fuentes y huellas en su `LEEME.txt`), que viajan en el paquete dentro de `config-ejemplo\`. La
+2022, completados con la respuesta propuesta a DI-01 a DI-04, con fuentes y huellas en su `LEEME.txt`), que viajan en el paquete dentro de `config-ejemplo\`. La
 funcion `GESTION_ESTADISTICA` (ambito opcional, exige REPORTES en el mismo alcance, incompatible con TI; D43) se concede
-desde E02 y habilita cortes, series y vistas compartidas a partir de E10 y E11.
-V18 (E03): `attention_revision.change_summary` (resumen de cambios de cada version de la ficha; carga de las versiones
+y habilita cortes, series y vistas compartidas.
+V18: `attention_revision.change_summary` (resumen de cambios de cada version de la ficha; carga de las versiones
 existentes con el marcador `RESUMEN_CAMBIOS_V18`, tambien con `migrate-only`) e `intake_record`/`intake_revision`
 (ficha de ingreso de la COM manual con sus versiones, region del presentador y resumen de cambios).
-V19 (E05): `stat_event` (eventos de clasificacion estadistica; ninguna migracion los escribe).
-V20 (E06): `stat_catalog_item.description`, `management_note.action_type`/`action_catalog_version`, `note_institution`,
+V19: `stat_event` (eventos de clasificacion estadistica; ninguna migracion los escribe).
+V20: `stat_catalog_item.description`, `management_note.action_type`/`action_catalog_version`, `note_institution`,
 `task_item.action_type`/`action_catalog_version` y `requirement.immediate_result`/`immediate_result_reconstructed`
 (carga historica con el marcador `RESULTADO_INMEDIATO_V20`, tambien con `migrate-only`).
-V21 (E07): `stat_declared_version` y `stat_declared_person` proyectan las fichas originales sin guardar las fechas de
+V21: `stat_declared_version` y `stat_declared_person` proyectan las fichas originales sin guardar las fechas de
 nacimiento. `DIMENSIONES_V21` identifica la carga histórica idempotente, que también corre con `migrate-only`.
-V22 (E08): indices de las fechas de análisis y del resultado de los comandos, con su evidencia de EXPLAIN en la bitácora.
-V23 (E10): `stat_cut` (cabecera con huellas) y las tablas congeladas `stat_cut_row`, `stat_cut_event`, `stat_cut_action`,
+V22: indices de las fechas de análisis y del resultado de los comandos.
+V23: `stat_cut` (cabecera con huellas) y las tablas congeladas `stat_cut_row`, `stat_cut_event`, `stat_cut_action`,
 `stat_cut_action_institution`, `stat_cut_person` y `stat_cut_case` (lista cerrada de columnas, sin claves foráneas ni
 cascadas), y `stat_view`.
-V24 (E11): `stat_series` y `stat_series_value` guardan series agregadas y sus correspondencias confirmadas. El
+V24: `stat_series` y `stat_series_value` guardan series agregadas y sus correspondencias confirmadas. El
 complemento `stat_export_cut_*` congela folios, procedencia REQ/CAS e integridad de los microdatos sin cascadas.
 `StatExport` usa el agregado y las proyecciones de `StatSource.Plan` con los mismos filtros, alcance y temporización.
 `Xlsx` y `XlsxReader` implementan los formatos con la JDK. El detalle de rutas y reglas está en
 `CONTRATO_EXPORTACION_SERIES_0_8_0.md`.
-V25 (0.9.1, A01): `case_invitation`, `invitation_sync`, `citizen_mail`, `citizen_mail_attempt` y la marca del aviso de
-cierre en `case_record`. V26 (A02): `integration_channel_status` (estado del canal de invitaciones, sin CHECK).
-V1 a V24 no se modifican nunca; un cambio nuevo se agrega como `V27__...` aditivo, compatible con H2 y MySQL. Ninguna
-migracion siembra sedes, regiones, feriados, catalogos ni personas reales. La actualizacion desde 0.4.0 y desde 0.7.0
-se prueba sobre MySQL 8.4 con volcados sinteticos (`MySql84UpgradeTest`, `MySql84Upgrade070Test`) y, desde 0.9.1, la
-de 0.8.0 en H2 y MySQL (`H2Upgrade080Test`, `MySql84Upgrade080Test`).
+V25: `case_invitation`, `invitation_sync`, `citizen_mail`, `citizen_mail_attempt` y la marca del aviso de
+cierre en `case_record`. V26: `integration_channel_status` (estado del canal de invitaciones, sin CHECK).
+Las migraciones existentes no se modifican nunca (hoy V1-V26; la última en `docs/agentes/ESTADO.md`); un cambio nuevo es la siguiente `Vn__...` aditiva y portable (H2 y MySQL, sin CHECK). Ninguna
+migracion siembra sedes, regiones, feriados, catalogos ni personas reales. La actualizacion desde 0.4.0, 0.7.0, 0.8.0 y
+0.9.1 se prueba con volcados sinteticos (`MySql84UpgradeTest`, `MySql84Upgrade070Test`,
+`MySql84Upgrade080Test`/`H2Upgrade080Test`, `MySql84Upgrade091Test`/`H2Upgrade091Test`); una rutina de arranque nueva
+con marcador se agrega a `NEW_MARKERS` de esas pruebas.

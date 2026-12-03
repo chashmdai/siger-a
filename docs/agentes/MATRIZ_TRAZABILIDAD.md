@@ -25,15 +25,15 @@ del texto se conservan. El texto de `ARQUITECTURA.md` se movió tal cual a la se
 | 17 | - El plan 'docs/PLAN_0_6_0.md' (decisiones D10-D | Paquete, etiquetas y V0-V6: `ESTADO.md` (V0-V6 sin registros; producción opera). Historia: `docs/BITACORA_0_6_0.md:397` |  |
 | 18 | - **No se trabaja sin instruccion del responsabl | `AGENTS.md` § Reglas permanentes |  |
 | 19 | - En Linux: 'sh ./mvnw -B -ntp -f backend/pom.xm | `AGENTS.md` § Comandos |  |
-| 20 | - MySQL 8.4 (G13), solo con un servidor AISLADO  | `docs/arquitectura/pruebas.md` § Pruebas: MySQL desechable, barridos y pruebas manuales | G13 -> `docs/BITACORA_0_5_0.md:419` |
+| 20 | - MySQL 8.4 (G13), solo con un servidor AISLADO  | `docs/arquitectura/pruebas.md` § Pruebas: MySQL desechable, barridos y pruebas manuales | G13 -> `docs/BITACORA_0_5_0.md:419`; Corrección (3): E01 -> `docs/BITACORA_0_8_0.md:849`; E00 -> `docs/BITACORA_0_8_0.md:832`; B00 -> `docs/BITACORA_0_9_2.md:74`; A00 -> `docs/BITACORA_0_9_1.md:84`; E08b y E08 -> `docs/BITACORA_0_8_0.md:1091` y `:70`. Agregado «Se levanta con pwsh…»: `docs/BITACORA_0_9_2.md:123` (B01, desvío 2) |
 | 22 | ## Comandos | `AGENTS.md` § Comandos |  |
 | 24 | Las herramientas son portables y viven en '.tool | `AGENTS.md` § Comandos |  |
 | 26 | '''powershell | `README.md` § Desarrollo en el PC |  |
-| 27 | # Build completo: chequea scripts, npm ci + tsc  | `README.md` § Build completo: chequea scripts, npm ci + tsc + vite build, Maven clean verify (con tests) y genera release\SIGER-<fecha>.zip |  |
-| 28 | powershell.exe -NoProfile -ExecutionPolicy Bypas | `README.md` § Build completo: chequea scripts, npm ci + tsc + vite build, Maven clean verify (con tests) y genera release\SIGER-<fecha>.zip |  |
-| 29 | #   -SkipChecks omite los tests (un build asi no | `README.md` § -SkipChecks omite los tests (un build asi no acredita pruebas) |  |
-| 31 | # Ejecutar en local (requiere backend\target\sig | `README.md` § Ejecutar en local (requiere backend\target\siger-a.jar): perfil local, H2 en var\local-db, http://localhost:18543 |  |
-| 32 | powershell.exe -NoProfile -ExecutionPolicy Bypas | `README.md` § Ejecutar en local (requiere backend\target\siger-a.jar): perfil local, H2 en var\local-db, http://localhost:18543 |  |
+| 27 | # Build completo: chequea scripts, npm ci + tsc  | `README.md` § Desarrollo en el PC (Corrección (3)): bloque duplicado de `Build.ps1 -IncludeJava` y `Run-Local.ps1` retirado; sus comentarios no redundantes («-SkipChecks…», requisito del JAR y URL local) son comentarios del bloque único |  |
+| 28 | powershell.exe -NoProfile -ExecutionPolicy Bypas | `README.md` § Desarrollo en el PC (Corrección (3)): bloque duplicado de `Build.ps1 -IncludeJava` y `Run-Local.ps1` retirado; sus comentarios no redundantes («-SkipChecks…», requisito del JAR y URL local) son comentarios del bloque único |  |
+| 29 | #   -SkipChecks omite los tests (un build asi no | `README.md` § Desarrollo en el PC (Corrección (3)): bloque duplicado de `Build.ps1 -IncludeJava` y `Run-Local.ps1` retirado; sus comentarios no redundantes («-SkipChecks…», requisito del JAR y URL local) son comentarios del bloque único |  |
+| 31 | # Ejecutar en local (requiere backend\target\sig | `README.md` § Desarrollo en el PC (Corrección (3)): bloque duplicado de `Build.ps1 -IncludeJava` y `Run-Local.ps1` retirado; sus comentarios no redundantes («-SkipChecks…», requisito del JAR y URL local) son comentarios del bloque único |  |
+| 32 | powershell.exe -NoProfile -ExecutionPolicy Bypas | `README.md` § Desarrollo en el PC (Corrección (3)): bloque duplicado de `Build.ps1 -IncludeJava` y `Run-Local.ps1` retirado; sus comentarios no redundantes («-SkipChecks…», requisito del JAR y URL local) son comentarios del bloque único |  |
 | 33 | ''' | `README.md` § Desarrollo en el PC |  |
 | 35 | Para iterar sin pasar por Build.ps1, en una sesi | `AGENTS.md` § Comandos |  |
 | 37 | '''powershell | `AGENTS.md` § Comandos |  |
@@ -113,7 +113,7 @@ del texto se conservan. El texto de `ARQUITECTURA.md` se movió tal cual a la se
 | 153 | - Build (G14): React va en un chunk propio ('vit | `docs/arquitectura/frontend.md` § Frontend: estructura y convenciones | G14 -> `docs/BITACORA_0_5_0.md:448` |
 | 154 | - El escudo ('src/assets/emblema-*.png', derivad | `docs/arquitectura/frontend.md` § Frontend: estructura y convenciones |  |
 | 156 | ## Base de datos y perfiles | `docs/arquitectura/migraciones.md` (título); regla de migraciones en `AGENTS.md` § Reglas permanentes |  |
-| 158 | - Migraciones Flyway en 'backend/src/main/resour | `AGENTS.md` § Reglas permanentes |  |
+| 158 | - Migraciones Flyway en 'backend/src/main/resour | `AGENTS.md` § Reglas permanentes y `docs/arquitectura/migraciones.md` § Panorama, reescrita en la Corrección (3): «Las migraciones existentes no se modifican nunca (hoy V1-V26…)»; el texto de `a945efe` venía desactualizado desde 0.9.1 | A01 -> `docs/BITACORA_0_9_1.md:100`; A02 -> `docs/BITACORA_0_9_1.md:116`; A00 (hallazgo de H2) -> `docs/BITACORA_0_9_1.md:84` |
 | 159 | - 'MigrationGuard' rechaza migrar MySQL si el es | `docs/arquitectura/migraciones.md` § Base de datos, perfiles, version y migraciones |  |
 | 160 | - Hay tres perfiles. 'application.properties' (V | `docs/arquitectura/migraciones.md` § Base de datos, perfiles, version y migraciones |  |
 | 161 | - La version ('0.9.1', desde A05) se declara sol | `docs/arquitectura/migraciones.md` § Base de datos, perfiles, version y migraciones | A05 -> `docs/BITACORA_0_9_1.md:166` |
@@ -137,7 +137,7 @@ del texto se conservan. El texto de `ARQUITECTURA.md` se movió tal cual a la se
 | 183 | - Rotacion de la cuenta de servicio (0.6.0, H06r | `docs/arquitectura/operacion.md` § Operacion en Windows y scripts | 0.6.0 -> `docs/BITACORA_0_6_0.md:397`; H06r y H06s -> `docs/BITACORA_0_6_0.md:318` y `docs/BITACORA_0_6_0.md:342`; H06r2 -> `docs/BITACORA_0_6_0.md:330` |
 | 184 | - 'SOURCE_SHA256.txt' es el manifiesto de hashes | `AGENTS.md` § Operación y archivos sensibles |  |
 | 185 | - Instalacion en la VM: 'docs/INSTALACION_VM.md' | `docs/arquitectura/operacion.md` § Operacion en Windows y scripts |  |
-| 186 | - Las pruebas manuales por version estan en 'doc | `docs/arquitectura/pruebas.md` § Pruebas: MySQL desechable, barridos y pruebas manuales |  |
+| 186 | - Las pruebas manuales por version estan en 'doc | `docs/arquitectura/pruebas.md` § Pruebas: MySQL desechable, barridos y pruebas manuales || Corrección (3): retirada «la validacion de la VM no se actualiza … no se ejecuta)», reemplazada por la precisión de D14 del 2026-12-02 (`docs/DECISIONES_FUNCIONALES.md:214`); historia en `docs/PLAN_0_6_0.md:25` y `docs/PLAN_0_7_0.md:198` |
 
 ## Faltantes del barrido, justificados
 
@@ -162,6 +162,25 @@ del texto se conservan. El texto de `ARQUITECTURA.md` se movió tal cual a la se
 | 10 | El párrafo del plan 0.8.1 | Las condiciones de su §2 pasan textuales a `PROTOCOLO.md` §9; el resto es historia (`docs/BITACORA_0_8_1.md:144`) |
 | 14 | «No cambia la salida a produccion de 0.6.0 salvo el paquete de V4: 0.7.0 solo con …» | Decisión del corte del 07/12, ya ejecutada (producción en 0.9.1): `docs/PLAN_0_7_0.md:198`, `docs/BITACORA_0_7_0.md:266` |
 
+## Panorama de `migraciones.md`: narración retirada en la Corrección (3)
+
+El Panorama deja solo el estado vigente (tablas y reglas). Cada narración retirada consta en:
+
+| Retirado | Registro donde consta |
+|---|---|
+| «V1-V10 de versiones anteriores se conservan» | regla de migraciones de `AGENTS.md`; `docs/BITACORA_0_5_0.md:496` |
+| «0.5.0 agrega:» (V11-V14) | `docs/BITACORA_0_5_0.md:496` |
+| «0.6.0 no agrega migraciones» | `docs/PLAN_0_6_0.md:60` |
+| «0.7.0 agrega» (V15, V16) | `docs/BITACORA_0_7_0.md:83` y `:95` |
+| «0.8.0 agrega», «E01:» (V17) | `docs/BITACORA_0_8_0.md:849` y `:854` |
+| «Desde E02», «se concede desde E02», «a partir de E10 y E11» | `docs/BITACORA_0_8_0.md:867` y `:878` (desvío 1) |
+| «completados en E06» | `docs/BITACORA_0_8_0.md:68` |
+| «(E03)», «(E05)», «(E06)», «(E07)» | `docs/BITACORA_0_8_0.md:888`, `:921`, `:940` y `:960` |
+| «(E08)» y «con su evidencia de EXPLAIN en la bitácora» | `docs/BITACORA_0_8_0.md:980` (registro de E08, `:974`) |
+| «(E10)», «(E11)» | `docs/BITACORA_0_8_0.md:1182` y `:1245` |
+| «(0.9.1, A01)», «(A02)» | `docs/BITACORA_0_9_1.md:105` y `:121` |
+| «V1 a V24 no se modifican nunca; … `V27__...`» y la lista de pruebas de actualización | Reescritas (fila 158 y registro de la Corrección (3) de BD1) |
+
 ## Obligaciones heredadas -> listas de verificación de `AGENTS.md`
 
 | Lista de `AGENTS.md` | Origen |
@@ -185,9 +204,10 @@ del texto se conservan. El texto de `ARQUITECTURA.md` se movió tal cual a la se
 Las condiciones de gates concretos (traspasos de B00 a B03, B04, B07, B08, B09 y B10) siguen solo en el detalle de su
 gate en `PLAN_0_9_2.md` (el plan es la única fuente del traspaso, `PROTOCOLO.md` §6.8).
 
-## Órdenes `-File` (réplica de `Check-Scripts.ps1:704-710`)
+## Órdenes `-File` (réplica de `Check-Scripts.ps1:704-716`)
 
-Antes (`a945efe`) 81 y después 81; el conjunto de textos es idéntico (multiconjunto). Ubicación antes -> después:
+Antes (`a945efe`) 81 y después 81; el conjunto de textos es idéntico (multiconjunto). Corrección (3): 79 (81 menos las 2
+duplicadas de `README.md`), el mismo conjunto de pares script+argumentos y 63 distintas. Ubicación antes -> después:
 
 | Orden | Antes | Después |
 |---|---|---|
@@ -257,10 +277,10 @@ Antes (`a945efe`) 81 y después 81; el conjunto de textos es idéntico (multicon
 | `powershell.exe -NoProfile -ExecutionPolicy Bypass -File 'D:\SIGER\scripts\Test-GraphMail.ps1' -Root 'D:\SIGER' -Modo Token` | docs/DESPLIEGUE_VM.md:536 | docs/DESPLIEGUE_VM.md:536 |
 | `powershell.exe -NoProfile -ExecutionPolicy Bypass -File 'D:\SIGER\scripts\Test-Service.ps1' -Root 'D:\SIGER' -VentanaAutorizada -IncluirMySql` | docs/DESPLIEGUE_VM.md:474 | docs/DESPLIEGUE_VM.md:474 |
 | `powershell.exe -NoProfile -ExecutionPolicy Bypass -File 'D:\SIGER\scripts\Update.ps1' -Root 'D:\SIGER' -Release 'D:\Entregas\SIGER-FECHA080' -BackupDirectory 'D:\Respaldos-SIGER\previo-0.8.0'` | docs/DESPLIEGUE_VM.md:884 | docs/DESPLIEGUE_VM.md:884 |
-| `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\Build.ps1 -IncludeJava` | CLAUDE.md:28 | README.md:35 |
+| `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\Build.ps1 -IncludeJava` | CLAUDE.md:28 | retirada (Corrección (3)): duplicada de README.md:27 |
 | `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\Build.ps1 -IncludeJava   # build con pruebas y paquete release\SIGER-<fecha>.zip` | README.md:28 | README.md:27 |
-| `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\Run-Local.ps1` | CLAUDE.md:32 | README.md:39 |
-| `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\Run-Local.ps1           # local con H2 y datos sinteticos` | README.md:29 | README.md:28 |
+| `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\Run-Local.ps1` | CLAUDE.md:32 | retirada (Corrección (3)): duplicada de README.md:29 |
+| `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\Run-Local.ps1           # local con H2 y datos sinteticos` | README.md:29 | README.md:29 |
 
 ## Nota final
 

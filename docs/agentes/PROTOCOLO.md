@@ -51,8 +51,8 @@ Definiciones pendientes, GO aprobados pendientes de ejecución, Pasos en producc
 8. **Detenerse** e informar: qué se hizo, cómo verificarlo, cuál es el gate siguiente y **en qué equipo se ejecuta**.
    Si cambia de equipo, decirlo en la primera línea del informe. No continuar.
 
-Valores comunes cuando un gate no los detalla: dependencias de la tabla; restricciones de la sección 2 completas;
-pruebas de la sección 5 sin bajar el número de pruebas del gate anterior; al menos una mutación por regla nueva;
+Valores comunes cuando un gate no los detalla: dependencias de la tabla; restricciones de la sección 2 del plan completas;
+pruebas del paso 5 de la sección 4 sin bajar el número de pruebas del gate anterior; al menos una mutación por regla nueva;
 evidencia con el formato de la sección 7; cierre con estado CERRADO, commit(s) y push, y detenerse.
 
 Con hallazgos en un EXTERNO, el responsable lo

@@ -3,7 +3,7 @@
 Resto de la ampliación contractual (cotización `NX-SIGER-AMP-2026-11`): **PDF de cierre** adjunto al aviso de cierre y
 **SMS** al requirente. **BLOQUEADO** por insumos de la Defensoría: plantilla del PDF de cierre y proveedor de SMS
 contratado (Convenio Marco). Toma el número de versión siguiente a la última etiquetada cuando el responsable registre
-los insumos y lo marque EN CURSO en `PLAN_0_9_0.md` 1; en ese momento Claude Padre completa este plan (gates
+los insumos y lo marque EN CURSO en `docs/agentes/ESTADO.md`; en ese momento Claude Padre completa este plan (gates
 detallados) y crea su bitácora. Prefijo de gates **P**. Fecha de corte para los insumos: 19/12/2026.
 
 ## 0. Decisiones y propuestas

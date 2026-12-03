@@ -12,7 +12,7 @@ SIGER (antes SIGER A; Nexbyte, Defensoria de la Ninez de Chile) es un monolito S
 
 - **No se trabaja sin instruccion del responsable**: ni cambios de codigo o documentos por iniciativa propia. Una sesion nueva espera su pedido explicito.
 - No se guardan datos sensibles en localStorage. La unica excepcion aprobada es el texto de busqueda en `sessionStorage` de la pestana: el termino del buscador y el de las bandejas, que se borran al cerrar o perder la sesion. Ningun texto de busqueda va en una ruta ni en una URL de consulta.
-- Migraciones Flyway en `backend/src/main/resources/db/migration`. **V1 a V24 no se modifican nunca**; V25 (0.9.1, A01: antecedentes complementarios) y V26 (A02: estado del canal de invitaciones) son aditivas y un cambio posterior se agrega como `V27__...` aditivo, compatible con H2 y MySQL (sin CHECK: hallazgo de H2 de A00).
+- Migraciones Flyway en `backend/src/main/resources/db/migration`. **Las migraciones existentes no se modifican nunca** (hoy V1-V26; la última en `docs/agentes/ESTADO.md`); un cambio nuevo es la siguiente `Vn__...` aditiva y portable (H2 y MySQL, sin CHECK).
 
 ### Reglas de dominio que no deben romperse
 
@@ -30,7 +30,7 @@ La fuente de verdad es `docs/DECISIONES_FUNCIONALES.md`; el alcance y lo pendien
 
 Las herramientas son portables y viven en `.tools/` (`java25`, `apache-maven-3.9.11`, `node-v24.22.0-win-x64`). No se instalan globalmente ni se modifican PATH ni JAVA_HOME de forma persistente. Si faltan, ejecutar `scripts\Get-Tools.ps1`.
 
-Build completo y ejecución local (órdenes `-File`, solo Windows): `README.md`, «Build y ejecución local».
+Build completo y ejecución local (órdenes `-File`, solo Windows): `README.md`, «Desarrollo en el PC».
 
 Para iterar sin pasar por Build.ps1, en una sesion de PowerShell:
 
