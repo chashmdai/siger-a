@@ -1,9 +1,12 @@
 ﻿[CmdletBinding(SupportsShouldProcess=$true)]
 param([string]$Root='D:\SIGER-A',[Parameter(Mandatory=$true)][string]$BackupDirectory,[Parameter(Mandatory=$true)][string]$Destination)
 . (Join-Path $PSScriptRoot 'Common.ps1')
-$s=Read-Settings $Root;$backup=Test-SigerBackup $BackupDirectory
+$s=Read-Settings $Root
+Assert-InstanceOwner $s 'Restore-Check.ps1'
+$identity=Get-SigerBackupIdentity $BackupDirectory
+$backup=Test-SigerBackup $identity.Path
 if(App-Running $s){throw 'Deten SIGER antes del ensayo. El motor propio se mantiene encendido.'}
-$BackupDirectory=(Resolve-Path $BackupDirectory).Path
+$BackupDirectory=$identity.Path
 $Destination=[IO.Path]::GetFullPath($Destination).TrimEnd('\')
 if($Destination -notmatch '^[D-Z]:\\[^\r\n]+$' -or (Test-Path $Destination)){throw 'Usa una carpeta NUEVA en unidad de datos; nunca encima de una instancia.'}
 if($Destination.StartsWith(([IO.Path]::GetFullPath($Root).TrimEnd('\')+'\'),[StringComparison]::OrdinalIgnoreCase)){throw 'El destino debe estar fuera de la instancia activa.'}
@@ -45,7 +48,11 @@ try {
     }
     $orphans=(Invoke-SigerSql $s $client 'SELECT COUNT(*) FROM case_record c LEFT JOIN requirement r ON r.id=c.requirement_id WHERE r.id IS NULL' $schema | Out-String).Trim()
     if($orphans -ne '0'){throw 'Casos restaurados sin REQ.'}
-    @{namespace='SIGER-A-RESTORE-CHECK';completed=$true;verifiedUtc=(Get-Date).ToUniversalTime().ToString('o');schema=$schema;documentsVerified=$verified;sourceBackup=$BackupDirectory;sourceJarSha256=$backup.jarSha256;note='Ensayo SQL/documentos. No arranca app, no cambia instancia activa, no acredita recuperacion de otra identidad DPAPI.'} | ConvertTo-Json | Set-Content -Encoding UTF8 (Join-Path $Destination 'restore-result.json')
+    if((Get-SigerFileHash (Join-Path $BackupDirectory 'backup.json')).Hash -cne $identity.Sha256){throw 'backup.json cambio durante el ensayo.'}
+    $receipt=@{namespace='SIGER-A-RESTORE-CHECK';completed=$true;verifiedUtc=(Get-Date).ToUniversalTime().ToString('o');schema=$schema;documentsVerified=$verified;sourceBackup=$BackupDirectory;sourceJarSha256=$backup.jarSha256;sourceBackupSha256=$identity.Sha256;note='Ensayo SQL/documentos. No arranca app, no cambia instancia activa, no acredita recuperacion de otra identidad DPAPI.'}; Save-InstanceJson $receipt (Join-Path $Destination 'restore-result.json')
+    $evidenceDir=Join-Path $Root 'run\restore-evidence'
+    Private-Directory $evidenceDir
+    Save-InstanceJson $receipt (Join-Path $evidenceDir "$($identity.Sha256).json")
     Write-Host "Restauracion comprobada en $schema y $Destination. No se borro ni sobrescribio la base activa."
 } catch {if(Test-Path $Destination){@{completed=$false;schema=$schema;note='Ensayo fallido; conservar destino y revisar error local.'}|ConvertTo-Json|Set-Content -Encoding UTF8 (Join-Path $Destination 'restore-result.json')};throw}
 finally {Remove-SecretFile $client}

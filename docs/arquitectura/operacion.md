@@ -14,6 +14,19 @@ Leer si el gate toca: scripts/, servicio Windows, identidades, DPAPI, rotacion o
 
 **Contrato con SIGER Updater**: `ScriptsUpdaterContractTest` fija el contrato de los scripts con SIGER Updater 1.0.6: no se cambia sin coordinarlo.
 
+**Respaldo para actualizar**. `Update.ps1` y `Migrate.ps1` comprueban el origen, integridad y `createdUtc` de
+`backup.json`, con un límite de 24 horas inclusive configurable mediante `MaxBackupAgeHours`. Exigen la evidencia
+privada que `Restore-Check.ps1` escribe bajo `run\restore-evidence`, ligada a la ruta y al SHA-256 del mismo
+`backup.json`. El Updater 1.0.6 ejecuta la restauración del paquete y el actualizador instalado delega la migración al
+paquete. Si este rechaza el respaldo antes de Flyway, deja una constancia vinculada al diario que permite un reintento
+manual controlado (`DESPLIEGUE_VM.md`).
+
+**Acceso y retención**. `Enable-NetworkAccess.ps1` exige la cuenta propietaria y la aplicación detenida. Tras confirmación
+escrita, actualiza atómicamente `bindAddress` a `0.0.0.0`. El firewall y el certificado se gestionan por separado.
+`Remove-OldRestoreSchemas.ps1` lista por defecto en el MySQL propio y admite borrar un esquema de ensayo anterior por
+nombre exacto, con confirmación escrita. Protege el esquema activo y todos los esquemas de ensayo empatados en la marca
+de tiempo más reciente. Cada script se opera según `DESPLIEGUE_VM.md`.
+
 ## Panorama (texto movido de ARQUITECTURA.md)
 
 Los scripts (Windows PowerShell 5.1) ejecutan Java por ruta absoluta, MySQL en instancia independiente, configuracion,

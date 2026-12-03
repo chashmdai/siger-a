@@ -28,6 +28,128 @@ try{
 }finally{[IO.File]::Delete($temp)}
 # Regresion del modo de instancia: solo INSTITUCIONAL, PRUEBAS o un descriptor antiguo de pruebas; todo lo demas falla cerrado.
 . (Join-Path $PSScriptRoot 'Environment.ps1')
+$b07Passed=0
+$b07Failures=[Collections.Generic.List[string]]::new()
+function Test-B07([string]$Name,[scriptblock]$Verify){
+    try{if(-not (& $Verify)){throw 'Resultado inesperado.'};$script:b07Passed++;Write-Host "B07 OK: $Name"}
+    catch{$b07Failures.Add($Name);Write-Host "B07 FALLA: $Name - $($_.Exception.Message)"}
+}
+function Get-B07Outcome([scriptblock]$Action){
+    try{$null=& $Action;return 'OK'}catch{return $_.Exception.Message}
+}
+function Get-B07Entry([string]$Name){
+    $path=Join-Path $PSScriptRoot $Name
+    # Cargar el punto de entrada real en un ambito donde los servicios y el motor son sinteticos.
+    return [scriptblock]::Create(([IO.File]::ReadAllText($path) -replace '(?m)^\. \(Join-Path \$PSScriptRoot ''Common\.ps1''\)\r?\n',''))
+}
+function Get-B07BackupOutcome([string]$Created,[hashtable]$Evidence,[int]$Hours=24){
+    $folder=Join-Path $b07Root ([guid]::NewGuid().ToString('N'))
+    [IO.Directory]::CreateDirectory($folder) | Out-Null
+    $hashes=foreach($name in @('siger-a.sql','table-counts.csv')){
+        $path=Join-Path $folder $name
+        [IO.File]::WriteAllText($path,'sintetico')
+        [PSCustomObject]@{Path=$name;SHA256=(Get-SigerFileHash $path).Hash}
+    }
+    $hashFile=Join-Path $folder 'hashes.csv'
+    $hashes | Export-Csv -LiteralPath $hashFile -NoTypeInformation
+    $meta=Join-Path $folder 'backup.json'
+    Save-InstanceJson @{namespace='SIGER-A-2026';complete=$true;sourceRoot=$b07Root;database='siger_a_lab';jarSha256='jar';createdUtc=$Created;manifestSha256=(Get-SigerFileHash $hashFile).Hash;note=$folder} $meta
+    if($null -ne $Evidence){
+        $digest=(Get-SigerFileHash $meta).Hash
+        $result=@{namespace='SIGER-A-RESTORE-CHECK';completed=$true;sourceBackup=$folder;sourceBackupSha256=$digest;sourceJarSha256='jar';schema='siger_a_restore_20261203120000_a1b2c3'}
+        foreach($key in $Evidence.Keys){$result[$key]=$Evidence[$key]}
+        Save-InstanceJson $result (Join-Path $b07Root "run\restore-evidence\$digest.json")
+    }
+    return (Get-B07Outcome {Assert-SigerBackupReady $b07Settings $folder $Hours $b07Now})
+}
+function Invoke-B07Retention([string]$Target,[string]$Typed,[switch]$Simulate,[switch]$WrongMotor){
+    $entry=Get-B07Entry 'Remove-OldRestoreSchemas.ps1'
+    $calls=[Collections.Generic.List[string]]::new()
+    function Read-Settings($Root){[PSCustomObject]@{root=$Root;database=$b07Active}}
+    function Assert-InstanceOwner($Settings,$Script){}
+    function Import-Clixml($Path){'sintetico'}
+    function MySql-ClientFile($Settings,$Secrets,$Account){'sintetico'}
+    function Remove-SecretFile($Path){}
+    function Require-OwnMySql($Settings,$Client){if($WrongMotor){throw 'MOTOR_AJENO'}}
+    function Read-Host($Prompt){return $Typed}
+    function Invoke-SigerSql($Settings,$Client,$Sql){
+        $calls.Add($Sql)
+        if($Sql -like 'SELECT *'){return @($b07OldSchema,$b07Active,$b07Recent,$b07Tie,'siger_a_restore_otra','mysql')}
+    }
+    $argsForScript=@{Root=$b07Root;Confirm=$false;WhatIf=[bool]$Simulate}
+    if($Target){$argsForScript.Esquema=$Target}
+    $rows=@();$errorText=''
+    try{$rows=@(& $entry @argsForScript)}catch{$errorText=$_.Exception.Message}
+    return [PSCustomObject]@{Rows=$rows;Error=$errorText;Calls=$calls;Drops=@($calls | Where-Object {$_ -like 'DROP DATABASE *'})}
+}
+function Invoke-B07Network([string]$Typed,[string]$Service,[switch]$Console,[switch]$WrongOwner){
+    $entry=Get-B07Entry 'Enable-NetworkAccess.ps1'
+    $file=Join-Path $b07Root 'config\instance.json'
+    Save-InstanceJson @{namespace='SIGER-A-2026';root=$b07Root;bindAddress='127.0.0.1';webPort=18607} $file
+    $before=[IO.File]::ReadAllText($file)
+    function Get-SigerServices($Settings){if($Service){return @{App=@{Status=$Service}}}}
+    function App-Running($Settings){return [bool]$Console}
+    function Assert-InstanceOwner($Settings,$Script){if($WrongOwner){throw 'IDENTIDAD_AJENA'}}
+    function Read-Host($Prompt){return $Typed}
+    $outcome=Get-B07Outcome {& $entry -Root $b07Root -Confirm:$false}
+    return [PSCustomObject]@{Outcome=$outcome;Changed=[IO.File]::ReadAllText($file) -cne $before;Bind=(Read-Settings $b07Root).bindAddress}
+}
+$b07Root=Join-Path ([IO.Path]::GetTempPath()) ('siger-b07-'+[guid]::NewGuid().ToString('N'))
+try{
+    Private-Directory (Join-Path $b07Root 'run\restore-evidence')
+    [IO.Directory]::CreateDirectory((Join-Path $b07Root 'config')) | Out-Null
+    $b07Settings=[PSCustomObject]@{root=$b07Root;database='siger_a_lab';jarSha256='jar'}
+    $b07Now=[DateTimeOffset]::Parse('2026-12-03T16:00:00Z')
+    $b07Boundary=$b07Now.UtcDateTime.AddHours(-24).ToString('o')
+    $b07Old=$b07Now.UtcDateTime.AddHours(-24).AddSeconds(-1).ToString('o')
+    Test-B07 'respaldo de exactamente 24 horas' {(Get-B07BackupOutcome $b07Boundary @{}) -ceq 'OK'}
+    Test-B07 'respaldo antiguo' {(Get-B07BackupOutcome $b07Old @{}) -like '*supera*'}
+    Test-B07 'limite configurable' {(Get-B07BackupOutcome $b07Old @{} 25) -ceq 'OK'}
+    Test-B07 'limite cero' {(Get-B07BackupOutcome $b07Boundary @{} 0) -like '*positivo*'}
+    Test-B07 'fecha futura' {(Get-B07BackupOutcome ($b07Now.UtcDateTime.AddSeconds(1).ToString('o')) @{}) -like '*futura*'}
+    Test-B07 'fecha invalida' {(Get-B07BackupOutcome 'ayer' @{}) -like '*createdUtc*'}
+    Test-B07 'sin evidencia aun con limite ampliado' {(Get-B07BackupOutcome $b07Old $null 25) -like '*Falta evidencia*'}
+    Test-B07 'evidencia incompleta' {(Get-B07BackupOutcome $b07Boundary @{completed=$false}) -like '*evidencia incompleta*'}
+    Test-B07 'evidencia completed textual' {(Get-B07BackupOutcome $b07Boundary @{completed='true'}) -like '*evidencia incompleta*'}
+    Test-B07 'evidencia de otra ruta' {(Get-B07BackupOutcome $b07Boundary @{sourceBackup='D:\otro'}) -like '*otro respaldo*'}
+    Test-B07 'evidencia de otro SHA en la misma ruta' {(Get-B07BackupOutcome $b07Boundary @{sourceBackupSha256=('0'*64)}) -like '*otro respaldo*'}
+    $b07OldSchema='siger_a_restore_20261201130000_000001';$b07Active='siger_a_restore_20261201140000_000002'
+    $b07Recent='siger_a_restore_20261203130000_000003';$b07Tie='siger_a_restore_20261203130000_000004'
+    Test-B07 'inventario de candidatos y protegidos sin borrado por defecto' {
+        $r=Invoke-B07Retention;$names=@($r.Rows | ForEach-Object {$_.Esquema})
+        $r.Error -ceq '' -and $r.Drops.Count -eq 0 -and $r.Rows.Count -eq 4 -and $names -ccontains $b07OldSchema -and $names -ccontains $b07Active -and $names -ccontains $b07Recent -and $names -ccontains $b07Tie
+    }
+    Test-B07 'borrado de un esquema anterior con confirmacion' {$r=Invoke-B07Retention $b07OldSchema $b07OldSchema;$r.Error -ceq '' -and $r.Drops.Count -eq 1 -and $r.Drops[0].Contains($b07OldSchema)}
+    Test-B07 'sin borrado si falta confirmacion escrita' {$r=Invoke-B07Retention $b07OldSchema ''; $r.Error -ceq '' -and $r.Drops.Count -eq 0}
+    Test-B07 'sin borrado con WhatIf y confirmacion disponible' {$r=Invoke-B07Retention $b07OldSchema $b07OldSchema -Simulate;$r.Error -ceq '' -and $r.Drops.Count -eq 0}
+    Test-B07 'esquema vigente protegido' {$r=Invoke-B07Retention $b07Active $b07Active;$r.Error -like '*vigente*' -and $r.Drops.Count -eq 0}
+    Test-B07 'esquema mas reciente protegido' {$r=Invoke-B07Retention $b07Recent $b07Recent;$r.Error -like '*reciente*' -and $r.Drops.Count -eq 0}
+    Test-B07 'empate del mas reciente protegido' {$r=Invoke-B07Retention $b07Tie $b07Tie;$r.Error -like '*reciente*' -and $r.Drops.Count -eq 0}
+    Test-B07 'nombre ajeno rechazado antes de SQL' {$r=Invoke-B07Retention 'siger_a_restore_otra' 'siger_a_restore_otra';$r.Error -like '*nombre*' -and $r.Calls.Count -eq 0}
+    Test-B07 'motor ajeno rechazado antes de consultar esquemas' {$r=Invoke-B07Retention $b07OldSchema $b07OldSchema -WrongMotor;$r.Error -ceq 'MOTOR_AJENO' -and $r.Calls.Count -eq 0}
+    Test-B07 'red habilitada con confirmacion' {$r=Invoke-B07Network '0.0.0.0';$r.Outcome -ceq 'OK' -and $r.Changed -and $r.Bind -ceq '0.0.0.0'}
+    Test-B07 'red sin cambios sin confirmacion' {$r=Invoke-B07Network;$r.Outcome -ceq 'OK' -and -not $r.Changed -and $r.Bind -ceq '127.0.0.1'}
+    Test-B07 'red rechaza consola en ejecucion' {$r=Invoke-B07Network '0.0.0.0' -Console;$r.Outcome -like '*Deten SIGER*' -and -not $r.Changed}
+    Test-B07 'red rechaza servicio activo o iniciando' {
+        $running=Invoke-B07Network '0.0.0.0' 'Running'
+        $starting=Invoke-B07Network '0.0.0.0' 'StartPending'
+        $running.Outcome -like '*Deten SIGER*' -and -not $running.Changed -and $starting.Outcome -like '*Deten SIGER*' -and -not $starting.Changed
+    }
+    Test-B07 'red rechaza otra identidad' {$r=Invoke-B07Network '0.0.0.0' -WrongOwner;$r.Outcome -ceq 'IDENTIDAD_AJENA' -and -not $r.Changed}
+    $buildScript=Join-Path $PSScriptRoot 'Build.ps1'
+    $buildAst=[Management.Automation.Language.Parser]::ParseFile($buildScript,[ref]$null,[ref]$null)
+    $sourceFunction=$buildAst.Find({param($node) $node -is [Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -ceq 'Get-SigerSourceCommit'},$true)
+    if($sourceFunction){. ([scriptblock]::Create($sourceFunction.Extent.Text))}
+    Test-B07 'commit de origen en manifiesto' {
+        if([IO.File]::ReadAllText($buildScript) -notmatch 'sourceCommit=\$sourceRevision\b'){return $false}
+        if(Test-Path -LiteralPath (Join-Path $project '.git')){return (Get-SigerSourceCommit $project '') -ceq (& git -C $project rev-parse HEAD)}
+        return (Get-SigerSourceCommit $project ('a'*40)) -ceq ('a'*40)
+    }
+    Test-B07 'SHA explicito en exportacion sin git' {(Get-SigerSourceCommit $b07Root ('a'*40)) -ceq ('a'*40)}
+    Test-B07 'exportacion sin SHA rechazada' {(Get-B07Outcome {Get-SigerSourceCommit $b07Root ''}) -like '*SourceCommit*' -and $null -ne $sourceFunction}
+} finally {if([IO.Directory]::Exists($b07Root)){[IO.Directory]::Delete($b07Root,$true)}}
+if($b07Failures.Count -gt 0){throw "B07: $($b07Failures.Count) casos fallaron: $($b07Failures -join '; ')"}
+Write-Host "B07: $b07Passed casos conformes."
 $cases=@(
     @{settings=[PSCustomObject]@{namespace='SIGER-A-2026'};expected='PRUEBAS'},
     @{settings=[PSCustomObject]@{mode='PRUEBAS';ownerSid='S-1-5-21-1'};expected='PRUEBAS'},

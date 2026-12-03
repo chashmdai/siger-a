@@ -630,9 +630,60 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File 'D:\SIGER\scripts\Import
 ```
 
 - **Solo RDP**: produccion inicializada sin `-AccesoRed` escucha solo en 127.0.0.1.
+- **Habilitar acceso por red en una instancia existente**. Con autorización de TI, detener SIGER y ejecutar como la
+  cuenta propietaria. Confirmar escribiendo `0.0.0.0`. Al volver a iniciar SIGER, comprobar la escucha local y desde un
+  equipo autorizado. La regla de firewall y el certificado se gestionan por separado.
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File 'D:\SIGER\scripts\Enable-NetworkAccess.ps1' -Root 'D:\SIGER'
+```
+
+Para volver al acceso solo local, detener SIGER y, como la cuenta propietaria, guardar `bindAddress` como `127.0.0.1`
+en `D:\SIGER\config\instance.json`. Conservar una copia privada del descriptor anterior. Iniciar SIGER y verificar que
+el puerto HTTPS escucha en `127.0.0.1`. TI decide si retira la regla de firewall correspondiente.
+
 - **Renovacion**: con un certificado vencido la sonda local lo rechaza y `Start.ps1` no acredita la salud. Antes del
   vencimiento (anotado en V4; el importador exige al menos 30 dias de vigencia) se importa un PFX nuevo con la orden de
   arriba. Hoy no hay script para regenerar el autofirmado: sin PFX institucional, su renovacion no tiene procedimiento.
+
+### Respaldo vigente y reintento tras un rechazo previo a Flyway
+
+Desde U-0.9.2, generar el respaldo de la instancia detenida y ejecutar `Restore-Check.ps1` **desde el paquete
+candidato**. El ensayo guarda su `restore-result.json` en el destino indicado y la evidencia de ese respaldo en el
+directorio privado `run\restore-evidence` de la instancia. Al actualizar, el paquete comprueba el `createdUtc` original
+de `backup.json`, su integridad y la constancia del mismo respaldo. El límite predeterminado es de 24 horas inclusive.
+En la vía manual se puede indicar otro límite positivo con `-MaxBackupAgeHours` en `Update.ps1` del paquete candidato.
+
+Si el `Update.ps1` instalado de 0.9.1 alcanza a escribir el diario y el paquete rechaza el respaldo, el diario queda
+en `MIGRATION_FAILED`. Si el error ocurrió al comprobar el respaldo **antes de Flyway**, `Migrate.ps1` deja además
+`run\update-backup-rejected.json`, vinculado al intento. Si el diario y esa constancia coinciden, se puede reintentar
+manualmente la misma versión y el mismo JAR candidato. Mantener SIGER detenido, verificar el paquete, generar y ensayar
+un respaldo nuevo, y ejecutar estas órdenes como la cuenta propietaria.
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File 'D:\SIGER\scripts\Backup.ps1' -Root 'D:\SIGER' -Destination 'D:\Respaldos-SIGER\previo-0.9.2-reintento'
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File 'D:\Entregas\SIGER-FECHA092\scripts\Restore-Check.ps1' -Root 'D:\SIGER' -BackupDirectory 'D:\Respaldos-SIGER\previo-0.9.2-reintento' -Destination 'D:\SIGER-RESTORE-092-REINTENTO'
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File 'D:\Entregas\SIGER-FECHA092\scripts\Update.ps1' -Root 'D:\SIGER' -Release 'D:\Entregas\SIGER-FECHA092' -BackupDirectory 'D:\Respaldos-SIGER\previo-0.9.2-reintento' -RetryBackupRejected
+```
+
+`-RetryBackupRejected` requiere la constancia privada del intento, la misma candidata y el descriptor activo anterior.
+Si los controles pasan, conserva el diario fallido en `config\update-backup-rejected-<id>.json` y crea el diario del
+reintento. Cuando la candidata quede en `PENDING_START`, ejecutar `Start.ps1` y comprobar la salud y `COMPLETE`.
+Ante otra falla de migración, o si falta la constancia o discrepa del diario, detenerse y escalar al responsable.
+
+### Retención de esquemas de ensayo
+
+Tras completar las comparaciones de la actualización, como la cuenta propietaria y con el MySQL propio encendido,
+listar los esquemas de ensayo y sus protecciones. Para eliminar un esquema anterior elegible, volver a ejecutar
+indicando su nombre exacto y escribirlo al confirmar. El ejemplo usa el nombre de un ensayo ficticio.
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File 'D:\SIGER\scripts\Remove-OldRestoreSchemas.ps1' -Root 'D:\SIGER'
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File 'D:\SIGER\scripts\Remove-OldRestoreSchemas.ps1' -Root 'D:\SIGER' -Esquema 'siger_a_restore_20261203120000_a1b2c3'
+```
+
+Se conserva el esquema vigente y los de ensayo con la marca de tiempo más reciente. Las carpetas de destino de
+`Restore-Check.ps1` conservan sus copias de documentos y constancias.
 
 ### Motor antivirus
 

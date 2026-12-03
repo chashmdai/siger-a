@@ -12,6 +12,9 @@ Leer si el gate toca: migraciones, perfiles, version, esquema o manifest. Indice
 
 - El pool Hikari se ajusta con `SIGER_DB_POOL_MAX` (por defecto 6). Un comando retiene su conexion mientras espera el lock global.
 
+- `Build.ps1` añade `sourceCommit` a `manifest.json` con el SHA completo de `HEAD`. Una exportación de fuentes sin
+  `.git` requiere indicar el SHA del commit de origen mediante `SourceCommit`.
+
 ## Panorama (texto movido de ARQUITECTURA.md)
 
 V11 (sedes: region, estado, apertura y `revision` de

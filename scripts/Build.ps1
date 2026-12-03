@@ -1,9 +1,20 @@
 ﻿[CmdletBinding()]
-param([string]$JavaHome, [string]$NodeHome, [switch]$IncludeJava, [switch]$SkipChecks)
+param([string]$JavaHome, [string]$NodeHome, [switch]$IncludeJava, [switch]$SkipChecks, [string]$SourceCommit)
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'Hash.ps1')
 & (Join-Path $PSScriptRoot 'Check-Scripts.ps1')
 $project = Split-Path $PSScriptRoot -Parent
+function Get-SigerSourceCommit([string]$Project,[string]$ExplicitCommit){
+    if(Test-Path -LiteralPath (Join-Path $Project '.git')){
+        $head=& git -C $Project rev-parse --verify HEAD
+        if($LASTEXITCODE -ne 0 -or $head -cnotmatch '\A[0-9a-f]{40}\z'){throw 'No se pudo determinar HEAD del proyecto.'}
+        if($ExplicitCommit -and $ExplicitCommit -cne $head){throw 'SourceCommit no coincide con HEAD del proyecto.'}
+        return $head
+    }
+    if($ExplicitCommit -cnotmatch '\A[0-9a-f]{40}\z'){throw 'Una exportacion sin .git exige SourceCommit con el SHA completo del commit de origen.'}
+    return $ExplicitCommit
+}
+$sourceRevision=Get-SigerSourceCommit $project $SourceCommit
 # Unica version del release: backend/pom.xml. El frontend debe declarar la misma.
 [xml]$pom = Get-Content -LiteralPath (Join-Path $project 'backend\pom.xml') -Raw
 $releaseVersion = [string]$pom.project.version
@@ -87,7 +98,7 @@ try {
     Copy-Item (Join-Path $project 'backend\pom.xml') (Join-Path $release 'build-info\pom.xml')
     if (Test-Path (Join-Path $project '.tools\java25-manifest.json')) { Copy-Item (Join-Path $project '.tools\java25-manifest.json') (Join-Path $release 'build-info\java25-manifest.json') }
     $hash=(Get-SigerFileHash (Join-Path $release 'app\siger-a.jar') -Algorithm SHA256).Hash.ToLower()
-    @{name='SIGER';version=$releaseVersion;createdUtc=(Get-Date).ToUniversalTime().ToString('o');jarSha256=$hash;java=$javaText.Trim();node=$nodeText;automatedTestsExecuted=(-not $SkipChecks);databaseTarget='MySQL independiente';integrations='Formulario PULL/ACK, correo Graph y servicio Windows inactivos hasta configurarlos';schema=$schemaVersion} | ConvertTo-Json -Depth 4 | Set-Content -Encoding UTF8 (Join-Path $release 'manifest.json')
+    @{name='SIGER';version=$releaseVersion;createdUtc=(Get-Date).ToUniversalTime().ToString('o');sourceCommit=$sourceRevision;jarSha256=$hash;java=$javaText.Trim();node=$nodeText;automatedTestsExecuted=(-not $SkipChecks);databaseTarget='MySQL independiente';integrations='Formulario PULL/ACK, correo Graph y servicio Windows inactivos hasta configurarlos';schema=$schemaVersion} | ConvertTo-Json -Depth 4 | Set-Content -Encoding UTF8 (Join-Path $release 'manifest.json')
     # Manifiesto SHA-256 de todos los archivos del paquete (sin secretos: ninguno se incluye).
     $sums=Get-ChildItem -LiteralPath $release -Recurse -File | Sort-Object FullName | ForEach-Object { (Get-SigerFileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLower()+'  '+$_.FullName.Substring($release.Length+1).Replace('\','/') }
     [IO.File]::WriteAllLines((Join-Path $release 'SHA256SUMS.txt'),[string[]]$sums,(New-Object Text.UTF8Encoding($false)))

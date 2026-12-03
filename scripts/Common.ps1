@@ -196,6 +196,31 @@ function Test-SigerBackup([string]$Directory) {
     }
     return $meta
 }
+function Get-SigerBackupIdentity([string]$Directory) {
+    $path=(Resolve-Path -LiteralPath $Directory).ProviderPath.TrimEnd('\')
+    return [PSCustomObject]@{Path=$path;Sha256=(Get-SigerFileHash (Join-Path $path 'backup.json')).Hash}
+}
+function Assert-SigerBackupReady($Settings,[string]$Directory,[int]$MaxBackupAgeHours,[DateTimeOffset]$Now=[DateTimeOffset]::UtcNow) {
+    if($MaxBackupAgeHours -le 0){throw 'El limite de antiguedad debe ser positivo.'}
+    $identity=Get-SigerBackupIdentity $Directory
+    $backup=Test-SigerBackup $identity.Path
+    if($backup.sourceRoot -ine $Settings.root -or $backup.database -ne $Settings.database -or $backup.jarSha256 -ine $Settings.jarSha256){throw 'El respaldo no corresponde al estado activo de esta instancia.'}
+    if((Get-SigerFileHash (Join-Path $identity.Path 'backup.json')).Hash -cne $identity.Sha256){throw 'backup.json cambio durante la comprobacion.'}
+    $created=[DateTimeOffset]::MinValue
+    if(-not $backup.PSObject.Properties['createdUtc']){throw 'Falta createdUtc en backup.json.'}
+    # PowerShell 7.5 puede entregar un DateTime UTC al convertir JSON; 5.1 y 7.4 entregan texto.
+    $timestamp=$backup.createdUtc
+    if($timestamp -is [DateTime] -and $timestamp.Kind -eq [DateTimeKind]::Utc){$timestamp=$timestamp.ToString('o')}
+    if(-not [DateTimeOffset]::TryParseExact([string]$timestamp,'o',[Globalization.CultureInfo]::InvariantCulture,[Globalization.DateTimeStyles]::None,[ref]$created) -or $created.Offset -ne [TimeSpan]::Zero){throw 'createdUtc invalido en backup.json.'}
+    if($created -gt $Now){throw 'La fecha del respaldo es futura.'}
+    if(($Now-$created).TotalHours -gt $MaxBackupAgeHours){throw "La antiguedad del respaldo supera $MaxBackupAgeHours horas. Genera y verifica uno nuevo."}
+    $receipt=Join-Path $Settings.root "run\restore-evidence\$($identity.Sha256).json"
+    if(-not(Test-Path -LiteralPath $receipt -PathType Leaf)){throw 'Falta evidencia de Restore-Check.ps1 para este respaldo.'}
+    Require-PrivateFile $receipt
+    $result=Get-Content -LiteralPath $receipt -Raw | ConvertFrom-Json
+    if(-not $result -or -not $result.PSObject.Properties['completed'] -or $result.completed -isnot [bool] -or -not $result.completed -or $result.namespace -cne 'SIGER-A-RESTORE-CHECK'){throw 'El ensayo tiene evidencia incompleta.'}
+    if($result.sourceBackup -ine $identity.Path -or $result.sourceBackupSha256 -ine $identity.Sha256 -or $result.sourceJarSha256 -ine $backup.jarSha256){throw 'La evidencia corresponde a otro respaldo.'}
+}
 function Save-InstanceJson($Value,[string]$Path) {
     $temp=$Path+'.new'
     [IO.File]::WriteAllText($temp,($Value | ConvertTo-Json -Depth 8),(New-Object Text.UTF8Encoding($false)))

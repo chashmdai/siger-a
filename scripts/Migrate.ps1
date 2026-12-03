@@ -1,14 +1,22 @@
 ﻿[CmdletBinding()]
-param([string]$Root='D:\SIGER-A',[switch]$Initial,[string]$BackupDirectory,[string]$CandidateJar,[string]$CandidateSha256)
+param([string]$Root='D:\SIGER-A',[switch]$Initial,[string]$BackupDirectory,[string]$CandidateJar,[string]$CandidateSha256,[int]$MaxBackupAgeHours=24)
 . (Join-Path $PSScriptRoot 'Environment.ps1')
 $s=Read-Settings $Root
 if(App-Running $s){throw 'Deten solo SIGER antes de migrar.'}
 if(-not $Initial){
     if(-not $BackupDirectory){throw 'Se requiere BackupDirectory antes de migrar.'}
-    $backup=Test-SigerBackup $BackupDirectory
-    if($backup.sourceRoot -ine $s.root -or $backup.database -ne $s.database -or $backup.jarSha256 -ine $s.jarSha256){throw 'El respaldo no corresponde al estado activo de esta instancia.'}
+    try{Assert-SigerBackupReady $s $BackupDirectory $MaxBackupAgeHours}catch{
+        $journal=Join-Path $Root 'config\update-state.json'
+        if($CandidateJar -and (Test-Path -LiteralPath $journal -PathType Leaf)){
+            $attempt=Get-Content -LiteralPath $journal -Raw | ConvertFrom-Json
+            if($attempt.phase -ceq 'MIGRATING' -and $attempt.candidateJar -ieq $CandidateJar -and $attempt.candidateSha256 -ieq $CandidateSha256 -and $attempt.backup -ieq $BackupDirectory){
+                Save-InstanceJson $attempt (Join-Path $Root 'run\update-backup-rejected.json')
+            }
+        }
+        throw
+    }
 }
-if($Initial -and (Test-Path (Join-Path $Root 'config\initialized.marker'))){throw 'No se repite la inicializacion.'}
+if($Initial -and ($CandidateJar -or $CandidateSha256 -or $BackupDirectory -or (Test-Path (Join-Path $Root 'config\initialized.marker')))){throw 'Initial se reserva a una instancia nueva sin candidata ni respaldo.'}
 Require-Java25 $s.javaHome
 $jar=$s.activeJar;$hash=$s.jarSha256
 if($CandidateJar){$jar=(Resolve-Path -LiteralPath $CandidateJar).Path;$hash=$CandidateSha256}
