@@ -58,7 +58,8 @@ ejecutadas y 4 omitidas; MySQL 8.4 463 ejecutadas y 4 omitidas; frontend 283; `C
    de SIGER (clases de la regla 2 de `PLAN_0_9_1.md`) no cambia: `git diff v0.9.1` vacío para ellas.
 3. **Scripts**: `git diff v0.9.1 -- scripts/ .mvn/` vacío salvo en B07 (y la generación del paquete en B10).
 4. **Migraciones**: V1-V26 no se modifican; cada cambio es la siguiente `Vn__...` aditiva y portable;
-   `MySql84UpgradeTest` (desde 0.4.0, 0.7.0 y 0.8.0) pasa hasta la última.
+   `MySql84UpgradeTest` (desde 0.4.0, 0.7.0, 0.8.0 y 0.9.1, con los pares H2 de 0.8.0 y 0.9.1) pasa hasta la
+   última.
 5. **Escritura y lectura**: toda escritura por `Workflow.run`; ninguna lectura recibe rol, autor ni alcance del
    navegador; visibilidad doble (`Access` y `BoardQueries.Visibility`) con su prueba de equivalencia cuando cambie
    (B01, B02, B03).
@@ -70,7 +71,7 @@ ejecutadas y 4 omitidas; MySQL 8.4 463 ejecutadas y 4 omitidas; frontend 283; `C
 10. **Dependencias**: ninguna librería nueva sin autorización expresa.
 11. **Mutación**: cada regla con una prueba que falla si se rompe.
 12. **Facilidad de uso**: todo gate de interfaz declara cómo lo comprobó (texto, flujo, ayuda, móvil).
-13. **Comandos y entornos**: los de `CLAUDE.md`; MySQL 8.4 aislado y desechable; Graph falso; rutas de ensayo nuevas
+13. **Comandos y entornos**: los de `AGENTS.md` (que `CLAUDE.md` importa); MySQL 8.4 aislado y desechable; Graph falso; rutas de ensayo nuevas
     (`D:\Ensayo-B0n`).
 14. **Documentos**: órdenes `-File` solo en las guías que enlaza `Check-Scripts.ps1`.
 15. **Rendimiento**: lo que toque el motor estadístico o las exportaciones conserva los criterios medidos en E14
@@ -91,13 +92,14 @@ ejecutadas y 4 omitidas; MySQL 8.4 463 ejecutadas y 4 omitidas; frontend 283; `C
 
 ## 4. Documentación que se actualiza
 
-`DECISIONES_FUNCIONALES.md` (B00), `CLAUDE.md`, `AGENTS.md` si cambia, `ARQUITECTURA.md`, `ALCANCE_Y_PENDIENTES.md`,
+`DECISIONES_FUNCIONALES.md` (B00), `docs/agentes/ESTADO.md` (B10), `AGENTS.md` y los módulos de `docs/arquitectura/`
+que cambien (índice en `ARQUITECTURA.md`), `ALCANCE_Y_PENDIENTES.md`,
 `DESPLIEGUE_VM.md` (paso U de 0.9.2, B08; uso de los scripts de B07), `INSTALACION_VM.md` si corresponde,
 `deploy/config-ejemplo/*`, `docs/PRUEBAS_MANUALES_0_9_2.md` (B08) y `DISENO_0_9_2.md` para diferencias aprobadas.
 
 ## 5. Protocolo de cada sesión y corte por cuota
 
-Idénticos a `PLAN_0_9_1.md` secciones 5 y 5 «Corte por cuota o cambio de agente», con el prefijo B y esta bitácora. Un
+`docs/agentes/PROTOCOLO.md`, con el prefijo B y esta bitácora. Un
 solo gate [FORMULARIO]: BF1, con las reglas de los gates [FORMULARIO] de 0.9.1 (clon del Formulario según DI-17, CI 3/3,
 contenedores volátiles). Equipo: **TEST-SIGER en todos los gates salvo BF1 (CachyOS)**. Gate EXTERNO: B09 (ciclo `B09b`/`B09c` como en 0.9.1). B10 exige el ciclo de B09 cerrado.
 
@@ -120,7 +122,7 @@ contenedores volátiles). Equipo: **TEST-SIGER en todos los gates salvo BF1 (Cac
 
 ### Detalle de cada gate
 
-Valores comunes como en `PLAN_0_9_1.md` 6.
+Valores comunes: `docs/agentes/PROTOCOLO.md` §4.
 
 **B00 - Línea base, decisiones y diseño verificado**
 - Primeras verificaciones, antes de todo lo demás:
@@ -246,13 +248,13 @@ Valores comunes como en `PLAN_0_9_1.md` 6.
 entre los scripts y SIGER Updater 1.0.6 (`ScriptsUpdaterContractTest` y los traspasos de B07), no el código del Updater.
 
 **B10 - Build y etiqueta**: build de entrega, `SOURCE_SHA256.txt`, etiqueta `v0.9.2`; marcar 0.9.2 CERRADA y 0.9.3
-EN CURSO en `PLAN_0_9_0.md` 1. Cierre "Cierre del plan 0.9.2". Traspaso de B00: registra lo que exige el catálogo del
+EN CURSO en `docs/agentes/ESTADO.md`, con la producción y las etiquetas. Cierre "Cierre del plan 0.9.2". Traspaso de B00: registra lo que exige el catálogo del
 Updater: nombre, tamaño y SHA-256 del ZIP, número de archivos del ZIP, SHA-256 del JAR, versión, esquema y SHA-256 de
 `scripts\Test-ServiceIdentity.ps1` del paquete.
 
 ## 7. Formato del registro de cierre
 
-El de `PLAN_0_9_1.md` 7 con el prefijo B y sin la línea del Formulario (BF1 la incluye).
+`docs/agentes/PROTOCOLO.md` §7 con el prefijo B (la línea del Formulario solo en BF1).
 
 ## 8. Prompt universal
 

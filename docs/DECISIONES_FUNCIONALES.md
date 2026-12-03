@@ -584,7 +584,8 @@ en 0.9.2") y D75-D78. D47 (observaciones de funcionarios) va en 0.9.3.
   «Por distribuir» (`com:pending`) y en la cola «Ingresos por distribuir» de Inicio abre el mismo diálogo de distribución
   sin entrar a la ficha, con el mismo componente, el comando `COM_ROUTE` y 409 si la revisión cambió. Nada se clasifica,
   distribuye ni desestima automáticamente. (Texto corregido el 2026-12-01 con el inventario de B00: «Ingreso por
-  clasificar» es la pantalla de registro manual `#nuevo`, no una bandeja.)
+  clasificar» es la pantalla de registro manual `#nuevo`, no una bandeja.) La vía no se propone: se deriva del canal
+  (D31; StatProposals.java:26, StatValues.java:15). Precisión de B02, 2026-12-02.
 - **D78 Reportes sin TI inconsistente (hallazgo de E14).** `Reports` y su exportación excluyen a una cuenta TI con una
   concesión de REPORTES insertada fuera de la aplicación, igual que el resto del sistema (D2). Se retira la excepción
   `TI_MIXED_KNOWN` de `PermisosFinalesTest`.

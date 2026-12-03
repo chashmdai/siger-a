@@ -37,12 +37,13 @@ salvo un gate de corrección que lo autorice expresamente).
 
 ## 4. Documentación
 
-`DECISIONES_FUNCIONALES.md` (si hay decisiones nuevas), `CLAUDE.md`, `ALCANCE_Y_PENDIENTES.md`, `DESPLIEGUE_VM.md`
+`DECISIONES_FUNCIONALES.md` (si hay decisiones nuevas), `docs/agentes/ESTADO.md`, `AGENTS.md` y los módulos de
+`docs/arquitectura/` que cambien, `ALCANCE_Y_PENDIENTES.md`, `DESPLIEGUE_VM.md`
 (paso U de 0.9.3), `docs/PRUEBAS_MANUALES_0_9_3.md`.
 
 ## 5. Protocolo
 
-`PLAN_0_9_1.md` 5 con el prefijo C, esta bitácora y sin gates [FORMULARIO]. Equipo: TEST-SIGER en todos los gates.
+`docs/agentes/PROTOCOLO.md` con el prefijo C, esta bitácora y sin gates [FORMULARIO]. Equipo: TEST-SIGER en todos los gates.
 
 ## 6. Gates
 
@@ -53,15 +54,15 @@ salvo un gate de corrección que lo autorice expresamente).
 | C01-Cnn | Correcciones por lote (se redactan según la sección 0) | C00 y su lote aprobado |
 | Cxx-I | Integración MySQL, aceptación y cierre de versión | todos los de corrección |
 | Cxx-A | Auditoría independiente (EXTERNO) | Cxx-I |
-| Cxx-B | Build de entrega y etiqueta `v0.9.3`; marcar 0.9.3 CERRADA en `PLAN_0_9_0.md` 1 | Ciclo de Cxx-A cerrado |
+| Cxx-B | Build de entrega y etiqueta `v0.9.3`; marcar 0.9.3 CERRADA en `docs/agentes/ESTADO.md` | Ciclo de Cxx-A cerrado |
 
-**C00 - Línea base y registro de observaciones**: conteos sobre el HEAD; `CLAUDE.md` estado "plan 0.9.3 en curso";
+**C00 - Línea base y registro de observaciones**: conteos sobre el HEAD; verificar 0.9.3 EN CURSO en `docs/agentes/ESTADO.md`;
 copiar a la sección "Observaciones" de la bitácora las que el responsable haya dejado en `BITACORA_0_8_0.md`
 (observaciones de funcionarios) y en sus notas; sin cambios de `src`.
 
 ## 7. Formato del registro de cierre
 
-`PLAN_0_9_1.md` 7 con el prefijo C y sin la línea del Formulario.
+`docs/agentes/PROTOCOLO.md` §7 con el prefijo C.
 
 ## 8. Prompt universal
 

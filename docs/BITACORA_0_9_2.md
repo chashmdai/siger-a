@@ -1,7 +1,7 @@
 # SIGER 0.9.2 - bitácora de gates
 
-Estado vivo de `docs/PLAN_0_9_2.md` (diseño: `docs/DISENO_0_9_2.md`; serie: `docs/PLAN_0_9_0.md`). Mismos estados y
-reglas que `BITACORA_0_9_1.md`. Cada sesión empieza con el prompt universal de `PLAN_0_9_0.md` 5.
+Estado vivo de `docs/PLAN_0_9_2.md` (diseño: `docs/DISENO_0_9_2.md`; serie: `docs/PLAN_0_9_0.md`). Estados y reglas:
+`docs/agentes/PROTOCOLO.md`. Cada sesión empieza con el prompt universal de `PLAN_0_9_0.md` 5.
 
 ## Estado
 

@@ -1,26 +1,27 @@
 # SIGER 0.9.0 - hoja de ruta de la serie 0.9.x
 
 Documento rector de la serie 0.9.x. Planificación consolidada por el responsable el 2026-11-26 y el 2026-11-27
-sobre `v0.8.1` (`99c31b2`, rediseño visual sobre `v0.8.0`). Producción en 0.8.0 desde el 2026-11-26; el paso U81 a 0.8.1
-lo ejecuta el responsable fuera de esta serie. Las decisiones D52-D57 son de 0.8.1; la serie 0.9.x empieza en D58. Cada versión 0.9.X es un ciclo completo con plan,
+sobre `v0.8.1` (`99c31b2`, rediseño visual sobre `v0.8.0`). Producción, etiquetas y pasos pendientes: `docs/agentes/ESTADO.md`. Las decisiones D52-D57 son de 0.8.1; la serie 0.9.x empieza en D58. Cada versión 0.9.X es un ciclo completo con plan,
 bitácora, diseño, gates, etiqueta y paso U propios. Este documento solo cambia con aprobación del responsable.
 
 Plazo de la serie: **31 de diciembre de 2026**.
 
 ## 1. Versiones de la serie
 
-| Versión | Contenido | Prefijo de gates | Documentos | Estado |
-|---|---|---|---|---|
-| 0.9.1 | Ampliación contractual, parte habilitable: antecedentes complementarios vía Formulario con ClaveÚnica y aviso de cierre por correo | A | `PLAN_0_9_1.md`, `BITACORA_0_9_1.md`, `DISENO_0_9_1.md` | CERRADA |
-| 0.9.2 | Operación y pendientes: seguimiento por folio, selector de antecedentes, distribución ágil, sedes, distribución territorial, correo de avisos, hallazgos de 0.8.0 y scripts | B | `PLAN_0_9_2.md`, `BITACORA_0_9_2.md`, `DISENO_0_9_2.md` | **EN CURSO** |
-| 0.9.3 | Correcciones de la validación institucional (UEP, E15 postergado de 0.8.0) y observaciones de funcionarios (D47) | C | `PLAN_0_9_3.md`, `BITACORA_0_9_3.md` | PLANIFICADA (gates por definir) |
-| siguiente número libre | Bloque PDF/SMS: PDF de cierre adjunto al aviso y SMS al requirente | P | `PLAN_0_9_X_PDF_SMS.md` | BLOQUEADA (insumos institucionales) |
+| Versión | Contenido | Prefijo de gates | Documentos |
+|---|---|---|---|
+| 0.9.1 | Ampliación contractual, parte habilitable: antecedentes complementarios vía Formulario con ClaveÚnica y aviso de cierre por correo | A | `PLAN_0_9_1.md`, `BITACORA_0_9_1.md`, `DISENO_0_9_1.md` |
+| 0.9.2 | Operación y pendientes: seguimiento por folio, selector de antecedentes, distribución ágil, sedes, distribución territorial, correo de avisos, hallazgos de 0.8.0 y scripts | B | `PLAN_0_9_2.md`, `BITACORA_0_9_2.md`, `DISENO_0_9_2.md` |
+| 0.9.3 | Correcciones de la validación institucional (UEP, E15 postergado de 0.8.0) y observaciones de funcionarios (D47) | C | `PLAN_0_9_3.md`, `BITACORA_0_9_3.md` |
+| siguiente número libre | Bloque PDF/SMS: PDF de cierre adjunto al aviso y SMS al requirente | P | `PLAN_0_9_X_PDF_SMS.md` |
+
+El estado de cada versión (CERRADA, EN CURSO, PLANIFICADA, BLOQUEADA) está solo en `docs/agentes/ESTADO.md`.
 
 Reglas de la serie:
 - Un solo ejecutor a la vez. Una versión empieza cuando la anterior tiene su gate de build CERRADO; el paso U de
   producción de la anterior puede ir en paralelo con el inicio de la siguiente.
-- La **versión en curso** es la que esta tabla marca EN CURSO. El gate de build de cada versión la deja CERRADA y marca
-  EN CURSO la siguiente, en el mismo commit.
+- La **versión en curso** es la que `docs/agentes/ESTADO.md` marca EN CURSO. El gate de build de cada versión la deja
+  CERRADA y marca EN CURSO la siguiente en ese archivo, en el mismo commit.
 - El bloque PDF/SMS toma el número siguiente al de la última versión etiquetada cuando el responsable registre los
   insumos (plantilla del PDF de cierre y proveedor de SMS) y lo marque EN CURSO; hasta entonces no tiene gates
   ejecutables.
@@ -67,8 +68,8 @@ XLSX y operación de `/srv/formulario`, en CachyOS; agregado por el responsable 
 - El código del Formulario se commitea y se publica en `formulario-web` (`main`); el cierre del gate se registra en la
   bitácora de SIGER con el commit del Formulario. Un gate [FORMULARIO] se cierra solo con la CI remota del Formulario
   verde en sus tres jobs (Linux, Windows y Docker).
-- Producción del Formulario corre 4f94f4a (siger-v0.9.1) en /srv/formulario, Flyway V14, desde F-0.9.1 (DI-23 de
-  0.9.2); se actualiza en sitio con `docs/REINSTALACION_LIMPIA_FORMULARIO.md` §10 del Formulario.
+- Qué corre en producción del Formulario: `docs/agentes/ESTADO.md`. Se actualiza en sitio con
+  `docs/REINSTALACION_LIMPIA_FORMULARIO.md` §10 del Formulario.
 
 ## 4. Decisiones de la serie (numeración continua)
 
@@ -113,18 +114,11 @@ texto, sin cambios. No nombra versión ni gate. La fuente de verdad es el reposi
 
 ## 6. Roles
 
-- **Responsable**: decide, da los GO, ejecuta los pasos en producción (SIGER en DDN-SIGER, solo `D:`; Formulario en
-  DDN-UBUNTU) con autorización expresa, y gestiona los insumos institucionales.
-- **Ejecutor**: Claude Code o Codex (GPT), alternados según disponibilidad, con el mismo prompt. Al cambiar de agente,
-  el plan del gate y su GO se registran antes en la bitácora ("GO aprobados pendientes de ejecución").
-- **Claude Padre** (Claude en el chat): revisa el plan que presenta el ejecutor, entrega el texto del GO listo para
-  pegar, verifica cada cierre en el repositorio y hace la auditoría independiente (gate EXTERNO de cada versión).
-- **Apoyo**: ChatGPT acompaña al responsable en la operación de las VM y en el versionado manual cuando corresponda.
+En `docs/agentes/PROTOCOLO.md` §10 (responsable, ejecutor, Claude Padre y apoyo).
 
 ## 7. Pendientes fuera de la serie (no tienen gate)
 
-- U81: actualización de producción a 0.8.1 (paso del responsable, `BITACORA_0_8_1.md`).
-- U7 de 0.8.0: activación de los catálogos estadísticos en producción, coordinada con UEP.
+- Pasos del responsable pendientes de versiones cerradas (U7 de 0.8.0, U81, C-0.9.1, H-0.9.1): `docs/agentes/ESTADO.md`.
 - Limpieza en TEST-SIGER de las carpetas de ensayo de 0.8.0 (`D:\Ensayo-E12` a `D:\Ensayo-E17-registro`,
   `D:\Auditoria-E16`), después de revisarlas.
 - Motor antivirus definitivo (ClamAV o Kaspersky): depende de TI; mientras tanto rige D17 (análisis en origen).

@@ -1,6 +1,6 @@
 # SIGER 0.9.3 - bitácora de gates
 
-Estado vivo de `docs/PLAN_0_9_3.md` (serie: `docs/PLAN_0_9_0.md`). Mismos estados y reglas que `BITACORA_0_9_1.md`.
+Estado vivo de `docs/PLAN_0_9_3.md` (serie: `docs/PLAN_0_9_0.md`). Estados y reglas: `docs/agentes/PROTOCOLO.md`.
 
 ## Estado
 

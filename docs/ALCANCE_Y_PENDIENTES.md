@@ -1,4 +1,4 @@
-# SIGER 0.9.1 - alcance y pendientes
+# SIGER - alcance y pendientes
 
 ## Incluido en el fuente
 
@@ -166,23 +166,8 @@ la validacion. Solo un consumidor por cola: al activar produccion, el de la vali
 
 ## Pendientes que NO se presentan como terminados
 
-- **Produccion en 0.9.1 y habilitacion** (`docs/DESPLIEGUE_VM.md`, seccion 7): U-0.9.1 (SIGER, paquete
-  `SIGER-20261201-091441.zip`, etiqueta `v0.9.1`) y F-0.9.1 (Formulario, paquete `release-4f94f4a40188`, etiqueta
-  `siger-v0.9.1`) CONFORMES segun declaracion del responsable del 2026-12-01 (DI-23 de 0.9.2): DDN-SIGER (solo `D:`) y la
-  validacion en 0.9.1, esquema 26; DDN-UBUNTU (`/srv/formulario`) en `4f94f4a`, Flyway V14; antecedentes y aviso de
-  cierre apagados; timer de respaldo automatico (§11) sin activar; SIGER Updater 1.0.6 instalado en validacion y
-  produccion. Desde F-0.9.2 (2026-12-02, declaracion del responsable, paquete `release-eeb1058e0d9e`) el Formulario en
-  produccion (DDN-UBUNTU, `/srv/formulario`) esta en `eeb1058` (`siger-v0.9.2`), Flyway V14, con los antecedentes
-  apagados y el timer de respaldo sin activar. Quedan a cargo del responsable con autorizacion expresa: C-0.9.1 (encender el aviso de cierre) y H-0.9.1
-  (solicitudes de antecedentes despues del 15/12, con ClaveUnica certificada, sin acceso temporal y con la prueba real
-  del responsable con sus propios datos, D65).
-- **Produccion en 0.8.0 y activacion de los catalogos**: el paso U se ejecuto el 2026-11-26 (U0-U6 conformes,
-  `docs/PLAN_0_8_1.md` seccion 1); queda U7 (TI activa los catalogos con la conformidad de UEP), que sigue su propio
-  curso y no depende de 0.8.1.
-- **Produccion en 0.8.1**: el plan 0.8.1 esta cerrado (revision visual y auditoria conformes en F02c; paquete
-  `SIGER-20261127-122505.zip` y etiqueta `v0.8.1` en F03, con nombre, tamano y SHA-256 del ZIP y del JAR en su registro
-  de `docs/BITACORA_0_8_1.md`); falta la actualizacion de produccion por el responsable con autorizacion expresa (paso
-  U81 de `docs/DESPLIEGUE_VM.md`, seccion 6).
+- **Produccion, etiquetas y pasos del responsable pendientes** (C-0.9.1, H-0.9.1, U7 de 0.8.0, U81, V0-V6):
+  `docs/agentes/ESTADO.md`.
 - Ejecucion en la VM de la salida a produccion (pasos V1-V6 de `docs/PLAN_0_6_0.md` y `docs/DESPLIEGUE_VM.md`): cierre
   de la validacion 0.4.0 con sus 9 recepciones de prueba, produccion nueva (0.7.0 o 0.6.0 segun el corte) en
   automatico, acreditacion (D13), eliminacion de la validacion con constancia y, sin entregas de prueba en produccion, la

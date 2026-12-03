@@ -20,7 +20,8 @@ posterior a 0.9.1 y registra las diferencias al final.
 
 ## 2. Seguimiento de la gestión por folio (B01, D76)
 
-- Entrada: el buscador reconoce un folio (SIGER-XXXXXX o folio de COM, SOL, REQ o Caso). Con una sola coincidencia por
+- Entrada: el buscador reconoce un folio (SIGER-XXXXXX o folio de COM, comprobante del Formulario, REQ o Caso;
+  precisión de BD1: la SOL no tiene folio, `PersonSearch.java:253-280`). Con una sola coincidencia por
   folio, muestra la vista de seguimiento en lugar de abrir la ficha (R2 se mantiene para búsquedas por persona).
 - Servidor: lectura `GET /api/tracking/{kind}/{id}` (o extensión de la respuesta de búsqueda bajo demanda) que arma la
   cadena con R1 y agrega, solo para el REQ y los Casos legibles, las actuaciones visibles con R3. Una sola cadena por
@@ -75,6 +76,10 @@ posterior a 0.9.1 y registra las diferencias al final.
 
 Diseño completo en `DISENO_0_8_0.md` 15.1 y 15.2 (R9), con DI-05 y DI-06. B00 confirma que la región vigente de la COM
 del Formulario (`OriginRegion.current`) basta sin cambios en el Formulario.
+
+Precisión (BD1, 2026-12-02). Devoluciones (código vigente): una SOL devuelta deja la SOL en DEVUELTA y la COM en ENVIADA
+(IntakeCommands.java:293-297; bandeja «SOL devueltas», sol:returned); un antecedente devuelto devuelve la COM a NUEVA
+(:376-377; «Por distribuir», com:pending). DISENO_0_8_0.md 15.2 lo simplifica como 'vuelve a NUEVA'.
 
 ## 6. Correo de avisos, índice y reportes (B04, D46, D48, D78)
 

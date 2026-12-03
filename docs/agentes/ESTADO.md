@@ -1,0 +1,53 @@
+# Estado de SIGER
+
+Única fuente del estado. Los demás documentos remiten aquí y no lo copian. Lo actualiza el gate de build de cada versión
+(cierra la versión y marca EN CURSO la siguiente, en el mismo commit) o un commit de documentación del responsable.
+El estado de los gates está solo en la tabla de la bitácora de su versión; los pasos de producción de la versión en curso,
+solo en su bitácora.
+
+Actualizado: 2026-12-02 (BD1).
+
+## Serie 0.9.x (plazo 31/12/2026; hoja de ruta `docs/PLAN_0_9_0.md`)
+
+| Versión | Estado | Plan | Bitácora | Diseño |
+|---|---|---|---|---|
+| 0.9.1 | CERRADA | `PLAN_0_9_1.md` | `BITACORA_0_9_1.md` | `DISENO_0_9_1.md` |
+| 0.9.2 | **EN CURSO** | `PLAN_0_9_2.md` | `BITACORA_0_9_2.md` | `DISENO_0_9_2.md` |
+| 0.9.3 | PLANIFICADA (gates por definir) | `PLAN_0_9_3.md` | `BITACORA_0_9_3.md` | - |
+| PDF/SMS (siguiente número libre) | BLOQUEADA (insumos institucionales) | `PLAN_0_9_X_PDF_SMS.md` | - | - |
+
+Versión declarada en el código (`backend/pom.xml`, `frontend/package.json`): 0.9.1. Última migración: V26 (esquema 26).
+
+## Producción
+
+| Equipo | Qué corre | Desde | Fuente |
+|---|---|---|---|
+| DDN-SIGER (solo `D:`) | SIGER 0.9.1, esquema 26; la validación también en 0.9.1; antecedentes y aviso de cierre apagados; SIGER Updater 1.0.6 instalado en validación y producción | U-0.9.1, 2026-12-01 | DI-23 de `BITACORA_0_9_2.md` |
+| DDN-UBUNTU (`/srv/formulario`) | Formulario `eeb1058` (`siger-v0.9.2`, paquete `release-eeb1058e0d9e`), Flyway V14; antecedentes apagados; timer de respaldo automático (§11) sin activar | F-0.9.2, 2026-12-02 | registro de BF1 y "Hallazgos del responsable" de `BITACORA_0_9_2.md` |
+
+## Etiquetas y paquetes
+
+| Etiqueta | Paquete | Registro |
+|---|---|---|
+| `v0.5.0` | ninguno (G15 absorbido por H06a y H06b de 0.6.0) | `BITACORA_0_5_0.md`, "Cierre del plan 0.5.0" |
+| `v0.6.0` | `SIGER-20261122-201515.zip` (H06d, base `b7f08aa`) | `BITACORA_0_6_0.md`, "Cierre del plan 0.6.0" |
+| `v0.7.0` | `SIGER-20261123-133838.zip` (T06a, base `c03be29`), esquema 16 | `BITACORA_0_7_0.md`, "Cierre del plan 0.7.0" |
+| `v0.8.0` | `SIGER-20261126-212826.zip` (E17, base `772df6a`), esquema 24 | `BITACORA_0_8_0.md`, "Cierre del plan 0.8.0" |
+| `v0.8.1` | `SIGER-20261127-122505.zip` (F03), esquema 24 | `BITACORA_0_8_1.md`, "Cierre del plan 0.8.1" |
+| `v0.9.1` | `SIGER-20261201-091441.zip` (A07, desde `2507acc`), esquema 26 | `BITACORA_0_9_1.md`, "Cierre del plan 0.9.1" |
+| `siger-v0.9.1` (Formulario) | `release-4f94f4a40188` (A08, desde `4f94f4a`) | `BITACORA_0_9_1.md`, A08 |
+| `siger-v0.9.2` (Formulario) | `release-eeb1058e0d9e` (BF1, desde `eeb1058`) | `BITACORA_0_9_2.md`, BF1 |
+
+Nombre, tamaño y SHA-256 de cada paquete: en su registro.
+
+## Pasos del responsable pendientes de versiones cerradas
+
+| Paso | Versión | Estado | Fuente |
+|---|---|---|---|
+| C-0.9.1: encender el aviso de cierre (`siger.mail.citizen.enabled=true`) | 0.9.1 | PENDIENTE | `BITACORA_0_9_1.md`, pasos en producción |
+| H-0.9.1: encender las invitaciones en ambos sistemas | 0.9.1 | PENDIENTE: después del 15/12, con ClaveÚnica certificada y sin acceso temporal; exige el Formulario en `siger-v0.9.2` | DI-23 y registro de BF1 de `BITACORA_0_9_2.md` |
+| U7: activación de los catálogos estadísticos, con UEP | 0.8.0 | PENDIENTE | `DESPLIEGUE_VM.md` §5 |
+| U81: actualización a 0.8.1 | 0.8.1 | Sin registro de ejecución; producción ya está en 0.9.1, que contiene 0.8.1. Cierre administrativo del responsable | `BITACORA_0_8_1.md`, DI-23 |
+| V0-V6: salida a producción de 0.6.0 | 0.6.0 | Sin registros en `BITACORA_0_6_0.md`; producción opera (DI-15 de 0.8.0, DI-23 de 0.9.2) | hallazgo (d) de E17 en `BITACORA_0_8_0.md` |
+
+Pendientes fuera de la serie, sin gate: `PLAN_0_9_0.md` §7.
