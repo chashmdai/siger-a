@@ -22,6 +22,8 @@ public class Integrations {
     static final String INVITACIONES="FORMULARIO_INVITACIONES";
     /** Nombres admitidos en integration_channel_status (la tabla no tiene CHECK: la lista se valida aqui). */
     static final Set<String> CHANNELS=Set.of(INVITACIONES);
+    /** Correo al ciudadano (0.9.2, B04): solo un codigo de /api/health; comparte trabajador y pausa con CORREO_GRAPH. */
+    static final String CORREO_CIUDADANO="CORREO_CIUDADANO";
     private static final Map<Long,String> IDS=Map.of(1L,FORMULARIO,2L,CORREO);
     private final Db db;private final Environment env;
 
@@ -29,6 +31,8 @@ public class Integrations {
 
     /** Modo configurado al arrancar (no se cambia sin reiniciar): lo decide el operador, no la base. */
     String mode(String name){
+        if(name.equals(INVITACIONES))
+            return env.getProperty("siger.antecedentes.enabled",Boolean.class,false)&&env.getProperty("siger.scheduling",Boolean.class,true)?"AUTOMATICO":"DESACTIVADO";
         if(name.equals(FORMULARIO)){
             if(!env.getProperty("siger.formulario.pull.enabled",Boolean.class,false))return "DESACTIVADO";
             if(env.getProperty("siger.formulario.pull.automatic",Boolean.class,false))return "AUTOMATICO";
@@ -37,8 +41,9 @@ public class Integrations {
         return "GRAPH".equals(env.getProperty("siger.mail.mode","OFF"))?"GRAPH":"DESACTIVADO";
     }
 
+    /** Pausa auditada; la del canal de invitaciones es la de FORMULARIO_PULL. */
     boolean paused(String name){
-        return b(db.one("SELECT paused FROM integration_control WHERE name=?",name),"paused");
+        return b(db.one("SELECT paused FROM integration_control WHERE name=?",name.equals(INVITACIONES)?FORMULARIO:name),"paused");
     }
 
     /** Latido de un ciclo. Nunca propaga un fallo de la base: el trabajador sigue su espera. */
@@ -89,30 +94,38 @@ public class Integrations {
 
     /** Margen sobre el plazo prometido antes de declarar el latido vencido. */
     static final long STALE_GRACE_MS=120_000L;
-    /** Integracion permanente configurada en este proceso (consumidor automatico o correo Graph). */
+    /** Integracion permanente configurada en este proceso (consumidor automatico, correo Graph o canal de invitaciones). */
     boolean permanent(String name){
         String mode=mode(name);return mode.equals("AUTOMATICO")||mode.equals("GRAPH");
     }
     /**
      * Latido vencido: integracion permanente, no pausada, cuyo trabajador no registro el ciclo prometido (hilo caido,
-     * ciclo colgado o trabajador detenido mientras el servicio sigue activo). La pausa no vence el latido.
+     * ciclo colgado o trabajador detenido mientras el servicio sigue activo). La pausa no vence el latido. El canal de
+     * invitaciones se lee de integration_channel_status (0.9.2, B04).
      */
     boolean stale(String name,long now){
         if(!permanent(name)||paused(name))return false;
-        var r=db.one("SELECT state,next_ms,updated_ms FROM integration_status WHERE name=?",name);
+        var r=db.one("SELECT state,next_ms,updated_ms FROM "+table(name)+" WHERE name=?",name);
         if(s(r,"state").equals("DETENIDO")||s(r,"state").equals("SIN_ACTIVIDAD"))return true;
         long due=r.get("next_ms")==null?n(r,"updated_ms"):n(r,"next_ms");
         return now>due+STALE_GRACE_MS;
     }
 
-    /** Codigo publicable en /api/health: modo, pausa, latido vencido o el ultimo estado. Sin contadores ni errores. */
+    private static String table(String name){return CHANNELS.contains(name)?"integration_channel_status":"integration_status";}
+
+    /**
+     * Codigo publicable en /api/health: modo, pausa, latido vencido o el ultimo estado. Sin contadores ni errores. El
+     * correo ciudadano es DESACTIVADO o el codigo del correo Graph (mismo trabajador y misma pausa).
+     */
     String health(String name){
         try{
+            if(name.equals(CORREO_CIUDADANO))
+                return env.getProperty("siger.mail.citizen.enabled",Boolean.class,false)?health(CORREO):"DESACTIVADO";
             String mode=mode(name);
             if(mode.equals("DESACTIVADO")||mode.equals("MANUAL"))return mode;
             if(paused(name))return "PAUSADO";
             if(stale(name,System.currentTimeMillis()))return "SIN_LATIDO";
-            return s(db.one("SELECT state FROM integration_status WHERE name=?",name),"state");
+            return s(db.one("SELECT state FROM "+table(name)+" WHERE name=?",name),"state");
         }catch(RuntimeException e){return "NO_DISPONIBLE";}
     }
 
@@ -140,7 +153,7 @@ public class Integrations {
         ((Map<String,Object>)out.get(FORMULARIO)).put("rejections",counts("SELECT last_error AS k,COUNT(*) AS c FROM formulario_reception WHERE state='RECHAZADA' AND last_error IS NOT NULL GROUP BY last_error"));
         // Canal de solicitudes de antecedentes: su latido y sus ordenes por estado; la pausa es la de FORMULARIO_PULL.
         var channel=new LinkedHashMap<String,Object>();
-        channel.put("mode",env.getProperty("siger.antecedentes.enabled",Boolean.class,false)&&env.getProperty("siger.scheduling",Boolean.class,true)?"AUTOMATICO":"DESACTIVADO");
+        channel.put("mode",mode(INVITACIONES));
         channel.put("paused",paused(FORMULARIO));channel.put("paused_by",FORMULARIO);
         channel.put("status",db.one("SELECT state,cycles,failures,last_cycle_ms,last_success_ms,next_ms,last_error,updated_ms FROM integration_channel_status WHERE name=?",INVITACIONES));
         channel.put("counts",counts("SELECT state AS k,COUNT(*) AS c FROM invitation_sync GROUP BY state"));

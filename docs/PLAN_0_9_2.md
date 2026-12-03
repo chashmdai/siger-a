@@ -244,6 +244,7 @@ Valores comunes: `docs/agentes/PROTOCOLO.md` §4.
 - Traspaso de B00: el paso U-0.9.2 en `DESPLIEGUE_VM.md` tiene dos vías (SIGER Updater 1.0.6 con la entrega registrada
   en su catálogo, o manual según la sección 5) y la comprobación en una sesión nueva del navegador.
 - Traspaso: DESPLIEGUE_VM.md documenta UV-0.9.2 antes de U-0.9.2 (precisión de D14 del 2026-12-02).
+- Traspaso de B03: medir con volumen real las subconsultas de OriginRegion.formularioSql (recorren external_field completa en el EXPLAIN de B03; ahora también en el filtro territorial).
 
 **B09 - Auditoría independiente** (EXTERNO): Claude Padre, sobre el commit de B08. Traspaso de B00: audita el contrato
 entre los scripts y SIGER Updater 1.0.6 (`ScriptsUpdaterContractTest` y los traspasos de B07), no el código del Updater.

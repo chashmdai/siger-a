@@ -91,14 +91,17 @@ public class Reports {
     record Reach(boolean all,Set<Long> scopes,Set<String> matters){
         boolean empty(){return !all&&scopes.isEmpty()&&matters.isEmpty();}
     }
-    static boolean canReport(Actor a){return a.role(Roles.REPORTES);}
+    /** D78 (0.9.2): una cuenta TI nunca consulta ni exporta reportes, aunque tenga una concesion insertada fuera de la aplicacion (D2). */
+    static boolean canReport(Actor a){return a.role(Roles.REPORTES)&&!a.role(Roles.TI);}
     /** REPORTES_PERSONAS que rige: con REPORTES vigente en el mismo alcance. */
     static List<Access.Grant> peopleGrants(Actor a){
+        if(a.role(Roles.TI))return List.of();
         return a.grants().stream().filter(g->g.role().equals(Roles.REPORTES_PERSONAS)&&a.grants().stream().anyMatch(x->x.role().equals(Roles.REPORTES)&&Objects.equals(x.scope(),g.scope()))).toList();
     }
     static boolean canReportPeople(Actor a){return !peopleGrants(a).isEmpty();}
     /** EXPORTACION que rige (G12): con REPORTES vigente en el mismo alcance. */
     static List<Access.Grant> exportGrants(Actor a){
+        if(a.role(Roles.TI))return List.of();
         return a.grants().stream().filter(g->g.role().equals(Roles.EXPORTACION)&&a.grants().stream().anyMatch(x->x.role().equals(Roles.REPORTES)&&Objects.equals(x.scope(),g.scope()))).toList();
     }
     static boolean canExport(Actor a){return !exportGrants(a).isEmpty();}

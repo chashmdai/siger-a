@@ -63,7 +63,8 @@ public class Api {
             var last=db.one("SELECT version FROM flyway_schema_history WHERE success=TRUE AND version IS NOT NULL ORDER BY installed_rank DESC LIMIT 1");
             // Codigos de estado de las integraciones (sin contadores, errores ni datos) para Estado.ps1 y monitoreo local.
             return ResponseEntity.ok(Map.of("status","UP","version",releaseVersion,"schema",s(last,"version"),
-                "integrations",Map.of("formulario",integrations.health(Integrations.FORMULARIO),"correo",integrations.health(Integrations.CORREO))));
+                "integrations",Map.of("formulario",integrations.health(Integrations.FORMULARIO),"correo",integrations.health(Integrations.CORREO),
+                    "invitaciones",integrations.health(Integrations.INVITACIONES),"correo_ciudadano",integrations.health(Integrations.CORREO_CIUDADANO))));
         }catch(RuntimeException e){return ResponseEntity.status(503).body(Map.of("status","UNAVAILABLE","version",releaseVersion));}
     }
     @GetMapping("/dashboard") public Map<String,Object> dashboard(Authentication a){return boards.dashboard(access.actor(name(a)));}

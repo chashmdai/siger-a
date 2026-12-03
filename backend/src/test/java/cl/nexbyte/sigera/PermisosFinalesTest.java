@@ -88,14 +88,6 @@ class PermisosFinalesTest {
         r("GET /api/export",Kind.REPORTES,"/export?kind=COM",null);
     }
 
-    /**
-     * Hallazgo de E14 (preexistente, 0.5.0): los reportes de gestion y sus exportaciones (Reports.java, que 0.8.0 no modifica)
-     * se rigen solo por REPORTES/EXPORTACION y no excluyen a una TI con una concesion inconsistente. Esa combinacion no se
-     * puede crear por la aplicacion (Personnel y el archivo institucional la rechazan; aviso TI_INCOMPATIBLE). Las rutas
-     * estadisticas de 0.8.0 si la excluyen. La lista es cerrada: ninguna otra ruta puede sumarse en silencio.
-     */
-    static final Set<String> TI_MIXED_KNOWN=Set.of("POST /api/reports","POST /api/reports/export/{kind}","GET /api/export");
-
     @LocalServerPort int port;
     @Autowired Db db;
     @Autowired PasswordEncoder passwords;
@@ -182,11 +174,38 @@ class PermisosFinalesTest {
         for(var e:ROUTES.entrySet()){
             if(e.getValue().kind()!=Kind.ESTADISTICA&&e.getValue().kind()!=Kind.REPORTES)continue;
             assertEquals(403,ti.call(method(e.getKey()),e.getValue(),true).statusCode(),e.getKey()+": TI");
-            if(!TI_MIXED_KNOWN.contains(e.getKey()))assertEquals(403,mixed.call(method(e.getKey()),e.getValue(),true).statusCode(),e.getKey()+": TI con concesion inconsistente");
+            // D78 (0.9.2, B04): tambien los reportes y sus exportaciones excluyen a TI con una concesion inconsistente.
+            assertEquals(403,mixed.call(method(e.getKey()),e.getValue(),true).statusCode(),e.getKey()+": TI con concesion inconsistente");
             checked++;
         }
         assertEquals(15,checked,"rutas estadisticas y de reportes (a mano)");
         assertEquals(before,audited(),"ningun rechazo se audita como consulta o exportacion");
+    }
+
+    /**
+     * D78 (0.9.2, B04; hallazgo de E14): una cuenta TI con REPORTES y EXPORTACION insertadas fuera de la aplicacion no
+     * consulta ni exporta reportes y su sesion no los ofrece; una cuenta de reportes si. Administracion sigue avisando
+     * TI_INCOMPATIBLE.
+     */
+    @Test void reportesSinTiInconsistente()throws Exception{
+        var rep=new Browser(account("rep.final","REPORTES","EXPORTACION"));
+        var mixed=new Browser(account("ti.reportes","TI","REPORTES","EXPORTACION","REPORTES_PERSONAS"));
+        int checked=0;
+        for(var e:ROUTES.entrySet()){
+            if(e.getValue().kind()!=Kind.REPORTES)continue;
+            assertEquals(200,rep.call(method(e.getKey()),e.getValue(),true).statusCode(),e.getKey()+": cuenta de reportes");
+            assertEquals(403,mixed.call(method(e.getKey()),e.getValue(),true).statusCode(),e.getKey()+": TI con concesion inconsistente");
+            checked++;
+        }
+        assertEquals(3,checked,"rutas de reportes (a mano)");
+        var allowed=mapper.readTree(rep.send("GET","/session",null,null,false).body()).path("user");
+        assertTrue(allowed.path("can_report").asBoolean());assertTrue(allowed.path("can_export").asBoolean());
+        var denied=mapper.readTree(mixed.send("GET","/session",null,null,false).body()).path("user");
+        assertTrue(denied.has("can_report"));
+        assertFalse(denied.path("can_report").asBoolean());assertFalse(denied.path("can_export").asBoolean());assertFalse(denied.path("can_report_people").asBoolean());
+        var warnings=mapper.readTree(new Browser(account("ti.final","TI")).send("GET","/administration",null,null,false).body()).path("warnings");
+        var codes=new ArrayList<String>();for(var w:warnings)codes.add(w.path("code").asString());
+        assertTrue(codes.contains("TI_INCOMPATIBLE"),"aviso de administracion: "+codes);
     }
 
     @Test void postsSinCsrfYGet405()throws Exception{

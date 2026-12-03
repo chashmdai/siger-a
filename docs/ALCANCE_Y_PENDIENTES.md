@@ -172,9 +172,6 @@ la validacion. Solo un consumidor por cola: al activar produccion, el de la vali
 
 Pendientes asignados a 0.9.2 desde 0.9.1 (A05):
 
-- Monitor de salud del canal de solicitudes de antecedentes: `/api/health` e `IntegrationWatchdog` solo consideran
-  `integration_status`, no `integration_channel_status` (hallazgo 3 de A02). Mientras tanto, la habilitacion incluye una
-  revision manual de TI de `FORMULARIO_INVITACIONES` despues de la primera solicitud.
 - Estabilizar `TransferenciasHttpTest` del Formulario (plazos sensibles a la carga del runner de CI; hallazgo de A04).
 - Hacer portable `StatGuardTest#confinamientoAlArrancar` (rutas de Windows en Linux): simula unidades de Windows
   (`Q:\`), que en Linux no existen, y falla sobre MySQL en Linux (desvio de A05).
@@ -183,8 +180,6 @@ Hallazgos de A07 (build de entrega) para 0.9.2, sin impacto en 0.9.1:
 
 - `manifest.json` del paquete no declara el commit de origen (`Build.ps1` no lo escribe); A07 lo acredito con git
   (HEAD y `git status` antes y despues del build, y `createdUtc` entre ambas marcas).
-- `/api/health` no informa el estado de las solicitudes de antecedentes ni del correo al ciudadano; hoy se leen en la
-  vista de integraciones de TI (`citizen_enabled` y el modo de `FORMULARIO_INVITACIONES`).
 
 Pendientes asignados a 0.9.2 desde 0.9.1 (A05b, admision documental del Formulario):
 
@@ -208,7 +203,7 @@ Clasificacion de los pendientes anteriores para 0.9.2 (DI-24, respuesta del resp
 
 | Pendiente | Clasificacion |
 |---|---|
-| Monitor del canal de solicitudes de antecedentes (`IntegrationWatchdog` con `integration_channel_status`) y estado de las solicitudes de antecedentes y del correo al ciudadano en `/api/health` (codigos, sin contadores ni datos) | En B04 |
+| Monitor del canal de solicitudes de antecedentes (`IntegrationWatchdog` con `integration_channel_status`) y estado de las solicitudes de antecedentes y del correo al ciudadano en `/api/health` (codigos, sin contadores ni datos) | Resuelto en B04 (desde 0.9.2; en produccion con U-0.9.2) |
 | Commit de origen en `manifest.json` (`Build.ps1`) | En B07 |
 | Inspector: XLSX con `Default` (tipo efectivo OPC); la rotación de la contraseña temporal del 26/11 cambió keys/acceso-temporal-password.hash y secrets/acceso-temporal-password, que `verificar` controla contra registro/origen-manifiesto.json (formulario.py:1055-1066; no están en MUTABLES, línea 110); el 01/12 se conciliaron a mano sus dos huellas en ese manifiesto. config/application.properties también figura en él, así que H-0.9.1 caería en lo mismo; redes en la limpieza de §10.4; comprobacion en una sesion nueva (§10.7); encendido y apagado de los antecedentes en `/srv/formulario` (hallazgos de F-0.9.1) | Resuelto en BF1 [FORMULARIO] (Formulario `eeb1058`, etiqueta `siger-v0.9.2`; `cambio-autorizado abrir|cerrar` y §10.4, §10.7, §12 y §13 de `REINSTALACION_LIMPIA_FORMULARIO.md`); en produccion con F-0.9.2 |
 | `StatGuardTest#confinamientoAlArrancar` portable | Postergado: 0.9.2 corre en TEST-SIGER, donde pasa; la exclusion en Linux sigue documentada en `CLAUDE.md` |
@@ -228,9 +223,9 @@ decisiones y definiciones ya aprobadas se conservan como base de su planificacio
 |---|---|---|
 | Fechas de las sedes: apertura proyectada, apertura efectiva y activacion (hoy `SCOPE_ACTIVATE` conserva la apertura proyectada; observacion de T06b) | D44 | DI-06 |
 | Distribucion territorial del Formulario por coordinacion regional | D45 | DI-05 |
-| Correo de avisos: asunto por evento, folio, descripcion breve y enlace | D46 | DI-09 |
+| Correo de avisos: asunto por evento, folio, descripcion breve y enlace (resuelto en 0.9.2, B04) | D46 | DI-09 |
 | Observaciones de funcionarios (registro en la bitacora de 0.8.0) | D47 | - |
-| Indice de `inbox_notice`: evaluacion con medicion | D48 | - |
+| Indice de `inbox_notice`: evaluacion con medicion (resuelto en 0.9.2, B04) | D48 | - |
 | Antiguedad del respaldo en `Update.ps1` (hoy acepta cualquier respaldo integro de la misma raiz, base y JAR) | D49 | - |
 | Paso de RDP a acceso por red (requisito del enlace directo del correo; no hay script para cambiar `bindAddress` despues de `Init-Server.ps1` sin `-AccesoRed`) | D49 | - |
 | Renovacion del certificado autofirmado | D49 | DI-10: desestimada; se mantienen certificado y HTTPS |
@@ -241,7 +236,7 @@ decisiones y definiciones ya aprobadas se conservan como base de su planificacio
 | Microdatos a nivel de actuacion y de Caso en el paquete estadistico | - | GO de E11 |
 | Paquete ZIP escrito por flujo a un temporal (menos memoria; opcion 4 de la detencion de E11) | - | detencion de E11 |
 | Figura 1 en un solo libro XLSX (cuatro hojas) | - | GO de E12 |
-| Reportes de gestion y su exportacion (`Reports`) que excluyan a una cuenta TI con una concesion inconsistente (TI con REPORTES insertada por SQL; la aplicacion no permite crearla y Administracion avisa `TI_INCOMPATIBLE`); en 0.8.0 queda como excepcion explicita de `PermisosFinalesTest` | - | hallazgo de E14 (preexistente desde 0.5.0) |
+| Reportes de gestion y su exportacion (`Reports`) que excluyan a una cuenta TI con una concesion inconsistente (TI con REPORTES insertada por SQL; la aplicacion no permite crearla y Administracion avisa `TI_INCOMPATIBLE`); en 0.8.0 queda como excepcion explicita de `PermisosFinalesTest` (resuelto en 0.9.2, B04, D78) | - | hallazgo de E14 (preexistente desde 0.5.0) |
 | Retencion y borrado del esquema siger_a_restore_* que deja el paso U en produccion | - | auditoria E16 |
 | Division del codigo del frontend (code splitting; 508 kB) | - | auditoria E16 |
 | Otras mejoras operacionales sin relacion directa con los objetivos de 0.8.0 | - | - |

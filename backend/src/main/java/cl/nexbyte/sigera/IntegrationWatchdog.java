@@ -8,7 +8,7 @@ import org.springframework.stereotype.Component;
 
 /**
  * Vigilancia de latidos de las integraciones permanentes, independiente de sus propios hilos: si el consumidor
- * automatico o el envio de correo dejan de registrar el ciclo prometido (hilo caido, ciclo colgado o trabajador
+ * automatico, el envio de correo o el canal de invitaciones (integration_channel_status, desde 0.9.2) dejan de registrar el ciclo prometido (hilo caido, ciclo colgado o trabajador
  * detenido con el servicio activo), lo informa una vez como ERROR en el log del servicio y otra al recuperarse.
  * /api/health (SIN_LATIDO), Estado.ps1 y Auditoria y operacion muestran el mismo estado. Solo en el proceso de
  * servicio (tareas programadas); no reinicia ni corrige nada por su cuenta.
@@ -27,7 +27,7 @@ class IntegrationWatchdog {
     /** Integraciones con latido vencido en este momento. Visible para pruebas dirigidas. */
     synchronized Set<String> check(long now){
         var current=new TreeSet<String>();
-        for(var name:List.of(Integrations.FORMULARIO,Integrations.CORREO)){
+        for(var name:List.of(Integrations.FORMULARIO,Integrations.CORREO,Integrations.INVITACIONES)){
             boolean expired;
             try{expired=integrations.stale(name,now);}
             catch(RuntimeException e){LOG.warn("No se pudo verificar el latido de {} ({}).",name,e.getClass().getSimpleName());continue;}
