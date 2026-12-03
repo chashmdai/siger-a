@@ -75,6 +75,7 @@ test('ninguna pantalla envia el formato anterior de COM_CREATE ni de COM_IMMEDIA
   const senders = files.filter(f => /'COM_CREATE'|'COM_IMMEDIATE'/.test(readFileSync(f, 'utf8')));
   assert.deepEqual(senders.map(f => f.replace(/\\/g, '/').replace(/^.*\/src\//, '')), ['features/intake/Intake.tsx']);
   const intake = readFileSync(senders[0], 'utf8');
-  assert.ok(intake.includes("command('COM_CREATE', null, null, payload") && intake.includes('comCreatePayload('));
+  // 0.9.2 (B05): el mismo envio registra la COM pendiente (COM_CREATE) o resuelta en el acto (COM_IMMEDIATE).
+  assert.ok(intake.includes("command(resolution.on ? 'COM_IMMEDIATE' : 'COM_CREATE', null, null, payload") && intake.includes('comCreatePayload('));
   assert.ok(!/\bpersons\b\s*[,}]|contact_email|presenter_domicile/.test(intake.slice(intake.indexOf('async function submit'))), 'sin campos sueltos');
 });

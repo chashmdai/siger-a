@@ -136,7 +136,8 @@ export function Listening({c}: {c: Controls}) {
 }
 
 /** Paso 3: lo realizado frente a lo comprometido y la continuidad prevista. */
-export function Outcome({c}: {c: Controls}) {
+/** resolution: en una nueva atencion, la eleccion de resolver en el mismo acto (0.9.2, B05; ImmediateFields). */
+export function Outcome({c, resolution}: {c: Controls; resolution?: ReactNode}) {
   return <>
     <FormSection title="Lo realizado y lo comprometido" icon="checkCircle" lead="Cada versión conserva quién registró y cuándo. No se atribuyen acciones a un titular ausente.">
       {c.area('actions')}
@@ -144,9 +145,12 @@ export function Outcome({c}: {c: Controls}) {
     </FormSection>
     <FormSection title="Continuidad" icon="flow">
       {c.select('course')}
+      {resolution}
       <Callout tone="neutral">
         <p>Entregar la atención a otro profesional no es una derivación formal de Caso ni cambia la jefatura principal. Si requiere seguimiento, la jefatura abre el Caso dentro del mismo REQ.</p>
-        <p>Para resolver sin Caso, guarda primero la ficha y usa <strong>Resolver atención inmediata</strong>, dejando el resultado real.</p>
+        {resolution
+          ? <p>Para resolver sin Caso, elige <strong>Resolver ahora</strong> o guarda la ficha y usa después <strong>Resolver atención inmediata</strong>, dejando el resultado real.</p>
+          : <p>Para resolver sin Caso, guarda primero la ficha y usa <strong>Resolver atención inmediata</strong>, dejando el resultado real.</p>}
       </Callout>
     </FormSection>
   </>;

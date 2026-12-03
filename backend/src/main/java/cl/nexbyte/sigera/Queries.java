@@ -164,6 +164,9 @@ public class Queries {
                 out.put("receiving_authority",access.solReceiverLabel(scope));
                 // La consulta institucional tambien ve SOL devueltas: redistribuir sigue siendo de Distribucion.
                 out.put("can_redistribute",s(s,"state").equals("DEVUELTA")&&access.canDistribute(a,com));
+                // Caracterizacion de su COM (0.9.2, B05), igual que la ficha de la COM: quien lee la SOL lee la COM
+                // (comForRead), asi que recibe tambien el motivo. El descarte la usa sin consultar la COM.
+                out.put("characterization",stats.view(a,com,true));
             }
             case "REQ" -> {
                 var r=access.reqForRead(a,id);scope=n(r,"principal_scope");out=reqSummary(a,r);

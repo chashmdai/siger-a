@@ -215,6 +215,8 @@ Clasificacion de los pendientes anteriores para 0.9.2 (DI-24, respuesta del resp
 | HEIC, HEVC y `.ods` | Postergado: decision de producto no tomada |
 | `prototipo.css:3725` del Formulario | Postergado |
 
+Pendiente asignado a 0.9.3 (decision del responsable del 2026-12-03, B05): mostrar en `Estado.ps1`, `Start.ps1` y `Test-Service.ps1` los codigos `invitaciones` y `correo_ciudadano` de `/api/health` (hallazgo (1) de B04); no entra en B07.
+
 Hoja de ruta 0.9.0 (postergado por decision del responsable del 2026-11-24, `docs/PLAN_0_8_0.md` seccion 9; las
 decisiones y definiciones ya aprobadas se conservan como base de su planificacion; diseno de cada punto en
 `docs/DISENO_0_8_0.md` seccion 15; ningun gate de 0.8.0 los implementa):
@@ -230,8 +232,8 @@ decisiones y definiciones ya aprobadas se conservan como base de su planificacio
 | Paso de RDP a acceso por red (requisito del enlace directo del correo; no hay script para cambiar `bindAddress` despues de `Init-Server.ps1` sin `-AccesoRed`) | D49 | - |
 | Renovacion del certificado autofirmado | D49 | DI-10: desestimada; se mantienen certificado y HTTPS |
 | Dimension estadistica "instituciones de los hechos" (ficha, ficha de ingreso y Formulario) | D38 | GO de E08 (2026-11-25) |
-| Pantallas de resolucion en el acto con derechos (COM_IMMEDIATE y ATTENTION_CREATE con resolve_now) | - | GO de E09, decision D |
-| Caracterizacion de la COM en la ficha de la SOL (evita leer la ficha de la COM en el descarte) | - | hallazgo de E09 |
+| Pantallas de resolucion en el acto con derechos (COM_IMMEDIATE y ATTENTION_CREATE con resolve_now) (resuelto en 0.9.2, B05) | - | GO de E09, decision D |
+| Caracterizacion de la COM en la ficha de la SOL (evita leer la ficha de la COM en el descarte) (resuelto en 0.9.2, B05) | - | hallazgo de E09 |
 | Corte sin lock global: instantanea consistente con bloqueo de milisegundos (opcion D de la detencion de E10), si el volumen se acerca al plazo | - | detencion de E10 |
 | Microdatos a nivel de actuacion y de Caso en el paquete estadistico | - | GO de E11 |
 | Paquete ZIP escrito por flujo a un temporal (menos memoria; opcion 4 de la detencion de E11) | - | detencion de E11 |

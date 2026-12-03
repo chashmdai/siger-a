@@ -43,7 +43,7 @@ async function open(Component, row, buttonLabel) {
   const button = [...buttons(screen.props.main)].find(n => Children.toArray(n.props.children).includes(buttonLabel));
   assert.ok(button, buttonLabel);
   await button.props.onClick();
-  // SOL lee la caracterización de la COM antes de abrir el diálogo.
+  // Un diálogo que se abre tras una espera (la distribución lee la ficha de la COM) se espera un ciclo.
   if (!action) await new Promise(resolve => setImmediate(resolve));
   assert.ok(action, buttonLabel);
   return {action, html: renderToStaticMarkup(createElement(ActionDialog, {action, close() {}, completed() {}}))};
@@ -96,14 +96,20 @@ test('desestimar respeta la facultad, pide fundamento y permite resolver la cara
   assert.equal(stat.validate({TIPO_SOLICITUD: {code: 'CONSULTA'}}, {disposition: 'DUPLICADA'}), null);
 });
 
-test('descartar una SOL conserva el fundamento obligatorio', async t => {
+test('descartar una SOL conserva el fundamento obligatorio y usa la caracterización de la propia SOL, sin leer la COM', async t => {
   globalThis.window = new EventTarget();
   t.after(() => {delete globalThis.window;});
-  t.mock.method(globalThis, 'fetch', async () => Response.json(com));
-  const {action, html} = await open(SolDetail, {...sol, can_decide: true}, 'Inválida o duplicada');
+  // 0.9.2 (B05): la ficha de la SOL trae la caracterización de su COM; el descarte ya no consulta la COM (ni la audita).
+  const fetch = t.mock.method(globalThis, 'fetch', async () => Response.json(com));
+  const {action, html} = await open(SolDetail, {...sol, can_decide: true, characterization: com.characterization, discard_blockers: com.discard_blockers}, 'Inválida o duplicada');
   assert.equal(action.type, 'SOL_DISCARD');
   assert.match(html, /Fundamento/);
   assert.match(html, /<textarea[^>]+required/);
+  assert.equal(fetch.mock.callCount(), 0, 'ninguna lectura de la COM');
+  assert.match(html, /Caracterización del ingreso/);
+  const stat = action.fields.find(f => f.key === 'stat');
+  assert.ok(stat.validate(undefined, {disposition: 'DUPLICADA'}), 'una duplicada exige lo pendiente');
+  assert.equal(stat.validate({TIPO_SOLICITUD: {code: 'CONSULTA'}}, {disposition: 'DUPLICADA'}), null);
 });
 
 test('fichas e historia omiten observaciones vacías y muestran el fundamento de la desestimación', () => {

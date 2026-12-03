@@ -30,7 +30,10 @@ import type {Institution} from '../../lib/person/personModel.ts';
 import {changeSummaryText, statCodes, withCodeLabels} from '../../lib/person/personModel.ts';
 import {StatFields} from '../../components/StatFields';
 import type {StatBlock} from '../detail/characterizationModel.ts';
-import {newRecordVars, specials, statLists, statPayload, statProblems} from '../detail/characterizationModel.ts';
+import {completeness, newRecordVars, specials, statLists, statPayload, statProblems} from '../detail/characterizationModel.ts';
+import {ImmediateFields} from '../../components/ImmediateFields';
+import type {Resolution} from '../../lib/immediateModel.ts';
+import {isVulnerability, noResolution, resolutionPayload, resolutionProblems} from '../../lib/immediateModel.ts';
 import {rightsAnchor} from '../../components/RightsPanel';
 import {correctedOrigin} from '../../lib/regions';
 
@@ -59,6 +62,11 @@ export default function Attention({ctx, row, completed}: {ctx: Context; row?: Ro
   const [attachments, setAttachments] = useState<string[]>([]), [unprepared, setUnprepared] = useState(false);
   // Caracterizacion del ingreso (E09): opcional; solo variables con listado vigente; la atencion urgente no la exige.
   const [stat, setStat] = useState<StatBlock | undefined>(undefined);
+  // Resolucion en el acto (0.9.2, B05): solo en una nueva atencion y apagada por defecto (ATTENTION_CREATE como hoy).
+  // Encendida, el mismo comando lleva resolve_now con resultado, fecha, lo resuelto y derechos (Rights.inline).
+  const [resolution, setResolution] = useState<Resolution>(() => noResolution(localTime()));
+  // Clave de la operacion: se conserva tras un rechazo (409/400) y se renueva solo despues de un registro exitoso.
+  const opKey = useRef(crypto.randomUUID());
   // Operacion en curso: se conserva para reintentar con la misma clave si el resultado es incierto.
   const pending = useRef<Pending | null>(null);
   const top = useRef<HTMLDivElement>(null);
@@ -107,6 +115,7 @@ export default function Attention({ctx, row, completed}: {ctx: Context; row?: Ro
     try {
       const result = await command(p.type, p.id, p.revision, p.data, p.key);
       pending.current = null;
+      opKey.current = crypto.randomUUID();
       setUncertain(false);
       setDirty(false);
       setEditing(false);
@@ -133,13 +142,17 @@ export default function Attention({ctx, row, completed}: {ctx: Context; row?: Ro
       setAttempted(true); setError(`Revisa los datos marcados en ${STEPS[where - 1].title}. Puedes dejarlos en blanco si aún no se conocen.`); goStep(where); return;
     }
     if (isNew && (!scope || !received || Number.isNaN(new Date(received).getTime()))) {setError('Selecciona el ámbito y una fecha de recepción válida.'); goStep(1); return;}
-    const statVars = newRecordVars(ctx.catalog, channel), statIssue = isNew ? statProblems(statVars, stat)[0] : undefined, statBlock = isNew ? statPayload(statVars, stat) : undefined;
+    const resolving = isNew && resolution.on;
+    const statVars = newRecordVars(ctx.catalog, channel), statIssue = isNew ? statProblems(statVars, stat, resolving ? completeness(ctx.catalog).intake : [])[0] : undefined, statBlock = isNew ? statPayload(statVars, stat) : undefined;
     if (statIssue) {setError('Caracterización del ingreso: ' + statIssue); goStep(1); return;}
+    const resolutionIssue = isNew ? resolutionProblems(ctx.catalog, resolution, received, {vulnerability: isVulnerability(ctx.catalog, statVars, stat), followup: form.course === 'SEGUIMIENTO'})[0] : undefined;
+    if (resolutionIssue) {setError('Resolución: ' + resolutionIssue); goStep(3); return;}
     if (!isNew && !reason.trim()) {setError('Indica el motivo de la complementación.'); return;}
     const data: Row = {form: fichaPayload(form)};
-    if (isNew) Object.assign(data, {scope_id: Number(scope), channel, received_at: new Date(received).toISOString(), attachment_tokens: attachments}, statBlock ? {stat: statBlock} : {});
+    if (isNew) Object.assign(data, {scope_id: Number(scope), channel, received_at: new Date(received).toISOString(), attachment_tokens: attachments}, statBlock ? {stat: statBlock} : {},
+      resolving ? {resolve_now: true, ...resolutionPayload(ctx.catalog, resolution)} : {});
     else data.reason = reason;
-    pending.current = {type: isNew ? 'ATTENTION_CREATE' : 'ATTENTION_SAVE', id: row ? number(row, 'id') : null, revision: row ? number(row, 'revision') : null, data, key: crypto.randomUUID()};
+    pending.current = {type: isNew ? 'ATTENTION_CREATE' : 'ATTENTION_SAVE', id: row ? number(row, 'id') : null, revision: row ? number(row, 'revision') : null, data, key: opKey.current};
     void execute();
   }
   async function oldVersion(id: number) {
@@ -175,7 +188,8 @@ export default function Attention({ctx, row, completed}: {ctx: Context; row?: Ro
     </div>
     <ChipRadios legend="Canal" value={channel} options={labeled(CHANNELS, CHANNEL_LABELS)} onChange={v => {setChannel(v); setDirty(true);}}/>
     <ModalitySelect c={c}/>
-    <StatFields vars={newRecordVars(ctx.catalog, channel)} lists={statLists(ctx.catalog)} special={specials(ctx.catalog)} value={stat} onChange={v => {setStat(v); setDirty(true);}}/>
+    <StatFields vars={newRecordVars(ctx.catalog, channel)} lists={statLists(ctx.catalog)} special={specials(ctx.catalog)} value={stat} onChange={v => {setStat(v); setDirty(true);}}
+      {...(resolution.on ? {required: completeness(ctx.catalog).intake, lead: 'Para resolver ahora, completa la caracterización pendiente (puede ser «Sin información»).'} : {})}/>
   </FormSection> : undefined;
   const locked = busy || uncertain;
   const motiveReady = String(form.motive).trim() !== '';
@@ -230,7 +244,9 @@ export default function Attention({ctx, row, completed}: {ctx: Context; row?: Ro
             <legend className="sr-only">Registro de {ctx.user.name}</legend>
             <div className="step-pane" hidden={step !== 1}><FirstContact c={c} intake={intakeContext}/></div>
             <div className="step-pane" hidden={step !== 2}><Listening c={c}/></div>
-            <div className="step-pane" hidden={step !== 3}><Outcome c={c}/></div>
+            <div className="step-pane" hidden={step !== 3}><Outcome c={c} resolution={isNew ? <ImmediateFields catalog={ctx.catalog} value={resolution} onChange={v => {setResolution(v); setDirty(true);}}
+              vulnerability={isVulnerability(ctx.catalog, newRecordVars(ctx.catalog, channel), stat)} legend="Resolución en el acto" offLabel="Guardar y continuar después" onLabel="Resolver ahora"
+              unavailable={form.course === 'SEGUIMIENTO' && !resolution.on ? 'La ficha indica seguimiento: la jefatura abre un Caso en este REQ. Para resolver en el acto, cambia la continuidad.' : undefined}/> : undefined}/></div>
             {!isNew && <section className="panel form-section">
               <LabeledField label="Motivo de esta complementación o rectificación" required help="Queda registrado junto a la nueva versión."><input required maxLength={2000} value={reason} onChange={e => {setReason(e.target.value); setDirty(true);}}/></LabeledField>
             </section>}
@@ -248,7 +264,7 @@ export default function Attention({ctx, row, completed}: {ctx: Context; row?: Ro
           <button type="button" disabled={step === 3 || locked} onClick={() => goStep(step + 1)} aria-label="Sección siguiente"><span className="hide-sm">Siguiente</span><Icon name="right" size={18}/></button>
           {uncertain
             ? <button type="button" className="primary" disabled={busy} onClick={() => void execute()}><Busy busy={busy} label="Reintentando…" idle={<><Icon name="refresh" size={18}/>Reintentar la misma operación</>}/></button>
-            : <button className="primary" disabled={busy}><Busy busy={busy} label="Guardando…" idle={<><Icon name="check" size={18}/>{isNew ? 'Registrar atención y crear REQ' : 'Guardar complementación'}</>}/></button>}
+            : <button className="primary" disabled={busy}><Busy busy={busy} label="Guardando…" idle={<><Icon name="check" size={18}/>{isNew ? (resolution.on ? 'Registrar y resolver atención' : 'Registrar atención y crear REQ') : 'Guardar complementación'}</>}/></button>}
         </div>
       </div>
     </form>}

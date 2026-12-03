@@ -9,7 +9,6 @@ import type {Field} from '../../components/ActionDialog';
 import {Icon} from '../../components/Icon';
 import {Callout, Facts, Panel} from '../../components/Primitives';
 import {ActionBar, DetailGrid} from './parts';
-import {request} from '../../lib/api';
 import {blockersOf} from './ClosureStatus';
 import {characterizationOf} from './Characterization';
 import {fichaVars} from './characterizationModel.ts';
@@ -22,16 +21,12 @@ export function SolDetail({r, ctx}: {r: Row; ctx: Context}) {
   const choice = (title: string, type: string, fields: Field[], note?: string) => () => choose(ctx, title, type, r, fields, note);
   /**
    * Descarte (0.8.0, E09): una duplicada cuenta en las estadisticas y exige tipo de solicitud, requirente y via
-   * (stat_completeness.duplicate); el dialogo permite completarlos en el mismo acto. La ficha de la SOL no trae la
-   * caracterizacion de su COM: se lee de la ficha de la COM, que quien decide la SOL puede consultar.
+   * (stat_completeness.duplicate); el dialogo permite completarlos en el mismo acto. Desde 0.9.2 (B05) la ficha de la SOL
+   * trae la caracterizacion de su COM: el descarte no consulta la COM (ni deja esa consulta en la auditoria).
    */
-  async function discard() {
-    let vars = fichaVars({});
-    try {
-      const comRow = await request(`/detail/COM/${number(r, 'communication_id')}`);
-      const c = characterizationOf(comRow);
-      if (!text(c, 'blocked')) vars = fichaVars(c);
-    } catch {/* Sin la caracterizacion, el servidor sigue validando: un 409 se muestra en el dialogo. */}
+  function discard() {
+    const c = characterizationOf(r);
+    const vars = text(c, 'blocked') ? fichaVars({}) : fichaVars(c);
     const pending = blockersOf(r, 'discard_blockers');
     choose(ctx, 'Declarar ingreso inválido o duplicado', 'SOL_DISCARD', r, [
       ...discardFields(ctx.catalog, vars),
@@ -46,7 +41,7 @@ export function SolDetail({r, ctx}: {r: Row; ctx: Context}) {
           <button className="primary" onClick={choice('Asumir SOL y crear REQ', 'SOL_ASSUME', [{key: 'responsible_id', label: 'Profesional encargado de la unidad', type: 'select', required: true, options: solicitationPeople(ctx.catalog, number(r, 'destination_scope'))}], 'Se crea un REQ sin Caso. Si hay seguimiento, abre un Caso desde el REQ.')}><Icon name="check" size={18}/>Asumir y asignar atención</button>
           <button onClick={choice('Redirigir la misma SOL', 'SOL_ROUTE', [destinationField(ctx.catalog, 'SOL', text(obj(r, 'communication'), 'suggested_region'))])}><Icon name="send" size={18}/>Redirigir</button>
           <button onClick={choice('Devolver a clasificación', 'SOL_RETURN', [optionalObservation], 'La misma SOL vuelve a su distribuidor; no se elimina ni se crea otro ingreso.')}><Icon name="arrowLeft" size={18}/>Devolver a Distribución</button>
-          <button onClick={() => void discard()}>Inválida o duplicada</button>
+          <button onClick={discard}>Inválida o duplicada</button>
         </>}
         {bool(r, 'can_redistribute') && <button className="primary" onClick={choice('Redistribuir SOL devuelta', 'SOL_ROUTE', [destinationField(ctx.catalog, 'SOL', text(obj(r, 'communication'), 'suggested_region'))])}><Icon name="send" size={18}/>Redistribuir</button>}
       </ActionBar>
