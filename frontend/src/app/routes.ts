@@ -12,9 +12,26 @@ export const BOARD_DETAIL: Record<string, string> = {com: 'COM', sol: 'SOL', req
  */
 export function parseRoute(route: string) {
   const [path, search] = route.split('?');
+  // Seguimiento por folio (0.9.2, B01): "#seguimiento/REQ/12" es una vista propia, no una ficha.
+  if (path.startsWith(TRACK_ROUTE + '/')) return {view: TRACK_ROUTE, filter: '', isDetail: false, kind: TRACK_ROUTE, id: undefined};
   const [kind, id] = path.split('/');
   const params = new URLSearchParams(search ?? '');
   return {view: path, filter: params.get('filter') ?? '', isDetail: path.includes('/'), kind, id};
+}
+
+/**
+ * Seguimiento de la gestion por folio (0.9.2, B01, D76): "#seguimiento/COM|REQ|CAS/<id>". Solo el tipo y el id interno
+ * del registro, como una ficha; nunca el termino buscado.
+ */
+export const TRACK_ROUTE = 'seguimiento';
+export const TRACK_KINDS = ['COM', 'REQ', 'CAS'];
+export const trackRoute = (kind: string, id: number) => `${TRACK_ROUTE}/${kind}/${id}`;
+/** Registro de partida de una ruta de seguimiento valida, o null. */
+export function trackTarget(route: string): {kind: string; id: number} | null {
+  const [path] = route.split('?');
+  const [view, kind, id, ...rest] = path.split('/');
+  if (view !== TRACK_ROUTE || rest.length > 0 || !TRACK_KINDS.includes(kind) || !/^[1-9][0-9]{0,17}$/.test(id ?? '')) return null;
+  return {kind, id: Number(id)};
 }
 
 /** Ruta de bandeja con filtro opcional (sin texto de busqueda). */

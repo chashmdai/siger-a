@@ -59,6 +59,7 @@ class PermisosFinalesTest {
         r("DELETE /api/intake/documents/{key}",Kind.OTRA,"/intake/documents/x",null);
         r("GET /api/workspace",Kind.OTRA,"/workspace",null);
         r("GET /api/detail/{kind}/{id}",Kind.OTRA,"/detail/COM/1",null);
+        r("GET /api/tracking/{kind}/{id}",Kind.OTRA,"/tracking/COM/1",null);
         r("GET /api/calendar",Kind.OTRA,"/calendar",null);
         r("GET /api/stat-catalogs",Kind.OTRA,"/stat-catalogs",null);
         r("GET /api/stat-catalogs/{id}",Kind.OTRA,"/stat-catalogs/1",null);
@@ -161,7 +162,7 @@ class PermisosFinalesTest {
         var stale=ROUTES.keySet().stream().filter(k->!real.contains(k)).collect(Collectors.toCollection(TreeSet::new));
         assertEquals(Set.of(),missing,"rutas sin clasificar en PermisosFinalesTest.ROUTES");
         assertEquals(Set.of(),stale,"rutas clasificadas que ya no existen");
-        assertEquals(39,real.size(),"cantidad de rutas /api (escrita a mano al cierre de E14)");
+        assertEquals(40,real.size(),"cantidad de rutas /api (escrita a mano: 39 al cierre de E14, mas GET /api/tracking de B01)");
     }
 
     @Test void sinSesionSoloLasPublicas()throws Exception{

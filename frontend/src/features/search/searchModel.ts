@@ -13,6 +13,7 @@ import {EXTERNAL_ROLE_LABELS} from '../../lib/formulario.ts';
 import {PERSON_ROLE_LABELS} from '../../lib/labels.ts';
 import type {Store} from '../../lib/tabStore.ts';
 import {sessionStore} from '../../lib/tabStore.ts';
+import {trackRoute} from '../../app/routes.ts';
 
 /** Ruta unica de la vista. Nunca lleva el termino. */
 export const SEARCH_ROUTE = 'buscar';
@@ -124,13 +125,22 @@ export const filtered = (s: SearchState) => Boolean(s.role || s.open || s.scope 
 /** Quita los filtros y conserva el termino y la lectura. */
 export const withoutFilters = (s: SearchState): SearchState => ({q: s.q, as: s.as});
 
-/** Ficha que se abre directamente: una sola lectura FOLIO con un solo registro. */
+/** Registro de un folio exacto: una sola lectura FOLIO con un solo registro (desde B01 abre su seguimiento, no la ficha). */
 export function exactTarget(response: Row): [kind: string, id: number] | null {
   const readings = list(response, 'readings');
   if (readings.length !== 1) return null;
   const r = readings[0], exact = obj(r, 'exact');
   if (text(r, 'type') !== 'FOLIO' || number(r, 'total') !== 1 || !text(exact, 'kind')) return null;
   return [text(exact, 'kind'), number(exact, 'id')];
+}
+
+/**
+ * Ruta que abre una busqueda recien enviada (0.9.2, B01, D76): con un folio exacto, el seguimiento de su gestion
+ * ("seguimiento/KIND/id", sin el termino); si no, ninguna y se muestran los resultados.
+ */
+export function exactRoute(response: Row): string | null {
+  const exact = exactTarget(response);
+  return exact ? trackRoute(exact[0], exact[1]) : null;
 }
 
 export const READING_LABELS: Record<string, string> = {FOLIO: 'folio', RUN: 'RUN', DOCUMENTO: 'documento', NOMBRE: 'nombre'};

@@ -31,6 +31,12 @@ posterior a 0.9.1 y registra las diferencias al final.
   registro legible.
 - Privacidad: lo no legible no aparece ni se cuenta; un folio inexistente y uno ilegible responden igual.
 - Sin facultad nueva: la amplitud la da la lectura que ya tenga la cuenta (D76).
+- Precisiones del responsable (GO de B01, 2026-12-02): "fechas e hitos" = fechas de creación y cierre de cada registro
+  legible y fechas de sus actuaciones; no se lee la tabla milestone. La SOL muestra solo su creación (`created_ms`), su
+  destino y su estado actual, sin fecha de decisión (la tabla `solicitation` no la guarda; no se lee `audit_event` ni
+  `milestone`). Ruta de la vista `#seguimiento/KIND/id` (solo tipo e id interno); con varios resultados por folio, cada
+  coincidencia ofrece «Ver seguimiento». Auditoría: un `CONSULTA` «Seguimiento» por registro mostrado, con su ámbito.
+  Los antecedentes admitidos de un REQ (otras COM vinculadas a él) no se listan en el seguimiento.
 
 ## 3. Vínculo con buscador (B02, D75)
 

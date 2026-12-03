@@ -299,7 +299,7 @@ public class PersonSearch {
             return java.util.stream.Stream.concat(reqs.stream(),cases.stream()).map(x->n(x,"created_ms")).min(Long::compare).orElse(null);
         }
     }
-    private void chains(BoardQueries.Visibility v,Collection<Group> all){
+    void chains(BoardQueries.Visibility v,Collection<Group> all){
         var byCom=new HashMap<Long,Group>();all.forEach(g->byCom.put(g.com,g));
         for(var ids:chunks(byCom.keySet())){
             String in=BoardQueries.ids(ids);
@@ -325,7 +325,7 @@ public class PersonSearch {
         for(int i=0;i<list.size();i+=CHUNK)out.add(list.subList(i,Math.min(list.size(),i+CHUNK)));
         return out;
     }
-    private Map<Long,Map<String,Object>> scopes(){
+    Map<Long,Map<String,Object>> scopes(){
         var out=new HashMap<Long,Map<String,Object>>();
         for(var s:db.rows("SELECT id,code,name,unit_code,regional,region_code,state FROM org_scope")){
             var m=new LinkedHashMap<String,Object>();
@@ -400,7 +400,7 @@ public class PersonSearch {
         out.put("document",x.kind()==Kind.DOCUMENTO?x.canonical():null);out.put("names",List.copyOf(names));out.put("authenticated",authenticated);
         return out;
     }
-    private List<Map<String,Object>> render(List<Group> shown,Map<Long,Map<String,Object>> scopes){
+    List<Map<String,Object>> render(List<Group> shown,Map<Long,Map<String,Object>> scopes){
         var reqIds=new HashSet<Long>();var caseIds=new HashSet<Long>();var staffIds=new HashSet<Long>();
         for(var g:shown){
             for(var r:g.reqs){reqIds.add(n(r,"id"));if(r.get("attention_user")!=null)staffIds.add(n(r,"attention_user"));}

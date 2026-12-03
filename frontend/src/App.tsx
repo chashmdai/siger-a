@@ -6,7 +6,7 @@ import {ActionDialog} from './components/ActionDialog';
 import type {Action} from './components/ActionDialog';
 import {ErrorMessage, Skeleton} from './components/Primitives';
 import type {Context} from './app/context';
-import {BOARDS, DETAIL_KINDS, parseRoute} from './app/routes';
+import {BOARDS, DETAIL_KINDS, parseRoute, trackTarget} from './app/routes';
 import {menuFor} from './app/menu';
 import {Login, PasswordChange, Splash} from './app/Login';
 import {Shell} from './app/Shell';
@@ -21,6 +21,7 @@ import Dashboard from './features/dashboard/Dashboard';
 import WorkspaceList from './features/worklist/WorkspaceList';
 import Intake from './features/intake/Intake';
 import Attention from './features/attention/Attention';
+import Tracking from './features/search/Tracking';
 import Search from './features/search/Search';
 import Reports from './features/reports/Reports';
 import Stats from './features/stats/Stats';
@@ -172,6 +173,8 @@ export default function App() {
   else switch (view) {
     case 'atencion': content = <Attention ctx={ctx} completed={r => completed(r)}/>; break;
     case 'buscar': content = user.can_search ? <Search ctx={ctx}/> : <Dashboard ctx={ctx} version={tick}/>; break;
+    // Seguimiento por folio (0.9.2, B01, D76): misma puerta que el buscador; una ruta invalida vuelve a Inicio.
+    case 'seguimiento': {const target = trackTarget(route); content = user.can_search && target ? <Tracking key={route + tick} kind={target.kind} id={target.id}/> : <Dashboard ctx={ctx} version={tick}/>; break;}
     case 'nuevo': content = <Intake ctx={ctx} completed={r => completed(r)}/>; break;
     case 'subrogancias': content = <Substitutions ctx={ctx} workspace={workspace}/>; break;
     case 'reportes': content = user.can_report ? <Reports ctx={ctx}/> : <Dashboard ctx={ctx} version={tick}/>; break;

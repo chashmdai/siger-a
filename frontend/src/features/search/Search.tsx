@@ -9,9 +9,10 @@ import {Kind, Status} from '../../components/Status';
 import {Icon} from '../../components/Icon';
 import {Callout, EmptyState, ErrorMessage, PageHeader, Skeleton} from '../../components/Primitives';
 import {SearchField} from './SearchField';
+import {trackRoute} from '../../app/routes';
 import type {Period, SearchState} from './searchModel';
 import {
-  alternatives, apiBody, clearSearch, emptyNotes, exactTarget, filtered, formatRun, interpretation, MATCH_ROLE_LABELS, matchReason, nextIndex, primaryTarget,
+  alternatives, apiBody, clearSearch, emptyNotes, exactRoute, filtered, formatRun, interpretation, MATCH_ROLE_LABELS, matchReason, nextIndex, primaryTarget,
   READING_LABELS, READING_TITLES, readSearch, saveSearch, scopeLabel, SEARCH_EVENT, SEARCH_ROUTE, searchable, sessionStore, showFilters, shownReadings,
   SOURCE_LABELS, startSearch, summaryLines, UNCERTAIN, withoutFilters,
 } from './searchModel';
@@ -42,10 +43,10 @@ export default function Search({ctx}: {ctx: Context}) {
     setLoading(true);
     postJson('/search', apiBody(state, new Date())).then(r => {
       if (!live) return;
-      const exact = state.fresh ? exactTarget(r) : null;
+      const exact = state.fresh ? exactRoute(r) : null;
       if (state.fresh) saveSearch(store, {...state, fresh: false});
-      // Un folio exacto abre su ficha; replace evita que Atras vuelva a abrirla.
-      if (exact) {location.replace(`#${exact[0]}/${exact[1]}`); return;}
+      // Un folio exacto abre el seguimiento de su gestion (0.9.2, B01, D76); replace evita que Atras vuelva a abrirlo.
+      if (exact) {location.replace('#' + exact); return;}
       setData(r); setError('');
     }).catch(e => {
       if (!live) return;
@@ -85,7 +86,7 @@ export default function Search({ctx}: {ctx: Context}) {
     {state && <div className="actions search-reset"><button type="button" className="ghost sm" onClick={clear}><Icon name="close" size={16}/>Limpiar búsqueda</button></div>}
     {error && <ErrorMessage>{error}</ErrorMessage>}
     {!state && <EmptyState icon="search" title="Escribe un RUN, un nombre, un documento o un folio">
-      Un folio exacto abre su ficha. Un número puede leerse como correlativo y como RUN: verás cada lectura por separado. La búsqueda por nombre no es aproximada: cada palabra debe coincidir con el inicio de una palabra del nombre.
+      Un folio exacto abre el seguimiento de su gestión. Un número puede leerse como correlativo y como RUN: verás cada lectura por separado. La búsqueda por nombre no es aproximada: cada palabra debe coincidir con el inicio de una palabra del nombre.
     </EmptyState>}
     {loading && !data && <div aria-busy="true" aria-label="Buscando"><Skeleton title lines={4}/></div>}
     {data && <div ref={results} onKeyDown={keys} aria-busy={loading}>
@@ -209,7 +210,8 @@ function Group({group}: {group: Row}) {
   return <li>
     <article className="search-group" tabIndex={0} data-result data-target={target ? `${target[0]}/${target[1]}` : undefined} aria-label={'Resultado ' + label}>
       <ul className="search-matches">
-        {folios.map(f => <li key={text(f, 'kind') + number(f, 'id')}><Icon name="check" size={16}/>Coincide por folio <strong className="folio">{text(f, 'folio')}</strong></li>)}
+        {folios.map(f => <li key={text(f, 'kind') + number(f, 'id')}><Icon name="check" size={16}/>Coincide por folio <strong className="folio">{text(f, 'folio')}</strong>{' '}
+          <a className="search-track" href={'#' + trackRoute(text(f, 'kind'), number(f, 'id'))}>Ver seguimiento</a></li>)}
         {matches.map((m, i) => {const reason = matchReason(m);
           return <li key={i} className={reason.uncertain ? 'uncertain' : undefined}>
             <Icon name={reason.uncertain ? 'alert' : 'check'} size={16}/>

@@ -179,7 +179,7 @@ public class Queries {
                     if(a.head(scope)){var v=pick(c,"id","folio","state","scope_id");v.put("readable",false);return v;}return null;
                 }).filter(Objects::nonNull).toList());
                 // Constancias del REQ: completas para quien lo gestiona; la consulta institucional no ve las reservadas (D4).
-                out.put("notes",access.reqRecords(a,r)?notes(db.rows("SELECT n.*,u.name AS author FROM management_note n JOIN staff u ON u.id=n.author_id WHERE n.requirement_id=? AND n.case_id IS NULL ORDER BY n.id",id).stream().filter(n->!b(n,"reserved")||access.reqMain(a,r)).toList()):List.of());
+                out.put("notes",reqNotes(a,r));
                 // Derechos, contexto, caracterizacion, rol del Estado y grupos prioritarios (E06): solo de lo legible.
                 out.put("rights",rights.view(a,Rights.REQ,r,access.reqRecords(a,r)));
                 out.put("documents",documents(a,"REQ",id));out.put("citizen_documents",access.comRead(a,com)?db.rows("SELECT d.id,d.name,d.size_bytes,d.quarantined,d.document_type,d.created_ms,cm.folio AS source_folio,"+OriginRelease.BASIS_SQL+" FROM document_item d JOIN communication cm ON cm.id=d.communication_id WHERE cm.id=? ORDER BY d.id",n(r,"communication_id")):List.of());out.put("closures",access.reqRecords(a,r)?db.rows("SELECT * FROM closure_record WHERE requirement_id=? AND case_id IS NULL ORDER BY id",id):List.of());
@@ -190,7 +190,7 @@ public class Queries {
             }
             case "CAS" -> {
                 var c=access.caseForRead(a,id);scope=n(c,"scope_id");out=caseSummary(a,c);
-                out.put("notes",notes(db.rows("SELECT n.*,u.name AS author FROM management_note n JOIN staff u ON u.id=n.author_id WHERE n.case_id=? ORDER BY n.id",id).stream().filter(n->!b(n,"reserved")||access.reserved(a,c)).toList()));
+                out.put("notes",caseNotes(a,c));
                 out.put("tasks",db.rows("SELECT * FROM task_item WHERE case_id=? ORDER BY id",id).stream().map(t->{var row=new LinkedHashMap<String,Object>(t);row.put("action_label",StatValues.itemLabel(db,nullableId(t,"action_catalog_version"),(String)t.get("action_type")));return (Map<String,Object>)row;}).toList());
                 out.put("rights",rights.view(a,Rights.CAS,c,true));
                 // Antecedentes solicitados (0.9.1, D67): invitaciones, elegibilidad y restriccion de contacto (DI-20).
@@ -212,6 +212,21 @@ public class Queries {
         // Lectura nacional por materia (D9): la Direccion la lee solo por su materia en la sede.
         out.put("matter_read",!institutional&&!a.matters().isEmpty()&&!readable(a.withoutInstitutionalReader().withoutMatters(),kind,id));
         db.audit(a.id(),"CONSULTA",""+kind,id,scope,"");return out;
+    }
+    /**
+     * Actuaciones visibles del REQ (sin las de sus Casos): solo para quien lee su registro (reqRecords); las reservadas,
+     * solo para quien lo gestiona (reqMain). Regla unica de la ficha del REQ y del seguimiento por folio (0.9.2, B01).
+     */
+    List<Map<String,Object>> reqNotes(Actor a,Map<String,Object> r){
+        if(!access.reqRecords(a,r))return List.of();
+        return notes(db.rows("SELECT n.*,u.name AS author FROM management_note n JOIN staff u ON u.id=n.author_id WHERE n.requirement_id=? AND n.case_id IS NULL ORDER BY n.id",n(r,"id")).stream().filter(n->!b(n,"reserved")||access.reqMain(a,r)).toList());
+    }
+    /**
+     * Actuaciones visibles de un Caso que la cuenta lee (el llamador ya comprobo caseRead): las reservadas, solo para la
+     * jefatura de su ambito o su responsable profesional (Access.reserved). Regla unica de la ficha y del seguimiento.
+     */
+    List<Map<String,Object>> caseNotes(Actor a,Map<String,Object> c){
+        return notes(db.rows("SELECT n.*,u.name AS author FROM management_note n JOIN staff u ON u.id=n.author_id WHERE n.case_id=? ORDER BY n.id",n(c,"id")).stream().filter(n->!b(n,"reserved")||access.reserved(a,c)).toList());
     }
     /**
      * Constancias ya filtradas por su lectura (reservadas incluidas solo para quien las ve): agrega el rotulo del tipo de

@@ -19,12 +19,12 @@ import static cl.nexbyte.sigera.Db.*;
 public class Api {
     final Attention attention;final BoardQueries boards;volatile boolean ready;
     final Access access;final Workflow flow;final Queries queries;final Documents documents;final Db db;final PasswordEncoder passwords;
-    final Integrations integrations;final PersonSearch search;final Holidays holidays;final Reports reports;final Personnel personnel;final StatCatalogs catalogs;final IntakeRecord intake;final StatEngine stats;final StatCuts cuts;final StatViews views;final StatExport statsExport;final StatSeries statSeries;final String environment;final String releaseVersion;
-    public Api(Access access,Workflow flow,Queries queries,Documents documents,Db db,PasswordEncoder passwords,BoardQueries boards,Attention attention,Integrations integrations,PersonSearch search,Holidays holidays,Reports reports,Personnel personnel,StatCatalogs catalogs,IntakeRecord intake,StatEngine stats,StatCuts cuts,StatViews views,StatExport statsExport,StatSeries statSeries,
+    final Integrations integrations;final PersonSearch search;final Holidays holidays;final Reports reports;final Personnel personnel;final StatCatalogs catalogs;final IntakeRecord intake;final StatEngine stats;final StatCuts cuts;final StatViews views;final StatExport statsExport;final StatSeries statSeries;final Tracking tracking;final String environment;final String releaseVersion;
+    public Api(Access access,Workflow flow,Queries queries,Documents documents,Db db,PasswordEncoder passwords,BoardQueries boards,Attention attention,Integrations integrations,PersonSearch search,Holidays holidays,Reports reports,Personnel personnel,StatCatalogs catalogs,IntakeRecord intake,StatEngine stats,StatCuts cuts,StatViews views,StatExport statsExport,StatSeries statSeries,Tracking tracking,
                @org.springframework.beans.factory.annotation.Value("${siger.environment-label:}")String environment,BuildProperties buildProperties){
         this.attention=attention;this.access=access;this.flow=flow;this.queries=queries;this.documents=documents;this.db=db;this.passwords=passwords;this.boards=boards;
         this.integrations=integrations;this.search=search;this.holidays=holidays;this.reports=reports;this.personnel=personnel;this.catalogs=catalogs;this.intake=intake;this.stats=stats;this.cuts=cuts;this.views=views;this.environment=environment.strip();this.releaseVersion=buildProperties.getVersion();
-        this.statsExport=statsExport;this.statSeries=statSeries;
+        this.statsExport=statsExport;this.statSeries=statSeries;this.tracking=tracking;
     }
     private String name(Authentication auth){if(auth==null||!(auth.getPrincipal() instanceof SecurityConfig.Principal))throw new Problem(401,"Inicia sesion.");return auth.getName();}
     @GetMapping("/session") public Map<String,Object> session(Authentication auth,CsrfToken csrf){
@@ -115,6 +115,8 @@ public class Api {
     @DeleteMapping("/intake/documents/{key}") public ResponseEntity<Void> discardDocument(Authentication a,@PathVariable UUID key)throws Exception{documents.discard(name(a),key);return ResponseEntity.noContent().build();}
     @GetMapping("/workspace") public Map<String,Object> workspace(Authentication a){return queries.workspace(access.actor(name(a)));}
     @GetMapping("/detail/{kind}/{id}") public Map<String,Object> detail(Authentication a,@PathVariable String kind,@PathVariable long id){return queries.detail(access.actor(name(a)),kind,id);}
+    /** Seguimiento de la gestion por folio (0.9.2, B01, D76): la cadena legible de un COM, REQ o Caso; solo kind e id en la ruta. */
+    @GetMapping("/tracking/{kind}/{id}") public Map<String,Object> tracking(Authentication a,@PathVariable String kind,@PathVariable long id){return tracking.track(access.actor(name(a)),kind,id);}
     /** Calendario habil (G09): feriados para TI; las demas cuentas reciben 403. */
     @GetMapping("/calendar") public Map<String,Object> calendar(Authentication a){return holidays.calendar(access.actor(name(a)));}
     /** Catalogos estadisticos (0.8.0, E01): todas las versiones y sus correspondencias, y el detalle de una version; solo TI (403 al resto). */
