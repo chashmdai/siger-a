@@ -21,8 +21,8 @@ Claude Padre; el ejecutor lo salta y nunca edita su registro ni su estado).
 
 La fija el prompt universal (`PLAN_0_9_0.md` §5). Estado vivo de una bitácora: Estado, Decisiones del responsable,
 Definiciones pendientes, GO aprobados pendientes de ejecución, Pasos en producción y Hallazgos del responsable.
-«Contexto» de un gate: columna de la tabla de gates del plan con los módulos de `docs/arquitectura/` y las secciones de
-diseño que el gate exige.
+«Contexto» de un gate: en la tabla de gates del plan, la columna DISENO (secciones del diseño de la versión) y la
+columna Contexto (módulos de `docs/arquitectura/` y otras secciones de diseño).
 
 ## 4. Protocolo de cada sesión (gate)
 

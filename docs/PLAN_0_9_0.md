@@ -89,9 +89,10 @@ El texto completo de cada decisión está en el plan de su versión; el gate 00 
 ## 5. Prompt universal de continuidad (idéntico en todas las sesiones de la serie)
 
 El responsable inicia cada sesión de Claude Code con `/clear`, o una conversación nueva de Codex, y pega siempre este
-texto, sin cambios. No nombra versión ni gate. La fuente de verdad es el repositorio.
+texto, sin cambios. No nombra versión ni gate. La fuente de verdad es el repositorio. Versión 2 del prompt (BD1,
+2026-12-02): lectura selectiva.
 
-> Lee íntegramente `AGENTS.md` (si existe), `CLAUDE.md` y `docs/PLAN_0_9_0.md`. Identifica en su sección 1 la versión marcada EN CURSO y lee íntegramente su plan y su bitácora, y las secciones de su diseño que indique el gate.
+> `AGENTS.md` y `CLAUDE.md` ya están cargados; no los releas. Lee `docs/agentes/ESTADO.md` y `docs/agentes/PROTOCOLO.md`. Con `ESTADO.md` identifica la versión EN CURSO. De su bitácora lee solo el estado vivo (Estado, Decisiones del responsable, Definiciones pendientes, GO aprobados pendientes de ejecución, Pasos en producción, Hallazgos del responsable) y el registro del último gate cerrado; de su plan, la sección 2 y el detalle del gate; y los módulos de `docs/arquitectura/` y las secciones de diseño que el gate declara en «Contexto». Si el gate actual tiene registros previos (correcciones, cortes por cuota, resguardo `wip/` o GO aprobados pendientes), léelos completos. Si el inventario exige un módulo no declarado en «Contexto», léelo y decláralo en el plan.
 > Identifica el primer gate `ABIERTO` según esa bitácora (salta los `CERRADO`, `BLOQUEADO`, `POSTERGADO` y `EXTERNO`) y trabaja exclusivamente en él, respetando el protocolo de la sección 5 de su plan. Si el gate está marcado [FORMULARIO], lee además `AGENTS.md` y `CLAUDE.md` del clon del Formulario indicado en la bitácora.
 > Antes de modificar cualquier archivo:
 > * Verifica el estado de Git (en ambos repositorios si el gate es [FORMULARIO]), el commit del último gate cerrado, las dependencias del gate y las definiciones que exige.
