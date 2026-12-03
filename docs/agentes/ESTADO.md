@@ -18,12 +18,13 @@ Actualizado: 2026-12-02 (BD1).
 
 Versión declarada en el código (`backend/pom.xml`, `frontend/package.json`): 0.9.1. Última migración: V26 (esquema 26).
 
-## Producción
+## Producción y SIGER Validación
 
-| Equipo | Qué corre | Desde | Fuente |
-|---|---|---|---|
-| DDN-SIGER (solo `D:`) | SIGER 0.9.1, esquema 26; la validación también en 0.9.1; antecedentes y aviso de cierre apagados; SIGER Updater 1.0.6 instalado en validación y producción | U-0.9.1, 2026-12-01 | DI-23 de `BITACORA_0_9_2.md` |
-| DDN-UBUNTU (`/srv/formulario`) | Formulario `eeb1058` (`siger-v0.9.2`, paquete `release-eeb1058e0d9e`), Flyway V14; antecedentes apagados; timer de respaldo automático (§11) sin activar | F-0.9.2, 2026-12-02 | registro de BF1 y "Hallazgos del responsable" de `BITACORA_0_9_2.md` |
+| Instancia | Equipo | Qué corre | Desde | Fuente |
+|---|---|---|---|---|
+| SIGER producción | DDN-SIGER (solo `D:`) | SIGER 0.9.1, esquema 26; antecedentes y aviso de cierre apagados; SIGER Updater 1.0.6 | U-0.9.1, 2026-12-01 | DI-23 de `BITACORA_0_9_2.md` |
+| SIGER Validación | DDN-TEST-SIGER (equipo físico), D:\sigervalidacion | SIGER 0.9.1; datos sintéticos; SIGER Updater 1.0.6 | U-0.9.1 | DI-23 y precisión del responsable del 2026-12-02 (DECISIONES_FUNCIONALES.md, D10, D12 y D14) |
+| Formulario producción | DDN-UBUNTU (`/srv/formulario`) | Formulario `eeb1058` (`siger-v0.9.2`, paquete `release-eeb1058e0d9e`), Flyway V14; antecedentes apagados; timer de respaldo automático (§11) sin activar | F-0.9.2, 2026-12-02 | registro de BF1 y "Hallazgos del responsable" de `BITACORA_0_9_2.md` |
 
 ## Etiquetas y paquetes
 
@@ -47,7 +48,8 @@ Nombre, tamaño y SHA-256 de cada paquete: en su registro.
 | C-0.9.1: encender el aviso de cierre (`siger.mail.citizen.enabled=true`) | 0.9.1 | PENDIENTE | `BITACORA_0_9_1.md`, pasos en producción |
 | H-0.9.1: encender las invitaciones en ambos sistemas | 0.9.1 | PENDIENTE: después del 15/12, con ClaveÚnica certificada y sin acceso temporal; exige el Formulario en `siger-v0.9.2` | DI-23 y registro de BF1 de `BITACORA_0_9_2.md` |
 | U7: activación de los catálogos estadísticos, con UEP | 0.8.0 | PENDIENTE | `DESPLIEGUE_VM.md` §5 |
-| U81: actualización a 0.8.1 | 0.8.1 | Sin registro de ejecución; producción ya está en 0.9.1, que contiene 0.8.1. Cierre administrativo del responsable | `BITACORA_0_8_1.md`, DI-23 |
-| V0-V6: salida a producción de 0.6.0 | 0.6.0 | Sin registros en `BITACORA_0_6_0.md`; producción opera (DI-15 de 0.8.0, DI-23 de 0.9.2) | hallazgo (d) de E17 en `BITACORA_0_8_0.md` |
+| U81: actualización a 0.8.1 | 0.8.1 | SUPERADO (cierre administrativo del responsable, 2026-12-02): producción pasó a 0.9.1 con U-0.9.1 (DI-23), que contiene 0.8.1; sin registro individual de ejecución | `BITACORA_0_8_1.md`, DI-23 |
+| V0-V6: salida a producción de 0.6.0 | 0.6.0 | SUPERADOS (cierre administrativo del responsable, 2026-12-02): producción opera desde 0.6.0 (DI-15 de 0.8.0) y está en 0.9.1 (DI-23); sin registro individual de ejecución | hallazgo (d) de E17 en `BITACORA_0_8_0.md` |
+| Retiro del acceso temporal del Formulario (REINSTALACION_LIMPIA_FORMULARIO.md §13, cambio-autorizado) | Formulario siger-v0.9.2 | PENDIENTE: 15/12/2026; requisito de H-0.9.1 | registro de BF1 |
 
 Pendientes fuera de la serie, sin gate: `PLAN_0_9_0.md` §7.

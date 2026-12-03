@@ -111,8 +111,8 @@ contenedores volátiles). Equipo: **TEST-SIGER en todos los gates salvo BF1 (Cac
 | BF1 | Formulario: admisión OPC del XLSX y operación de `/srv/formulario` [FORMULARIO] (CachyOS) | B00 | - | - |
 | B01 | Seguimiento de la gestión por folio (servidor e interfaz) | B00 | 2 | - |
 | B02 | Vínculo con buscador y distribución ágil (servidor e interfaz) | B01 | 3, 4 | - |
-| B03 | Sedes: fechas de apertura y distribución territorial del Formulario (servidor e interfaz) | B00 | 5 | territorio, acceso, formulario, migraciones, frontend, pruebas; `DISENO_0_8_0.md` 15.1-15.2 |
-| B04 | Correo de avisos, índice de avisos y reportes sin TI inconsistente (servidor) | B00 | 6 | formulario, correo-documentos, antecedentes, reportes, migraciones, pruebas; `DISENO_0_8_0.md` 15.3-15.4 |
+| B03 | Sedes: fechas de apertura y distribución territorial del Formulario (servidor e interfaz) | B00 | 5 | territorio, acceso, flujo, formulario, migraciones, frontend, pruebas; `DISENO_0_8_0.md` 15.1-15.2 |
+| B04 | Correo de avisos, índice de avisos y reportes sin TI inconsistente (servidor) | B00 | 6 | formulario, correo-documentos, antecedentes, reportes, migraciones, operacion, pruebas; `DISENO_0_8_0.md` 15.3-15.4 |
 | B05 | Captura: resolución en el acto con derechos y caracterización de la COM en la ficha de la SOL | B00 | 7 | captura, derechos-dimensiones, flujo, frontend, frontend-captura |
 | B06 | Estadística: microdatos de actuaciones y Casos, ZIP por flujo y Figura 1 en un XLSX (servidor e interfaz) | B00 | 8 | cortes-exportaciones, estadistica-motor, frontend, frontend-explorador, pruebas; `CONTRATO_EXPORTACION_SERIES_0_8_0.md` |
 | B07 | Scripts: antigüedad del respaldo, acceso por red y retención del esquema de restauración | B00 | 9 | operacion, migraciones, pruebas; `DISENO_0_8_0.md` 15.5 |
@@ -243,6 +243,7 @@ Valores comunes: `docs/agentes/PROTOCOLO.md` §4.
   paso U de 0.9.2 en `DESPLIEGUE_VM.md`; `PRUEBAS_MANUALES_0_9_2.md`; documentación.
 - Traspaso de B00: el paso U-0.9.2 en `DESPLIEGUE_VM.md` tiene dos vías (SIGER Updater 1.0.6 con la entrega registrada
   en su catálogo, o manual según la sección 5) y la comprobación en una sesión nueva del navegador.
+- Traspaso: DESPLIEGUE_VM.md documenta UV-0.9.2 antes de U-0.9.2 (precisión de D14 del 2026-12-02).
 
 **B09 - Auditoría independiente** (EXTERNO): Claude Padre, sobre el commit de B08. Traspaso de B00: audita el contrato
 entre los scripts y SIGER Updater 1.0.6 (`ScriptsUpdaterContractTest` y los traspasos de B07), no el código del Updater.

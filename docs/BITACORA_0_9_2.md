@@ -56,7 +56,8 @@ BF1, que va en CachyOS (`~/sigera` y `~/formulario-web`; DI-17 de 0.9.1).
 
 | Paso | Descripción | Requisito | Estado |
 |---|---|---|---|
-| U-0.9.2 | Actualización de SIGER a 0.9.2 en DDN-SIGER (solo `D:`) | B10 CERRADO | PENDIENTE |
+| UV-0.9.2 | Actualización de SIGER Validación (DDN-TEST-SIGER) con el paquete de B10, mismo procedimiento que U-0.9.2 | B10 CERRADO | PENDIENTE |
+| U-0.9.2 | Actualización de SIGER a 0.9.2 en DDN-SIGER (solo `D:`) | B10 CERRADO y UV-0.9.2 CONFORME | PENDIENTE |
 | F-0.9.2 | Actualización en sitio del Formulario en DDN-UBUNTU con el paquete de BF1 (`REINSTALACION_LIMPIA_FORMULARIO.md` §10) | BF1 CERRADO (independiente de U-0.9.2: no cambia el contrato) | CONFORME (2026-12-02, declaración del responsable) |
 | R-0.9.2 | Acceso por red con el script de B07 | TI y red institucional | PENDIENTE (fuera de plazo si TI no lo autoriza) |
 
@@ -158,3 +159,4 @@ BF1, que va en CachyOS (`~/sigera` y `~/formulario-web`; DI-17 de 0.9.1).
 - Hallazgos para gates siguientes: (1) `Check-Scripts.ps1` (PS 5.1) en TEST-SIGER antes de la fusión. (2) U81 y V0-V6 figuran en `ESTADO.md` sin registro de ejecución: cierre administrativo del responsable. (3) D14 («la validación no se actualiza») frente a DI-23 (validación en 0.9.1): decisión del responsable. (4) `README.md` «Contenido por versión» conserva frases de estado de cada versión (histórico). (5) Estimación al empezar: antes ~86k tokens (con `CLAUDE.md` dos veces); ahora ~12k fijos, ~24k en B03 y ~18k en B07.
 - Pendientes: fusión -> responsable; `MATRIZ_TRAZABILIDAD.md` se retira tras B09.
 - Verificación manual sugerida al usuario: abrir una sesión nueva de Claude Code en la rama y comprobar que `CLAUDE.md` carga `AGENTS.md`.
+- Corrección (2026-12-02, commit `docs: correccion de BD1`, texto del responsable): U81 y V0-V6 SUPERADOS y retiro del acceso temporal del Formulario en `ESTADO.md`; SIGER Validación (DDN-TEST-SIGER) en `ESTADO.md`, precisión de D10, D11, D12 y D14 en `DECISIONES_FUNCIONALES.md` y línea en `AGENTS.md`; UV-0.9.2 en esta bitácora y traspaso en B08; `README.md` sin estado; «Contexto» de B03 (+flujo) y B04 (+operacion). Repetido: órdenes `-File` 81 antes y 81 después, mismo conjunto; identificadores 9 faltantes y oraciones 7, ya justificados; tamaños `AGENTS.md` 14.443, `ESTADO.md` 4.386.

@@ -67,6 +67,7 @@ Las lecturas usan endpoints GET en `Api.java`: `Queries` (detalle autorizado, ca
 - H2 abre en solo lectura, sin avisar, un archivo que el proceso no puede escribir (por ejemplo, `var\local-db.mv.db` creado desde una consola elevada y usado luego sin elevacion). `Bootstrap` llama a `Db.requireWritable` y aborta el arranque en ese caso, y `Run-Local.ps1` lo verifica antes de iniciar. El ingreso solo queda abierto si se audita (`SecurityConfig.loginSucceeded`). Detalle en `docs/INCIDENTE_LOGIN_0_4_0.md`.
 - Una instancia en ejecucion bloquea `backend\target\siger-a.jar` y `mvnw clean` falla. No se detiene la instancia del usuario: se compila en una copia del proyecto.
 - `SOURCE_SHA256.txt` es el manifiesto de hashes de la entrega fuente (`sha256  ruta` de cada archivo versionado salvo el propio, calculado sobre el contenido de git, no sobre la copia local: los `.ps1` tienen CRLF en la copia) y queda desactualizado al editar archivos. Se regenera al final de una entrega (H06e de 0.6.0).
+- En DDN-TEST-SIGER, `D:\sigervalidacion` (SIGER Validación) no se toca en gates ni ensayos (precisión de D10, D12 y D14).
 
 ## Mapa de carga
 

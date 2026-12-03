@@ -119,7 +119,7 @@ En `docs/agentes/PROTOCOLO.md` §10 (responsable, ejecutor, Claude Padre y apoyo
 
 ## 7. Pendientes fuera de la serie (no tienen gate)
 
-- Pasos del responsable pendientes de versiones cerradas (U7 de 0.8.0, U81, C-0.9.1, H-0.9.1): `docs/agentes/ESTADO.md`.
+- Pasos del responsable pendientes de versiones cerradas: `docs/agentes/ESTADO.md`.
 - Limpieza en TEST-SIGER de las carpetas de ensayo de 0.8.0 (`D:\Ensayo-E12` a `D:\Ensayo-E17-registro`,
   `D:\Auditoria-E16`), después de revisarlas.
 - Motor antivirus definitivo (ClamAV o Kaspersky): depende de TI; mientras tanto rige D17 (análisis en origen).
