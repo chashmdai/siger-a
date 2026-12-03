@@ -1,5 +1,92 @@
 # Base funcional de esta reconstruccion
 
+## Indice de decisiones D1-D78
+
+Una fila por decision: titulo, seccion donde esta su texto completo y estado. Regla de vigencia: "D1-D74 siguen
+vigentes sin cambio salvo lo que digan D44-D49 [...] y D75-D78" (seccion "Precision 0.9.2"). El texto de cada
+decision no cambia; una decision nueva agrega su fila.
+
+| D | Titulo | Seccion | Estado |
+|---|---|---|---|
+| D1 | TI administra el sistema completo | Precision 0.5.0 - administracion en TI, consulta institucional, buscador y reportes | vigente |
+| D2 | TI no tiene funciones operativas ni de lectura | Precision 0.5.0 - administracion en TI, consulta institucional, buscador y reportes | vigente |
+| D3 | Funciones combinables | Precision 0.5.0 - administracion en TI, consulta institucional, buscador y reportes | vigente |
+| D4 | Consulta institucional | Precision 0.5.0 - administracion en TI, consulta institucional, buscador y reportes | vigente |
+| D5 | Buscador de personas y folios | Precision 0.5.0 - administracion en TI, consulta institucional, buscador y reportes | vigente |
+| D6 | Reportes | Precision 0.5.0 - administracion en TI, consulta institucional, buscador y reportes | vigente |
+| D7 | Sede regional = un ambito por sede | Precision 0.5.0 - administracion en TI, consulta institucional, buscador y reportes | vigente |
+| D8 | Ciclo de vida de la sede | Precision 0.5.0 - administracion en TI, consulta institucional, buscador y reportes | vigente |
+| D9 | Lectura nacional por materia | Precision 0.5.0 - administracion en TI, consulta institucional, buscador y reportes | vigente |
+| D10 | Produccion reemplaza a la validacion; no conviven | Precision 0.6.0 - salida a produccion y fin de la validacion | vigente |
+| D11 | Recepciones de prueba autorizadas | Precision 0.6.0 - salida a produccion y fin de la validacion | vigente |
+| D12 | Eliminacion de la validacion cerrada, con constancia | Precision 0.6.0 - salida a produccion y fin de la validacion | vigente |
+| D13 | Acreditacion de produccion | Precision 0.6.0 - salida a produccion y fin de la validacion | vigente |
+| D14 | La validacion no se actualiza | Precision 0.6.0 - salida a produccion y fin de la validacion | vigente |
+| D15 | Alcance del trabajo en la VM | Precision 0.6.0 - salida a produccion y fin de la validacion | vigente |
+| D16 | Correo | Precision 0.6.0 - salida a produccion y fin de la validacion | vigente |
+| D17 | Liberacion por analisis en origen (modo de emergencia) | Precision 0.6.0 - salida a produccion y fin de la validacion | vigente |
+| D18 | Cobertura territorial de las sedes | Precision 0.7.0 - cobertura territorial y region de origen | vigente |
+| D19 | Administracion, historia y efecto territorial | Precision 0.7.0 - cobertura territorial y region de origen | vigente |
+| D20 | Selector de destino | Precision 0.7.0 - cobertura territorial y region de origen | vigente |
+| D21 | Region de origen de la persona, con trazabilidad | Precision 0.7.0 - cobertura territorial y region de origen | vigente |
+| D22 | Feriados regionales (sin cambio de regla) | Precision 0.7.0 - cobertura territorial y region de origen | vigente |
+| D23 | Marca territorial y de riesgo en la bandeja de comunicaciones | Precision 0.7.0 - cobertura territorial y region de origen | vigente |
+| D24 | Aviso a distribucion de las COM del Formulario | Precision 0.7.0 - cobertura territorial y region de origen | vigente |
+| D25 | Unidad estadistica del requerimiento recibido | Precision 0.8.0 - normalizacion integral e inteligencia de negocios para Estudios | vigente |
+| D26 | Fechas y periodos | Precision 0.8.0 - normalizacion integral e inteligencia de negocios para Estudios | vigente |
+| D27 | Catalogos estadisticos versionados | Precision 0.8.0 - normalizacion integral e inteligencia de negocios para Estudios | vigente |
+| D28 | Captura progresiva, estados y completitud | Precision 0.8.0 - normalizacion integral e inteligencia de negocios para Estudios | vigente |
+| D29 | Tipo de solicitud | Precision 0.8.0 - normalizacion integral e inteligencia de negocios para Estudios | vigente |
+| D30 | Tipo de requirente y roles | Precision 0.8.0 - normalizacion integral e inteligencia de negocios para Estudios | vigente |
+| D31 | Via de ingreso | Precision 0.8.0 - normalizacion integral e inteligencia de negocios para Estudios | vigente |
+| D32 | Territorio multidimensional | Precision 0.8.0 - normalizacion integral e inteligencia de negocios para Estudios | vigente |
+| D33 | Normalizacion integral de la captura | Precision 0.8.0 - normalizacion integral e inteligencia de negocios para Estudios | vigente |
+| D34 | Derechos, contexto y caracterizacion | Precision 0.8.0 - normalizacion integral e inteligencia de negocios para Estudios | vigente |
+| D35 | Inmutabilidad de los expedientes cerrados | Precision 0.8.0 - normalizacion integral e inteligencia de negocios para Estudios | vigente |
+| D36 | Actuaciones y respuestas institucionales | Precision 0.8.0 - normalizacion integral e inteligencia de negocios para Estudios | vigente |
+| D37 | Dimensiones temporales de analisis | Precision 0.8.0 - normalizacion integral e inteligencia de negocios para Estudios | vigente |
+| D38 | Motor estadistico nativo y explorador | Precision 0.8.0 - normalizacion integral e inteligencia de negocios para Estudios | vigente |
+| D39 | Cortes estadisticos | Precision 0.8.0 - normalizacion integral e inteligencia de negocios para Estudios | vigente |
+| D40 | Exportaciones | Precision 0.8.0 - normalizacion integral e inteligencia de negocios para Estudios | vigente |
+| D41 | Cifras exactas y proteccion de datos | Precision 0.8.0 - normalizacion integral e inteligencia de negocios para Estudios | vigente |
+| D42 | Series historicas y clasificacion retrospectiva | Precision 0.8.0 - normalizacion integral e inteligencia de negocios para Estudios | vigente |
+| D43 | Facultades estadisticas | Precision 0.8.0 - normalizacion integral e inteligencia de negocios para Estudios | vigente |
+| D44 | Fechas de las sedes | Precision 0.8.0 - normalizacion integral e inteligencia de negocios para Estudios | heredada de 0.8.0; vigente en 0.9.2 |
+| D45 | Distribucion territorial del Formulario | Precision 0.8.0 - normalizacion integral e inteligencia de negocios para Estudios | heredada de 0.8.0; vigente en 0.9.2 |
+| D46 | Correo de avisos | Precision 0.8.0 - normalizacion integral e inteligencia de negocios para Estudios | heredada de 0.8.0; vigente en 0.9.2 |
+| D47 | Observaciones de funcionarios | Precision 0.8.0 - normalizacion integral e inteligencia de negocios para Estudios | heredada de 0.8.0; vigente en 0.9.2 |
+| D48 | Indice de `inbox_notice` | Precision 0.8.0 - normalizacion integral e inteligencia de negocios para Estudios | heredada de 0.8.0; vigente en 0.9.2 |
+| D49 | Scripts | Precision 0.8.0 - normalizacion integral e inteligencia de negocios para Estudios | heredada de 0.8.0; vigente en 0.9.2 |
+| D50 | Actualizacion de produccion y verificacion | Precision 0.8.0 - normalizacion integral e inteligencia de negocios para Estudios | vigente |
+| D51 | Organizacion de la version | Precision 0.8.0 - normalizacion integral e inteligencia de negocios para Estudios | vigente |
+| D52 | Alcance | Precision 0.8.1 - rediseno visual del explorador estadistico e iconografia | vigente |
+| D53 | Tarjetas del Panorama | Precision 0.8.1 - rediseno visual del explorador estadistico e iconografia | vigente |
+| D54 | Iconos: autorizacion de dependencia (DI-12 de 0.8.0, para este caso) | Precision 0.8.1 - rediseno visual del explorador estadistico e iconografia | vigente |
+| D55 | Direccion visual | Precision 0.8.1 - rediseno visual del explorador estadistico e iconografia | vigente |
+| D56 | Sentido de la variacion | Precision 0.8.1 - rediseno visual del explorador estadistico e iconografia | vigente |
+| D57 | Entrega y produccion | Precision 0.8.1 - rediseno visual del explorador estadistico e iconografia | vigente |
+| D58 | Invitación | Precisión 0.9.1 - antecedentes complementarios y aviso de cierre de gestión | vigente |
+| D59 | Correo y enlace | Precisión 0.9.1 - antecedentes complementarios y aviso de cierre de gestión | vigente |
+| D60 | Identidad | Precisión 0.9.1 - antecedentes complementarios y aviso de cierre de gestión | vigente |
+| D61 | Vigencia y uso | Precisión 0.9.1 - antecedentes complementarios y aviso de cierre de gestión | vigente |
+| D62 | Admisión automática | Precisión 0.9.1 - antecedentes complementarios y aviso de cierre de gestión | vigente |
+| D63 | Cierre | Precisión 0.9.1 - antecedentes complementarios y aviso de cierre de gestión | vigente |
+| D64 | Reutilización | Precisión 0.9.1 - antecedentes complementarios y aviso de cierre de gestión | vigente |
+| D65 | Habilitación | Precisión 0.9.1 - antecedentes complementarios y aviso de cierre de gestión | vigente |
+| D66 | Lo que debe aportar | Precisión 0.9.1 - antecedentes complementarios y aviso de cierre de gestión | vigente |
+| D67 | Estado visible | Precisión 0.9.1 - antecedentes complementarios y aviso de cierre de gestión | vigente |
+| D68 | Check opcional | Precisión 0.9.1 - antecedentes complementarios y aviso de cierre de gestión | vigente |
+| D69 | Envío y trazabilidad | Precisión 0.9.1 - antecedentes complementarios y aviso de cierre de gestión | vigente |
+| D70 | Contenido | Precisión 0.9.1 - antecedentes complementarios y aviso de cierre de gestión | vigente |
+| D71 | Destinatarios | Precisión 0.9.1 - antecedentes complementarios y aviso de cierre de gestión | vigente |
+| D72 | Textos | Precisión 0.9.1 - antecedentes complementarios y aviso de cierre de gestión | vigente |
+| D73 | Despliegue | Precisión 0.9.1 - antecedentes complementarios y aviso de cierre de gestión | vigente |
+| D74 | Confianza | Precisión 0.9.1 - antecedentes complementarios y aviso de cierre de gestión | vigente |
+| D75 | Selector de antecedentes (P-001) | Precisión 0.9.2 - operación y pendientes | vigente |
+| D76 | Seguimiento por folio (P-008), como ajuste de la lectura existente | Precisión 0.9.2 - operación y pendientes | vigente |
+| D77 | Distribución ágil (P-007.1 y P-007.3) | Precisión 0.9.2 - operación y pendientes | vigente |
+| D78 | Reportes sin TI inconsistente (hallazgo de E14) | Precisión 0.9.2 - operación y pendientes | vigente |
+
 Corte de decisiones: conversacion del 7 de noviembre de 2026 con el responsable del proyecto. Los documentos de octubre son referencias, no mandatos para reproducir todas sus decisiones tecnicas. Esta lista no acredita designaciones personales, produccion o cumplimiento completo.
 
 1. COM es lo recibido. El ingreso externo por clasificar no crea por si solo REQ/Caso. Desde 0.4.0, iniciar atencion directa SI crea COM+REQ desde el primer registro.
