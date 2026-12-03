@@ -49,10 +49,9 @@ export function ComDetail({r, ctx}: {r: Row; ctx: Context}) {
   return <DetailGrid
     main={<>
       <ActionBar>
-        {bool(r, 'can_route') && <>
-          <button className="primary" onClick={route}><Icon name="send" size={18}/>Distribuir SOL</button>
-          {bool(r, 'can_link') && <button onClick={link}><Icon name="link" size={18}/>Proponer antecedente</button>}
-        </>}
+        {bool(r, 'can_route') && <button className="primary" onClick={route}><Icon name="send" size={18}/>Distribuir SOL</button>}
+        {/* Correccion de B02: con can_link del servidor (distribucion o jefatura de origen), aunque no distribuya. */}
+        {bool(r, 'can_link') && <button onClick={link}><Icon name="link" size={18}/>Proponer antecedente</button>}
         {bool(r, 'can_assume') && <button onClick={assume}><Icon name="check" size={18}/>Asumir como jefatura</button>}
         {bool(r, 'can_discard') && <button onClick={discard}>Desestimar ingreso</button>}
       </ActionBar>

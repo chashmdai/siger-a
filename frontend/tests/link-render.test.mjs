@@ -53,6 +53,18 @@ test('la ficha conserva Distribuir SOL y Proponer antecedente segun can_route y 
   assert.match(html({...com, can_route: true, can_link: true}), /Proponer antecedente/);
 });
 
+test('la jefatura de origen con can_link y sin can_route ve Proponer antecedente y no Distribuir (correccion de B02)', () => {
+  const html = (r) => renderToStaticMarkup(createElement(ComDetail, {r, ctx: ctxOf()}));
+  const head = html({...com, can_link: true, can_assume: true});
+  assert.match(head, /Proponer antecedente/);
+  assert.doesNotMatch(head, /Distribuir SOL/);
+  assert.doesNotMatch(html({...com, can_assume: true}), /Proponer antecedente/);
+  // El dialogo es el mismo que con can_route.
+  const {action} = open({...com, can_link: true}, 'Proponer antecedente');
+  assert.equal(action.type, 'COM_LINK');
+  assert.deepEqual(action.fields.map(f => f.key), ['folio', 'reason']);
+});
+
 test('el dialogo de vinculo usa el selector y envia solo {folio, reason}', () => {
   const {action, html} = open({...com, can_route: true, can_link: true}, 'Proponer antecedente');
   assert.equal(action.type, 'COM_LINK');
