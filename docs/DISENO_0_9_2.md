@@ -12,7 +12,7 @@ posterior a 0.9.1 y registra las diferencias al final.
 | R3 | `Queries.java` (~l. 158-192) y `features/detail/Notes.tsx` | Actuaciones del REQ y del Caso con sus filtros de reserva. |
 | R4 | `Access.java` (~l. 219-292) | Reglas de lectura por registro (D4, D5, D9) y lectura institucional (`CONSULTA_INSTITUCIONAL`). |
 | R5 | `features/detail/ComDetail.tsx` (~l. 25-27) | `COM_LINK` con folio exacto del REQ y observación opcional (P-003 de 0.8.0). |
-| R6 | `IntakeCommands.java` (`COM_LINK`, propuestas) y `StatProposals` | Vínculo al REQ; propuestas `PROPUESTA_V1` de tipo de solicitud, requirente y vía. |
+| R6 | `IntakeCommands.java` (`COM_LINK`, propuestas) y `StatProposals` | Vínculo al REQ; propuestas `PROPUESTA_V1` de tipo de solicitud y requirente; la vía se deriva del canal, D31 (precisión del GO de B02). |
 | R7 | `BoardQueries.java` | Comunicaciones › «Por distribuir» (filtro `com:pending`) y la cola «Ingresos por distribuir» de Inicio (misma consulta), y equivalencia con `Access`. Corregido en B00: «Ingreso por clasificar» es la pantalla de registro manual `#nuevo` (`menu.ts`), no una bandeja. |
 | R8 | `Reports.java`, `PermisosFinalesTest` (`TI_MIXED_KNOWN`) | Excepción de E14. |
 | R9 | `DISENO_0_8_0.md` 15.1-15.5 | Diseño aprobado de D44, D45, D46, D48 y D49. |
@@ -46,6 +46,14 @@ posterior a 0.9.1 y registra las diferencias al final.
   RUN y se muestran arriba como "Posibles gestiones relacionadas", solo las legibles.
 - Selección: el usuario elige un REQ; el comando sigue siendo `COM_LINK` con el REQ (sin `target_case_id`). Observación
   opcional. Errores de servidor iguales a 0.9.1.
+- Precisiones del responsable (GO de B02 y decisión A, 2026-12-02): los sugeridos se buscan al abrir el diálogo, una
+  búsqueda `BUSQUEDA` por RUN (huella HMAC, sin término), con todos los RUN válidos de las personas de la COM, primero
+  el de quien presenta, sin repetidos y hasta 4; el buscador embebido es `POST /api/search` (sin endpoint nuevo ni
+  almacenamiento del término). Decisión A: Distribución no lee REQ (`Access.reqRead`, `Access.java:273-278`) y no los
+  ve en el selector; en 0.9.1 vincula por folio exacto (`IntakeCommands.java:330-331`), así que bajo el selector queda
+  el campo «¿Conoces el folio exacto del REQ? Escríbelo aquí», que envía el mismo `{folio, reason}`. Se usa uno u
+  otro: elegir un REQ vacía el folio escrito y escribir un folio quita la elección. Sin cambios de servidor ni permisos.
+  Una cuenta sin `can_search` conserva el campo de folio de 0.9.1.
 
 ## 4. Distribución ágil (B02, D77)
 
@@ -55,6 +63,13 @@ posterior a 0.9.1 y registra las diferencias al final.
   acción por fila que abre el mismo componente de diálogo con la COM cargada por su ficha (misma revisión); el comando
   es el mismo (`COM_ROUTE`), con 409 si la revisión cambió. (Corregido en B00: «Ingreso por clasificar» es la pantalla
   de registro manual `#nuevo`, no una bandeja.)
+- Precisiones del responsable (GO de B02, 2026-12-02): «Usar todas las propuestas» aplica las que entregue
+  `StatProposals` (hoy tipo de solicitud y tipo de requirente); la vía de ingreso se deriva del canal (D31,
+  `StatValues.java:15`) y no se propone. Solo copia propuestas a variables PENDIENTES: un valor informado no se
+  reemplaza (corregirlo sigue el «Usar propuesta» de su variable, con motivo). «Distribuir» aparece solo en las filas con
+  `to_distribute`, lee la ficha (`GET /api/detail/COM/{id}`, auditada como su apertura) y usa su revisión; sin
+  `can_route` no abre el diálogo y lo explica. En la bandeja va junto al estado (las columnas no cambian, D23) y en la
+  cola de Inicio es un botón hermano del enlace a la ficha.
 
 ## 5. Sedes y distribución territorial (B03, D44, D45)
 

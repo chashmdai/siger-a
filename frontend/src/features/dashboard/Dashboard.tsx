@@ -14,6 +14,7 @@ import {Callout, EmptyState, ErrorMessage, PageHeader, Panel} from '../../compon
 import {ACTIONABLE, greeting, say, today} from './texts';
 import {SearchField} from '../search/SearchField';
 import {openSearch} from '../search/searchModel';
+import {DistributeButton} from '../detail/comActions';
 
 /** Colas resumidas que se muestran en cada espacio de trabajo. */
 const QUEUES_BY_SECTION: Record<string, string[]> = {distribution: ['com'], management: ['sol', 'cas', 'atenciones'], personal: ['tareas', 'atenciones'], overview: [], intake: ['atenciones'], technical: [], audit: [], institutional: []};
@@ -93,7 +94,7 @@ export function Queue({queue, ctx}: {queue: Row; ctx: Context}) {
   return <Panel flush title={say(text(queue, 'title'))} count={number(page, 'total')}
     actions={<button className="ghost sm" onClick={() => goto(queue)}>Ver todos<Icon name="arrowRight" size={16}/></button>}>
     {rows.length === 0 ? <EmptyState compact icon="checkCircle" title="Sin pendientes en esta cola">Los registros aparecerán aquí cuando te corresponda intervenir.</EmptyState> : <ul className="work-list">
-      {rows.map(r => <li key={number(r, 'id')}>
+      {rows.map(r => <li key={number(r, 'id')} className={kind === 'com' && r.to_distribute === true ? 'work-row' : undefined}>
         <button className="work-item" onClick={() => ctx.go(route, kind === 'tareas' ? number(r, 'case_id') : number(r, 'id'))}>
           <span className="work-item-ref"><Kind kind={route}/><span className="folio">{text(r, 'folio') || text(r, 'case_folio') || 'SOL ' + number(r, 'id')}</span>{kind === 'com' && <RegionMark catalog={ctx.catalog} row={r}/>}</span>
           <span className="work-item-main">
@@ -102,6 +103,8 @@ export function Queue({queue, ctx}: {queue: Row; ctx: Context}) {
           </span>
           <span className="work-item-end"><Status value={r.state}/><Icon name="right" size={18}/></span>
         </button>
+        {/* D77 (B02): boton hermano del enlace a la ficha, nunca anidado; abre el dialogo de distribucion de la ficha. */}
+        {kind === 'com' && r.to_distribute === true && <DistributeButton ctx={ctx} row={r} className="sm work-item-action"/>}
       </li>)}
     </ul>}
   </Panel>;

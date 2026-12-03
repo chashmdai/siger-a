@@ -16,11 +16,11 @@ const ORIGIN_TEXT: Record<string, string> = {SISTEMA: 'Derivada del canal de ing
  * guarda el bloque listo para enviar (o nada) y valida lo que el acto exige. required puede depender de otros datos del
  * dialogo (por ejemplo, la decision de descartar por duplicado).
  */
-export function statField(catalog: Row, vars: StatVar[], opts: {required?: (data: Row) => string[]; lead?: string; mustChange?: boolean} = {}): Field {
+export function statField(catalog: Row, vars: StatVar[], opts: {required?: (data: Row) => string[]; lead?: string; mustChange?: boolean; allProposals?: boolean} = {}): Field {
   const lists = statLists(catalog), special = specials(catalog);
   return {key: 'stat', label: 'Caracterización del ingreso', type: 'custom',
     render: (value, set, disabled, data) => <StatFields vars={vars} lists={lists} special={special} value={value as StatBlock | undefined} onChange={set} disabled={disabled}
-      required={opts.required?.(data) ?? []} lead={opts.lead}/>,
+      required={opts.required?.(data) ?? []} lead={opts.lead} allProposals={opts.allProposals}/>,
     validate: (value, data) => {
       if (opts.mustChange && !statPayload(vars, value as StatBlock | undefined)) return 'Elige al menos un valor para registrar.';
       return statProblems(vars, value as StatBlock | undefined, opts.required?.(data) ?? [])[0] ?? null;

@@ -86,6 +86,19 @@ export const reasonOf = (block: StatBlock | undefined) => typeof block?.reason =
 /** Variables que cambian respecto de lo registrado (una eleccion igual al valor vigente no se envia). */
 export const changed = (vars: StatVar[], block: StatBlock | undefined) =>
   offered(vars).filter(v => {const c = choiceOf(block, v.variable);return c !== '' && c !== currentChoice(v);});
+/**
+ * "Usar todas las propuestas" (0.9.2, D77, B02): variables PENDIENTES con listado vigente y una propuesta del servidor
+ * (StatProposals: hoy tipo de solicitud y de requirente; la via se deriva del canal, D31) aun no elegida. Un valor ya
+ * informado nunca se reemplaza aqui: corregirlo sigue el "Usar propuesta" de su variable, con motivo.
+ */
+export const applicableProposals = (vars: StatVar[], block: StatBlock | undefined) =>
+  offered(vars).filter(v => v.state === PENDING && v.proposal && choiceOf(block, v.variable) !== 'code:' + v.proposal.code);
+/** Copia a la vez esas propuestas a sus selectores; siguen visibles y editables antes de confirmar. */
+export function applyAllProposals(vars: StatVar[], block: StatBlock | undefined): StatBlock | undefined {
+  let next = block;
+  for (const v of applicableProposals(vars, block)) next = setChoice(next, v.variable, 'code:' + v.proposal!.code);
+  return next;
+}
 /** Corregir un valor INFORMADO exige motivo (StatValues.apply). */
 export const needsReason = (vars: StatVar[], block: StatBlock | undefined) => changed(vars, block).some(v => v.state === INFORMED);
 

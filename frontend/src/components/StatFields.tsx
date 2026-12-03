@@ -1,7 +1,7 @@
 import {LabeledField} from './LabeledField';
 import {Icon} from './Icon';
 import type {CatalogItem, Special, StatBlock, StatList, StatVar} from '../features/detail/characterizationModel.ts';
-import {choiceOf, currentChoice, needsReason, offered, PENDING, reasonOf, setChoice, setReason, statPayload, valueText} from '../features/detail/characterizationModel.ts';
+import {applicableProposals, applyAllProposals, choiceOf, currentChoice, needsReason, offered, PENDING, reasonOf, setChoice, setReason, statPayload, valueText} from '../features/detail/characterizationModel.ts';
 
 /** Ayuda breve de un item: su definicion operativa, si el listado vigente la trae (descripcion del catalogo). */
 export const itemHelp = (items: CatalogItem[], code: string) => items.find(i => i.code === code)?.description || undefined;
@@ -30,17 +30,24 @@ export function CatalogSelect({label, list, value, onChange, previousLabel, empt
  * solo las variables con listado vigente. Opcional salvo las que el acto exige (required). La propuesta del Formulario se
  * muestra como propuesta y solo se usa si la persona la elige ("Usar propuesta"); corregir un valor informado pide motivo.
  */
-export function StatFields({vars, lists, special, value, onChange, required = [], disabled, lead}: {
+export function StatFields({vars, lists, special, value, onChange, required = [], disabled, lead, allProposals}: {
   vars: StatVar[]; lists: Record<string, StatList>; special: Special[]; value: StatBlock | undefined; onChange: (v: StatBlock | undefined) => void;
   required?: string[]; disabled?: boolean; lead?: string;
+  /** Ofrece "Usar todas las propuestas" (0.9.2, D77: solo en el dialogo de distribucion). */
+  allProposals?: boolean;
 }) {
   const shown = offered(vars);
   if (!shown.length) return null;
   // Lo que se guarda es siempre el bloque listo para enviar: solo variables con listado vigente que cambian (statPayload).
   const emit = (b: StatBlock | undefined) => onChange(statPayload(vars, b));
+  const applicable = allProposals ? applicableProposals(vars, value) : [];
   return <fieldset className="field-group stat-fields" disabled={disabled}>
     <legend>Caracterización del ingreso</legend>
     <p className="field-help">{lead ?? 'Opcional: puedes completarla ahora o más adelante en la ficha.'}</p>
+    {applicable.length > 0 && <p className="stat-proposal stat-proposal-all">
+      <span><Icon name="info" size={14}/>Hay {applicable.length === 1 ? 'una propuesta' : applicable.length + ' propuestas'} para lo que está pendiente<small> · revísalas antes de confirmar; puedes cambiarlas.</small></span>
+      <button type="button" className="sm" onClick={() => emit(applyAllProposals(vars, value))}>Usar todas las propuestas</button>
+    </p>}
     {shown.map(v => {
       const list = lists[v.variable] ?? {catalog: v.variable, label: v.label, version: null, items: []};
       const choice = choiceOf(value, v.variable), registered = currentChoice(v);

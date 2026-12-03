@@ -13,6 +13,7 @@ import type {Column} from '../../components/Table';
 import {Kind, Status} from '../../components/Status';
 import {Icon} from '../../components/Icon';
 import {RegionMark} from '../../components/RegionMark';
+import {DistributeButton} from '../detail/comActions';
 import type {IconName} from '../../components/Icon';
 import {Callout, ErrorMessage, PageHeader} from '../../components/Primitives';
 
@@ -51,7 +52,11 @@ export function columnsFor(kind: string, ctx: Context): Column[] {
   const scope: Column = {name: 'Ámbito', render: r => scopeOf(ctx.catalog, r.principal_scope ?? r.scope_id ?? r.destination_scope ?? r.origin_scope)};
   const created: Column = {name: 'Registro', render: r => <span className="nowrap">{when(r.created_ms)}</span>};
   switch (kind) {
-    case 'com': return [reference, {name: 'Asunto', render: r => <span className="cell-strong">{text(r, 'subject')}</span>}, state, {name: 'Canal', render: r => humanize(r.channel, CHANNEL_LABELS)}, scope, created];
+    // D77 (B02): "Distribuir" junto al estado de las filas por distribuir abre el dialogo de la ficha (COM_ROUTE) sin
+    // entrar a ella; las columnas y su orden no cambian (D23).
+    case 'com': return [reference, {name: 'Asunto', render: r => <span className="cell-strong">{text(r, 'subject')}</span>},
+      {name: 'Estado', render: r => r.to_distribute === true ? <span className="state-cell"><Status value={r.state}/><DistributeButton ctx={ctx} row={r}/></span> : <Status value={r.state}/>},
+      {name: 'Canal', render: r => humanize(r.channel, CHANNEL_LABELS)}, scope, created];
     case 'sol': return [reference, {name: 'COM y asunto', render: r => <><span className="folio">{text(r, 'com_folio')}</span><small>{text(r, 'subject')}</small></>}, state, scope, created];
     case 'req': return [reference, state, scope, created, {name: 'Complejidad', render: r => <Status value={r.complexity}/>}, {name: 'Casos abiertos', render: r => <span className="tabular">{text(r, 'open_cases')} de {text(r, 'total_cases')}</span>}];
     case 'cas': return [reference, {name: 'Objetivo', render: r => <span className="cell-strong">{text(r, 'objective')}</span>}, state, {name: 'REQ', render: r => <span className="folio">{text(r, 'req_folio')}</span>}, {name: 'Responsable', render: r => nameOf(ctx.catalog, r.responsible_id)}, scope];

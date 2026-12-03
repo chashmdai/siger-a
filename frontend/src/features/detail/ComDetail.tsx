@@ -3,7 +3,7 @@ import {bool, list, number, obj, text, when} from '../../lib/rows';
 import {SOURCE_LABELS} from '../../lib/formulario';
 import {ExternalCom} from './ExternalCom';
 import {solicitationPeople} from '../../lib/catalog';
-import {choose, destinationField, optionalObservation} from '../../lib/fields';
+import {choose} from '../../lib/fields';
 import {CHANNEL_LABELS, humanize, PERSON_ROLE_LABELS} from '../../lib/labels';
 import type {Context} from '../../app/context';
 import {Kind, Status} from '../../components/Status';
@@ -18,6 +18,7 @@ import {fichaVars} from './characterizationModel.ts';
 import {discardFields} from './actions';
 import {blockersOf} from './ClosureStatus';
 import {AntecedentReference} from './CaseCitizen';
+import {linkDialog, routeDialog} from './comActions';
 
 /** Comunicacion: lo recibido, tal como se registro. Distribucion, antecedente o asuncion propia. */
 export function ComDetail({r, ctx}: {r: Row; ctx: Context}) {
@@ -25,8 +26,9 @@ export function ComDetail({r, ctx}: {r: Row; ctx: Context}) {
   const characterization = characterizationOf(r), statVars = fichaVars(characterization);
   // Con la facultad del propio comando (StatValues.inline); solo si la clasificacion no esta cerrada.
   const stat = !text(characterization, 'blocked') && statVars.length ? [statField(ctx.catalog, statVars)] : [];
-  const route = () => choose(ctx, 'Clasificar y enviar SOL', 'COM_ROUTE', r, [destinationField(ctx.catalog, 'SOL', text(r, 'suggested_region')), ...stat]);
-  const link = () => choose(ctx, 'Vincular al REQ existente', 'COM_LINK', r, [{key: 'folio', label: 'Folio exacto del REQ', required: true, max: 48}, optionalObservation], 'La COM conserva su folio. El vínculo no crea otro REQ ni reabre Casos.');
+  // Distribuir y vincular: los mismos dialogos que la bandeja y la cola de Inicio (0.9.2, B02, comActions.tsx).
+  const route = () => routeDialog(ctx, r);
+  const link = () => linkDialog(ctx, r);
   const assume = () => choose(ctx, 'Asumir ingreso propio', 'COM_ASSUME', r, [{key: 'responsible_id', label: 'Profesional encargado de la unidad', type: 'select', required: true, options: solicitationPeople(ctx.catalog, number(r, 'origin_scope'))}, ...stat], 'La jefatura asume directamente un ingreso de su competencia, sin enviarlo artificialmente a central.');
   const pending = blockersOf(r, 'discard_blockers');
   const discard = () => choose(ctx, 'Desestimar ingreso', 'COM_DISCARD', r, [
