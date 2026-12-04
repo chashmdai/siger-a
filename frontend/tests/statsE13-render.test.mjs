@@ -67,7 +67,7 @@ test('revisión del corte: el aviso textual de la detención', () => {
   const draft = {scope: null, period: {type: 'CUENTA_PUBLICA', from: '2025-07-01'}, title: 'Corte de la Cuenta Pública', reason: 'Informe anual'};
   const text = sweep(renderToStaticMarkup(createElement(cuts.CutReview, {draft, scopeLabel: 'Toda la institución'})), 'Revisión');
   assert.ok(text.includes('Generar el corte detiene brevemente las operaciones de todos. Hazlo fuera del horario de atención'));
-  assert.ok(text.includes('Cuenta Pública 2025-2026') && text.includes('Informe anual'));
+  assert.ok(text.includes('julio 2025 a junio 2026') && text.includes('Informe anual'));
 });
 
 test('descargas: ZIP deshabilitado con su explicación si la medida no es de requerimientos; sin Exportación se explica; congelar solo con Gestión', () => {

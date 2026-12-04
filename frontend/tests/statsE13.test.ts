@@ -170,8 +170,8 @@ test('series junto a SIGER: claves de periodo del motor, consulta hasta ayer, do
   const cats = seriesCategories(SERIES);
   assert.equal(cats[0].total, true, 'el total primero');
   // SIGER: 2025-2026 = 1.200 y 2026-2027 = 300 (a mano).
-  const siger = readResult(response({rows: ['PERIODO_CUENTA_PUBLICA'], values: {PERIODO_CUENTA_PUBLICA: [{key: '2023-2024', label: 'Cuenta Pública 2023-2024'}, {key: '2024-2025', label: 'Cuenta Pública 2024-2025'},
-    {key: '2025-2026', label: 'Cuenta Pública 2025-2026'}, {key: '2026-2027', label: 'Cuenta Pública 2026-2027'}]},
+  const siger = readResult(response({rows: ['PERIODO_CUENTA_PUBLICA'], values: {PERIODO_CUENTA_PUBLICA: [{key: '2023-2024', label: 'julio 2023 a junio 2024'}, {key: '2024-2025', label: 'julio 2024 a junio 2025'},
+    {key: '2025-2026', label: 'julio 2025 a junio 2026'}, {key: '2026-2027', label: 'julio 2026 a junio 2027'}]},
     cells: [{row: ['2025-2026'], column: [], n: 1200}, {row: ['2026-2027'], column: [], n: 300}], grand: {n: 1500, unique: 1500}}));
   const data = seriesChart(SERIES, cats[0], siger, 'PERIODO_CUENTA_PUBLICA');
   assert.deepEqual(data.categories.map(c => c.key), ['2023-2024', '2024-2025', '2025-2026', '2026-2027']);
@@ -179,7 +179,7 @@ test('series junto a SIGER: claves de periodo del motor, consulta hasta ayer, do
   assert.deepEqual(data.series[1].values, [0, 0, 1200, 300], 'SIGER: las del servidor');
   assert.equal(data.series.length, 2, 'dos líneas, nunca una suma');
   assert.equal(data.divider!.after, 1);
-  assert.match(data.divider!.label, /^Discontinuidad: la serie «Informe Anual 2023-2025» llega hasta Cuenta Pública 2024-2025/);
+  assert.match(data.divider!.label, /^Discontinuidad: la serie «Informe Anual 2023-2025» llega hasta julio 2024 a junio 2025/);
 });
 
 test('suma de series: solo la que entrega el servidor; con solapamiento no se ofrece aunque se pida (matriz a mano)', () => {

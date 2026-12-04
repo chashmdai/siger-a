@@ -79,7 +79,7 @@ final class StatSource {
     static final Map<String,Dim> DIMS=dims();
     private static Map<String,Dim> dims(){
         var m=new LinkedHashMap<String,Dim>();
-        period(m,"DIA","Día");period(m,"MES","Mes");period(m,"TRIMESTRE","Trimestre");period(m,"SEMESTRE","Semestre");period(m,"ANIO","Año");period(m,"CUENTA_PUBLICA","Cuenta Pública");
+        period(m,"DIA","Día");period(m,"MES","Mes");period(m,"TRIMESTRE","Trimestre");period(m,"SEMESTRE","Semestre");period(m,"ANIO","Año");period(m,"CUENTA_PUBLICA","Julio a junio");
         list(m,"TARDANZA","Registro tardío","SI","Registrado después del periodo","NO","Registrado dentro del periodo");
         list(m,"ESTADO_COM","Estado de la comunicación","NUEVA","Nueva","ENVIADA","Distribuida","ATENDIDA","Atendida","VINCULADA","Vinculada como antecedente","INVALIDA","Inválida","DUPLICADA","Duplicada");
         list(m,"ESTADO_SOL","Estado de la solicitud a jefatura","PENDIENTE","Pendiente de asumir","DEVUELTA","Devuelta","ASUMIDA","Asumida","DESCARTADA","Descartada");
@@ -136,12 +136,20 @@ final class StatSource {
             m.put("ESTADO_"+v,new Dim("ESTADO_"+v,"Estado de la clasificación: "+StatCatalogs.CATALOGS.get(v).toLowerCase(Locale.ROOT),Kind.LISTA,false,null,null,false,STATES));
         var variables=new LinkedHashMap<String,String>();
         for(String v:VARIABLES)variables.put(v,v.equals("REGION_REQUIRENTE")?"Región del requirente":StatCatalogs.CATALOGS.get(v));
+        // D79 (B11): dimensiones propias del Caso (no las de su REQ), solo con la medida Casos y solo en la fuente y el modo vigentes.
+        m.put("CASO_MATERIA",new Dim("CASO_MATERIA","Materia del Caso",Kind.LISTA,false,null,Unit.CASO,true,options("UPR","UPR","UPD","UPD","UEP","UEP","OTRA","Otra")));
+        m.put("CASO_ESTADO",new Dim("CASO_ESTADO","Estado del Caso",Kind.LISTA,false,null,Unit.CASO,true,
+            options("EN_GESTION","En gestión","EN_ESPERA","En espera","EN_REVISION","En revisión","CERRADO","Cerrado")));
+        m.put("CASO_UNIDAD",new Dim("CASO_UNIDAD","Unidad del Caso",Kind.UNIDAD,false,null,Unit.CASO,true,Map.of()));
+        m.put("CASO_SEDE",new Dim("CASO_SEDE","Ámbito del Caso",Kind.AMBITO,false,null,Unit.CASO,true,Map.of()));
         m.put("VARIABLE",new Dim("VARIABLE","Variable",Kind.LISTA,false,null,Unit.VARIABLE,true,Collections.unmodifiableMap(variables)));
         m.put("ESTADO_VARIABLE",new Dim("ESTADO_VARIABLE","Estado de la variable",Kind.LISTA,false,null,Unit.VARIABLE,true,STATES));
         return Collections.unmodifiableMap(m);
     }
     /** Resultados de la primera atencion: codigos de actuacion sin version de catalogo. */
     static final Map<String,String> IMMEDIATE=options(RESULTS);
+    /** Dimensiones del Caso (D79): el corte no las guarda (stat_cut_case) y su valor cambia con el Caso; solo fuente y modo vigentes. */
+    static boolean liveOnly(Dim d){return d.unit()==Unit.CASO;}
     static Map<String,String> options(String... pairs){
         var m=new LinkedHashMap<String,String>();for(int i=0;i<pairs.length;i+=2)m.put(pairs[i],pairs[i+1]);return Collections.unmodifiableMap(m);
     }
@@ -624,7 +632,7 @@ final class StatSource {
             String span=period&&q.basis()==Basis.CREACION_CASO?" AND cc.created_ms>="+q.span().from()+" AND cc.created_ms<"+q.span().to():"";
             return cut!=null
                 ?"SELECT "+fixed("INDEX(cc "+CUT_CASE_INDEX+")")+"b.id AS com,cc.case_id AS unit,cc.created_ms AS case_ms FROM base0 b JOIN stat_cut_case cc ON cc.cut_id="+cut+" AND cc.communication_id=b.id+0 WHERE 1=1"+span
-                :"SELECT "+FIXED+"b.id AS com,cc.id AS unit,cc.created_ms AS case_ms FROM base0 b JOIN case_record cc ON cc.requirement_id=b.req+0 JOIN org_scope cs ON cs.id=cc.scope_id WHERE "+caseReach("cc.matter","cs")
+                :"SELECT "+FIXED+"b.id AS com,cc.id AS unit,cc.created_ms AS case_ms,cc.matter AS d_CASO_MATERIA,cc.state AS d_CASO_ESTADO,cs.unit_code AS d_CASO_UNIDAD,cs.code AS d_CASO_SEDE FROM base0 b JOIN case_record cc ON cc.requirement_id=b.req+0 JOIN org_scope cs ON cs.id=cc.scope_id WHERE "+caseReach("cc.matter","cs")
                     +(q.mode()==Mode.FECHA?" AND cc.created_ms<="+q.at():"")+span;
         }
         /** Relacion u de las unidades de la medida. */

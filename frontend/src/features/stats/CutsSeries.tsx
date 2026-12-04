@@ -101,7 +101,7 @@ export function CutWizard({ctx, cat, q, scopes, onDone, onCancel}: {ctx: Context
     {step === 2 && <div className="form-grid">
       <label className="span-all"><span>Título</span><input type="text" maxLength={200} value={draft.title} onChange={e => set({title: e.target.value})}/></label>
       <label className="span-all"><span>Fundamento</span><textarea rows={3} maxLength={12000} value={draft.reason} onChange={e => set({reason: e.target.value})}/>
-        <small>Para qué se congelan estas cifras (por ejemplo, la Cuenta Pública). Queda en el corte, no en la auditoría.</small></label>
+        <small>Para qué se congelan estas cifras (por ejemplo, el informe anual). Queda en el corte, no en la auditoría.</small></label>
     </div>}
     {step === 3 && <CutReview draft={draft} scopeLabel={scopes.find(s => s.id === draft.scope)?.label ?? '—'}/>}
     {problem && step < 3 && <p className="field-help">{problem}</p>}

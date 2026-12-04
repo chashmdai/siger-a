@@ -451,6 +451,7 @@ class StatEngineTest extends StatFixture {
         for(var m:StatSource.MEASURES.values())for(var d:StatSource.DIMS.values()){
             if(d.only()&&d.unit()!=m.unit()||m.code().equals("REQUERIMIENTOS_CON_VALOR")&&!d.multiple())continue;
             if(d.code().equals("TARDANZA")&&(m.unit()==StatSource.Unit.CASO||m.code().equals("REQ_CONSTITUIDOS")))continue;
+            if(StatSource.liveOnly(d))continue; // B11: las dimensiones del Caso no se consultan sobre un corte (400 en StatCaseDimsTest)
             var extra=new ArrayList<Object>(List.of("percent","FILA","include_proposals",true));
             if(m.mentions()&&!d.multiple())extra.addAll(List.of("mention_dimension","DERECHO"));
             same(checked,INST,inst,m.code(),List.of(d.code()),d.code().equals("CANAL")?List.of():List.of("CANAL"),cp(),extra.toArray());
@@ -495,6 +496,7 @@ class StatEngineTest extends StatFixture {
         for(String mode:List.of("VIGENTE","AL_INGRESO","AL_REQ","FECHA"))for(var m:StatSource.MEASURES.values())for(var d:StatSource.DIMS.values()){
             if(d.only()&&d.unit()!=m.unit()||m.code().equals("REQUERIMIENTOS_CON_VALOR")&&!d.multiple())continue;
             if(d.code().equals("TARDANZA")&&(m.unit()==StatSource.Unit.CASO||m.code().equals("REQ_CONSTITUIDOS")))continue;
+            if(StatSource.liveOnly(d)&&!mode.equals("VIGENTE"))continue; // B11: solo modo vigente (400 en StatCaseDimsTest)
             var extra=new ArrayList<Object>(List.of("time_mode",mode,"percent","FILA","include_proposals",true));
             if(mode.equals("FECHA"))extra.addAll(List.of("as_of",Instant.now().toString()));
             if(m.mentions()&&!d.multiple())extra.addAll(List.of("mention_dimension","DERECHO"));

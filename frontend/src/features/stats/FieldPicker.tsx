@@ -7,7 +7,7 @@ import {dimHelp, families, fits, MULTIPLE_NOTE, NON_ADDITIVE, NON_ADDITIVE_DIMS}
 export type Axis = 'rows' | 'columns' | 'filters';
 /** Icono de cada familia de campos (0.8.1, seccion 3.3): apoyo visual junto al nombre. */
 const FAMILY_ICONS: Record<string, IconName> = {periodo: 'calendarRange', ingreso: 'inbox', territorio: 'mapPin', derechos: 'scale', actuaciones: 'activity',
-  personas: 'people', cadena: 'milestone', calidad: 'shield', otros: 'tag'};
+  personas: 'people', cadena: 'milestone', caso: 'briefcase', calidad: 'shield', otros: 'tag'};
 const fold = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLocaleLowerCase('es-CL');
 
 /**

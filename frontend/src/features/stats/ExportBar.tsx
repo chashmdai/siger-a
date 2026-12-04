@@ -7,7 +7,7 @@ import {downloadPost} from '../../lib/api';
 import type {Row} from '../../lib/rows';
 import {filenameOf} from '../reports/reportsModel';
 import type {Query} from './statsModel';
-import {encodeRoute, errorText, fileStem, zipProblem} from './statsModel';
+import {CASE_FREEZE_NOTE, encodeRoute, errorText, fileStem, usesCaseDims, zipProblem} from './statsModel';
 import {queue} from './statQuery';
 
 /** Icono del tipo de archivo de cada descarga (0.8.1, seccion 3.3). */
@@ -42,9 +42,11 @@ export function ExportBar({ctx, q, body, title}: {ctx: Context; q: Query; body: 
 
 /**
  * "Congelar estas cifras" (E13; DISENO 10.4): abre el asistente de corte prellenado con la consulta. Solo con Gestion
- * estadistica (can_manage_stats lo decide el servidor) y nunca sobre un corte.
+ * estadistica (can_manage_stats lo decide el servidor) y nunca sobre un corte. Con dimensiones del Caso (B11) no se ofrece:
+ * un corte no las guarda; una linea explica por que.
  */
 export function FreezeButton({ctx, q}: {ctx: Context; q: Query}) {
   if (ctx.user.can_manage_stats !== true || q.cut) return null;
+  if (usesCaseDims(q)) return <p className="field-help">{CASE_FREEZE_NOTE}</p>;
   return <button type="button" className="sm" onClick={() => {location.hash = encodeRoute('cortes', q, {nuevo: '1'});}}><Icon name="snowflake" size={16}/>Congelar estas cifras</button>;
 }

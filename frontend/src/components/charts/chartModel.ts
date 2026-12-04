@@ -126,7 +126,7 @@ export const TICK_CHAR = 6.4;
 export const TICK_GAP = 8;
 /**
  * Rotulo abreviado de un periodo del motor, en una o dos partes y sin cortar: "julio de 2026" -> jul / 2026,
- * "1.º trimestre de 2026" -> T1 / 2026, "2.º semestre de 2026" -> S2 / 2026, "Cuenta Pública 2025-2026" -> CP / 2025-2026,
+ * "1.º trimestre de 2026" -> T1 / 2026, "2.º semestre de 2026" -> S2 / 2026, "julio 2025 a junio 2026" -> jul-jun / 2025-2026 (D80),
  * "01-07-2026" -> 01-07 / 2026. Otro texto se reparte por palabras en dos lineas. El nombre completo va en la ayuda.
  */
 export function periodTick(label: string): string[] {
@@ -134,7 +134,7 @@ export function periodTick(label: string): string[] {
   if (m && MONTHS.includes(m[1].toLocaleLowerCase('es-CL'))) return [SHORT_MONTHS[MONTHS.indexOf(m[1].toLocaleLowerCase('es-CL'))], m[2]];
   if ((m = /^(\d)\.º trimestre de (\d{4})$/.exec(label))) return ['T' + m[1], m[2]];
   if ((m = /^(\d)\.º semestre de (\d{4})$/.exec(label))) return ['S' + m[1], m[2]];
-  if ((m = /^Cuenta Pública (\d{4}-\d{4})$/.exec(label))) return ['CP', m[1]];
+  if ((m = /^julio (\d{4}) a junio (\d{4})$/.exec(label))) return ['jul-jun', m[1] + '-' + m[2]];
   if ((m = /^(\d{2}-\d{2})-(\d{4})$/.exec(label))) return [m[1], m[2]];
   const words = label.split(/\s+/).filter(Boolean);
   if (words.length < 2) return [label];

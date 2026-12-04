@@ -61,6 +61,13 @@ public class StatLoadMeasureTest extends StatFixture {
             new Consulta("solicitud a una fecha",map("measure","INGRESOS","rows",List.of("TIPO_SOLICITUD"),"period",cp(),"time_mode","FECHA","as_of","2026-03-31T23:59:59-03:00")));
     }
 
+    /** Accesos directos de la consulta rapida (B11, D79): solo fuente y modo vigentes, por eso fuera de consultas() (que se repite sobre cortes). */
+    static List<Consulta> consultasB11(){
+        return List.of(
+            new Consulta("Casos abiertos por materia del Caso",map("measure","CASOS","rows",List.of("CASO_MATERIA"),"period",cp(),"filters",map("CASO_ESTADO",List.of("EN_GESTION","EN_ESPERA","EN_REVISION")))),
+            new Consulta("REQ abiertos por unidad",map("measure","REQ_CONSTITUIDOS","rows",List.of("UNIDAD"),"period",cp(),"filters",map("ESTADO_REQ",List.of("ABIERTO")))));
+    }
+
     Connection raw()throws Exception{return new Connection(DriverManager.getConnection(System.getProperty("siger.mysql.base")+"/?sslMode=REQUIRED",System.getProperty("siger.mysql.user"),System.getProperty("siger.mysql.password")));}
     record Connection(java.sql.Connection c) implements AutoCloseable{
         long number(String sql)throws Exception{try(var st=c.createStatement();var rs=st.executeQuery(sql)){return rs.next()?rs.getLong(1):0;}}
@@ -240,6 +247,7 @@ public class StatLoadMeasureTest extends StatFixture {
             var cexport=new StatExport(cdb,creports,guard,cengine,ccuts,cseries,30000,500000,data);
             // Fase 1: lecturas del motor sobre stat_declared_* recien llenadas.
             for(var q:consultas()){capture.phase("motor: "+q.name());cengine.query(rep,q.body());}
+            for(var q:consultasB11()){capture.phase("motor: "+q.name());cengine.query(rep,q.body());}
             long cut=cut(gest,null,cp());
             for(var q:consultas()){
                 if(q.body().containsKey("compare")||q.body().containsKey("time_mode"))continue;
@@ -284,6 +292,10 @@ public class StatLoadMeasureTest extends StatFixture {
                 for(var q:consultas()){
                     long s=System.nanoTime();engine.query(rep,q.body());
                     times.computeIfAbsent("explorador: "+q.name(),k->new ArrayList<>()).add((System.nanoTime()-s)/1_000_000);
+                }
+                for(var q:consultasB11()){
+                    long s=System.nanoTime();engine.query(rep,q.body());
+                    times.computeIfAbsent("explorador B11: "+q.name(),k->new ArrayList<>()).add((System.nanoTime()-s)/1_000_000);
                 }
             }
             out.append("consulta;ms (primera, segunda, tercera);maximo;proyeccion_ms\n");

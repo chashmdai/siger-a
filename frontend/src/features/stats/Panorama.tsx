@@ -5,19 +5,19 @@ import type {IconName} from '../../components/Icon';
 import {barLength, linePoints, MUTED_COLOR, periodTick, scale} from '../../components/charts/chartModel';
 import {Callout} from '../../components/Primitives';
 import type {Indicator, Period, Query, Result, StatsCatalog} from './statsModel';
-import {cardHref, chileDay, chileTime, COMPARE_LABELS, COMPLETE_NOTE, completeShare, encodeRoute, fmtInt, fmtPoints, indicatorQuery, INDICATORS, panoramaPeriod, periodLabel,
+import {cardHref, chileDay, chileTime, COMPARE_LABELS, COMPLETE_NOTE, completeShare, encodeRoute, fmtInt, fmtPoints, indicatorQuery, INDICATORS, julyToJune, panoramaPeriod, periodLabel,
   publicAccount, publicYearOf, readResult, requestBody, sameMinute, sourceFooter, tableModel, TONE_NOTE, variation, variationTone} from './statsModel';
 import type {StatState} from './statQuery';
 import {useStat} from './statQuery';
 import {Freshness, HowToRead} from './ResultView';
 
-/** Periodos elegibles: la Cuenta Publica en curso (por defecto) y las cinco anteriores completas. */
+/** Periodos elegibles: el de julio a junio en curso (por defecto) y los cinco anteriores completos (D80: sin "Cuenta Publica"). */
 export function panoramaChoices(today: string): {key: string; label: string; period: Period}[] {
   const current = panoramaPeriod(today);
   const year = publicYearOf(today);
-  const out = [{key: 'curso', label: current.period.type === 'PERSONALIZADO' ? 'Cuenta Pública en curso, hasta ayer' : current.label, period: current.period}];
+  const out = [{key: 'curso', label: current.period.type === 'PERSONALIZADO' ? 'Julio a junio en curso, hasta ayer' : current.label, period: current.period}];
   for (let y = year - 1; y >= year - 5; y--) if (!(current.period.type === 'CUENTA_PUBLICA' && current.period.from === `${y}-07-01`))
-    out.push({key: 'cp-' + y, label: `Cuenta Pública ${y}-${y + 1}`, period: publicAccount(y)});
+    out.push({key: 'cp-' + y, label: julyToJune(y), period: publicAccount(y)});
   return out;
 }
 
@@ -162,8 +162,8 @@ export function IndicatorCard({ind, q, s, total, inlineFresh}: {ind: Indicator; 
 
 /**
  * Panorama (DISENO 10.3): seis indicadores del periodo elegido, cada uno con su variacion (cifra, porcentaje, flecha y
- * texto, nunca solo color) y su linea mensual. Por defecto la Cuenta Publica en curso hasta ayer (hora de Chile),
- * comparada con el mismo periodo del anio anterior. Cada tarjeta abre su consulta en Explorar (0.8.1, D53).
+ * texto, nunca solo color) y su linea mensual. Por defecto el periodo de julio a junio en curso hasta ayer (hora de Chile),
+ * comparado con el mismo periodo del anio anterior. Cada tarjeta abre su consulta en Explorar (0.8.1, D53).
  */
 export default function Panorama({ctx, cat, scope, params}: {ctx: Context; cat: StatsCatalog; scope: string; params: URLSearchParams}) {
   const today = chileDay();

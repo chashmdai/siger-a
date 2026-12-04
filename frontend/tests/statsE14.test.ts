@@ -20,7 +20,7 @@ test('corrección 1: rótulos de periodo abreviados, sin cortar y con el nombre 
   assert.deepEqual(periodTick('septiembre de 2025'), ['sep', '2025']);
   assert.deepEqual(periodTick('1.º trimestre de 2026'), ['T1', '2026']);
   assert.deepEqual(periodTick('2.º semestre de 2025'), ['S2', '2025']);
-  assert.deepEqual(periodTick('Cuenta Pública 2025-2026'), ['CP', '2025-2026']);
+  assert.deepEqual(periodTick('julio 2025 a junio 2026'), ['jul-jun', '2025-2026']);
   assert.deepEqual(periodTick('01-07-2026'), ['01-07', '2026']);
   assert.deepEqual(periodTick('2026'), ['2026']);
   assert.deepEqual(periodTick('Serie histórica de Estudios'), ['Serie histórica', 'de Estudios'], 'otro texto: dos líneas por palabras');

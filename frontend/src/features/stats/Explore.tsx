@@ -7,8 +7,12 @@ import {Callout, ErrorMessage, Panel, Skeleton} from '../../components/Primitive
 import type {Axis} from './FieldPicker';
 import {FieldPicker} from './FieldPicker';
 import type {Query, Result, StatsCatalog} from './statsModel';
-import {BASIS_LABELS, chileDay, COMPARE_LABELS, dimOf, encodeRoute, fieldLabel, filterValues, GUIDED, guidedQuery, isMultiple, measureHelp, measureOf, MODE_HELP,
-  MODE_LABELS, multipleIn, panoramaPeriod, PERCENT_LABELS, PERIOD_LABELS, periodStart, queryProblem, readResult, requestBody, RIGHTS_LEVELS, rightsTree, vigentItems} from './statsModel';
+import type {Period} from './statsModel';
+import {BASIS_LABELS, chileDay, COMPARE_LABELS, dimOf, encodeRoute, fieldLabel, filterValues, fmtInt, GUIDED, guidedQuery, isMultiple, measureHelp, measureOf, MODE_HELP,
+  MODE_LABELS, multipleIn, panoramaPeriod, PERCENT_LABELS, PERIOD_LABELS, periodLabel, periodStart, queryProblem, readResult, requestBody, RIGHTS_LEVELS, rightsTree,
+  vigentItems} from './statsModel';
+import type {QuickDraft} from './statsQuickModel';
+import {ALL_LABEL, QUICK_MEASURES, quickFields, quickOptions, quickQuery} from './statsQuickModel';
 import {useStat} from './statQuery';
 import {queryTitle, ResultView} from './ResultView';
 import {SavedViews} from './SavedViews';
@@ -34,7 +38,7 @@ const fold = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLocaleL
 const AXIS_LABELS: Record<Axis, string> = {rows: 'Filas', columns: 'Columnas', filters: 'Filtros'};
 const AXIS_ICONS: Record<Axis, IconName> = {rows: 'rows', columns: 'columns', filters: 'sliders'};
 /** Icono de cada pregunta guiada (0.8.1, seccion 3.3): apoyo visual junto al texto. */
-const GUIDED_ICONS: Record<string, IconName> = {cuantos: 'chart', via: 'chartBar', comparar: 'swap', figura: 'fileChart'};
+const GUIDED_ICONS: Record<string, IconName> = {cuantos: 'chart', via: 'chartBar', comparar: 'swap', figura: 'fileChart', 'casos-abiertos': 'briefcase', 'req-abiertos': 'folderCheck'};
 const COUNTS = ['REQUERIMIENTOS_CON_VALOR', 'MENCIONES'];
 
 /** Agrega un campo a filas, columnas o filtros (sale de los otros ejes; un filtro conserva sus valores). */
@@ -75,8 +79,66 @@ function FilterEditor({cat, catalog, code, values, set, close}: {cat: StatsCatal
   </div>;
 }
 
+/** Periodo de consulta (D80): tipo y dia que lo identifica (o desde y hasta), con sus fechas explicitas. */
+function PeriodFields({periods, period, today, set}: {periods: string[]; period: Period; today: string; set: (p: Period) => void}) {
+  return <>
+    <label><span>Periodo de consulta</span><select value={period.type} onChange={e => {
+      const type = e.target.value;
+      set(type === 'PERSONALIZADO' ? {...period, type, to: period.to ?? today} : {type, from: periodStart(type, period.from), ...(period.basis ? {basis: period.basis} : {})});
+    }}>{periods.map(p => <option key={p} value={p}>{PERIOD_LABELS[p] ?? p}</option>)}</select></label>
+    <label><span>{period.type === 'PERSONALIZADO' ? 'Desde' : 'Periodo que contiene el día'}</span><input type="date" value={period.from} required onChange={e => {
+      if (!e.target.value) return;
+      set({...period, from: period.type === 'PERSONALIZADO' ? e.target.value : periodStart(period.type, e.target.value)});
+    }}/></label>
+    {period.type === 'PERSONALIZADO' && <label><span>Hasta</span><input type="date" value={period.to ?? ''} min={period.from} required onChange={e => {if (e.target.value) set({...period, to: e.target.value});}}/></label>}
+  </>;
+}
+
 /**
- * Explorar (DISENO 10.3): preguntas guiadas, campos por familia, filas y columnas por boton o arrastre, filtros como chips,
+ * Consulta rapida (D79, B11): REQ constituidos o Casos con los filtros pertinentes a la medida (un valor o «Todos») y el
+ * periodo de consulta. La cifra la calcula el servidor al pulsar «Calcular» (cada consulta queda auditada); cambiar algo la
+ * descarta. «Abrir en Explorar» lleva la misma consulta, con sus graficos, vistas y descargas.
+ */
+function QuickQuery({ctx, cat, base}: {ctx: Context; cat: StatsCatalog; base: Period}) {
+  const today = chileDay();
+  const [draft, setDraft] = useState<QuickDraft>({measure: 'REQ_CONSTITUIDOS', period: base, values: {}});
+  const [asked, setAsked] = useState<Row | null>(null);
+  const q = quickQuery(draft);
+  const problem = queryProblem(cat, q);
+  const body = problem ? null : requestBody(q, cat);
+  const result = useStat(asked, ctx.user.id);
+  const change = (next: QuickDraft) => {setDraft(next); setAsked(null);};
+  const r = asked && result.status === 'ok' && result.data ? readResult(result.data) : null;
+  const unit = draft.measure === 'CASOS' ? 'Casos' : 'requerimientos constituidos (REQ)';
+  return <Panel title="Consulta rápida" icon="search">
+    <p className="field-help">Cuenta requerimientos o Casos de tu alcance con los filtros que elijas. La cifra la calcula SIGER al pulsar «Calcular».</p>
+    <div className="form-grid">
+      <label className="span-all"><span>Qué contar</span><select value={draft.measure} onChange={e => change({...draft, measure: e.target.value, values: {}})}>
+        {QUICK_MEASURES.filter(m => measureOf(cat, m.code)).map(m => <option key={m.code} value={m.code}>{m.label}</option>)}</select>
+        <small>{draft.measure === 'CASOS' ? 'Unidad, materia, sede o ámbito y estado son los del propio Caso, que pueden ser distintos de los del requerimiento.' : measureHelp(draft.measure)}</small></label>
+      {quickFields(cat, draft.measure).map(f => <label key={f.dim}><span>{f.label}</span>
+        <select value={draft.values[f.dim] ?? ''} onChange={e => change({...draft, values: {...draft.values, [f.dim]: e.target.value}})}>
+          <option value="">{ALL_LABEL}</option>
+          {quickOptions(cat, ctx.catalog, f.dim).map(o => <option key={o.code} value={o.code}>{o.label}</option>)}
+        </select></label>)}
+      <PeriodFields periods={cat.periods} period={draft.period} today={today} set={period => change({...draft, period})}/>
+    </div>
+    <p className="field-help">{periodLabel(draft.period)}</p>
+    {problem && <Callout tone="info">{problem}</Callout>}
+    <div className="actions">
+      <button type="button" className="primary" disabled={!body} onClick={() => setAsked(body)}><Icon name="chart" size={18}/>Calcular</button>
+      <a className="button ghost" href={'#' + encodeRoute('explorar', q)}><Icon name="arrowRight" size={18}/>Abrir en Explorar</a>
+    </div>
+    <div aria-live="polite">
+      {asked && result.status === 'error' && <Callout tone="warn" title={result.status429 ? 'Hay otra consulta en curso' : 'No se pudo calcular'}>{result.error}</Callout>}
+      {asked && result.status === 'loading' && <p className="field-help">Calculando…</p>}
+      {r && <p className="stat-quick-figure"><strong>{fmtInt(r.grand.n)}</strong> {unit}</p>}
+    </div>
+  </Panel>;
+}
+
+/**
+ * Explorar (DISENO 10.3): consulta rapida y accesos directos (B11, D79), campos por familia, filas y columnas por boton o arrastre, filtros como chips,
  * medida en lenguaje llano, selector de cifra, opciones avanzadas (fecha de analisis, modo temporal, comparacion y
  * propuestas), resultado con grafico y tabla, "Como leer esta cifra" y vistas guardadas. En derechos, una consulta por nivel.
  */
@@ -97,7 +159,8 @@ export default function Explore({ctx, cat, scope, query}: {ctx: Context; cat: St
   const cuts = useCuts(cat.compares.includes('CORTE'));
 
   if (!q) return <section aria-label="Explorar" className="stat-start">
-    <h2 className="stat-section-title">¿Qué quieres saber?</h2>
+    <QuickQuery ctx={ctx} cat={cat} base={base}/>
+    <h2 className="stat-section-title">Accesos directos</h2>
     <div className="stat-guided">{GUIDED.map(g => <button key={g.key} type="button" className="stat-guided-item" onClick={() => {
       if (g.key === 'figura') location.hash = encodeRoute('informes');
       else {const next = guidedQuery(g.key, base); if (next) go(next);}
@@ -179,7 +242,7 @@ export default function Explore({ctx, cat, scope, query}: {ctx: Context; cat: St
           <label><span>Cifra</span><select value={q.percent} onChange={e => go({...q, percent: e.target.value})}>
             {['', ...cat.percents].map(p => <option key={p} value={p} disabled={(p === 'FILA' && q.rows.length === 0) || (p === 'COLUMNA' && q.columns.length === 0)}>{PERCENT_LABELS[p] ?? p}</option>)}
           </select></label>
-          <label><span>Periodo</span><select value={q.period.type} onChange={e => {
+          <label><span>Periodo de consulta</span><select value={q.period.type} onChange={e => {
             const type = e.target.value;
             go({...q, period: type === 'PERSONALIZADO' ? {...q.period, type, to: q.period.to ?? today} : {type, from: periodStart(type, q.period.from), ...(q.period.basis ? {basis: q.period.basis} : {})}});
           }}>{cat.periods.map(p => <option key={p} value={p}>{PERIOD_LABELS[p] ?? p}</option>)}</select></label>

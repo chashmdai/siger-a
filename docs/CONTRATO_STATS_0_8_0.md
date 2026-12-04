@@ -122,6 +122,15 @@ en el instante), `SIN_INFORMACION`, `NO_DECLARADO`, `NO_APLICA` y `SIN_DESGLOSE`
 - Estado de cada clasificación: `ESTADO_` + `TIPO_SOLICITUD`, `TIPO_REQUIRENTE`, `VIA_INGRESO`, `DERECHO`, `CONTEXTO`,
   `CARACTERIZACION`, `ROL_ESTADO` o `GRUPO_PRIORITARIO`.
 
+- Caso (0.9.2, D79): `CASO_MATERIA` ("Materia del Caso": UPR, UPD, UEP u OTRA), `CASO_ESTADO` ("Estado del Caso":
+  EN_GESTION, EN_ESPERA, EN_REVISION o CERRADO), `CASO_UNIDAD` ("Unidad del Caso", la del ámbito del Caso) y `CASO_SEDE`
+  ("Ámbito del Caso", el código de su sede o ámbito del nivel central). Son las del propio Caso, no las de su REQ: un Caso
+  UEP de un REQ UPD cuenta como UEP. Son de la unidad CASO y solo valen con `CASOS` (el catálogo las publica con
+  `measures: ["CASOS"]`; con otra medida, 400 que nombra la medida que las admite). Cada Caso cuenta solo si su propio
+  ámbito y materia están en el alcance, como en `CASOS`. Solo con la fuente vigente y el modo `VIGENTE`: con `cut_id`, con
+  `compare` `CORTE` o en `AL_INGRESO`, `AL_REQ` o `FECHA`, 400 (un corte no las guarda en `stat_cut_case` y cambian con
+  el Caso). No entran en `stat_cut_row` ni en el paquete ZIP.
+
 (*) Múltiples. Sin dimensiones de funcionario. La fecha de nacimiento nunca sale. En las medidas de actuaciones o de derechos,
 sus propias dimensiones son de la unidad (una actuación tiene un tipo y un origen) y las demás múltiples, de la COM.
 
@@ -132,6 +141,8 @@ Catálogos: valor y rótulo según la versión con que se registró; con varias,
 
 - `PERSONALIZADO` exige `from` y `to`. `MES`, `TRIMESTRE`, `SEMESTRE`, `ANIO` y `CUENTA_PUBLICA` (julio a junio): `from`
   identifica el periodo; `to` se omite o coincide con su fin. Entre 2000 y 2099.
+- Rótulos (0.9.2, D80): la dimensión `PERIODO_CUENTA_PUBLICA` se rotula "Julio a junio" y cada intervalo "julio AAAA a junio
+  AAAA+1"; su clave sigue siendo `AAAA-AAAA+1` y los códigos no cambian. Informes y la Figura 1 conservan "Cuenta Pública".
 - Ambos días incluidos en America/Santiago: SQL recibe el inicio y la medianoche siguiente al último día, excluida. El día
   civil respeta los cambios de hora.
 - `date_basis`: `RECEPCION`, `REGISTRO`, `CONSTITUCION_REQ` y, solo en `CASOS`, `CREACION_CASO`. Por defecto: recepción;

@@ -1016,3 +1016,7 @@ section[aria-label="Cortes y series"] .empty-icon svg { width: 28px; height: 28p
 .link-option-cases li { display: flex; align-items: center; gap: .4rem; flex-wrap: wrap; }
 .link-picked { display: flex; align-items: center; gap: .4rem; margin: 0; font-size: .9rem; }
 .state-cell { display: inline-flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
+
+/* Consulta rapida del Explorador (0.9.2, B11; D79): la cifra del servidor, grande y con su unidad en texto. */
+.stat-quick-figure { margin: 12px 0 0; font-size: 1rem; }
+.stat-quick-figure strong { font-size: 2rem; font-variant-numeric: tabular-nums; margin-right: 6px; }

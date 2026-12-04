@@ -100,29 +100,31 @@ export function longDay(day: string) {
   return `${d} de ${MONTHS[m - 1]} de ${y}`;
 }
 export type Period = {type: string; from: string; to?: string; basis?: string};
-/** Cuenta Publica (julio a junio) que contiene el dia. */
+/** Periodo de julio a junio (codigo CUENTA_PUBLICA) que contiene el dia. */
 export const publicYearOf = (day: string) => {const [y, m] = day.split('-').map(Number); return m >= 7 ? y : y - 1;};
 export const publicAccount = (startYear: number): Period => ({type: 'CUENTA_PUBLICA', from: `${startYear}-07-01`, to: `${startYear + 1}-06-30`});
 
 /**
- * Periodo por defecto del Panorama (DISENO 10.3; GO de E12, B): la Cuenta Publica en curso hasta ayer, como PERSONALIZADO,
- * con "ayer" en hora de Chile. El 1 de julio la Cuenta Publica en curso aun no tiene dias: se muestra la recien terminada,
- * completa y rotulada como tal.
+ * Periodo por defecto del Panorama (DISENO 10.3; GO de E12, B): el de julio a junio en curso hasta ayer, como PERSONALIZADO,
+ * con "ayer" en hora de Chile. El 1 de julio el periodo en curso aun no tiene dias: se muestra el recien terminado,
+ * completo y rotulado como tal.
  */
 export function panoramaPeriod(today: string): {period: Period; label: string} {
   const year = publicYearOf(today);
   if (today === `${year}-07-01`) {
     const p = publicAccount(year - 1);
-    return {period: p, label: `Cuenta Pública ${year - 1}-${year}, recién terminada (${longDay(p.from)} al ${longDay(p.to!)})`};
+    return {period: p, label: `${julyToJune(year - 1)}, recién terminado (${longDay(p.from)} al ${longDay(p.to!)})`};
   }
   const p: Period = {type: 'PERSONALIZADO', from: `${year}-07-01`, to: addDays(today, -1)};
-  return {period: p, label: `Cuenta Pública ${year}-${year + 1} en curso: ${longDay(p.from)} al ${longDay(p.to!)}`};
+  return {period: p, label: `Julio a junio en curso: ${longDay(p.from)} al ${longDay(p.to!)}`};
 }
+/** D80: un intervalo de julio a junio, "julio 2025 a junio 2026" (Informes y la Figura 1 conservan "Cuenta Pública"). */
+export const julyToJune = (startYear: number) => `julio ${startYear} a junio ${startYear + 1}`;
 /** Rotulo de un periodo canonico del servidor ({type, from, to}). */
 export function periodLabel(p: Row | Period | undefined) {
   if (!p) return '';
   const from = text(p as Row, 'from'), to = text(p as Row, 'to'), type = text(p as Row, 'type');
-  if (type === 'CUENTA_PUBLICA' && from.endsWith('-07-01')) return `Cuenta Pública ${from.slice(0, 4)}-${Number(from.slice(0, 4)) + 1}`;
+  if (type === 'CUENTA_PUBLICA' && from.endsWith('-07-01')) return julyToJune(Number(from.slice(0, 4)));
   if (!to || from === to) return longDay(from);
   return `${longDay(from)} al ${longDay(to)}`;
 }
@@ -341,6 +343,11 @@ export function errorText(e: {status?: number; message?: string}) {
   return server || 'No se pudo calcular la consulta. Vuelve a intentarlo.';
 }
 
+/**
+ * Dimensiones propias del Caso (D79, B11; las de la unidad CASO de StatSource.java): solo con Casos y solo con las cifras
+ * vigentes. Un corte no guarda la materia, el estado, la unidad ni el ambito de cada Caso, y el servidor responde 400.
+ */
+export const CASE_DIMS = ['CASO_MATERIA', 'CASO_ESTADO', 'CASO_UNIDAD', 'CASO_SEDE'] as const;
 // --- Familias de campos y textos de ayuda ---------------------------------------------------------------------------
 export const FAMILIES: {key: string; label: string; codes: string[]}[] = [
   {key: 'periodo', label: 'Periodo', codes: ['PERIODO_DIA', 'PERIODO_MES', 'PERIODO_TRIMESTRE', 'PERIODO_SEMESTRE', 'PERIODO_ANIO', 'PERIODO_CUENTA_PUBLICA', 'TARDANZA']},
@@ -352,6 +359,7 @@ export const FAMILIES: {key: string; label: string; codes: string[]}[] = [
   {key: 'personas', label: 'Personas', codes: ['EDAD_NNA', 'TRAMO_EDAD_NNA', 'NACIONALIDAD_NNA', 'GRUPO_NACIONALIDAD_NNA', 'EDAD_REQUIRENTE', 'TRAMO_EDAD_REQUIRENTE',
     'NACIONALIDAD_REQUIRENTE', 'GRUPO_NACIONALIDAD_REQUIRENTE']},
   {key: 'cadena', label: 'Estado de la cadena', codes: ['ESTADO_COM', 'ESTADO_SOL', 'ESTADO_REQ', 'ORIGEN_REQ', 'MATERIA', 'COMPLEJIDAD']},
+  {key: 'caso', label: 'Caso (solo Casos)', codes: [...CASE_DIMS]},
   {key: 'calidad', label: 'Calidad', codes: ['ESTADO_TIPO_SOLICITUD', 'ESTADO_TIPO_REQUIRENTE', 'ESTADO_VIA_INGRESO', 'ESTADO_DERECHO', 'ESTADO_CONTEXTO', 'ESTADO_CARACTERIZACION',
     'ESTADO_ROL_ESTADO', 'ESTADO_GRUPO_PRIORITARIO', 'VARIABLE', 'ESTADO_VARIABLE']},
 ];
@@ -386,6 +394,9 @@ const DIM_HELP: Record<string, string> = {
   NACIONALIDAD_REQUIRENTE: 'País de nacionalidad de quien presenta.', GRUPO_NACIONALIDAD_REQUIRENTE: 'Chile o extranjera.',
   ESTADO_COM: 'Estado de la comunicación recibida.', ESTADO_SOL: 'Estado de la solicitud a jefatura.', ESTADO_REQ: 'Abierto o cerrado.',
   ORIGEN_REQ: 'Si el requerimiento nació de una solicitud a jefatura o de una atención directa.', MATERIA: 'Materia del requerimiento.', COMPLEJIDAD: 'Complejidad asignada al requerimiento.',
+  CASO_MATERIA: 'Materia del propio Caso, que puede ser distinta de la del requerimiento. Solo con Casos y cifras vigentes.',
+  CASO_ESTADO: 'En gestión, en espera, en revisión o cerrado. Solo con Casos y cifras vigentes.',
+  CASO_UNIDAD: 'Unidad del ámbito del Caso. Solo con Casos y cifras vigentes.', CASO_SEDE: 'Sede o ámbito del nivel central del Caso. Solo con Casos y cifras vigentes.',
   VARIABLE: 'Cada variable de la completitud.', ESTADO_VARIABLE: 'Informado, pendiente o un estado especial.',
 };
 export const dimHelp = (d: StatDim) => DIM_HELP[d.code] ?? (d.code.startsWith('ESTADO_') ? 'Si la clasificación está informada, pendiente o en un estado especial.' : '');
@@ -411,7 +422,7 @@ export const MODE_HELP: Record<string, string> = {VIGENTE: 'El último valor reg
   AL_REQ: 'El valor vigente al constituirse el requerimiento.', FECHA: 'El valor vigente en la fecha y hora elegidas.'};
 export const COMPARE_LABELS: Record<string, string> = {PERIODO_ANTERIOR: 'Periodo anterior', MISMO_PERIODO_ANIO_ANTERIOR: 'Mismo periodo del año anterior'};
 export const PERCENT_LABELS: Record<string, string> = {'': 'Cantidad', TOTAL: '% del total', FILA: '% por fila', COLUMNA: '% por columna'};
-export const PERIOD_LABELS: Record<string, string> = {PERSONALIZADO: 'Personalizado', MES: 'Mes', TRIMESTRE: 'Trimestre', SEMESTRE: 'Semestre', ANIO: 'Año calendario', CUENTA_PUBLICA: 'Cuenta Pública (julio a junio)'};
+export const PERIOD_LABELS: Record<string, string> = {PERSONALIZADO: 'Personalizado', MES: 'Mes', TRIMESTRE: 'Trimestre', SEMESTRE: 'Semestre', ANIO: 'Año calendario', CUENTA_PUBLICA: 'Julio a junio'};
 export const MULTIPLE_NOTE = 'Un requerimiento puede tener varios valores.';
 export const NON_ADDITIVE = 'no aditiva';
 export const NON_ADDITIVE_NOTE = 'La región de los NNA es no aditiva: un requerimiento con NNA de varias regiones cuenta en cada una, por lo que las regiones suman más que el total.';
@@ -430,6 +441,9 @@ export function fits(cat: StatsCatalog, measure: string, code: string) {
   const d = dimOf(cat, code);
   return !!d && (d.measures == null || d.measures.includes(measure));
 }
+export const usesCaseDims = (q: Query) => [...q.rows, ...q.columns, ...Object.keys(q.filters)].some(c => (CASE_DIMS as readonly string[]).includes(c));
+export const CASE_DIMS_PROBLEM = 'Los campos del Caso se consultan solo con las cifras vigentes: quita el corte, la comparación con un corte o la fecha de los valores.';
+export const CASE_FREEZE_NOTE = 'Un corte no guarda la materia, el estado, la unidad ni el ámbito de cada Caso: para congelar estas cifras, quita los campos del Caso.';
 export const multipleIn = (cat: StatsCatalog, q: Query) => [...q.rows, ...q.columns].filter(c => isMultiple(cat, c));
 /** Lo que impide enviar una consulta, en lenguaje llano (el servidor valida igual). */
 export function queryProblem(cat: StatsCatalog, q: Query) {
@@ -438,6 +452,7 @@ export function queryProblem(cat: StatsCatalog, q: Query) {
   for (const c of [...q.rows, ...q.columns, ...Object.keys(q.filters)]) if (!fits(cat, q.measure, c)) return `«${dimOf(cat, c)?.label ?? 'Ese campo'}» no se puede usar con «${m.label}». Elige otra medida o quita el campo.`;
   if (m.needs_multiple && multipleIn(cat, q).length === 0) return `«${m.label}» necesita un campo de valores múltiples en filas o columnas (por ejemplo, Derecho o Contexto).`;
   if (m.code === 'MENCIONES' && multipleIn(cat, q).length > 1 && !q.mention) return 'Con dos campos de valores múltiples, elige de cuál se cuentan las menciones.';
+  if (usesCaseDims(q) && (q.cut || q.compare === 'CORTE' || (q.mode && q.mode !== 'VIGENTE'))) return CASE_DIMS_PROBLEM;
   if (q.mode === 'FECHA' && !q.asOf) return 'Elige la fecha y hora de los valores.';
   if (q.period.type === 'PERSONALIZADO' && (!q.period.to || q.period.to < q.period.from)) return 'Revisa el periodo: la fecha final no puede ser anterior a la inicial.';
   return '';
@@ -815,12 +830,18 @@ export const GUIDED = [
   {key: 'via', label: 'Por vía de ingreso', help: 'Ingresos por vía, de mayor a menor.'},
   {key: 'comparar', label: 'Comparar con el periodo anterior', help: 'El mismo cálculo junto al periodo anterior.'},
   {key: 'figura', label: 'Figura 1 de la Cuenta Pública', help: 'Los cuatro desgloses de julio a junio.'},
+  {key: 'casos-abiertos', label: 'Casos abiertos por materia del Caso', help: 'Casos en gestión, en espera o en revisión, por su materia.'},
+  {key: 'req-abiertos', label: 'REQ abiertos por unidad', help: 'Requerimientos constituidos y abiertos, por unidad.'},
 ];
+/** Estados del Caso que no estan cerrados ("abiertos", D79). */
+export const OPEN_CASE_STATES = ['EN_GESTION', 'EN_ESPERA', 'EN_REVISION'];
 export function guidedQuery(key: string, period: Period): Query | null {
   const q = emptyQuery(period);
   if (key === 'cuantos') return {...q, rows: ['PERIODO_MES']};
   if (key === 'via') return {...q, rows: ['VIA_INGRESO']};
   if (key === 'comparar') return {...q, rows: ['PERIODO_MES'], compare: 'PERIODO_ANTERIOR'};
+  if (key === 'casos-abiertos') return {...q, measure: 'CASOS', rows: ['CASO_MATERIA'], filters: {CASO_ESTADO: [...OPEN_CASE_STATES]}};
+  if (key === 'req-abiertos') return {...q, measure: 'REQ_CONSTITUIDOS', rows: ['UNIDAD'], filters: {ESTADO_REQ: ['ABIERTO']}};
   return null;
 }
 /** Nombre neutro del archivo descargado. */

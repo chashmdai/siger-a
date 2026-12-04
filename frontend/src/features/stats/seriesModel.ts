@@ -13,7 +13,7 @@ export const SERIES_COLUMNS: {key: string; label: string}[] = [
 export const GRANULARITIES: {code: string; label: string; dim: string | null}[] = [
   {code: 'MES', label: 'Mensual', dim: 'PERIODO_MES'}, {code: 'TRIMESTRE', label: 'Trimestral', dim: 'PERIODO_TRIMESTRE'},
   {code: 'SEMESTRE', label: 'Semestral', dim: 'PERIODO_SEMESTRE'}, {code: 'ANIO', label: 'Anual (enero a diciembre)', dim: 'PERIODO_ANIO'},
-  {code: 'CUENTA_PUBLICA', label: 'Cuenta Pública (julio a junio)', dim: 'PERIODO_CUENTA_PUBLICA'}, {code: 'DIA', label: 'Diaria', dim: 'PERIODO_DIA'},
+  {code: 'CUENTA_PUBLICA', label: 'Julio a junio', dim: 'PERIODO_CUENTA_PUBLICA'}, {code: 'DIA', label: 'Diaria', dim: 'PERIODO_DIA'},
   {code: 'PERSONALIZADO', label: 'Periodos propios', dim: null},
 ];
 export const SERIES_STEPS = ['Datos de la serie', 'Archivo', 'Vista previa', 'Confirmación'] as const;

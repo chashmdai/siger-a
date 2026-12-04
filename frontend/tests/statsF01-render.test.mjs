@@ -154,7 +154,7 @@ test('(g) las cinco secciones rediseñadas: sin códigos a la vista, controles y
   for (const [route, where] of [['estadisticas', 'Panorama'], ['estadisticas?s=informes', 'Informes'], ['estadisticas?s=explorar', 'Explorar inicio'],
     ['estadisticas?s=cortes', 'Cortes y series'], ['estadisticas?s=calidad', 'Calidad']]) sweep(page(route), where);
   const start = page('estadisticas?s=explorar');
-  assert.equal((start.match(/class="stat-guided-item"/g) ?? []).length, 4, 'cuatro preguntas como mosaicos');
+  assert.equal((start.match(/class="stat-guided-item"/g) ?? []).length, 6, 'seis accesos directos como mosaicos (B11, D79)');
   assert.match(start, /class="stat-guided-icon"><svg[^>]*aria-hidden="true"/);
   assert.ok(visible(start).includes('Consulta vacía'));
   // Explorar con resultado: banda con el total y el titulo, tipos de grafico con icono, campos con su boton en movil.

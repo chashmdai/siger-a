@@ -209,7 +209,9 @@ public class StatEngine {
         if(b.get("filters")!=null)object(b.get("filters"),"Filtros",StatSource.DIMS.keySet()).forEach((k,v)->filters.put(StatSource.DIMS.get(k),filter(StatSource.DIMS.get(k),v,cut)));
         var used=new ArrayList<>(all);used.addAll(filters.keySet());
         for(var d:used){
-            if(d.only()&&d.unit()!=measure.unit())throw bad(d.label()+" se usa solo con la medida Completitud por variable.");
+            if(d.only()&&d.unit()!=measure.unit())throw bad(d.label()+" se usa solo con la medida "+StatSource.MEASURES.values().stream().filter(x->x.unit()==d.unit()).map(Measure::label).collect(Collectors.joining(" o "))+".");
+            if(StatSource.liveOnly(d)&&(cut!=null||mode!=Mode.VIGENTE||comparison!=null&&comparison.cut()!=null))
+                throw bad(d.label()+" se consulta solo con las cifras vigentes, sin corte ni análisis a una fecha.");
             if(d.code().equals("TARDANZA")&&basis!=Basis.RECEPCION)throw bad("El registro tardío se analiza por fecha de recepción.");
         }
         var multiple=all.stream().filter(Dim::multiple).toList();
@@ -351,7 +353,7 @@ public class StatEngine {
             case "TRIMESTRE" -> ((s.getMonthValue()-1)/3+1)+".º trimestre de "+s.getYear();
             case "SEMESTRE" -> (s.getMonthValue()<=6?1:2)+".º semestre de "+s.getYear();
             case "ANIO" -> String.valueOf(s.getYear());
-            default -> "Cuenta Pública "+s.getYear()+"-"+(s.getYear()+1);
+            default -> "julio "+s.getYear()+" a junio "+(s.getYear()+1);
         };
     }
     private Map<String,List<Interval>> axes(List<Dim> dims,Span span){

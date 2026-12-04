@@ -63,9 +63,9 @@ test('Informes: Figura 1 de la Cuenta Pública con sus cuatro desgloses; sin Exp
   assert.ok(reader.includes('necesitas la función Exportación'));
 });
 
-test('Explorar: preguntas guiadas al entrar; con una consulta, campos por familia con sus marcas, ejes, cifra y opciones', () => {
+test('Explorar: consulta rápida y accesos directos al entrar (B11, D79); con una consulta, campos por familia con sus marcas, ejes, cifra y opciones', () => {
   const start = sweep(page('estadisticas?s=explorar'), 'Explorar inicio');
-  for (const t of ['¿Qué quieres saber?', '¿Cuántos ingresos hubo?', 'Por vía de ingreso', 'Comparar con el periodo anterior', 'Figura 1 de la Cuenta Pública', 'Vistas guardadas'])
+  for (const t of ['Consulta rápida', '¿Cuántos ingresos hubo?', 'Por vía de ingreso', 'Comparar con el periodo anterior', 'Figura 1 de la Cuenta Pública', 'Vistas guardadas'])
     assert.ok(start.includes(t), t);
   const q = {...model.emptyQuery(model.publicAccount(2025)), rows: ['TIPO_SOLICITUD'], columns: ['REGION_NNA'], filters: {REGION_REQUIRENTE: ['07']}};
   const html = page(model.encodeRoute('explorar', q));

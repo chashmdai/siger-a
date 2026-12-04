@@ -52,10 +52,10 @@ test('«hoy» y «ayer» en hora de Chile aunque el navegador esté en otra zona
   assert.equal(chileIso('2026-12-15T10:00'), '2026-12-15T10:00:00-03:00');
 });
 
-test('periodo del Panorama: Cuenta Pública en curso hasta ayer; el 1 de julio, la recién terminada completa y rotulada', () => {
+test('periodo del Panorama: julio a junio en curso hasta ayer (D80); el 1 de julio, la recién terminada completa y rotulada', () => {
   const jul1 = panoramaPeriod('2026-07-01');
   assert.deepEqual(jul1.period, {type: 'CUENTA_PUBLICA', from: '2025-07-01', to: '2026-06-30'});
-  assert.ok(jul1.label.includes('recién terminada'));
+  assert.ok(jul1.label.includes('recién terminado'));
   assert.deepEqual(panoramaPeriod('2026-06-30').period, {type: 'PERSONALIZADO', from: '2025-07-01', to: '2026-06-29'});
   assert.deepEqual(panoramaPeriod('2026-07-02').period, {type: 'PERSONALIZADO', from: '2026-07-01', to: '2026-07-01'});
   assert.deepEqual(panoramaPeriod('2026-11-26').period, {type: 'PERSONALIZADO', from: '2026-07-01', to: '2026-11-25'});
@@ -266,7 +266,7 @@ test('«Cómo leer esta cifra»: medida, periodo, modo, alcance, valores múltip
     coverage: {EDAD_NNA: {with_data: 2, not_applicable: 0, total: 4, percent: 50}}, late: {n: 2, by_delay_days: []}})});
   const lines = howToRead({cat, q, r, scope: 'Toda la institución', hierarchy: true});
   const all = lines.join(' ');
-  for (const t of ['Ingresos:', 'Cuenta Pública 2025-2026', 'fecha de recepción', 'Valores vigentes', 'Alcance: Toda la institución', '% por fila', MULTIPLE_NOTE, NON_ADDITIVE_NOTE,
+  for (const t of ['Ingresos:', 'julio 2025 a junio 2026', 'fecha de recepción', 'Valores vigentes', 'Alcance: Toda la institución', '% por fila', MULTIPLE_NOTE, NON_ADDITIVE_NOTE,
     HIERARCHY_NOTE, 'Edad del NNA afectado: con dato en 2 de 4', 'Registros tardíos: 2', 'pueden sumar más de 100 %']) assert.ok(all.includes(t), t);
   assert.ok(!/\b[A-Z]{2,}_[A-Z0-9_]+\b/.test(all), 'sin codigos: ' + all.match(/\b[A-Z]{2,}_[A-Z0-9_]+\b/)?.[0]);
   assert.ok(fieldLabel(cat, 'REGION_NNA').includes('no aditiva'));

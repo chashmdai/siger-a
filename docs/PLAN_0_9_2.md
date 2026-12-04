@@ -129,7 +129,7 @@ exige los ciclos de B09 y B14 cerrados.
 | B07 | Scripts: antigüedad del respaldo, acceso por red y retención del esquema de restauración | B00 | 9 | operacion, migraciones, pruebas; `DISENO_0_8_0.md` 15.5 |
 | B08 | Integración MySQL, rendimiento, aceptación y cierre de versión | B01-B07 | 10 | pruebas, migraciones, operacion, frontend, personas y los de B01-B07 para el humo |
 | B09 | Auditoría independiente (EXTERNO) | B08 | todo | todos |
-| B11 | Consulta rápida del Explorador y periodo de consulta (servidor e interfaz) | B09 | 11 | estadistica-motor, cortes-exportaciones, acceso, frontend, frontend-explorador, pruebas |
+| B11 | Consulta rápida del Explorador y periodo de consulta (servidor e interfaz) | B09 | 11 | estadistica-motor, cortes-exportaciones, acceso, frontend, frontend-explorador, pruebas; `CONTRATO_STATS_0_8_0.md` 4-5 |
 | B12 | Aviso de cierre del REQ, plantilla de TI e integración de SIGER (servidor e interfaz) | B11 | 12, 14 | correo-documentos, flujo, captura, acceso, migraciones, operacion, frontend, pruebas; para el humo, los de B11 |
 | B13 | Formulario: pulido visual y editorial [FORMULARIO] (CachyOS) | B09 | 13 | - (AGENTS.md y CLAUDE.md del Formulario) |
 | B14 | Auditoría complementaria del delta (EXTERNO) | B12, B13 | 11-14 | todos |
