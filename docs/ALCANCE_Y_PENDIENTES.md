@@ -223,6 +223,8 @@ Pendiente asignado a 0.9.3 (hallazgo (3) de B09): conservar en el §2.1 del plan
 
 Pendiente asignado a 0.9.3 (hallazgo (4) de B09): definir la retención de las carpetas de destino de `Restore-Check.ps1`, que guardan copias de documentos.
 
+Pendiente asignado a 0.9.3 (diagnóstico NNA del 2026-12-04): en el paso de identificación del NNA, el resumen "Revisa estos campos" (`NnaFlow.tsx:131`) no lista los nombres faltantes, que solo se marcan junto a cada campo.
+
 Hoja de ruta 0.9.0 (postergado por decision del responsable del 2026-11-24, `docs/PLAN_0_8_0.md` seccion 9; las
 decisiones y definiciones ya aprobadas se conservan como base de su planificacion; diseno de cada punto en
 `docs/DISENO_0_8_0.md` seccion 15; ningun gate de 0.8.0 los implementa):

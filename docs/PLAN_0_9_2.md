@@ -6,7 +6,7 @@ distribución territorial del Formulario, correo de avisos, hallazgos de 0.8.0 y
 (2026-11-26 y 2026-11-27). Versión 0.9.2, prefijo de gates **B**, registro en `docs/BITACORA_0_9_2.md`, diseño en
 `docs/DISENO_0_9_2.md`, serie en `docs/PLAN_0_9_0.md`. Empieza con A08 (0.9.1) CERRADO. Solo SIGER, salvo los gates
 BF1 y B13 [FORMULARIO]; fuera de ellos, `formulario-web` se lee. Este plan solo cambia con aprobación del responsable.
-Ampliación del 2026-12-04: B11-B13, B11b y la auditoría B14 (D79-D84).
+Ampliación del 2026-12-04: B11-B13, B13b, B11b y la auditoría B14 (D79-D84).
 
 ## 0. Decisiones (B00 copia D75-D78 a `DECISIONES_FUNCIONALES.md` como "Precisión 0.9.2" y retira el rótulo "hoja de ruta" de D44-D49)
 
@@ -58,9 +58,9 @@ ejecutadas y 4 omitidas; MySQL 8.4 463 ejecutadas y 4 omitidas; frontend 283; `C
 
 1. **Inmutables**: `v0.5.0` a `v0.9.1`, sus paquetes y evidencias, respaldos y constancias. El ejecutor no modifica
    DDN-SIGER ni DDN-UBUNTU.
-2. **Formulario**: `formulario-web` solo se lee, salvo en el gate BF1 [FORMULARIO] y dentro de su alcance, y en B13
-   dentro de su alcance (D83). La recepción de SIGER (clases de la regla 2 de `PLAN_0_9_1.md`) no cambia:
-   `git diff v0.9.1` vacío para ellas.
+2. **Formulario**: `formulario-web` solo se lee, salvo en el gate BF1 [FORMULARIO] y dentro de su alcance, en B13
+   dentro de su alcance (D83) y en B13b dentro del suyo. La recepción de SIGER (clases de la regla 2 de
+   `PLAN_0_9_1.md`) no cambia: `git diff v0.9.1` vacío para ellas.
 3. **Scripts**: `git diff v0.9.1 -- scripts/ .mvn/` vacío salvo en B07 (y la generación del paquete en B10).
 4. **Migraciones**: Ninguna migración existente se modifica (V1-V28); cada cambio es la siguiente `Vn__...` aditiva y portable;
    `MySql84UpgradeTest` (desde 0.4.0, 0.7.0, 0.8.0 y 0.9.1, con los pares H2 de 0.8.0 y 0.9.1) pasa hasta la
@@ -91,9 +91,9 @@ ejecutadas y 4 omitidas; MySQL 8.4 463 ejecutadas y 4 omitidas; frontend 283; `C
 - 0.9.2 no cambia producción hasta su paso U (redacta B08, ejecuta el responsable con autorización expresa).
 - El acceso por red (B07) entrega el script; ejecutarlo en producción requiere TI y la red institucional. Sin acceso por
   red, el correo de avisos (D46) sale sin enlace (`siger.mail.link` sin configurar).
-- Ampliación del 2026-12-04: B11, B12 y B13 cerrados el 04/12; B11b 07-08/12; B14 09-10/12 (margen de corrección
-  11-14/12, regla 16); B10 15-16/12; UV-0.9.2 16-18/12; U-0.9.2 22-23/12; plazo de la serie 31/12. El diagnóstico
-  del hallazgo NNA (no es un gate) corre en CachyOS en paralelo; si el responsable aprueba B13b, se agrega antes de B14.
+- Ampliación del 2026-12-04: B11, B12 y B13 cerrados el 04/12; B13b 05/12; B11b 07-08/12; B14 09-10/12 (margen de
+  corrección 11-14/12, regla 16); B10 15-16/12; UV-0.9.2 16-18/12; U-0.9.2 22-23/12; plazo de la serie 31/12. El
+  diagnóstico del hallazgo NNA (2026-12-04) dio lugar a B13b.
 - F-0.9.2: actualización en sitio del Formulario en DDN-UBUNTU con el paquete de BF1 (`REINSTALACION_LIMPIA_FORMULARIO.md`
   §10 del Formulario); la ejecuta el responsable con autorización expresa, independiente de U-0.9.2, porque BF1 no
   cambia el contrato entre los sistemas.
@@ -111,8 +111,8 @@ que cambien (índice en `ARQUITECTURA.md`), `ALCANCE_Y_PENDIENTES.md`,
 
 `docs/agentes/PROTOCOLO.md`, con el prefijo B y esta bitácora. Gates [FORMULARIO]: BF1 y B13, con las reglas de los
 gates [FORMULARIO] de 0.9.1 (clon del Formulario según DI-17, CI 3/3, contenedores volátiles). Equipo: TEST-SIGER en
-todos los gates salvo BF1 y B13 (CachyOS). Gates EXTERNO: B09 y B14 (ciclos `B09b`/`B09c` y `B14b`/`B14c`). B10
-exige los ciclos de B09 y B14 cerrados.
+todos los gates salvo BF1, B13 y B13b (CachyOS). Gates EXTERNO: B09 y B14 (ciclos `B09b`/`B09c` y `B14b`/`B14c`).
+B10 exige los ciclos de B09 y B14 cerrados.
 
 ## 6. Gates
 
@@ -132,8 +132,9 @@ exige los ciclos de B09 y B14 cerrados.
 | B11 | Consulta rápida del Explorador y periodo de consulta (servidor e interfaz) | B09 | 11 | estadistica-motor, cortes-exportaciones, acceso, frontend, frontend-explorador, pruebas; `CONTRATO_STATS_0_8_0.md` 4-5 |
 | B12 | Aviso de cierre del REQ, plantilla de TI e integración de SIGER (servidor e interfaz) | B11 | 12, 14 | correo-documentos, flujo, captura, acceso, migraciones, operacion, frontend, pruebas; para el humo, los de B11 |
 | B13 | Formulario: pulido visual y editorial [FORMULARIO] (CachyOS) | B09 | 13 | - (AGENTS.md y CLAUDE.md del Formulario) |
+| B13b | Formulario: «Continuar sin RUN» del NNA después de revisar un RUN [FORMULARIO] (CachyOS) | B13 | 13 | - (AGENTS.md y CLAUDE.md del Formulario) |
 | B11b | Expedientes de la consulta rápida (servidor e interfaz) | B13 | 15 | estadistica-motor, acceso, frontend, frontend-explorador, pruebas; `CONTRATO_STATS_0_8_0.md` (ruta nueva); para el humo, los de B11 |
-| B14 | Auditoría complementaria del delta (EXTERNO) | B11b, B13 (y B13b, si se aprueba) | 11-15 | todos |
+| B14 | Auditoría complementaria del delta (EXTERNO) | B13b, B11b | 11-15 | todos |
 | B10 | Build de entrega y etiqueta | Ciclos de B09 y B14 cerrados | 10 | operacion, migraciones |
 
 ### Detalle de cada gate
@@ -296,6 +297,17 @@ entre los scripts y SIGER Updater 1.0.6 (`ScriptsUpdaterContractTest` y los tras
 - Cierre: `gate B13: pulido visual y editorial del Formulario` en el Formulario y `docs: cierre de B13` en SIGER,
   como BF1.
 
+**B13b - Formulario: «Continuar sin RUN» del NNA después de revisar un RUN** [FORMULARIO] (CachyOS; depende de B13)
+- Alcance: `DISENO_0_9_2.md` §13. Corrección de interfaz en `IdentificationControls.tsx`. Sin cambios en el servidor,
+  los contratos, Flyway, la persistencia, el inspector ni la semántica de identificación.
+- Pruebas: la secuencia «Sí → revisar RUN → Continuar sin RUN» muestra Primer nombre y Primer apellido obligatorios y
+  emite DELETE y luego POST sin RUN, por el botón, por el radio y después de recargar con RUN informado. Debe fallar
+  en la base (6a79504). Además, suites del Formulario y CI 3/3; recorrido NNA en 1366×900 y 390×844.
+- Entrega: paquete DDN_RELEASE_V2 desde el commit con CI 3/3, simulacro `actualizacion` desde el paquete de BF1 con
+  la misma excepción de Docker de B13, etiqueta `siger-v0.9.2-r3` y su sección en
+  `REINSTALACION_LIMPIA_FORMULARIO.md`. F2-0.9.2 instala r3; r2 no se despliega. r2 y su paquete no se tocan.
+- Cierre: «gate B13b: continuar sin RUN del NNA» en el Formulario y «docs: cierre de B13b» en SIGER.
+
 **B11b - Expedientes de la consulta rápida (D84)**
 - Alcance: `DISENO_0_9_2.md` §15. Sin migración, sin scripts, sin exportaciones y sin cambios del Formulario.
 - Pruebas:
@@ -314,7 +326,7 @@ entre los scripts y SIGER Updater 1.0.6 (`ScriptsUpdaterContractTest` y los tras
   según PROTOCOLO §8.
 
 **B14 - Auditoría complementaria del delta** (EXTERNO): Claude Padre. Revisa SIGER desde `57cf492` hasta el cierre
-de B11b y el Formulario desde `eeb1058` hasta el commit de B13 (o el de B13b, si se aprueba). No audita el código de
+de B11b y el Formulario desde `eeb1058` hasta el commit de B13b. No audita el código de
 SIGER Updater. Con hallazgos, ciclo `B14b`/`B14c` (PROTOCOLO §4).
 
 **B10 - Build y etiqueta (depende de los ciclos de B09 y B14 cerrados)**: build de entrega, `SOURCE_SHA256.txt`,

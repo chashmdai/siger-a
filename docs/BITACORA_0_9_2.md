@@ -22,6 +22,7 @@ Estado vivo de `docs/PLAN_0_9_2.md` (diseño: `docs/DISENO_0_9_2.md`; serie: `do
 | B11 | Consulta rápida del Explorador y periodo de consulta (servidor e interfaz) | CERRADO |
 | B12 | Aviso de cierre del REQ, plantilla de TI e integración de SIGER (servidor e interfaz) | CERRADO |
 | B13 | Formulario: pulido visual y editorial [FORMULARIO] (CachyOS) | CERRADO |
+| B13b | Formulario: «Continuar sin RUN» del NNA después de revisar un RUN [FORMULARIO] (CachyOS) | ABIERTO |
 | B11b | Expedientes de la consulta rápida (servidor e interfaz) | ABIERTO |
 | B14 | Auditoría complementaria del delta | EXTERNO |
 | B10 | Build de entrega y etiqueta | ABIERTO |
@@ -56,6 +57,7 @@ BF1 y B13, que van en CachyOS (`~/sigera` y `~/formulario-web`; DI-17 de 0.9.1).
 | Formulario: etiqueta `siger-v0.9.2-r2` y paso F2-0.9.2; `siger-v0.9.2` y su paquete no cambian; la certificación de ClaveÚnica admite el pulido y el botón no cambia | B13 | 2026-12-04: decisión del responsable |
 | B11b antes de B14: «Ver expedientes» en la consulta rápida (D84, decisiones a-f). Se conservan los cierres de B11, B12 y B13; B14 audita hasta el cierre de B11b; la evidencia MySQL de B10 es la del último gate que cambie código de SIGER | B11b | 2026-12-04: decisión del responsable |
 | Diagnóstico del hallazgo NNA de B13 en CachyOS, con servidor de ensayo y datos sintéticos (no es un gate, sin cambios publicados). B13b queda sujeto al resultado: si bloquea el envío o conserva datos del RUN abandonado, se propone B13b antes de B14; si no, va a 0.9.3 | B14 | 2026-12-04: decisión del responsable |
+| B13b antes de B11b: corrección de «Continuar sin RUN» del NNA según el diagnóstico del 2026-12-04 (se reproduce en la interfaz; no bloquea el envío ni deja rastros del RUN en la entrega). Etiqueta `siger-v0.9.2-r3`; F2-0.9.2 instala r3 y r2 no se despliega | B13b | 2026-12-04: decisión del responsable |
 
 ## Definiciones pendientes
 
@@ -77,7 +79,7 @@ BF1 y B13, que van en CachyOS (`~/sigera` y `~/formulario-web`; DI-17 de 0.9.1).
 | UV-0.9.2 | Actualización de SIGER Validación (DDN-TEST-SIGER) con el paquete de B10, mismo procedimiento que U-0.9.2, con la comprobación previa de avisos por Caso (`DISENO_0_9_2.md` §12) | B10 CERRADO | PENDIENTE |
 | U-0.9.2 | Actualización de SIGER a 0.9.2 en DDN-SIGER (solo `D:`), con la comprobación previa de avisos por Caso (`DISENO_0_9_2.md` §12) | B10 CERRADO y UV-0.9.2 CONFORME | PENDIENTE |
 | F-0.9.2 | Actualización en sitio del Formulario en DDN-UBUNTU con el paquete de BF1 (`REINSTALACION_LIMPIA_FORMULARIO.md` §10) | BF1 CERRADO (independiente de U-0.9.2: no cambia el contrato) | CONFORME (2026-12-02, declaración del responsable) |
-| F2-0.9.2 | Actualización en sitio del Formulario en DDN-UBUNTU con el paquete de B13 (`siger-v0.9.2-r2`, `REINSTALACION_LIMPIA_FORMULARIO.md` §10) | B13 CERRADO y ciclo de B14 cerrado; no el mismo día que el retiro del acceso temporal ni con un cambio autorizado abierto | PENDIENTE |
+| F2-0.9.2 | Actualización en sitio del Formulario en DDN-UBUNTU con el paquete de B13b (`siger-v0.9.2-r3`, `REINSTALACION_LIMPIA_FORMULARIO.md` §10) | B13b CERRADO y ciclo de B14 cerrado; no el mismo día que el retiro del acceso temporal ni con un cambio autorizado abierto | PENDIENTE |
 | R-0.9.2 | Acceso por red con el script de B07 | TI y red institucional | PENDIENTE (fuera de plazo si TI no lo autoriza) |
 
 ## Hallazgos del responsable

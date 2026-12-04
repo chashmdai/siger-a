@@ -196,6 +196,13 @@ comprueba en su inventario.
   certificación es historia y no se edita.
 - Archivos: `formulario-publico/front/src` (componentes, estilos y sus pruebas); `scripts/qa` solo si un doble fija
   un texto cambiado; documentos de la entrega.
+- B13b (diagnóstico del 2026-12-04, `~/ensayo-nna/INFORME.md`, fuera del repositorio):
+  - Causa: en `IdentificationControls.tsx` (6a79504), `changeKnowsRun(false)` (`:254-257`) llama a `invalidate()` y
+    enseguida a `review(false)`. `review` (`:130`) todavía ve la vista anterior como REVISADO y vuelve sin emitir el
+    POST sin RUN. Sin vista, no hay campos (`:263-265`) y nada vuelve a pedirla (`:185-187`).
+  - Corrección: la revisión sin RUN pasa a un efecto posterior al render, como la opción extranjera (`:192-194`).
+  - Con el servidor real, la persona y la entrega a SIGER quedan sin rastros del RUN abandonado
+    (`RecorridosJdbc.reiniciarPersona`): no hay cambio de semántica.
 
 ## 14. Integración y auditoría del delta (B12, B14, B10)
 
