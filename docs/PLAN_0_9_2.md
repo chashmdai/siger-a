@@ -5,7 +5,8 @@ distribución territorial del Formulario, correo de avisos, hallazgos de 0.8.0 y
 (heredadas de 0.8.0, `DECISIONES_FUNCIONALES.md`, con DI-05, DI-06 y DI-09 respondidas) y D75-D78 del responsable
 (2026-11-26 y 2026-11-27). Versión 0.9.2, prefijo de gates **B**, registro en `docs/BITACORA_0_9_2.md`, diseño en
 `docs/DISENO_0_9_2.md`, serie en `docs/PLAN_0_9_0.md`. Empieza con A08 (0.9.1) CERRADO. Solo SIGER, salvo los gates
-BF1 y B13 [FORMULARIO]; fuera de ellos, `formulario-web` se lee. Este plan solo cambia con aprobación del responsable.
+BF1, B13 y B13b [FORMULARIO]; fuera de ellos, `formulario-web` se lee. Este plan solo cambia con aprobación del
+responsable.
 Ampliación del 2026-12-04: B11-B13, B13b, B11b y la auditoría B14 (D79-D84).
 
 ## 0. Decisiones (B00 copia D75-D78 a `DECISIONES_FUNCIONALES.md` como "Precisión 0.9.2" y retira el rótulo "hoja de ruta" de D44-D49)
@@ -97,8 +98,8 @@ ejecutadas y 4 omitidas; MySQL 8.4 463 ejecutadas y 4 omitidas; frontend 283; `C
 - F-0.9.2: actualización en sitio del Formulario en DDN-UBUNTU con el paquete de BF1 (`REINSTALACION_LIMPIA_FORMULARIO.md`
   §10 del Formulario); la ejecuta el responsable con autorización expresa, independiente de U-0.9.2, porque BF1 no
   cambia el contrato entre los sistemas.
-- F2-0.9.2: actualización en sitio del Formulario con el paquete de B13, que ejecuta el responsable con autorización
-  expresa e independiente de U-0.9.2.
+- F2-0.9.2: actualización en sitio del Formulario con el paquete de B13b (`siger-v0.9.2-r3`), que ejecuta el
+  responsable con autorización expresa e independiente de U-0.9.2.
 
 ## 4. Documentación que se actualiza
 
@@ -109,10 +110,10 @@ que cambien (índice en `ARQUITECTURA.md`), `ALCANCE_Y_PENDIENTES.md`,
 
 ## 5. Protocolo de cada sesión y corte por cuota
 
-`docs/agentes/PROTOCOLO.md`, con el prefijo B y esta bitácora. Gates [FORMULARIO]: BF1 y B13, con las reglas de los
-gates [FORMULARIO] de 0.9.1 (clon del Formulario según DI-17, CI 3/3, contenedores volátiles). Equipo: TEST-SIGER en
-todos los gates salvo BF1, B13 y B13b (CachyOS). Gates EXTERNO: B09 y B14 (ciclos `B09b`/`B09c` y `B14b`/`B14c`).
-B10 exige los ciclos de B09 y B14 cerrados.
+`docs/agentes/PROTOCOLO.md`, con el prefijo B y esta bitácora. Gates [FORMULARIO]: BF1, B13 y B13b, con las reglas
+de los gates [FORMULARIO] de 0.9.1 (clon del Formulario según DI-17, CI 3/3, contenedores volátiles). Equipo:
+TEST-SIGER en todos los gates salvo BF1, B13 y B13b (CachyOS). Gates EXTERNO: B09 y B14 (ciclos `B09b`/`B09c` y
+`B14b`/`B14c`). B10 exige los ciclos de B09 y B14 cerrados.
 
 ## 6. Gates
 
@@ -349,7 +350,7 @@ tamaño y SHA-256 del ZIP, número de archivos del ZIP, SHA-256 del JAR, versió
 
 ## 7. Formato del registro de cierre
 
-`docs/agentes/PROTOCOLO.md` §7 con el prefijo B (la línea del Formulario solo en BF1 y B13).
+`docs/agentes/PROTOCOLO.md` §7 con el prefijo B (la línea del Formulario solo en BF1, B13 y B13b).
 
 ## 8. Prompt universal
 

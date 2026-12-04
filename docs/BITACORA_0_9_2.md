@@ -28,7 +28,7 @@ Estado vivo de `docs/PLAN_0_9_2.md` (diseño: `docs/DISENO_0_9_2.md`; serie: `do
 | B10 | Build de entrega y etiqueta | ABIERTO |
 
 0.9.2 empieza con A08 de 0.9.1 CERRADO (`docs/agentes/ESTADO.md`). Equipo: TEST-SIGER (`C:\sigera`) en todos los gates salvo
-BF1 y B13, que van en CachyOS (`~/sigera` y `~/formulario-web`; DI-17 de 0.9.1).
+BF1, B13 y B13b, que van en CachyOS (`~/sigera` y `~/formulario-web`; DI-17 de 0.9.1).
 
 ## Decisiones del responsable
 
