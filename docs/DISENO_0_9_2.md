@@ -129,6 +129,84 @@ Precisión de D44 y D45 (GO de B03, 2026-12-03, decisiones P1-P5 del responsable
 - Riesgos: inferencia en el seguimiento (R: pruebas de denegación y misma respuesta); carga del seguimiento (consulta de
   una sola cadena); cambios en bandejas (equivalencia `Access`/`Visibility`); scripts en producción (ensayo en
   TEST-SIGER y `Check-Scripts.ps1`).
+- Ampliación del 2026-12-04: §11-§14.
+
+Las referencias de §11 y §12 corresponden a SIGER `57cf492` y las de §13 a formulario-web `eeb1058`. Cada gate las
+comprueba en su inventario.
+
+## 11. Consulta rápida y periodo de consulta (B11, D79, D80)
+
+- Referencias: medidas `REQ_CONSTITUIDOS` (unidad COM, población REQUERIMIENTO) y `CASOS` (unidad CASO) en
+  `StatSource.java:44-56`; bases de fecha por defecto en `StatEngine.java:174`; dimensiones `UNIDAD`,
+  `SEDE_VIGENTE`, `MATERIA` (del REQ) y `ESTADO_REQ` en `StatSource.java:86-112` y `:355-364`; Casos del alcance
+  con su materia y su ámbito propios en `caseUnits` y `caseReach` (`StatSource.java:620-629` y `:244-251`); ninguna
+  dimensión de la unidad CASO hoy; campos por medida en `fits` (`statsModel.ts:429`); `GUIDED`
+  (`statsModel.ts:813-824`); consulta en la dirección (`cardHref`, `statsModel.ts:866`). `Reports.java` es otra
+  fuente (tiempos) y no se usa.
+- Dimensiones nuevas de la unidad CASO, solo con `CASOS`: materia (`case_record.matter`, `Lifecycle.MATTERS`),
+  estado (`case_record.state`: EN_GESTION, EN_ESPERA, EN_REVISION, CERRADO), unidad (`org_scope.unit_code` del
+  ámbito del Caso) y sede (`org_scope.code` del ámbito del Caso). Como son de unidad, no entran en `FROZEN`
+  (`StatSource.java:173`) ni cambian `stat_cut_row`: sin migración. No se agregan dimensiones de valor único a nivel
+  de COM, porque cambiarían `FROZEN`.
+- Solo fuente vigente y modo VIGENTE: `stat_cut_case` no guarda materia ni estado (`V23__cortes_y_vistas.sql:144-150`)
+  y la materia del Caso cambia con `CASE_MATTER` (`CaseCommands.java:126-129`).
+- Consulta rápida: para REQ, los filtros `UNIDAD`, `MATERIA`, `SEDE_VIGENTE` y `ESTADO_REQ`, con base de constitución
+  del REQ; para Casos, las cuatro dimensiones del Caso, con base de creación del Caso. Muestra el total del servidor y
+  «Abrir en Explorar» con la misma consulta. «Casos abiertos» es estado del Caso distinto de CERRADO.
+- Periodo (D80): rótulos en `statsModel.ts` (`PERIOD_LABELS`, Panorama y ayudas de periodo), `Panorama.tsx`,
+  `seriesModel.ts`, `StatSource.java:82` y `StatEngine.java:354`; no cambian en `Informes.tsx` ni en la Figura 1
+  (`StatExport.java:50`, `statsModel.ts:635-640`).
+- Riesgo: la regla 15 (B11 toca el motor).
+
+## 12. Aviso de cierre del REQ y plantilla de TI (B12, D81, D82)
+
+- Referencias: actos de cierre `REQ_CLOSE` (`RequirementCommands.java:78-91`, jefatura principal), `COM_IMMEDIATE`
+  (`IntakeCommands.java:42` y `:92-103`), `ATTENTION_CREATE` con resolución en el acto (`Attention.java:208`) y
+  `ATTENTION_RESOLVE` (`Attention.java:182`, `:274-293`); los cuatro escriben `closure_record`. Aviso por Caso que
+  se retira: `CaseCommands.java:93`, `:100`, `:106`, `:113` y `:139-156`; `Queries.java:99` y `:252-254`;
+  `RequirementCommands.java:208`; `CaseCitizen.tsx`. Outbox ciudadano: `CitizenMail.java` (`contact` :52-55,
+  `enqueueClose` :58-60, `MAIL_ROW` con unión obligatoria a `case_record` :118-120, textos fijos :149-162);
+  `citizen_mail.case_id` NOT NULL (V25). Tipo de actuación solo con catálogo vigente (`Lifecycle.java:190-198`);
+  resultados de la primera atención en `Lifecycle.IMMEDIATE_RESULTS` (:21). Graph envía texto plano
+  (`GraphMail.java:98`). Reactivación en `REOPEN_DECIDE` (`RequirementCommands.java:189-203`).
+- V29: `citizen_mail.case_id` admite nulo (sintaxis no verificada en H2 MODE=MySQL y MySQL 8.4: compruébala y detente
+  si no calza); columnas nuevas en `citizen_mail` para el REQ, el cierre (único: un aviso por cierre efectivo), la
+  versión de la plantilla y los códigos elegidos; versiones inmutables de la plantilla. Nombres y tipos los define
+  el ejecutor.
+- El cuerpo se arma al reservar desde la versión guardada, sin guardarlo (precisión de DI-19): eso da la
+  reproducción exacta. La vista previa usa la misma función.
+- Se retira el aviso por Caso: los comandos del Caso no lo ofrecen ni lo encolan; las columnas
+  `case_record.close_notice_*` quedan sin uso y no se borran.
+- Transición: producción sin movimiento operativo real (declaración del responsable, 2026-12-04). No se programa
+  tratamiento de avisos por Caso. UV-0.9.2 y U-0.9.2 comprueban, antes de actualizar, que no hay filas de
+  `citizen_mail` con plantilla `AVISO_CIERRE` ni `case_record.close_notice_by` no nulo; si las hay, se detienen y se
+  consulta.
+- Panel de TI: comando de TI por `Workflow.run`, con auditoría y sin acceso a expedientes (D2).
+- Los mensajes de gestiones requieren el catálogo `TIPO_ACTUACION` vigente (U7, aprobado el 2026-12-04).
+
+## 13. Pulido del Formulario Público (B13, D83)
+
+- Referencias: el mensaje «Completa los datos solicitados. La revisión del RUN no acredita tu identidad.» lo emite
+  `IdentificacionCiudadana.vista()` (`backend/.../IdentificacionCiudadana.java:130-131`) para toda persona no
+  extranjera; `IdentificationControls.tsx` lo muestra en la línea de estado (:276), también con identidad de
+  ClaveÚnica (:323), junto al bloque de datos verificados (:308). Dobles de interfaz: `scripts/qa/ui-fixtures.mjs`,
+  `pulido-ui.mjs` y `ui-accesibilidad.mjs`. Botón: Guía Botón ClaveÚnica 2.0 (expediente de certificación, §4).
+- La corrección es solo de interfaz: con identidad de ClaveÚnica, la línea de estado se muestra solo mientras se
+  revisa o ante un error. El servidor del Formulario no cambia. El botón de ClaveÚnica no cambia. El expediente de
+  certificación es historia y no se edita.
+- Archivos: `formulario-publico/front/src` (componentes, estilos y sus pruebas); `scripts/qa` solo si un doble fija
+  un texto cambiado; documentos de la entrega.
+
+## 14. Integración y auditoría del delta (B12, B14, B10)
+
+- B12 integra el delta de SIGER (B11 y B12): suite MySQL completa; humo de B11 y B12 en 1366×900 y 390×844;
+  `PRUEBAS_MANUALES_0_9_2.md` con sus recorridos; `DESPLIEGUE_VM.md` §8 con V29, la comprobación previa de §12 y el
+  encendido del correo ciudadano solo después de U-0.9.2; `Check-Scripts.ps1` si edita una guía que este enlaza;
+  regla 15: `git diff` del motor estadístico y de las exportaciones vacío desde el cierre de B11, o una medición
+  nueva. Nada de SIGER corre en CachyOS.
+- B14 (EXTERNO) audita el delta de ambos repositorios: permisos y alcance de las dimensiones del Caso, privacidad y
+  unicidad del aviso, V29, plantilla de TI, y que el diff del Formulario sea solo de interfaz y documentos.
+- B10: traspasos de su detalle en el plan.
 
 ## Diferencias aprobadas
 

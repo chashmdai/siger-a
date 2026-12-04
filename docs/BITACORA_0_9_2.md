@@ -19,10 +19,14 @@ Estado vivo de `docs/PLAN_0_9_2.md` (diseño: `docs/DISENO_0_9_2.md`; serie: `do
 | B07 | Scripts: antigüedad del respaldo, acceso por red y retención del esquema de restauración | CERRADO |
 | B08 | Integración MySQL, rendimiento, aceptación y cierre de versión | CERRADO |
 | B09 | Auditoría independiente | CERRADO |
+| B11 | Consulta rápida del Explorador y periodo de consulta (servidor e interfaz) | ABIERTO |
+| B12 | Aviso de cierre del REQ, plantilla de TI e integración de SIGER (servidor e interfaz) | ABIERTO |
+| B13 | Formulario: pulido visual y editorial [FORMULARIO] (CachyOS) | ABIERTO |
+| B14 | Auditoría complementaria del delta | EXTERNO |
 | B10 | Build de entrega y etiqueta | ABIERTO |
 
 0.9.2 empieza con A08 de 0.9.1 CERRADO (`docs/agentes/ESTADO.md`). Equipo: TEST-SIGER (`C:\sigera`) en todos los gates salvo
-BF1, que va en CachyOS (`~/sigera` y `~/formulario-web`; DI-17 de 0.9.1).
+BF1 y B13, que van en CachyOS (`~/sigera` y `~/formulario-web`; DI-17 de 0.9.1).
 
 ## Decisiones del responsable
 
@@ -42,6 +46,13 @@ BF1, que va en CachyOS (`~/sigera` y `~/formulario-web`; DI-17 de 0.9.1).
 | B06: (1) los dos archivos nuevos van en todo ZIP; la regla C de E11 no cambia; (2) correlativos dentro del folio por id interno ascendente, sin ids internos; (3) Casos: solo creación y conteo de actuaciones, sin columnas congeladas ni migración; (4) el libro de la Figura 1 reemplaza los cuatro XLSX de Informes, con los CSV; (5) hojas iguales al agregado del servidor, sin categorías en 0. Consulta de la medición: opción A (regla 15 en el límite, igual que la base; pasa a B08) | B06 | 2026-12-03: decisiones del responsable (GO de B06, punto 1, y respuesta a la consulta). |
 | B08: "Caracterización completa" del Panorama 2.909, 3.105 y 2.802 ms (umbral < 3 s; exceso de 105 ms en una corrida), igual que la base sin B06 (3.035 ms) y unos 0,9 s proyectados al volumen real. Desvío aceptado; la regla 15 no cambia. Optimización (exclusión de PENDIENTE sin consolidar Derecho y Contexto, con equivalencia de cifras) pendiente de 0.9.3. | B08 | 2026-12-03: decisión del responsable (opción B del encargo de cierre de B08). |
 | Correcciones del plan con el inventario de B00: D77 en Comunicaciones › «Por distribuir» y la cola «Ingresos por distribuir» de Inicio; gate BF1 [FORMULARIO] y paso F-0.9.2; traspasos a B03, B04, B07, B08, B09 y B10 | B01 | 2026-12-01: aprobadas por el responsable (GO de B00, punto 7). |
+| Ampliación de 0.9.2: B11-B13 y la auditoría B14 (EXTERNO) entre B09 y B10; B10 sigue siendo el último gate y depende de los ciclos de B09 y B14 cerrados. NO GO de B10 del 2026-12-03 por la ampliación; su plan revisado queda como traspaso en el plan | B11 | 2026-12-04: decisión del responsable |
+| D79-D83 (Precisión 0.9.2, ampliación). La consulta rápida cuenta solo REQ y Casos; Comunicaciones, Solicitudes y el acuse de asignación quedan fuera | B11 | 2026-12-04: decisión del responsable |
+| V29 (B12): excepción a la regla 4: `citizen_mail.case_id` admite nulo, sin cambiar tipo ni FK; el resto, aditivo | B12 | 2026-12-04: decisión del responsable |
+| U7 (activación de los catálogos estadísticos, con UEP) aprobado; condición para los mensajes de gestiones de D81. Su ejecución se registra en `ESTADO.md` | B12 | 2026-12-04: decisión del responsable |
+| Producción sin movimiento operativo real: B12 no programa tratamiento de avisos por Caso; UV-0.9.2 y U-0.9.2 comprueban que no existen (`DISENO_0_9_2.md` §12) | B12 | 2026-12-04: decisión del responsable |
+| El correo ciudadano no se enciende mientras producción siga en 0.9.1: C-0.9.1 pasa a C-0.9.2 (después de U-0.9.2) y H-0.9.1 queda después de U-0.9.2; `ESTADO.md` lo actualiza B10 | B10 | 2026-12-04: decisión del responsable |
+| Formulario: etiqueta `siger-v0.9.2-r2` y paso F2-0.9.2; `siger-v0.9.2` y su paquete no cambian; la certificación de ClaveÚnica admite el pulido y el botón no cambia | B13 | 2026-12-04: decisión del responsable |
 
 ## Definiciones pendientes
 
@@ -60,9 +71,10 @@ BF1, que va en CachyOS (`~/sigera` y `~/formulario-web`; DI-17 de 0.9.1).
 
 | Paso | Descripción | Requisito | Estado |
 |---|---|---|---|
-| UV-0.9.2 | Actualización de SIGER Validación (DDN-TEST-SIGER) con el paquete de B10, mismo procedimiento que U-0.9.2 | B10 CERRADO | PENDIENTE |
-| U-0.9.2 | Actualización de SIGER a 0.9.2 en DDN-SIGER (solo `D:`) | B10 CERRADO y UV-0.9.2 CONFORME | PENDIENTE |
+| UV-0.9.2 | Actualización de SIGER Validación (DDN-TEST-SIGER) con el paquete de B10, mismo procedimiento que U-0.9.2, con la comprobación previa de avisos por Caso (`DISENO_0_9_2.md` §12) | B10 CERRADO | PENDIENTE |
+| U-0.9.2 | Actualización de SIGER a 0.9.2 en DDN-SIGER (solo `D:`), con la comprobación previa de avisos por Caso (`DISENO_0_9_2.md` §12) | B10 CERRADO y UV-0.9.2 CONFORME | PENDIENTE |
 | F-0.9.2 | Actualización en sitio del Formulario en DDN-UBUNTU con el paquete de BF1 (`REINSTALACION_LIMPIA_FORMULARIO.md` §10) | BF1 CERRADO (independiente de U-0.9.2: no cambia el contrato) | CONFORME (2026-12-02, declaración del responsable) |
+| F2-0.9.2 | Actualización en sitio del Formulario en DDN-UBUNTU con el paquete de B13 (`siger-v0.9.2-r2`, `REINSTALACION_LIMPIA_FORMULARIO.md` §10) | B13 CERRADO y ciclo de B14 cerrado; no el mismo día que el retiro del acceso temporal ni con un cambio autorizado abierto | PENDIENTE |
 | R-0.9.2 | Acceso por red con el script de B07 | TI y red institucional | PENDIENTE (fuera de plazo si TI no lo autoriza) |
 
 ## Hallazgos del responsable

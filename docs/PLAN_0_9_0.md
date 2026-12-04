@@ -11,9 +11,9 @@ Plazo de la serie: **31 de diciembre de 2026**.
 | Versión | Contenido | Prefijo de gates | Documentos |
 |---|---|---|---|
 | 0.9.1 | Ampliación contractual, parte habilitable: antecedentes complementarios vía Formulario con ClaveÚnica y aviso de cierre por correo | A | `PLAN_0_9_1.md`, `BITACORA_0_9_1.md`, `DISENO_0_9_1.md` |
-| 0.9.2 | Operación y pendientes: seguimiento por folio, selector de antecedentes, distribución ágil, sedes, distribución territorial, correo de avisos, hallazgos de 0.8.0 y scripts | B | `PLAN_0_9_2.md`, `BITACORA_0_9_2.md`, `DISENO_0_9_2.md` |
+| 0.9.2 | Operación y pendientes: seguimiento por folio, selector de antecedentes, distribución ágil, sedes, distribución territorial, correo de avisos, hallazgos de 0.8.0 y scripts, consulta rápida del Explorador, aviso de cierre del REQ y pulido del Formulario | B | `PLAN_0_9_2.md`, `BITACORA_0_9_2.md`, `DISENO_0_9_2.md` |
 | 0.9.3 | Correcciones de la validación institucional (UEP, E15 postergado de 0.8.0) y observaciones de funcionarios (D47) | C | `PLAN_0_9_3.md`, `BITACORA_0_9_3.md` |
-| siguiente número libre | Bloque PDF/SMS: PDF de cierre adjunto al aviso y SMS al requirente | P | `PLAN_0_9_X_PDF_SMS.md` |
+| siguiente número libre | Bloque SMS al requirente (el PDF de cierre se sustituyó por el aviso de cierre configurable de 0.9.2, D81) | P | `PLAN_0_9_X_PDF_SMS.md` |
 
 El estado de cada versión (CERRADA, EN CURSO, PLANIFICADA, BLOQUEADA) está solo en `docs/agentes/ESTADO.md`.
 
@@ -22,9 +22,8 @@ Reglas de la serie:
   producción de la anterior puede ir en paralelo con el inicio de la siguiente.
 - La **versión en curso** es la que `docs/agentes/ESTADO.md` marca EN CURSO. El gate de build de cada versión la deja
   CERRADA y marca EN CURSO la siguiente en ese archivo, en el mismo commit.
-- El bloque PDF/SMS toma el número siguiente al de la última versión etiquetada cuando el responsable registre los
-  insumos (plantilla del PDF de cierre y proveedor de SMS) y lo marque EN CURSO; hasta entonces no tiene gates
-  ejecutables.
+- El bloque SMS toma el número siguiente al de la última versión etiquetada cuando el responsable registre el
+  insumo (proveedor de SMS) y lo marque EN CURSO; hasta entonces no tiene gates ejecutables.
 - La validación institucional no es una versión: es una actividad del responsable sobre lo que esté en producción.
   Sus observaciones alimentan 0.9.3.
 
@@ -36,12 +35,13 @@ Reglas de la serie:
 | 30/11-06/12 | Gates A03-A05 |
 | 07-10/12 | A06 (auditoría), A07 (build de SIGER, TEST-SIGER), A08 (paquete del Formulario, CachyOS) |
 | 10-12/12 | Paso U de SIGER 0.9.1; actualización en sitio del Formulario |
-| 12-21/12 | 0.9.2 (B00-B10) |
+| 01-18/12 | 0.9.2 (B00-B14 y B10; ampliación del 2026-12-04) |
 | 22-23/12 | Paso U de SIGER 0.9.2 |
-| 24-31/12 | 0.9.3, y el bloque PDF/SMS si llegaron sus insumos |
+| 24-31/12 | 0.9.3, y el bloque SMS si llegó su insumo |
 
 Fechas de corte para la Defensoría (las comunica el responsable):
-1. Plantilla del PDF de cierre y proveedor de SMS: antes del **19/12/2026**. Después, el bloque pasa a enero.
+1. Proveedor de SMS: antes del **19/12/2026**. Después, el bloque pasa a enero. La plantilla del PDF de cierre ya no
+   se requiere (D81).
 2. Validación institucional sobre 0.8.0/0.9.1 en producción: primera quincena de diciembre, para que sus correcciones
    quepan en 0.9.3.
 3. Certificación de ClaveÚnica (Gobierno Digital): habilita las invitaciones de 0.9.1 por configuración. Si no llega,
@@ -52,15 +52,16 @@ responsable puede pasarlo a POSTERGADO con fundamento.
 
 ## 3. Trabajo en el Formulario Público
 
-0.9.1 modifica el repositorio `formulario-web`; 0.9.2 lo modifica solo en el gate BF1 [FORMULARIO] (admisión OPC del
-XLSX y operación de `/srv/formulario`, en CachyOS; agregado por el responsable el 2026-12-01 con el inventario de B00), y
-0.9.3 solo lo lee. B00 confirmó que D45 no necesita cambios del Formulario (la región llega en las entregas).
+0.9.1 modifica el repositorio `formulario-web`. 0.9.2 lo modifica solo en BF1 [FORMULARIO] (admisión OPC del XLSX y
+operación de `/srv/formulario`, agregado por el responsable el 2026-12-01 con el inventario de B00) y B13 [FORMULARIO]
+(pulido visual y editorial, agregado el 2026-12-04). Ambos van en CachyOS. 0.9.3 solo lo lee. B00 confirmó que D45
+no necesita cambios del Formulario (la región llega en las entregas).
 
 - Equipos: TEST-SIGER (Windows Server) es el equipo principal de toda la serie. CachyOS (Linux con Docker) se usa
-  solo para lo del Formulario que exige Linux y Docker (A08 de 0.9.1, BF1 de 0.9.2). Cada plan indica el equipo de cada gate; el
+  solo para lo del Formulario que exige Linux y Docker (A08 de 0.9.1, BF1 y B13 de 0.9.2). Cada plan indica el equipo de cada gate; el
   ejecutor comprueba el equipo al empezar y avisa al cerrar si el gate siguiente va en otro.
 - Un solo plan y una sola bitácora: los gates del Formulario están en `PLAN_0_9_1.md` marcados **[FORMULARIO]** y se
-  registran en `BITACORA_0_9_1.md` del repositorio de SIGER. Desde 0.9.2, BF1 está en PLAN_0_9_2.md y se registra en
+  registran en `BITACORA_0_9_1.md` del repositorio de SIGER. BF1 y B13 están en PLAN_0_9_2.md y se registran en
   BITACORA_0_9_2.md.
 - La sesión del ejecutor se abre en el clon de SIGER con acceso adicional al clon del Formulario (ruta en la bitácora
   de 0.9.1, definición DI-17). En un gate [FORMULARIO] el ejecutor lee también `CLAUDE.md` y `AGENTS.md` del Formulario
@@ -73,18 +74,19 @@ XLSX y operación de `/srv/formulario`, en CachyOS; agregado por el responsable 
 
 ## 4. Decisiones de la serie (numeración continua)
 
-D44-D49 (hoja de ruta heredada de 0.8.0) se implementan en 0.9.2. Las nuevas son D58-D78:
+D44-D49 (hoja de ruta heredada de 0.8.0) se implementan en 0.9.2. Las nuevas son D58-D83:
 
 | Decisiones | Versión | Tema |
 |---|---|---|
 | D58-D67 | 0.9.1 | Antecedentes complementarios (invitación, enlace, ClaveÚnica, vigencia, admisión automática, cierre, reutilización, habilitación, texto de lo requerido, estado visible) |
-| D68-D72 | 0.9.1 | Aviso de cierre por correo |
+| D68-D72 | 0.9.1 | Aviso de cierre por correo (D68 y D70 sustituidas por D81) |
 | D73-D74 | 0.9.1 | Despliegue del Formulario y confianza entre sistemas |
 | D75-D78 | 0.9.2 | Selector de antecedentes, seguimiento por folio, distribución ágil, reportes sin TI inconsistente |
-| propuestas DS-1 a DS-4 | bloque PDF/SMS | SMS al requirente, pendientes de validación institucional |
+| D79-D83 | 0.9.2 | Consulta rápida, periodo de consulta, aviso de cierre del REQ, plantilla de TI, pulido del Formulario |
+| propuestas DS-1 a DS-4 | bloque SMS | SMS al requirente, pendientes de validación institucional |
 
-El texto completo de cada decisión está en el plan de su versión; el gate 00 de cada versión las copia a
-`docs/DECISIONES_FUNCIONALES.md`.
+El gate 00 copia a `docs/DECISIONES_FUNCIONALES.md` el texto completo de las decisiones del plan de su versión.
+D79-D83 se incorporaron directamente a ese documento con la ampliación del 2026-12-04.
 
 ## 5. Prompt universal de continuidad (idéntico en todas las sesiones de la serie)
 

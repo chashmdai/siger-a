@@ -1,9 +1,9 @@
 # Base funcional de esta reconstruccion
 
-## Indice de decisiones D1-D78
+## Indice de decisiones D1-D83
 
 Una fila por decision: titulo, seccion donde esta su texto completo y estado. Regla de vigencia: "D1-D74 siguen
-vigentes sin cambio salvo lo que digan D44-D49 [...] y D75-D78" (seccion "Precision 0.9.2"). El texto de cada
+vigentes sin cambio salvo lo que digan D44-D49 [...] y D75-D83" (seccion "Precision 0.9.2"). El texto de cada
 decision no cambia; una decision nueva agrega su fila.
 
 | D | Titulo | Seccion | Estado |
@@ -75,17 +75,22 @@ decision no cambia; una decision nueva agrega su fila.
 | D65 | Habilitación | Precisión 0.9.1 - antecedentes complementarios y aviso de cierre de gestión | vigente |
 | D66 | Lo que debe aportar | Precisión 0.9.1 - antecedentes complementarios y aviso de cierre de gestión | vigente |
 | D67 | Estado visible | Precisión 0.9.1 - antecedentes complementarios y aviso de cierre de gestión | vigente |
-| D68 | Check opcional | Precisión 0.9.1 - antecedentes complementarios y aviso de cierre de gestión | vigente |
-| D69 | Envío y trazabilidad | Precisión 0.9.1 - antecedentes complementarios y aviso de cierre de gestión | vigente |
-| D70 | Contenido | Precisión 0.9.1 - antecedentes complementarios y aviso de cierre de gestión | vigente |
-| D71 | Destinatarios | Precisión 0.9.1 - antecedentes complementarios y aviso de cierre de gestión | vigente |
-| D72 | Textos | Precisión 0.9.1 - antecedentes complementarios y aviso de cierre de gestión | vigente |
+| D68 | Check opcional | Precisión 0.9.1 - antecedentes complementarios y aviso de cierre de gestión | sustituida por D81 |
+| D69 | Envío y trazabilidad | Precisión 0.9.1 - antecedentes complementarios y aviso de cierre de gestión | vigente con la precisión de D81 |
+| D70 | Contenido | Precisión 0.9.1 - antecedentes complementarios y aviso de cierre de gestión | sustituida por D81 |
+| D71 | Destinatarios | Precisión 0.9.1 - antecedentes complementarios y aviso de cierre de gestión | vigente con la precisión de D81 |
+| D72 | Textos | Precisión 0.9.1 - antecedentes complementarios y aviso de cierre de gestión | vigente con la precisión de D81 y D82 |
 | D73 | Despliegue | Precisión 0.9.1 - antecedentes complementarios y aviso de cierre de gestión | vigente |
 | D74 | Confianza | Precisión 0.9.1 - antecedentes complementarios y aviso de cierre de gestión | vigente |
 | D75 | Selector de antecedentes (P-001) | Precisión 0.9.2 - operación y pendientes | vigente |
 | D76 | Seguimiento por folio (P-008), como ajuste de la lectura existente | Precisión 0.9.2 - operación y pendientes | vigente |
 | D77 | Distribución ágil (P-007.1 y P-007.3) | Precisión 0.9.2 - operación y pendientes | vigente |
 | D78 | Reportes sin TI inconsistente (hallazgo de E14) | Precisión 0.9.2 - operación y pendientes | vigente |
+| D79 | Consulta rápida del Explorador | Precisión 0.9.2 - operación y pendientes | vigente |
+| D80 | Periodo de consulta | Precisión 0.9.2 - operación y pendientes | vigente |
+| D81 | Aviso de cierre del REQ | Precisión 0.9.2 - operación y pendientes | vigente |
+| D82 | Plantilla del aviso de cierre | Precisión 0.9.2 - operación y pendientes | vigente |
+| D83 | Pulido del Formulario Público | Precisión 0.9.2 - operación y pendientes | vigente |
 
 Corte de decisiones: conversacion del 7 de noviembre de 2026 con el responsable del proyecto. Los documentos de octubre son referencias, no mandatos para reproducir todas sus decisiones tecnicas. Esta lista no acredita designaciones personales, produccion o cumplimiento completo.
 
@@ -659,7 +664,7 @@ formulario-web.
 Decisiones del responsable del 2026-11-26 y del 2026-11-27, copiadas textualmente de la sección 0 de `docs/PLAN_0_9_2.md`
 en el gate B00 (serie 0.9.x: `docs/PLAN_0_9_0.md`); D77 con el texto corregido el 2026-12-01 (GO de B00). Las decisiones
 D1-D74 siguen vigentes sin cambio salvo lo que digan D44-D49 (heredadas de 0.8.0, rótulo "Heredadas de 0.8.0, vigentes
-en 0.9.2") y D75-D78. D47 (observaciones de funcionarios) va en 0.9.3.
+en 0.9.2") y D75-D83. D47 (observaciones de funcionarios) va en 0.9.3.
 
 - **D75 Selector de antecedentes (P-001).** En el diálogo "Vincular al REQ existente" de la COM, el campo de folio
   exacto se reemplaza por el buscador institucional (folio SIGER, COM o REQ, RUN o nombre), sin salir de la COM. Si la
@@ -685,3 +690,57 @@ en 0.9.2") y D75-D78. D47 (observaciones de funcionarios) va en 0.9.3.
 - **D78 Reportes sin TI inconsistente (hallazgo de E14).** `Reports` y su exportación excluyen a una cuenta TI con una
   concesión de REPORTES insertada fuera de la aplicación, igual que el resto del sistema (D2). Se retira la excepción
   `TI_MIXED_KNOWN` de `PermisosFinalesTest`.
+
+### Ampliación del 2026-12-04 (B11-B13)
+
+Decisiones del responsable del 2026-12-04. D81 sustituye D68, D70 y DI-16 de 0.9.1 y precisa D69, D71, D72 y el
+aviso de DI-19; DI-20 rige en el acto de cierre del REQ; D65 no cambia.
+
+- **D79 Consulta rápida del Explorador.** Al inicio de Estadísticas › Explorar, en lugar del bloque de preguntas
+  guiadas, un panel de consulta rápida cuenta Requerimientos (REQ constituidos) y Casos. Muestra solo los filtros
+  pertinentes a la medida: unidad, materia, sede, estado y periodo de consulta. En Casos, la materia (UPR, UPD, UEP,
+  OTRA), el estado, la unidad y la sede son los propios del Caso, distintos de los del REQ. Estas dimensiones del
+  Caso solo se usan con la fuente vigente y el modo vigente; con un corte o un análisis a una fecha, el servidor
+  responde 400. La cifra la calcula el servidor con el motor existente, sin segundo motor ni fuente paralela, y la
+  consulta se abre en Explorar con sus gráficos, consultas guardadas y exportación, según los permisos vigentes.
+  Accesos directos: los cuatro actuales más «Casos abiertos por materia del Caso» y «REQ abiertos por unidad». Las
+  definiciones estadísticas existentes no cambian. Comunicaciones, Solicitudes y el acuse de asignación quedan fuera.
+- **D80 Periodo de consulta.** El Explorador usa denominaciones genéricas: «Periodo de consulta», con los intervalos
+  existentes y sus fechas explícitas. El tipo de julio a junio se rotula «Julio a junio»; cada intervalo, «julio AAAA
+  a junio AAAA+1»; el Panorama, «Julio a junio en curso: <fechas>». Informes y la Figura 1 conservan «Cuenta
+  Pública». Cambian solo los textos visibles y los rótulos de las exportaciones; los códigos internos, las consultas
+  guardadas, los cortes, las series y los criterios de cálculo no cambian.
+- **D81 Aviso de cierre del REQ.** El aviso de cierre pasa del Caso al REQ; cerrar un Caso no genera correo y no hay
+  dos mecanismos. Se decide solo en el acto que cierra efectivamente el REQ (REQ_CLOSE, COM_IMMEDIATE,
+  ATTENTION_CREATE con resolución en el acto y ATTENTION_RESOLVE), por quien ya está facultado para ese acto, sin
+  permiso nuevo. La casilla «Dar aviso de cierre de gestión» viene siempre desmarcada y se ofrece solo con el correo
+  ciudadano habilitado (apagado por defecto) y un correo declarado válido en la COM de origen; DI-20 rige igual. El
+  contenido es el aviso institucional básico y, opcionalmente, mensajes predefinidos de las gestiones realizadas:
+  uno por tipo de actuación presente en actuaciones vigentes (sin rectificar), no reservadas y legibles para quien
+  cierra, del REQ y sus Casos, y por el resultado de la primera atención; solo tipos con texto en la plantilla
+  vigente. Sin texto libre, adjuntos ni edición del cuerpo; sin fechas, conteos, instituciones, fundamentos,
+  observaciones ni datos de terceros. Vista previa fiel, calculada por el servidor, antes de confirmar; si la
+  plantilla cambió entre la vista previa y la confirmación, 409. Remitente y firma institucionales, sin datos del
+  funcionario. El envío se encola en la transacción del cierre por el outbox ciudadano existente; hay como máximo un
+  aviso por cierre efectivo; si el envío falla, el REQ sigue cerrado; la aceptación de Graph no acredita la
+  recepción. Queda trazado quién autorizó, la versión de la plantilla, los mensajes elegidos y el resultado. No hay
+  envíos retroactivos. La reactivación del REQ descarta el aviso no enviado de su cierre anterior; un cierre
+  posterior permite una nueva decisión. No se exige ClaveÚnica. Sustituye el PDF de cierre del bloque PDF/SMS: no se
+  genera PDF y el SMS sigue pendiente externo. La formalización contractual e institucional de la sustitución la
+  gestiona el responsable y no se da por acreditada. No se atribuye a la ley una obligación de enviar este correo,
+  ni su carácter voluntario sustituye obligaciones institucionales de notificación.
+- **D82 Plantilla del aviso de cierre.** TI edita en su panel el asunto, el texto introductorio, los mensajes por
+  tipo de gestión y la firma, en texto plano con estructura fija, sin HTML ni marcadores. Cada guardado crea una
+  versión inmutable y auditada que rige sin reiniciar SIGER. Un aviso autorizado conserva su versión: un cambio
+  posterior no lo altera. TI no decide qué se comunica en cada expediente ni obtiene acceso a expedientes. Versión
+  inicial: el asunto y el cuerpo del aviso de DI-19 y ningún mensaje de gestión, hasta que TI cargue textos validados
+  institucionalmente.
+- **D83 Pulido del Formulario Público.** Corrección visual y editorial de presentación, sin rediseño: se depura lo
+  artificial, redundante, sobrecargado o incoherente, en especial el recuadro de datos verificados con ClaveÚnica,
+  que conserva sus atributos, su procedencia, su carácter no editable y su significado. Con identidad verificada por
+  ClaveÚnica no se muestra el mensaje de revisión del RUN; la corrección es solo de interfaz. Se conservan los
+  mensajes obligatorios de privacidad, consentimiento, seguridad y accesibilidad, la identidad visual y el botón de
+  ClaveÚnica. No cambian el protocolo de ClaveÚnica, PISEE, la semántica de identificación, la seguridad, la
+  integración con SIGER, PULL/ACK, el inspector ni los flujos; sin migraciones ni dependencias nuevas. Entrega con la
+  etiqueta `siger-v0.9.2-r2`; `siger-v0.9.2` y su paquete no cambian. La actualización de DDN-UBUNTU (F2-0.9.2) la
+  ejecuta el responsable con autorización expresa.

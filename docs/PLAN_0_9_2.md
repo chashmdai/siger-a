@@ -4,8 +4,9 @@ Operación y pendientes: seguimiento de la gestión por folio, selector de antec
 distribución territorial del Formulario, correo de avisos, hallazgos de 0.8.0 y scripts de operación. Decisiones D44-D49
 (heredadas de 0.8.0, `DECISIONES_FUNCIONALES.md`, con DI-05, DI-06 y DI-09 respondidas) y D75-D78 del responsable
 (2026-11-26 y 2026-11-27). Versión 0.9.2, prefijo de gates **B**, registro en `docs/BITACORA_0_9_2.md`, diseño en
-`docs/DISENO_0_9_2.md`, serie en `docs/PLAN_0_9_0.md`. Empieza con A08 (0.9.1) CERRADO. Solo SIGER, salvo el gate BF1 [FORMULARIO]; fuera de él,
-`formulario-web` se lee. Este plan solo cambia con aprobación del responsable.
+`docs/DISENO_0_9_2.md`, serie en `docs/PLAN_0_9_0.md`. Empieza con A08 (0.9.1) CERRADO. Solo SIGER, salvo los gates
+BF1 y B13 [FORMULARIO]; fuera de ellos, `formulario-web` se lee. Este plan solo cambia con aprobación del responsable.
+Ampliación del 2026-12-04: B11-B13 y la auditoría B14 (D79-D83).
 
 ## 0. Decisiones (B00 copia D75-D78 a `DECISIONES_FUNCIONALES.md` como "Precisión 0.9.2" y retira el rótulo "hoja de ruta" de D44-D49)
 
@@ -44,6 +45,9 @@ Figura 1 en un solo XLSX (GO de E12); retención del esquema `siger_a_restore_*`
 Fuera de 0.9.2 (`PLAN_0_9_0.md` 7): P-005, P-006 (salvo el ZIP por flujo), P-007.2, P-007.4, D38, corte sin lock
 global y división del código del frontend.
 
+- **Ampliación del 2026-12-04 (B11-B13).** D79-D83; texto completo en `DECISIONES_FUNCIONALES.md`,
+  «Precisión 0.9.2».
+
 ## 1. Punto de partida
 
 Se verifica en B00 sobre el HEAD posterior a A08: versión 0.9.1, esquema 26, conteos de pruebas de A07 (JUnit H2 458
@@ -54,16 +58,18 @@ ejecutadas y 4 omitidas; MySQL 8.4 463 ejecutadas y 4 omitidas; frontend 283; `C
 
 1. **Inmutables**: `v0.5.0` a `v0.9.1`, sus paquetes y evidencias, respaldos y constancias. El ejecutor no modifica
    DDN-SIGER ni DDN-UBUNTU.
-2. **Formulario**: `formulario-web` solo se lee, salvo en el gate BF1 [FORMULARIO] y dentro de su alcance. La recepción
-   de SIGER (clases de la regla 2 de `PLAN_0_9_1.md`) no cambia: `git diff v0.9.1` vacío para ellas.
+2. **Formulario**: `formulario-web` solo se lee, salvo en el gate BF1 [FORMULARIO] y dentro de su alcance, y en B13
+   dentro de su alcance (D83). La recepción de SIGER (clases de la regla 2 de `PLAN_0_9_1.md`) no cambia:
+   `git diff v0.9.1` vacío para ellas.
 3. **Scripts**: `git diff v0.9.1 -- scripts/ .mvn/` vacío salvo en B07 (y la generación del paquete en B10).
-4. **Migraciones**: Ninguna migración existente se modifica (al iniciar 0.9.2, V1-V26); cada cambio es la siguiente `Vn__...` aditiva y portable;
+4. **Migraciones**: Ninguna migración existente se modifica (V1-V28); cada cambio es la siguiente `Vn__...` aditiva y portable;
    `MySql84UpgradeTest` (desde 0.4.0, 0.7.0, 0.8.0 y 0.9.1, con los pares H2 de 0.8.0 y 0.9.1) pasa hasta la
-   última.
+   última. Única excepción aprobada (2026-12-04): en V29 (B12), `citizen_mail.case_id` pasa a admitir nulo, sin
+   cambiar su tipo ni su FK.
 5. **Escritura y lectura**: toda escritura por `Workflow.run`; ninguna lectura recibe rol, autor ni alcance del
    navegador; visibilidad doble (`Access` y `BoardQueries.Visibility`) con su prueba de equivalencia cuando cambie
    (B01, B02, B03).
-6. **Reglas vigentes**: D1-D74 no cambian salvo lo que digan D44-D49 y D75-D78.
+6. **Reglas vigentes**: D1-D74 no cambian salvo lo que digan D44-D49 y D75-D83.
 7. **Inmutabilidad** (D35) y barridos de `ImmutabilityTest` e `InstitutionalReaderTest` para todo comando nuevo.
 8. **Privacidad**: el seguimiento y el selector no revelan registros que el actor no puede leer, ni por inferencia
    (conteos, órdenes, mensajes); auditoría sin términos de búsqueda en claro, como hoy.
@@ -72,7 +78,7 @@ ejecutadas y 4 omitidas; MySQL 8.4 463 ejecutadas y 4 omitidas; frontend 283; `C
 11. **Mutación**: cada regla con una prueba que falla si se rompe.
 12. **Facilidad de uso**: todo gate de interfaz declara cómo lo comprobó (texto, flujo, ayuda, móvil).
 13. **Comandos y entornos**: los de `AGENTS.md` (que `CLAUDE.md` importa); MySQL 8.4 aislado y desechable; Graph falso; rutas de ensayo nuevas
-    (`D:\Ensayo-B0n`).
+    (`D:\Ensayo-<gate>`).
 14. **Documentos**: órdenes `-File` solo en las guías que enlaza `Check-Scripts.ps1`.
 15. **Rendimiento**: lo que toque el motor estadístico o las exportaciones conserva los criterios medidos en E14
     (consultas del Panorama < 3 s con 50.005 COM; corte <= 13 s; ZIP <= 25 s; memoria <= 75 % del heap).
@@ -85,10 +91,14 @@ ejecutadas y 4 omitidas; MySQL 8.4 463 ejecutadas y 4 omitidas; frontend 283; `C
 - 0.9.2 no cambia producción hasta su paso U (redacta B08, ejecuta el responsable con autorización expresa).
 - El acceso por red (B07) entrega el script; ejecutarlo en producción requiere TI y la red institucional. Sin acceso por
   red, el correo de avisos (D46) sale sin enlace (`siger.mail.link` sin configurar).
-- Calendario de referencia: B00-B10 del 12/12 al 21/12; paso U el 22-23/12 (`PLAN_0_9_0.md` 2).
+- Ampliación del 2026-12-04: B11 07-09/12, B12 09-12/12, B13 12-14/12, B14
+  14-15/12 (margen de corrección 16-17/12, regla 16) y B10 17-18/12; UV-0.9.2 18-19/12; U-0.9.2 22-23/12; plazo
+  de la serie 31/12. El calendario de referencia de la serie está en `PLAN_0_9_0.md` §2.
 - F-0.9.2: actualización en sitio del Formulario en DDN-UBUNTU con el paquete de BF1 (`REINSTALACION_LIMPIA_FORMULARIO.md`
   §10 del Formulario); la ejecuta el responsable con autorización expresa, independiente de U-0.9.2, porque BF1 no
   cambia el contrato entre los sistemas.
+- F2-0.9.2: actualización en sitio del Formulario con el paquete de B13, que ejecuta el responsable con autorización
+  expresa e independiente de U-0.9.2.
 
 ## 4. Documentación que se actualiza
 
@@ -99,9 +109,10 @@ que cambien (índice en `ARQUITECTURA.md`), `ALCANCE_Y_PENDIENTES.md`,
 
 ## 5. Protocolo de cada sesión y corte por cuota
 
-`docs/agentes/PROTOCOLO.md`, con el prefijo B y esta bitácora. Un
-solo gate [FORMULARIO]: BF1, con las reglas de los gates [FORMULARIO] de 0.9.1 (clon del Formulario según DI-17, CI 3/3,
-contenedores volátiles). Equipo: **TEST-SIGER en todos los gates salvo BF1 (CachyOS)**. Gate EXTERNO: B09 (ciclo `B09b`/`B09c` como en 0.9.1). B10 exige el ciclo de B09 cerrado.
+`docs/agentes/PROTOCOLO.md`, con el prefijo B y esta bitácora. Gates [FORMULARIO]: BF1 y B13, con las reglas de los
+gates [FORMULARIO] de 0.9.1 (clon del Formulario según DI-17, CI 3/3, contenedores volátiles). Equipo: TEST-SIGER en
+todos los gates salvo BF1 y B13 (CachyOS). Gates EXTERNO: B09 y B14 (ciclos `B09b`/`B09c` y `B14b`/`B14c`). B10
+exige los ciclos de B09 y B14 cerrados.
 
 ## 6. Gates
 
@@ -118,7 +129,11 @@ contenedores volátiles). Equipo: **TEST-SIGER en todos los gates salvo BF1 (Cac
 | B07 | Scripts: antigüedad del respaldo, acceso por red y retención del esquema de restauración | B00 | 9 | operacion, migraciones, pruebas; `DISENO_0_8_0.md` 15.5 |
 | B08 | Integración MySQL, rendimiento, aceptación y cierre de versión | B01-B07 | 10 | pruebas, migraciones, operacion, frontend, personas y los de B01-B07 para el humo |
 | B09 | Auditoría independiente (EXTERNO) | B08 | todo | todos |
-| B10 | Build de entrega y etiqueta | Ciclo de B09 cerrado | 10 | operacion, migraciones |
+| B11 | Consulta rápida del Explorador y periodo de consulta (servidor e interfaz) | B09 | 11 | estadistica-motor, cortes-exportaciones, acceso, frontend, frontend-explorador, pruebas |
+| B12 | Aviso de cierre del REQ, plantilla de TI e integración de SIGER (servidor e interfaz) | B11 | 12, 14 | correo-documentos, flujo, captura, acceso, migraciones, operacion, frontend, pruebas; para el humo, los de B11 |
+| B13 | Formulario: pulido visual y editorial [FORMULARIO] (CachyOS) | B09 | 13 | - (AGENTS.md y CLAUDE.md del Formulario) |
+| B14 | Auditoría complementaria del delta (EXTERNO) | B12, B13 | 11-14 | todos |
+| B10 | Build de entrega y etiqueta | Ciclos de B09 y B14 cerrados | 10 | operacion, migraciones |
 
 ### Detalle de cada gate
 
@@ -150,7 +165,8 @@ Valores comunes: `docs/agentes/PROTOCOLO.md` §4.
 
 **BF1 - Formulario: admisión OPC del XLSX y operación de `/srv/formulario`** [FORMULARIO] (CachyOS; depende de B00)
 - Origen: hallazgos de F-0.9.1 del responsable (bitácora, "Hallazgos del responsable"), agregado el 2026-12-01 con el
-  inventario de B00. Única excepción a la regla 2; la recepción de SIGER y el contrato entre los sistemas no cambian.
+  inventario de B00 como única excepción a la regla 2 en ese momento. La recepción de SIGER y el contrato entre los
+  sistemas no cambian.
 - Alcance:
   - `infra/media/inspector.py`: tipo efectivo de la parte principal según OPC (el `Override` de la parte y, si no hay,
     el `Default` por extensión), comparado con el esperado; `macroEnabled` sigue rechazado. Corpus: positivo XLSX con
@@ -250,15 +266,60 @@ Valores comunes: `docs/agentes/PROTOCOLO.md` §4.
 **B09 - Auditoría independiente** (EXTERNO): Claude Padre, sobre el commit de B08. Traspaso de B00: audita el contrato
 entre los scripts y SIGER Updater 1.0.6 (`ScriptsUpdaterContractTest` y los traspasos de B07), no el código del Updater.
 
-**B10 - Build y etiqueta**: build de entrega, `SOURCE_SHA256.txt`, etiqueta `v0.9.2`; marcar 0.9.2 CERRADA y 0.9.3
-EN CURSO en `docs/agentes/ESTADO.md`, con la producción y las etiquetas. Cierre "Cierre del plan 0.9.2". Traspaso de B00: registra lo que exige el catálogo del
-Updater: nombre, tamaño y SHA-256 del ZIP, número de archivos del ZIP, SHA-256 del JAR, versión, esquema y SHA-256 de
+**B11 - Consulta rápida del Explorador y periodo de consulta (D79, D80)**
+- Alcance: `DISENO_0_9_2.md` §11. Sin migración, sin scripts y sin cambios del Formulario.
+- Pruebas: la cifra de la consulta rápida es igual a la de Explorar para la misma consulta; dimensiones del Caso con
+  alcance (permitido y denegado, incluida una sede regional con su materia); 400 con corte y con análisis a fecha;
+  cortes, series, consultas guardadas y exportaciones sin cambios de códigos ni de cifras; regla 15 medida con
+  50.005 COM, sin regresión respecto de B08; MySQL 8.4; 1366×900 y 390×844.
+- Traspaso a B12: la medición de la regla 15 de B11 vale para el cierre si los archivos del motor estadístico y de
+  las exportaciones no cambian después.
+
+**B12 - Aviso de cierre del REQ, plantilla de TI e integración de SIGER (D81, D82)**
+- Alcance: `DISENO_0_9_2.md` §12. V29 es la única migración de la ampliación (excepción de la regla 4).
+- Pruebas: los cuatro actos de cierre, con y sin aviso; el cierre de un Caso no encola nada; con el correo apagado
+  no se ofrece y el servidor rechaza; DI-20; un aviso por cierre ante reintento y ante doble cierre concurrente; 409
+  si cambió la plantilla; el REQ sigue cerrado si Graph falla; la reactivación descarta el aviso no enviado; los
+  mensajes salen solo de actuaciones vigentes, no reservadas y legibles; plantilla: una cuenta no TI recibe 403 y TI
+  no lee expedientes; invitaciones sin regresión; actualización hasta V29 desde 0.4.0, 0.7.0, 0.8.0 y 0.9.1 (H2 y
+  MySQL).
+- Integración del delta de SIGER (B11 y B12), en este gate: `DISENO_0_9_2.md` §14.
+
+**B13 - Formulario: pulido visual y editorial (D83)** [FORMULARIO] (CachyOS; depende de B09)
+- Alcance: `DISENO_0_9_2.md` §13.
+- Pruebas: suites del Formulario y CI 3/3; recorridos de adulto con ClaveÚnica, adulto declarado y NNA con los
+  dobles de interfaz existentes y datos sintéticos, en escritorio y móvil; mensajes coherentes con el estado de
+  autenticación; ninguna prueba existente se debilita. No se usa ClaveÚnica productiva ni servicios reales.
+- Entrega: paquete `DDN_RELEASE_V2` desde el commit con CI 3/3, simulacro del LAB (escenario `actualizacion`),
+  etiqueta `siger-v0.9.2-r2` y su sección en `REINSTALACION_LIMPIA_FORMULARIO.md`. Habilita F2-0.9.2.
+- Cierre: `gate B13: pulido visual y editorial del Formulario` en el Formulario y `docs: cierre de B13` en SIGER,
+  como BF1.
+
+**B14 - Auditoría complementaria del delta** (EXTERNO): Claude Padre. Revisa SIGER desde `57cf492` hasta el cierre
+de B12 y el Formulario desde `eeb1058` hasta el commit de B13. No audita el código de SIGER Updater. Con hallazgos,
+ciclo `B14b`/`B14c` (PROTOCOLO §4).
+
+**B10 - Build y etiqueta (depende de los ciclos de B09 y B14 cerrados)**: build de entrega, `SOURCE_SHA256.txt`,
+etiqueta `v0.9.2`; marcar 0.9.2 CERRADA y 0.9.3 EN CURSO en `docs/agentes/ESTADO.md`, con la producción y las
+etiquetas. Cierre "Cierre del plan 0.9.2". Traspaso de B00: registra lo que exige el catálogo del Updater: nombre,
+tamaño y SHA-256 del ZIP, número de archivos del ZIP, SHA-256 del JAR, versión, esquema y SHA-256 de
 `scripts\Test-ServiceIdentity.ps1` del paquete.
 - Traspaso de B09: build de entrega con `git status --porcelain` vacío en el commit etiquetado (registrarlo); retirar `docs/agentes/MATRIZ_TRAZABILIDAD.md`.
+- Traspasos de la ampliación (2026-12-04):
+  - Plan revisado el 2026-12-03 (NO GO por la ampliación): etiqueta `v0.9.2` sobre un commit de preparación, build en
+    un clon limpio (sin borrar `node_modules`) y una línea de 0.9.2 en el README. Se presenta de nuevo sobre el HEAD
+    vigente.
+  - Esquema 29 (V29 de B12) en el manifiesto, en el registro para el catálogo del Updater y en `ESTADO.md`.
+  - Evidencia MySQL: la corrida completa de B12, o la del último gate de corrección de B14, si `backend/src` no
+    cambió después; si cambió, B10 la repite. La de B08 no basta.
+  - `ESTADO.md`: producción y etiquetas con `siger-v0.9.2-r2`; la fila «PDF/SMS» pasa a «SMS» (D81); C-0.9.1 pasa a
+    C-0.9.2 (encender el correo ciudadano después de U-0.9.2) y H-0.9.1 queda después de U-0.9.2; U7 aprobado por el
+    responsable el 2026-12-04.
+  - La compatibilidad con SIGER Updater 1.0.6, sin modificarlo, se acredita en UV-0.9.2.
 
 ## 7. Formato del registro de cierre
 
-`docs/agentes/PROTOCOLO.md` §7 con el prefijo B (la línea del Formulario solo en BF1).
+`docs/agentes/PROTOCOLO.md` §7 con el prefijo B (la línea del Formulario solo en BF1 y B13).
 
 ## 8. Prompt universal
 
