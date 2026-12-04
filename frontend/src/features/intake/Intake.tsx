@@ -26,6 +26,9 @@ import {completeness, newRecordVars, specials, statLists, statPayload, statProbl
 import {ImmediateFields} from '../../components/ImmediateFields';
 import type {Resolution} from '../../lib/immediateModel.ts';
 import {isVulnerability, noResolution, resolutionPayload, resolutionProblems} from '../../lib/immediateModel.ts';
+import {CloseNoticeForm} from '../detail/CloseNotice';
+import type {NoticePreview, NoticeState} from '../../lib/closeNoticeModel';
+import {noNotice, noticePayload, noticeProblem, offeredForNew} from '../../lib/closeNoticeModel';
 
 const SECTIONS: [id: string, title: string, icon: IconName][] = [['recepcion', 'Recepción', 'inbox'], ['requiriente', 'Quién presenta y contacto', 'user'], ['personas', 'Personas relacionadas', 'people'], ['antecedentes', 'Antecedentes', 'message'], ['documentos', 'Documentos', 'file'], ['resolucion', 'Resolución', 'checkCircle']];
 
@@ -54,6 +57,8 @@ export default function Intake({ctx, completed}: {ctx: Context; completed: (r: R
   // Resolucion en el acto (0.9.2, B05): apagada por defecto, el registro queda como COM pendiente (COM_CREATE). Encendida,
   // COM_IMMEDIATE crea la COM y su REQ ya cerrado, con derechos y contexto; la caracterizacion exigible pasa a obligatoria.
   const [resolution, setResolution] = useState<Resolution>(() => noResolution(localTime()));
+  // Aviso de cierre (0.9.2, D81): solo al resolver en el acto, con el correo habilitado y un correo valido de quien presenta.
+  const [notice, setNotice] = useState<NoticeState>(noNotice), [noticePreview, setNoticePreview] = useState<NoticePreview | null>(null);
   const [touched, setTouched] = useState<Set<string>>(() => new Set()), [attempted, setAttempted] = useState(false);
   const [drafts, setDrafts] = useState<Row[]>([]), [selected, setSelected] = useState<string[]>([]);
   const [file, setFile] = useState<File | null>(null), [error, setError] = useState(''), [busy, setBusy] = useState(false), [fileEpoch, setFileEpoch] = useState(0);
@@ -109,11 +114,14 @@ export default function Intake({ctx, completed}: {ctx: Context; completed: (r: R
     if (statIssue) {setError('Caracterización del ingreso: ' + statIssue); return;}
     const resolutionIssue = resolutionProblems(ctx.catalog, resolution, received, {vulnerability: isVulnerability(ctx.catalog, statVars, stat)})[0];
     if (resolutionIssue) {setError('Resolución: ' + resolutionIssue); return;}
+    const noticing = resolution.on && offeredForNew(ctx.catalog, intake.presenter.email), restricted = intake.contact_restrictions.trim() !== '';
+    const noticeIssue = noticing ? noticeProblem(notice, noticePreview, restricted) : null;
+    if (noticeIssue) {setError('Aviso de cierre: ' + noticeIssue); return;}
     setBusy(true);
     setError('');
     try {
       const payload = {...comCreatePayload({scope, channel, received, subject: values.subject, body: values.body, attachments: selected}, intake, kind, statPayload(statVars, stat)),
-        ...(resolution.on ? resolutionPayload(ctx.catalog, resolution) : {})};
+        ...(resolution.on ? resolutionPayload(ctx.catalog, resolution) : {}), ...(noticing ? noticePayload(notice, noticePreview, restricted) : {})};
       completed(await command(resolution.on ? 'COM_IMMEDIATE' : 'COM_CREATE', null, null, payload, key.current));
     } catch (e) {
       setError((e as Error).message);
@@ -178,6 +186,8 @@ export default function Intake({ctx, completed}: {ctx: Context; completed: (r: R
           <Section n={6} lead="Por defecto, la COM queda pendiente de distribución. Si lo recibido se resolvió en el mismo acto, regístralo aquí.">
             <ImmediateFields catalog={ctx.catalog} value={resolution} onChange={setResolution} vulnerability={isVulnerability(ctx.catalog, newRecordVars(ctx.catalog, channel), stat)}
               offLabel="Queda pendiente de distribución" onLabel="Se resolvió en el acto"/>
+            {resolution.on && <CloseNoticeForm base={{act: 'COM_IMMEDIATE', scope_id: scope}} result={resolution.result} enabled={ctx.catalog.citizen_mail_enabled === true}
+              offered={offeredForNew(ctx.catalog, intake.presenter.email)} restrictions={intake.contact_restrictions.trim()} state={notice} onChange={setNotice} onPreview={setNoticePreview} disabled={busy}/>}
           </Section>
         </fieldset>
         {error && <ErrorMessage>{error}</ErrorMessage>}

@@ -1175,19 +1175,45 @@ separado con `siger.mail.citizen.enabled=false`, que exige tener antes apagadas 
 
 ## 8. Actualización a 0.9.2 (UV-0.9.2 y U-0.9.2)
 
-Partir de 0.9.1 con esquema 26. La candidata 0.9.2 aplica V27 (fechas y activación de sedes) y V28 (índice de avisos).
-Mantener la configuración de las integraciones durante la actualización. Las entregas sin ACK esperan en la cola del
-Formulario según la sección 5.
+Partir de 0.9.1 con esquema 26. La candidata 0.9.2 aplica V27 (fechas y activación de sedes), V28 (índice de avisos) y
+V29 (aviso de cierre del REQ y plantilla de TI). Mantener la configuración de las integraciones durante la
+actualización: el correo ciudadano sigue apagado (C-0.9.2, al final de esta sección). Las entregas sin ACK esperan en
+la cola del Formulario según la sección 5.
 
 1. **UV-0.9.2.** Con la entrega de B10 disponible y una ventana autorizada, el responsable actualiza SIGER Validación
    en DDN-TEST-SIGER (`D:\sigervalidacion`). Usar su cuenta propietaria, su motor, un respaldo propio y destinos nuevos.
    Aplicar el mismo paquete y la misma vía que se usará en producción. Verificar la actualización en una sesión nueva
    del navegador y ejecutar `docs/PRUEBAS_MANUALES_0_9_2.md` con sus datos sintéticos. Si falla, detenerse e informar.
+   Antes de actualizar, hacer la comprobación previa de avisos por Caso (abajo).
 2. **U-0.9.2.** Con UV-0.9.2 conforme, el responsable autoriza la ventana y actualiza en DDN-SIGER desde la unidad `D:`.
    Acordar la ventana sin usuarios. Verificar la huella del ZIP contra la entrega de B10 y comprobar en el manifiesto
-   la versión 0.9.2, el esquema 28, el commit de origen y `automatedTestsExecuted=true`. Con las consultas de solo
+   la versión 0.9.2, el esquema 29, el commit de origen y `automatedTestsExecuted=true`. Con las consultas de solo
    lectura de U2 (sección 5), comprobar las rutas de MySQL y el espacio libre. Añadir el conteo de `inbox_notice`
-   al inventario previo para dimensionar la creación del índice V28. Registrar cifras, sin filas de avisos.
+   al inventario previo para dimensionar la creación del índice V28. Registrar cifras, sin filas de avisos. Hacer
+   también la comprobación previa de avisos por Caso (abajo).
+
+### Comprobación previa de avisos por Caso (UV-0.9.2 y U-0.9.2)
+
+0.9.2 retira el aviso de cierre por Caso: el aviso pasa al REQ (D81) y no hay tratamiento para avisos por Caso
+pendientes. Antes de detener SIGER, en la consola de la cuenta propietaria y con la instancia aún en 0.9.1, pegar
+completo este bloque de solo lectura (las mismas funciones de U2; en producción, raíz `D:\SIGER`; en la validación,
+`D:\sigervalidacion`):
+
+```powershell
+. 'D:\SIGER\scripts\Common.ps1'
+$s=Read-Settings 'D:\SIGER'; Assert-InstanceOwner $s 'la comprobacion previa de avisos'
+$client=$null
+try {
+    $client=MySql-ClientFile $s (Import-Clixml 'D:\SIGER\config\secrets.clixml') 'owner'
+    Require-OwnMySql $s $client
+    Invoke-SigerSql $s $client "SELECT COUNT(*) FROM citizen_mail WHERE template='AVISO_CIERRE'" $s.database
+    Invoke-SigerSql $s $client 'SELECT COUNT(*) FROM case_record WHERE close_notice_by IS NOT NULL' $s.database
+} finally { Remove-SecretFile $client }
+```
+
+Las dos cifras deben ser 0. La primera cuenta los avisos de cierre de 0.9.1, que no tienen `requirement_id` (la
+columna llega con V29) y que 0.9.2 descartaría sin enviarlos; la segunda, los Casos con la marca de aviso. Con
+cualquier cifra distinta de 0, no actualizar: detenerse y consultar al responsable. Registrar solo las cifras.
 
 ### Vías de actualización
 
@@ -1221,11 +1247,22 @@ el diario y los logs, e informar según U5.
 
 ### Comprobación de ambas instancias
 
-Confirmar en `Estado.ps1` la salud `UP`, versión 0.9.2, esquema 28 y `COMPLETE`. Hacer las verificaciones de solo
-lectura de U6 y confirmar el marcador `ACTIVACION_SEDES_V27` y el índice `ix_notice_resource`. Si entraron entregas
+Confirmar en `Estado.ps1` la salud `UP`, versión 0.9.2, esquema 29 y `COMPLETE`. Hacer las verificaciones de solo
+lectura de U6 y confirmar el marcador `ACTIVACION_SEDES_V27`, el índice `ix_notice_resource` y, en Auditoría y
+operación, la plantilla del aviso de cierre en su versión 1 (versión inicial del sistema). Si entraron entregas
 después del arranque, contabilizarlas al comparar la base activa con el ensayo de restauración, según U6.
 
 Abrir una sesión nueva del navegador, verificar la versión en la interfaz y que el Explorador estadístico carga con
 una cuenta con Reportes. En producción, comprobar en Auditoría y operación que la integración mantiene el modo
 previo y que el Formulario vuelve a sondear si estaba en automático. Registrar el resultado y la vía usada en la
 bitácora de producción, sin datos ciudadanos ni secretos.
+
+### C-0.9.2. Encender el aviso de cierre (después de U-0.9.2)
+
+Reemplaza a C-0.9.1 (sección 7.2), que no se ejecuta: el correo ciudadano no se enciende mientras producción siga en
+0.9.1. Requiere U-0.9.2 conforme y autorización expresa del responsable. Se hace con el cambio y la detención de la
+sección 7.2 (`siger.mail.citizen.enabled=true`, `correo-graph.json` en modo GRAPH y la prueba controlada de Graph
+conforme). Resultado esperado: «Correo al ciudadano · Habilitado» en Auditoría y operación; al cerrar un REQ cuyo
+ingreso trae un correo declarado válido, el diálogo ofrece «Dar aviso de cierre de gestión», desmarcada, con la
+vista previa antes de confirmar; cerrar un Caso no ofrece el aviso. Las solicitudes de antecedentes (H-0.9.1) quedan
+después de U-0.9.2, con sus propios requisitos.

@@ -23,6 +23,8 @@ import {rightsPending} from '../../lib/rightsModel.ts';
 import {Characterization, characterizationOf, statField} from './Characterization';
 import {closeState, completeness, fichaVars} from './characterizationModel.ts';
 import {blockersOf} from './ClosureStatus';
+import {closeNoticeAction} from './CloseNotice';
+import {offerOf} from '../../lib/closeNoticeModel';
 
 /**
  * Requerimiento: puede contener varios Casos. La jefatura principal clasifica, abre Casos,
@@ -48,11 +50,13 @@ export function RequirementDetail({r, ctx}: {r: Row; ctx: Context}) {
   const characterization = characterizationOf(r), statVars = fichaVars(characterization), need = completeness(ctx.catalog);
   const closing = closeState(blockersOf(r, 'closure_blockers'), need.intake, statVars);
   const rightsLeft = rightsPending(need.vulnerability, obj(r, 'rights'));
-  const close = () => choice('Cerrar Requerimiento expresamente', 'REQ_CLOSE', [
+  // Aviso de cierre del REQ (0.9.2, D81): solo si el servidor lo ofrece a quien cierra; vista previa antes de confirmar.
+  const notice = closeNoticeAction({act: 'REQ_CLOSE', id: number(r, 'id')}, offerOf(r));
+  const close = () => ctx.act({title: 'Cerrar Requerimiento expresamente', type: 'REQ_CLOSE', id: number(r, 'id'), revision: number(r, 'revision'), fields: [
     ...(closing.resolvable.length ? [statField(ctx.catalog, statVars, {required: () => need.intake, lead: 'Para cerrar, completa la caracterización pendiente (puede ser «Sin información»).'})] : []),
     ...(rightsLeft.length ? [{key: 'rights_info', label: 'Derechos y contexto', type: 'custom' as const,
       render: () => <Callout tone="info">Si la solicitud es una vulneración, el cierre exige además derechos y contexto: clasifícalos en el panel «Derechos y contexto» de esta ficha.</Callout>}] : []),
-    reason], 'Requiere cero Casos abiertos y resolver las peticiones de continuidad. No se cierra al cerrar el último Caso.');
+    reason, ...notice.fields], note: 'Requiere cero Casos abiertos y resolver las peticiones de continuidad. No se cierra al cerrar el último Caso.', review: notice.review});
   const decideLink = (l: Row) => choose(ctx, 'Evaluar pertinencia y destino del antecedente', 'LINK_DECIDE', l, [
     decision([['ADMITIDA', 'Admitir'], ['RECHAZADA', 'No admitir']]),
     {key: 'case_id', label: 'Caso pertinente (opcional; no abre un Caso cerrado)', type: 'select', options: list(r, 'case_rows').map(c => ({value: number(c, 'id'), label: text(c, 'folio')}))},

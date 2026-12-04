@@ -19,25 +19,6 @@ function contactRestriction(restrictions: string) {
   return <Callout tone="warn" title="Restricciones de contacto"><p className="preserve">{restrictions}</p></Callout>;
 }
 
-export function closeNoticeFields(row: Row, closing: boolean): Field[] {
-  if (!bool(row, 'can_mark_close_notice')) return [];
-  const fields: Field[] = [{
-    key: 'close_notice', label: 'Dar aviso de cierre de gestión', type: 'checkbox',
-    value: closing && bool(row, 'close_notice_marked'),
-    help: closing ? 'Se enviará un correo a la dirección declarada cuando se confirme el cierre.' : 'Quien confirme el cierre podrá cambiar esta opción.',
-  }];
-  const restrictions = text(row, 'close_notice_restrictions');
-  if (closing && restrictions) fields.push({
-    key: 'contact_confirmed', label: SAFE_CONTACT, type: 'custom', initial: false,
-    render: (value, set, disabled, data) => data.close_notice === true && <>
-      {contactRestriction(restrictions)}
-      <label className="check"><input type="checkbox" checked={value === true} required disabled={disabled} onChange={e => set(e.target.checked)}/><span>{SAFE_CONTACT}</span></label>
-    </>,
-    validate: (value, data) => data.close_notice === true && value !== true ? 'Confirma que es seguro enviar el correo.' : null,
-  });
-  return fields;
-}
-
 export function CaseInvitations({row, ctx}: {row: Row; ctx: Context}) {
   const invitations = list(row, 'invitations');
   const eligible = bool(row, 'invite_eligible');

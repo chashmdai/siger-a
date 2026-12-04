@@ -12,6 +12,7 @@ import {Callout, ErrorMessage, PageHeader, Panel} from '../../components/Primiti
 import {humanize, ROLE_LABELS} from '../../lib/labels';
 import {ProfileDialog} from './ProfileDialog';
 import {Structure} from './Structure';
+import {CloseNoticeTemplate} from './CloseNoticeTemplate';
 import {grantOf, grantState} from './profile';
 
 const INTEGRATIONS: [string, string][] = [
@@ -190,6 +191,7 @@ export default function Administration({ctx, auditOnly}: {ctx: Context; auditOnl
         </section>;
       })}
     </Panel>}
+    {auditOnly && ti && Object.keys(obj(data, 'close_notice_template')).length > 0 && <CloseNoticeTemplate ctx={ctx} template={obj(data, 'close_notice_template')}/>}
     {auditOnly && ti && <Panel title='Cuarentena documental' icon='lock' count={list(data, 'quarantine').length} description={engine && engine !== 'NONE'
       ? 'TI ve identificador, tamaño, huella y análisis, no el contenido del expediente. Un original sale de cuarentena solo con un análisis limpio y reciente de ' + engine + '.'
       : 'Sin motor antivirus configurado: los originales permanecen en cuarentena' + (synthetic ? ' (en esta instancia de pruebas se admite la revisión manual).' : '.')

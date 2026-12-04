@@ -14,7 +14,8 @@ public class Queries {
     private final StatCompleteness completeness;
     private final Invitations invitations;
     private final CitizenMail citizen;
-    public Queries(Db db,Access access,Attention attention,Integrations integrations,Documents documents,OriginRelease origin,StatCatalogs catalogs,IntakeRecord intake,StatValues stats,Rights rights,Lifecycle life,StatCompleteness completeness,StatEngine engine,Invitations invitations,CitizenMail citizen){this.citizen=citizen;this.invitations=invitations;this.completeness=completeness;this.engine=engine;this.intake=intake;this.stats=stats;this.rights=rights;this.life=life;this.db=db;this.access=access;this.attention=attention;this.integrations=integrations;this.documents=documents;this.origin=origin;this.catalogs=catalogs;}
+    private final CloseNotices notices;
+    public Queries(Db db,Access access,Attention attention,Integrations integrations,Documents documents,OriginRelease origin,StatCatalogs catalogs,IntakeRecord intake,StatValues stats,Rights rights,Lifecycle life,StatCompleteness completeness,StatEngine engine,Invitations invitations,CitizenMail citizen,CloseNotices notices){this.notices=notices;this.citizen=citizen;this.invitations=invitations;this.completeness=completeness;this.engine=engine;this.intake=intake;this.stats=stats;this.rights=rights;this.life=life;this.db=db;this.access=access;this.attention=attention;this.integrations=integrations;this.documents=documents;this.origin=origin;this.catalogs=catalogs;}
     public Map<String,Object> workspace(Actor a){
         // Las carteras se consultan por /worklist. Aqui solo contexto acotado de funciones temporales:
         // TI administra todas las subrogancias (D1); titular y subrogante ven las propias.
@@ -43,6 +44,8 @@ public class Queries {
         // Catalogos estadisticos (0.8.0, D27): solo la version VIGENTE de cada catalogo y los valores especiales.
         result.put("stat_catalogs",catalogs.published());
         result.put("stat_completeness",completeness.requirements());
+        // Aviso de cierre (D81): la casilla de los registros nuevos que se resuelven en el acto se ofrece solo con el correo habilitado.
+        result.put("citizen_mail_enabled",citizen.enabled());
         // Motor estadistico (0.8.0, E08): medidas, dimensiones y opciones de la consulta, solo para quien puede usarlo.
         if(StatEngine.allowed(a))result.put("stats",engine.catalog());
         var enabledScopes=catalogScopes.stream().filter(x->b(x,"enabled")).map(x->n(x,"id")).toList();
@@ -91,6 +94,8 @@ public class Queries {
             if(s(r,"state").equals("ABIERTO"))
                 blockers.addAll(completeness.blockers(StatCompleteness.Closing.REQUIREMENT,n(r,"communication_id"),id));
             out.put("closure_blockers",blockers);out.put("can_close",blockers.isEmpty());
+            // Aviso de cierre del REQ (D81): solo a la jefatura principal, que decide al cerrar; restricciones incluidas.
+            if(s(r,"state").equals("ABIERTO"))out.put("close_notice",notices.offer(id));
         }
         return out;
     }
@@ -246,14 +251,6 @@ public class Queries {
     /** Mismos predicados de lectura que detail, sin auditar ni armar la ficha. */
     @SuppressWarnings("unchecked")
     private void completeCitizenView(Actor a,Map<String,Object> c,Map<String,Object> out){
-        if(citizen.enabled()&&b(out,"can_write")&&s(out,"req_state").equals("ABIERTO")&&(b(out,"can_close")||b(out,"can_request_close"))){
-            var contact=citizen.contact(n(c,"requirement_id"));
-            if(contact.valid()){
-                out.put("can_mark_close_notice",true);
-                out.put("close_notice_marked",s(c,"state").equals("EN_REVISION")&&c.get("close_notice_by")!=null);
-                if(contact.restricted()&&b(out,"can_close"))out.put("close_notice_restrictions",contact.restrictions());
-            }
-        }
         var rows=(List<Map<String,Object>>)out.get("invitations");
         if(rows.isEmpty())return;
         var accepted=new HashMap<Long,Long>();
@@ -328,6 +325,8 @@ public class Queries {
         result.put("substitutions",ti?db.rows("SELECT x.*,d.scope_id,d.titular_id,d.substitute_id FROM substitution x JOIN substitution_designation d ON d.id=x.designation_id ORDER BY x.id DESC"):List.of());
         // Operacion de integraciones para TI: estado, pausa y contadores agregados; sin documentos ni contenidos.
         result.put("integrations",ti?integrations.overview():Map.of());
+        // Plantilla del aviso de cierre (D82): solo TI; textos y opciones, sin datos de expedientes.
+        result.put("close_notice_template",ti?notices.administration():Map.of());
         // Cuarentena: identificador, tamano, huella y ultimo analisis; nunca nombre ni contenido del original.
         result.put("quarantine",ti?db.rows("SELECT d.id,d.size_bytes,d.sha256,d.created_ms,d.quarantined,s.verdict AS scan_verdict,s.detail AS scan_detail,s.engine AS scan_engine,s.finished_ms AS scan_ms,"
             +"(SELECT COUNT(*) FROM document_scan x WHERE x.document_id=d.id AND x.verdict='INFECTADO') AS detections FROM document_item d "

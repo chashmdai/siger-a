@@ -31,8 +31,12 @@ import static org.junit.jupiter.api.Assertions.*;
 @ExtendWith(OutputCaptureExtension.class)
 class CitizenMailTest {
     private static final String EMAIL=AntecedentesTestData.EMAIL, RESTRICTION="Restricción sintética para contacto seguro.";
-    private static final Map<String,Object> MARKED=Map.of("reason","Cierre sintético","close_notice",true);
     private static final Map<String,Object> UNMARKED=Map.of("reason","Cierre sintético","close_notice",false);
+    /** Aviso de cierre del REQ (0.9.2, D81) con la version vigente de la plantilla. */
+    private Map<String,Object> marked(Object... extra){
+        var m=new LinkedHashMap<String,Object>(Map.of("reason","Cierre sintético","close_notice",true,"notice_template_version",n(db.one("SELECT MAX(version) AS v FROM close_notice_template"),"v")));
+        for(int i=0;i<extra.length;i+=2)m.put((String)extra[i],extra[i+1]);return m;
+    }
     @Autowired Db db;
     @Autowired Workflow flow;
     @Autowired Queries queries;
@@ -76,8 +80,14 @@ class CitizenMailTest {
     private Map<String,Object> mail(long cas){return db.one("SELECT * FROM citizen_mail WHERE case_id=?",cas);}
     private long count(long cas){return db.count("SELECT COUNT(*) FROM citizen_mail WHERE case_id=?",cas);}
     private long close(String who,long cas,Map<String,Object> data){return command(who,"CASE_CLOSE","case_record",cas,data);}
-    private void request(long cas){command(PROF,"CASE_REQUEST_CLOSE","case_record",cas,MARKED);}
     private void low(long req){db.update("UPDATE requirement SET complexity='BAJA' WHERE id=?",req);}
+    private Map<String,Object> reqDetail(String user,long req){return queries.detail(access.actor(user),"REQ",req);}
+    private Map<String,Object> reqMail(long req){return db.one("SELECT * FROM citizen_mail WHERE requirement_id=?",req);}
+    private long reqCount(long req){return db.count("SELECT COUNT(*) FROM citizen_mail WHERE requirement_id=?",req);}
+    private String reqState(long req){return s(db.one("SELECT state FROM requirement WHERE id=?",req),"state");}
+    private long closeReq(long req,Map<String,Object> data){return command(HEAD,"REQ_CLOSE","requirement",req,data);}
+    /** Caso BAJA cerrado por el profesional: el REQ queda listo para el cierre expreso de la jefatura. */
+    private void closeCase(CaseInvitationTest.Chain c){low(c.req());close(PROF,c.cas(),UNMARKED);}
 
     private long invite(long cas,boolean publish){
         command(PROF,"CASE_INVITE","case_record",cas,Map.of("request_text",TEXT));
@@ -142,85 +152,87 @@ class CitizenMailTest {
             .filter(row->((Number)row.get("id")).longValue()==id).findFirst().orElseThrow();
     }
 
+    // 0.9.2 (D81): el aviso de cierre paso al REQ. Las pruebas del aviso por Caso fijan ahora el comportamiento del REQ.
     @Test void solicitudORechazoDeCierreNuncaEncolan(){
         var c=chain(false,false);
-        request(c.cas());
-        assertEquals(0,count(c.cas()));
-        assertEquals(user(PROF),n(record(c.cas()),"close_notice_by"));
-        assertTrue(b(detail(HEAD,c.cas()),"close_notice_marked"));
-        assertThrows(Problem.class,()->close(PROF,c.cas(),MARKED));
-        assertEquals(0,count(c.cas()));
+        assertEquals(400,assertThrows(Problem.class,()->command(PROF,"CASE_REQUEST_CLOSE","case_record",c.cas(),marked())).status);
+        command(PROF,"CASE_REQUEST_CLOSE","case_record",c.cas(),UNMARKED);
+        assertNull(record(c.cas()).get("close_notice_by"));
+        assertFalse(detail(HEAD,c.cas()).containsKey("close_notice_marked"));
+        assertThrows(Problem.class,()->close(HEAD,c.cas(),marked()));
+        assertEquals(0,db.count("SELECT COUNT(*) FROM citizen_mail"));
         close(HEAD,c.cas(),UNMARKED);
-        assertEquals(0,count(c.cas()));
+        assertEquals(0,db.count("SELECT COUNT(*) FROM citizen_mail"));
         assertNull(record(c.cas()).get("close_notice_ms"));
     }
 
     @Test void retirarYDevolverBorranLaMarca(){
         var c=chain(false,false);
-        request(c.cas());
+        command(PROF,"CASE_REQUEST_CLOSE","case_record",c.cas(),UNMARKED);
+        assertEquals(400,assertThrows(Problem.class,()->command(PROF,"CASE_WITHDRAW_CLOSE","case_record",c.cas(),marked())).status);
         command(PROF,"CASE_WITHDRAW_CLOSE","case_record",c.cas(),UNMARKED);
         assertNull(record(c.cas()).get("close_notice_by"));
         assertNull(record(c.cas()).get("close_notice_ms"));
-        request(c.cas());
+        command(PROF,"CASE_REQUEST_CLOSE","case_record",c.cas(),UNMARKED);
+        assertEquals(400,assertThrows(Problem.class,()->command(HEAD,"CASE_RETURN","case_record",c.cas(),marked())).status);
         command(HEAD,"CASE_RETURN","case_record",c.cas(),UNMARKED);
         assertNull(record(c.cas()).get("close_notice_by"));
         assertNull(record(c.cas()).get("close_notice_ms"));
-        assertEquals(0,count(c.cas()));
+        assertEquals(0,db.count("SELECT COUNT(*) FROM citizen_mail"));
     }
 
     @Test void confirmacionDeContactoSeExigeAlCerrarYAuditaAlActor(){
         var c=chain(false,true);
         assertEquals(0,db.count("SELECT COUNT(*) FROM external_person WHERE communication_id=?",c.com()));
-        request(c.cas());
-        assertEquals(RESTRICTION,s(detail(HEAD,c.cas()),"close_notice_restrictions"));
-        assertFalse(detail(READER,c.cas()).containsKey("close_notice_restrictions"));
-        var rejected=assertThrows(Problem.class,()->close(HEAD,c.cas(),MARKED));
+        closeCase(c);
+        assertEquals(RESTRICTION,s((Map<String,Object>)reqDetail(HEAD,c.req()).get("close_notice"),"restrictions"));
+        assertFalse(reqDetail(READER,c.req()).isEmpty());
+        assertNull(reqDetail(READER,c.req()).get("close_notice"));
+        var rejected=assertThrows(Problem.class,()->closeReq(c.req(),marked()));
         assertEquals(Invitations.CONFIRM,rejected.getMessage());
-        assertEquals("EN_REVISION",s(record(c.cas()),"state"));
-        assertEquals(0,count(c.cas()));
-        close(HEAD,c.cas(),Map.of("reason","Cierre sintético","close_notice",true,"contact_confirmed",true));
-        assertEquals("CERRADO",s(record(c.cas()),"state"));
-        assertEquals(1,count(c.cas()));
-        assertEquals(user(HEAD),n(record(c.cas()),"close_notice_by"));
-        assertEquals(EMAIL,s(mail(c.cas()),"recipient"));
-        var audit=db.one("SELECT actor_id,note FROM audit_event WHERE resource_type='CAS' AND resource_id=? AND action='AVISO_CIERRE_SOLICITADO'",c.cas());
+        assertEquals("ABIERTO",reqState(c.req()));
+        assertEquals(0,reqCount(c.req()));
+        closeReq(c.req(),marked("contact_confirmed",true));
+        assertEquals("CERRADO",reqState(c.req()));
+        assertEquals(1,reqCount(c.req()));
+        assertEquals(user(HEAD),n(reqMail(c.req()),"requested_by"));
+        assertEquals(EMAIL,s(reqMail(c.req()),"recipient"));
+        var audit=db.one("SELECT actor_id,note FROM audit_event WHERE resource_type='REQ' AND resource_id=? AND action='AVISO_CIERRE_SOLICITADO'",c.req());
         assertEquals(user(HEAD),n(audit,"actor_id"));
-        assertEquals("Confirmó las restricciones de contacto.",s(audit,"note"));
+        assertTrue(s(audit,"note").endsWith("Confirmó las restricciones de contacto."));
     }
 
     @Test void cierreDirectoFolioDeOrigenYReaperturaSinMarca(){
         var c=chain(false,false);
-        low(c.req());
-        assertTrue(b(detail(PROF,c.cas()),"can_mark_close_notice"));
-        assertFalse(b(detail(PROF,c.cas()),"close_notice_marked"));
-        close(PROF,c.cas(),MARKED);
+        closeCase(c);
+        assertEquals(Boolean.TRUE,((Map<?,?>)reqDetail(HEAD,c.req()).get("close_notice")).get("offered"));
+        closeReq(c.req(),marked());
         var fake=new GraphMailTest.Fake().token().status(202,null);
         tick(fake);
         var msg=GraphMailTest.JSON.readTree(fake.calls.getLast().body()).path("message");
         String folio=s(db.one("SELECT folio FROM communication WHERE id=?",c.com()),"folio");
         assertEquals("Defensoría de la Niñez: cierre de gestión",msg.path("subject").asString());
-        assertEquals("Le informamos que la gestión de su presentación "+folio+" ha finalizado. Ante cualquier consulta, "
-            +"comuníquese con la Defensoría de la Niñez indicando este número. Este correo es automático; no lo responda.",msg.path("body").path("content").asString());
-        assertEquals("ACEPTADO",s(mail(c.cas()),"state"));
-        command(PROF,"REOPEN_REQUEST","requirement",c.req(),Map.of("case_id",c.cas(),"reason","Reapertura sintética"));
-        long reopening=n(db.one("SELECT id FROM reopening WHERE case_id=?",c.cas()),"id");
+        assertEquals("Le informamos que la gestión de su presentación ha finalizado. Ante cualquier consulta, comuníquese con la Defensoría de la Niñez indicando el folio de su presentación."
+            +"\n\nFolio de su presentación: "+folio+"\n\nDefensoría de la Niñez\n\nEste correo es automático; no lo responda.",msg.path("body").path("content").asString());
+        assertEquals("ACEPTADO",s(reqMail(c.req()),"state"));
+        command(HEAD,"REOPEN_REQUEST","requirement",c.req(),Map.of("reason","Reapertura sintética"));
+        long reopening=n(db.one("SELECT id FROM reopening WHERE requirement_id=?",c.req()),"id");
         command(HEAD,"REOPEN_DECIDE","reopening",reopening,Map.of("decision","ACEPTADA","reason","Reapertura sintética"));
-        assertNull(record(c.cas()).get("close_notice_by"));
-        assertNull(record(c.cas()).get("close_notice_ms"));
-        assertFalse(b(detail(PROF,c.cas()),"close_notice_marked"));
-        close(PROF,c.cas(),UNMARKED);
-        assertEquals(1,count(c.cas()));
+        assertEquals("ACEPTADO",s(reqMail(c.req()),"state"),"un aviso ya enviado no se descarta");
+        closeReq(c.req(),UNMARKED);
+        assertEquals(1,reqCount(c.req()));
     }
 
     @Test void sinCorreoValidoNoOfreceNiAdmiteAviso(){
         var c=chain(false,false);
-        low(c.req());
+        closeCase(c);
         db.update("UPDATE communication SET contact_email='sin-arroba' WHERE id=?",c.com());
-        assertFalse(b(detail(PROF,c.cas()),"can_mark_close_notice"));
-        assertThrows(Problem.class,()->close(PROF,c.cas(),MARKED));
-        assertEquals(0,count(c.cas()));
-        close(PROF,c.cas(),UNMARKED);
-        assertEquals("CERRADO",s(record(c.cas()),"state"));
+        assertTrue(reqDetail(HEAD,c.req()).containsKey("can_close"));
+        assertNull(reqDetail(HEAD,c.req()).get("close_notice"));
+        assertThrows(Problem.class,()->closeReq(c.req(),marked()));
+        assertEquals(0,reqCount(c.req()));
+        closeReq(c.req(),UNMARKED);
+        assertEquals("CERRADO",reqState(c.req()));
     }
 
     @Test void invitacionRetenidaNoSaleHastaConfirmarse(){
@@ -239,12 +251,12 @@ class CitizenMailTest {
 
     @Test void plantillaAjenaSeDescartaSinIntento(){
         var c=chain(false,false);
-        low(c.req());
-        close(PROF,c.cas(),MARKED);
-        db.update("UPDATE citizen_mail SET template='TEXTO_LIBRE' WHERE case_id=?",c.cas());
+        closeCase(c);
+        closeReq(c.req(),marked());
+        db.update("UPDATE citizen_mail SET template='TEXTO_LIBRE' WHERE requirement_id=?",c.req());
         var fake=new GraphMailTest.Fake().token().status(202,null);
         tick(fake);
-        assertEquals("DESCARTADO",s(mail(c.cas()),"state"));
+        assertEquals("DESCARTADO",s(reqMail(c.req()),"state"));
         assertTrue(fake.calls.isEmpty());
     }
 

@@ -22,8 +22,10 @@ public class IntakeCommands {
     private final StatValues stats;
     private final Rights rights;
     private final StatCompleteness completeness;
+    private final CloseNotices notices;
 
-    public IntakeCommands(Db db,Access access,Lifecycle life,Documents documents,FormularioKeys formularioKeys,PersonIndex index,IntakeRecord records,StatValues stats,Rights rights,StatCompleteness completeness){
+    public IntakeCommands(Db db,Access access,Lifecycle life,Documents documents,FormularioKeys formularioKeys,PersonIndex index,IntakeRecord records,StatValues stats,Rights rights,StatCompleteness completeness,CloseNotices notices){
+        this.notices=notices;
         this.db=db;
         this.access=access;
         this.life=life;
@@ -99,6 +101,7 @@ public class IntakeCommands {
         db.update("UPDATE communication SET state='ATENDIDA',revision=1 WHERE id=?",com);
         db.update("INSERT INTO closure_record(requirement_id,actor_id,closed_ms,mode,reason) VALUES(?,?,?,'PRIMERA_ATENCION',?)",req,a.id(),effective,response);
         life.reqClosed(a,req,effective,"PRIMERA_ATENCION");
+        notices.decide(a,req,notices.lastClosure(req),in);
         life.changed(a,"PRIMERA_ATENCION_RESUELTA","REQ",req,scope,response);
         return done("REQ",req);
     }

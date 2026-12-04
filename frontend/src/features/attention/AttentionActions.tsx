@@ -18,6 +18,8 @@ import {characterizationOf, statField} from '../detail/Characterization';
 import {closeState, completeness, fichaVars} from '../detail/characterizationModel.ts';
 import {blockersOf} from '../detail/ClosureStatus';
 import {rightsPending} from '../../lib/rightsModel.ts';
+import {closeNoticeAction} from '../detail/CloseNotice';
+import {offerOf} from '../../lib/closeNoticeModel';
 
 const LOCKED_NOTICE: Record<string, string> = {
   CON_CASO: 'La ficha inicial queda conservada. Las nuevas gestiones se registran en los Casos.',
@@ -54,12 +56,15 @@ export function AttentionActions({ctx, row, info}: {ctx: Context; row: Row; info
   const resolving = closeState(blockersOf(info, 'resolve_blockers'), need.intake, statVars);
   const rightsLeft = rightsPending(need.vulnerability, obj(row, 'rights'));
   function resolve() {
+    // Aviso de cierre del REQ (0.9.2, D81): el mensaje del resultado depende del resultado elegido en este dialogo.
+    const notice = closeNoticeAction({act: 'ATTENTION_RESOLVE', id: number(row, 'id')}, offerOf(info), 'result');
     ctx.act({title: 'Resolver primera atención sin Caso', type: 'ATTENTION_RESOLVE', id: number(row, 'id'), revision: number(row, 'revision'), fields: [
       {key: 'result', label: 'Resultado', type: 'select', required: true, options: labeled(IMMEDIATE_RESULTS, RESULT_LABELS)},
       {key: 'effective_at', label: 'Fecha de la gestión realizada', type: 'datetime-local', required: true, value: localTime()},
       {key: 'reason', label: 'Qué se resolvió efectivamente', type: 'textarea', required: true, max: 12000},
       ...(resolving.resolvable.length ? [statField(ctx.catalog, statVars, {required: () => need.intake, lead: 'Para resolver, completa la caracterización pendiente (puede ser «Sin información»).'})] : []),
-    ], note: 'Cierra el REQ mediante la facultad de primera atención. No crea Caso, no envía correo y no cancela compromisos automáticamente.'});
+      ...notice.fields,
+    ], note: 'Cierra el REQ mediante la facultad de primera atención. No crea Caso ni cancela compromisos automáticamente. El aviso de cierre por correo solo sale si lo marcas.', review: notice.review});
   }
   const blockers = blockersOf(info, 'resolve_blockers');
 

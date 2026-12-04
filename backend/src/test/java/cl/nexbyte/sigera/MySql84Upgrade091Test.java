@@ -28,13 +28,16 @@ class MySql84Upgrade091Test {
     static final List<String> NEW_MARKERS=List.of(Bootstrap.ACTIVATION_MARKER);
     @BeforeAll static void requireIsolatedMySql(){MySql84IntegrationTest.requireIsolatedMySql();}
 
-    /** SHA-256 de todas las columnas de todas las filas, en orden de la clave (primera columna), de cada tabla de UNTOUCHED. */
+    /** Columnas de citizen_mail en V25: V29 (B12) le agrega columnas, que la actualizacion deja nulas (ver upgrade). */
+    static final String CITIZEN_MAIL_V25="id,template,recipient,case_id,invitation_id,link,correlation_id,state,attempts,next_ms,claim_id,lease_until_ms,"
+        +"last_phase,last_http,last_request_id,accepted_ms,resolution,resolved_by,resolved_ms,requested_by,created_ms,updated_ms";
+    /** SHA-256 de todas las columnas de todas las filas, en orden de la clave (primera columna), de cada tabla de UNTOUCHED (citizen_mail: las de V25). */
     static Map<String,String> fingerprints(MySql84Upgrade080Test.Source source)throws Exception{
         var out=new TreeMap<String,String>();
         try(var c=source.open()){
             for(String t:UNTOUCHED){
                 var digest=MessageDigest.getInstance("SHA-256");
-                try(var st=c.createStatement();var rs=st.executeQuery("SELECT * FROM "+t+" ORDER BY 1")){
+                try(var st=c.createStatement();var rs=st.executeQuery("SELECT "+(t.equals("citizen_mail")?CITIZEN_MAIL_V25:"*")+" FROM "+t+" ORDER BY 1")){
                     int columns=rs.getMetaData().getColumnCount();
                     while(rs.next()){
                         for(int i=1;i<=columns;i++){String v=rs.getString(i);digest.update((v==null?"\u0000NULL":v).getBytes(StandardCharsets.UTF_8));digest.update((byte)0x1f);}
@@ -94,6 +97,8 @@ class MySql84Upgrade091Test {
                 assertEquals(s(o,"document_sha256"),ExternalOriginal.sha256(s(o,"document").getBytes(StandardCharsets.UTF_8)));
             assertEquals(0,Milestones.omitted(db));
             scenario(db);
+            assertEquals(0,db.count("SELECT COUNT(*) FROM citizen_mail WHERE requirement_id IS NOT NULL OR closure_id IS NOT NULL OR notice_template_id IS NOT NULL OR notice_codes IS NOT NULL"),
+                "las columnas de V29 quedan nulas en los correos migrados");
         }
         assertEquals(loaded,MySql84Upgrade080Test.counts(source,unchanged),"el arranque normal no cambia nada");
         assertEquals(prints,fingerprints(source));

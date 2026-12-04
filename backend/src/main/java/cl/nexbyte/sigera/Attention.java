@@ -29,10 +29,12 @@ public class Attention {
     private final Rights rights;
     private final StatCompleteness completeness;
     private final PersonDims personDims;
+    private final CloseNotices notices;
     private final TransactionTemplate tx;
     private final JsonMapper json=JsonMapper.builder().build();
     public Attention(Db db,Access access,Documents documents,Lifecycle life,PersonIndex index,OriginRegion regions,StatValues stats,PlatformTransactionManager manager,
-                     Rights rights,StatCompleteness completeness,PersonDims personDims){
+                     Rights rights,StatCompleteness completeness,PersonDims personDims,CloseNotices notices){
+        this.notices=notices;
         this.rights=rights;this.completeness=completeness;this.personDims=personDims;
         this.db=db;this.access=access;this.documents=documents;this.life=life;this.index=index;this.regions=regions;this.stats=stats;this.tx=new TransactionTemplate(manager);
     }
@@ -286,6 +288,7 @@ public class Attention {
         db.update("UPDATE requirement SET state='CERRADO',closed_ms=?,closed_by=?,close_reason=?,immediate_result=?,immediate_result_reconstructed=FALSE,revision=revision+1 WHERE id=?",t,a.id(),reason,result,id);
         db.update("INSERT INTO closure_record(requirement_id,case_id,actor_id,closed_ms,mode,reason) VALUES(?,NULL,?,?,?,?)",id,a.id(),t,"PRIMERA_ATENCION",reason);
         life.reqClosed(a,id,t,"PRIMERA_ATENCION");
+        notices.decide(a,id,notices.lastClosure(id),in);
         db.audit(a.id(),"ATENCION_RESUELTA","REQ",id,n(r,"principal_scope"),result+". Resultado registrado por quien atendio.");
         access.notifyHeads(n(r,"principal_scope"),"Una primera atencion se resolvio sin Caso.","REQ",id);
         return new Workflow.Result("REQ",id,"Atencion resuelta y REQ cerrado sin SOL ni Caso. Resultado e historial conservados.");
@@ -296,8 +299,11 @@ public class Attention {
         var out=new LinkedHashMap<String,Object>();out.put("modality",record.get("modality"));out.put("can_read",readable);out.put("can_edit",mayEdit(a,r));
         out.put("state",db.one("SELECT "+stateSql("r","t")+" AS state FROM requirement r JOIN attention_record t ON t.requirement_id=r.id WHERE r.id=?",id).get("state"));
         out.put("updated_ms",record.get("updated_ms"));out.put("updated_by",record.get("updated_by"));out.put("followup_required",record.get("followup_required"));
-        if(mayEdit(a,r))
+        if(mayEdit(a,r)){
             out.put("resolve_blockers",completeness.blockers(StatCompleteness.Closing.IMMEDIATE,n(r,"communication_id"),id));
+            // Aviso de cierre (D81): solo a quien puede resolver; las restricciones de contacto van solo a esa cuenta.
+            out.put("close_notice",notices.offer(id));
+        }
         if(readable){
             var original=db.one("SELECT folio,channel,received_ms,created_ms,created_by FROM communication WHERE id=?",n(r,"communication_id"));
             out.put("origin",original);

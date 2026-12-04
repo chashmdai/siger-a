@@ -65,6 +65,7 @@ class PermisosFinalesTest {
         r("GET /api/stat-catalogs/{id}",Kind.OTRA,"/stat-catalogs/1",null);
         r("GET /api/administration",Kind.OTRA,"/administration",null);
         r("POST /api/administration/territorial-effect",Kind.OTRA,"/administration/territorial-effect","{}");
+        r("POST /api/close-notice/preview",Kind.OTRA,"/close-notice/preview","{}");
         r("POST /api/commands",Kind.OTRA,"/commands","{}");
         r("POST /api/documents",Kind.OTRA,"/documents",null);
         r("POST /api/documents/{id}/scan",Kind.OTRA,"/documents/1/scan",null);
@@ -154,7 +155,7 @@ class PermisosFinalesTest {
         var stale=ROUTES.keySet().stream().filter(k->!real.contains(k)).collect(Collectors.toCollection(TreeSet::new));
         assertEquals(Set.of(),missing,"rutas sin clasificar en PermisosFinalesTest.ROUTES");
         assertEquals(Set.of(),stale,"rutas clasificadas que ya no existen");
-        assertEquals(40,real.size(),"cantidad de rutas /api (escrita a mano: 39 al cierre de E14, mas GET /api/tracking de B01)");
+        assertEquals(41,real.size(),"cantidad de rutas /api (escrita a mano: 39 al cierre de E14, mas GET /api/tracking de B01 y POST /api/close-notice/preview de B12)");
     }
 
     @Test void sinSesionSoloLasPublicas()throws Exception{
@@ -206,6 +207,21 @@ class PermisosFinalesTest {
         var warnings=mapper.readTree(new Browser(account("ti.final","TI")).send("GET","/administration",null,null,false).body()).path("warnings");
         var codes=new ArrayList<String>();for(var w:warnings)codes.add(w.path("code").asString());
         assertTrue(codes.contains("TI_INCOMPATIBLE"),"aviso de administracion: "+codes);
+    }
+
+    /** Vista previa del aviso de cierre (B12, D81): POST con CSRF, GET 405 con Allow POST y 403 a TI (401 sin sesion: sinSesionSoloLasPublicas). */
+    @Test void vistaPreviaDelAvisoDeCierre()throws Exception{
+        var route=ROUTES.get("POST /api/close-notice/preview");
+        var plain=new Browser(account("sin.funciones.final"));
+        assertEquals(400,plain.call("POST",route,true).statusCode(),"con CSRF llega al servidor (falta el acto)");
+        assertEquals(403,plain.call("POST",route,false).statusCode(),"sin CSRF");
+        var get=plain.call("GET",new Route(route.kind(),route.sample(),null),true);
+        assertEquals(405,get.statusCode());
+        assertTrue(get.headers().allValues("Allow").stream().anyMatch(a->a.contains("POST")),"Allow POST");
+        long scope=n(db.one("SELECT id FROM org_scope WHERE code='UGI'"),"id");
+        var ti=new Browser(account("ti.final","TI"));
+        for(String act:List.of("COM_IMMEDIATE","ATTENTION_CREATE"))
+            assertEquals(403,ti.send("POST","/close-notice/preview","application/json","{\"act\":\""+act+"\",\"scope_id\":"+scope+"}",true).statusCode(),"TI: "+act);
     }
 
     @Test void postsSinCsrfYGet405()throws Exception{

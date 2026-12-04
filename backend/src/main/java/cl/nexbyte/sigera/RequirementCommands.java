@@ -18,8 +18,10 @@ public class RequirementCommands {
 
     private final StatValues stats;
     private final StatCompleteness completeness;
+    private final CloseNotices notices;
 
-    public RequirementCommands(Db db,Access access,Lifecycle life,StatValues stats,StatCompleteness completeness){
+    public RequirementCommands(Db db,Access access,Lifecycle life,StatValues stats,StatCompleteness completeness,CloseNotices notices){
+        this.notices=notices;
         this.stats=stats;
         this.completeness=completeness;
         this.db=db;
@@ -87,6 +89,7 @@ public class RequirementCommands {
         db.update("UPDATE requirement SET state='CERRADO',closed_ms=?,closed_by=?,close_reason=?,revision=revision+1 WHERE id=?",t,a.id(),reason,id);
         db.update("INSERT INTO closure_record(requirement_id,actor_id,closed_ms,mode,reason) SELECT id,closed_by,closed_ms,'JEFATURA_PRINCIPAL',close_reason FROM requirement WHERE id=?",id);
         life.reqClosed(a,id,t,"JEFATURA_PRINCIPAL");
+        notices.decide(a,id,notices.lastClosure(id),in);
         life.changed(a,"REQ_CIERRE_EXPLICITO","REQ",id,scope,reason);
         access.notice(n(r,"created_by"),"Un REQ fue cerrado expresamente por su jefatura principal.","REQ",id);
         return done("REQ",id);
@@ -199,13 +202,14 @@ public class RequirementCommands {
                     require(approver!=null&&Objects.equals(nullableId(p,"principal_scope_at_approval"),principal)&&access.user(approver).head(principal),"Falta autorizacion vigente de la jefatura principal.");
                 }
                 db.update("UPDATE requirement SET state='ABIERTO',closed_ms=NULL,closed_by=NULL,close_reason=NULL,revision=revision+1 WHERE id=?",req);
+                notices.reactivated(req);
                 long at=life.changed(a,"REQ_REACTIVADO","REQ",req,principal,in.reason());
                 life.milestone("REQ_REACTIVADO","REQ",req,n(r,"communication_id"),req,null,a.id(),null,principal,at,null);
             }
             if(cas!=null){
                 var closedCase=Objects.requireNonNull(c);
                 require(s(closedCase,"state").equals("CERRADO"),"El Caso ya esta abierto.");
-                db.update("UPDATE case_record SET state='EN_GESTION',closed_ms=NULL,closed_by=NULL,closure_mode=NULL,close_reason=NULL,close_notice_by=NULL,close_notice_ms=NULL,revision=revision+1 WHERE id=?",cas);
+                db.update("UPDATE case_record SET state='EN_GESTION',closed_ms=NULL,closed_by=NULL,closure_mode=NULL,close_reason=NULL,revision=revision+1 WHERE id=?",cas);
                 long at=life.changed(a,"CASO_REABIERTO","CAS",cas.longValue(),scope,in.reason());
                 life.caseMilestone("CASO_REABIERTO","CAS",cas,cas,a.id(),null,at,null);
             }

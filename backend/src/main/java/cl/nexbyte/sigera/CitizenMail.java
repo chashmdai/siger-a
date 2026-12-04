@@ -13,9 +13,10 @@ import static cl.nexbyte.sigera.Db.*;
 import static cl.nexbyte.sigera.Problem.require;
 
 /**
- * Outbox ciudadano (V25). Solo dos plantillas de texto plano. El cuerpo se arma al reservar y el token vive en
+ * Outbox ciudadano (V25, V29). Solo dos plantillas de texto plano. El cuerpo se arma al reservar (el del aviso de
+ * cierre del REQ, desde la version guardada de su plantilla con CloseNotices.render) y el token vive en
  * citizen_mail.link hasta el resultado definitivo o la baja de la invitacion. La reserva y el resultado comparten
- * el lock de los comandos del Caso. MailWorker llama a Graph fuera de esa transaccion.
+ * el lock de los comandos. MailWorker llama a Graph fuera de esa transaccion.
  */
 @Service
 public class CitizenMail {
@@ -55,8 +56,19 @@ public class CitizenMail {
         return new Contact(s(row,"contact_email").strip(),s(row,"contact_restrictions"));
     }
 
-    void enqueueClose(long caseId,Contact contact,long requestedBy){
-        insert(CLOSE_NOTICE,caseId,null,contact.address(),null,"PENDIENTE",requestedBy);
+    /** Aviso de cierre del REQ (D81): uno por cierre efectivo (UNIQUE closure_id), en la transaccion del acto que cierra. */
+    void enqueueClose(long requirement,long closure,long template,String codes,Contact contact,long requestedBy){
+        require(contact.valid(),"La comunicación de origen no tiene un correo declarado válido.");
+        long now=System.currentTimeMillis();
+        db.insert("INSERT INTO citizen_mail(template,recipient,case_id,requirement_id,closure_id,notice_template_id,notice_codes,correlation_id,state,attempts,next_ms,requested_by,created_ms,updated_ms)"
+            +" VALUES(?,?,NULL,?,?,?,?,?,'PENDIENTE',0,?,?,?,?)",
+            CLOSE_NOTICE,contact.address(),requirement,closure,template,codes,UUID.randomUUID().toString(),now,requestedBy,now,now);
+    }
+    /** Reactivacion del REQ (D81): el aviso que aun no salio de su cierre anterior se descarta. */
+    void discardCloseNotices(long requirement){
+        long now=System.currentTimeMillis();
+        db.update("UPDATE citizen_mail SET state='DESCARTADO',last_phase='REQ_REACTIVADO',updated_ms=? WHERE requirement_id=? AND template=? AND state IN "+UNSENT,
+            now,requirement,CLOSE_NOTICE);
     }
     /** Correo de invitacion RETENIDO hasta que el Formulario confirme la publicacion; en la transaccion de CASE_INVITE. */
     long enqueueInvitation(long caseId,long invitation,String recipient,String link,long requestedBy){
@@ -119,8 +131,8 @@ public class CitizenMail {
     }
 
     private static final String MAIL_ROW="SELECT m.*,i.state AS invitation_state,i.expires_ms,i.folio AS invitation_folio,c.folio AS origin_folio"
-        +" FROM citizen_mail m JOIN case_record k ON k.id=m.case_id JOIN requirement r ON r.id=k.requirement_id"
-        +" JOIN communication c ON c.id=r.communication_id LEFT JOIN case_invitation i ON i.id=m.invitation_id AND i.case_id=m.case_id WHERE m.id=?";
+        +" FROM citizen_mail m LEFT JOIN case_record k ON k.id=m.case_id LEFT JOIN requirement r ON r.id=COALESCE(m.requirement_id,k.requirement_id)"
+        +" LEFT JOIN communication c ON c.id=r.communication_id LEFT JOIN case_invitation i ON i.id=m.invitation_id AND i.case_id=m.case_id WHERE m.id=?";
 
     private static boolean invitationUsable(Map<String,Object> row,long now){
         return !s(row,"link").isBlank()&&row.get("expires_ms")!=null
@@ -137,7 +149,9 @@ public class CitizenMail {
             var row=rows.getFirst();
             String template=s(row,"template");
             boolean invitation=INVITATION.equals(template);
-            if(!TEMPLATES.contains(template)||invitation!=(row.get("invitation_id")!=null)){
+            // Un aviso de cierre solo se arma con su REQ y su version de plantilla (V29); sin ellos se descarta.
+            if(!TEMPLATES.contains(template)||invitation!=(row.get("invitation_id")!=null)
+                ||!invitation&&(row.get("requirement_id")==null||row.get("notice_template_id")==null)){
                 discard(id,"PLANTILLA_INVALIDA",now);
                 return null;
             }
@@ -149,7 +163,7 @@ public class CitizenMail {
             db.update("UPDATE citizen_mail SET state='EN_INTENTO',claim_id=?,lease_until_ms=?,updated_ms=? WHERE id=?",key,now+MailOutbox.LEASE_MS,now,id);
             db.update("INSERT INTO citizen_mail_attempt(mail_id,claim_id,address,started_ms,state,phase) VALUES(?,?,?,?,'EN_INTENTO','PREVIO_RED')",
                 id,key,s(row,"recipient"),now);
-            return new Claim(id,key,message(row,invitation));
+            return new Claim(id,key,message(db,row,invitation));
         });
     }
 
@@ -157,19 +171,16 @@ public class CitizenMail {
         db.update("UPDATE citizen_mail SET state='DESCARTADO',link=NULL,last_phase=?,updated_ms=? WHERE id=?",phase,now,id);
     }
 
-    private static GraphMail.Message message(Map<String,Object> row,boolean invitation){
-        String subject,body;
-        if(invitation){
-            String date=DAY.format(Instant.ofEpochMilli(n(row,"expires_ms")).atZone(Invitations.ZONE));
-            subject="Defensoría de la Niñez: solicitud de antecedentes";
-            body="Para continuar con la gestión de su presentación "+s(row,"invitation_folio")+", la Defensoría de la Niñez le solicita aportar antecedentes. "
-                +"Ingrese con su ClaveÚnica en el siguiente enlace, disponible hasta el "+date+" a las 23:59 horas: "+s(row,"link")
-                +". Este enlace es personal; no lo comparta. Si no realizó una presentación ante la Defensoría de la Niñez, ignore este mensaje.";
-        }else{
-            subject="Defensoría de la Niñez: cierre de gestión";
-            body="Le informamos que la gestión de su presentación "+s(row,"origin_folio")+" ha finalizado. "
-                +"Ante cualquier consulta, comuníquese con la Defensoría de la Niñez indicando este número.";
+    private static GraphMail.Message message(Db db,Map<String,Object> row,boolean invitation){
+        if(!invitation){
+            var notice=CloseNotices.render(db,n(row,"notice_template_id"),(String)row.get("notice_codes"),s(row,"origin_folio"));
+            return new GraphMail.Message(s(row,"recipient"),notice.subject(),notice.body(),s(row,"correlation_id"));
         }
+        String date=DAY.format(Instant.ofEpochMilli(n(row,"expires_ms")).atZone(Invitations.ZONE));
+        String subject="Defensoría de la Niñez: solicitud de antecedentes";
+        String body="Para continuar con la gestión de su presentación "+s(row,"invitation_folio")+", la Defensoría de la Niñez le solicita aportar antecedentes. "
+            +"Ingrese con su ClaveÚnica en el siguiente enlace, disponible hasta el "+date+" a las 23:59 horas: "+s(row,"link")
+            +". Este enlace es personal; no lo comparta. Si no realizó una presentación ante la Defensoría de la Niñez, ignore este mensaje.";
         return new GraphMail.Message(s(row,"recipient"),subject,body+AUTOMATIC,s(row,"correlation_id"));
     }
 

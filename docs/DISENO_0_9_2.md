@@ -210,7 +210,15 @@ comprueba en su inventario.
 
 ## Diferencias aprobadas
 
-(ninguna)
+- §12, B12 (GO del 2026-12-04, decisión 1): estructura fija del aviso de cierre del REQ: (a) texto introductorio;
+  (b) «Folio de su presentación: <folio de la COM de origen>»; (c) si hay mensajes elegidos, «Gestiones realizadas:»
+  y los mensajes; (d) firma; (e) «Este correo es automático; no lo responda.». Versión inicial: asunto «Defensoría de
+  la Niñez: cierre de gestión»; texto introductorio «Le informamos que la gestión de su presentación ha finalizado.
+  Ante cualquier consulta, comuníquese con la Defensoría de la Niñez indicando el folio de su presentación.»; firma
+  «Defensoría de la Niñez»; ningún mensaje de gestión. Precisa el texto de DI-19 sin marcadores (D82).
+- §12, B12 (GO del 2026-12-04, decisión 3): la versión inicial se siembra en V29 como versión 1 (autor nulo = sistema),
+  no como constante del código; todo aviso nuevo referencia una fila real de la plantilla y el primer guardado de TI
+  crea la versión 2. Hay una sola forma de armar el correo: desde la versión guardada.
 
 ## Verificación de las referencias (B00, sobre `a2b3b94`)
 

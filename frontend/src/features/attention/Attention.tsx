@@ -34,6 +34,9 @@ import {completeness, newRecordVars, specials, statLists, statPayload, statProbl
 import {ImmediateFields} from '../../components/ImmediateFields';
 import type {Resolution} from '../../lib/immediateModel.ts';
 import {isVulnerability, noResolution, resolutionPayload, resolutionProblems} from '../../lib/immediateModel.ts';
+import {CloseNoticeForm} from '../detail/CloseNotice';
+import type {NoticePreview, NoticeState} from '../../lib/closeNoticeModel';
+import {attentionRestriction, noNotice, noticePayload, noticeProblem, offeredForNew} from '../../lib/closeNoticeModel';
 import {rightsAnchor} from '../../components/RightsPanel';
 import {correctedOrigin} from '../../lib/regions';
 
@@ -65,6 +68,8 @@ export default function Attention({ctx, row, completed}: {ctx: Context; row?: Ro
   // Resolucion en el acto (0.9.2, B05): solo en una nueva atencion y apagada por defecto (ATTENTION_CREATE como hoy).
   // Encendida, el mismo comando lleva resolve_now con resultado, fecha, lo resuelto y derechos (Rights.inline).
   const [resolution, setResolution] = useState<Resolution>(() => noResolution(localTime()));
+  // Aviso de cierre (0.9.2, D81): solo al resolver ahora, con el correo habilitado y un correo valido en la ficha.
+  const [notice, setNotice] = useState<NoticeState>(noNotice), [noticePreview, setNoticePreview] = useState<NoticePreview | null>(null);
   // Clave de la operacion: se conserva tras un rechazo (409/400) y se renueva solo despues de un registro exitoso.
   const opKey = useRef(crypto.randomUUID());
   // Operacion en curso: se conserva para reintentar con la misma clave si el resultado es incierto.
@@ -147,10 +152,13 @@ export default function Attention({ctx, row, completed}: {ctx: Context; row?: Ro
     if (statIssue) {setError('Caracterización del ingreso: ' + statIssue); goStep(1); return;}
     const resolutionIssue = isNew ? resolutionProblems(ctx.catalog, resolution, received, {vulnerability: isVulnerability(ctx.catalog, statVars, stat), followup: form.course === 'SEGUIMIENTO'})[0] : undefined;
     if (resolutionIssue) {setError('Resolución: ' + resolutionIssue); goStep(3); return;}
+    const noticing = resolving && offeredForNew(ctx.catalog, form.contact_email), restriction = attentionRestriction(form);
+    const noticeIssue = noticing ? noticeProblem(notice, noticePreview, restriction !== '') : null;
+    if (noticeIssue) {setError('Aviso de cierre: ' + noticeIssue); goStep(3); return;}
     if (!isNew && !reason.trim()) {setError('Indica el motivo de la complementación.'); return;}
     const data: Row = {form: fichaPayload(form)};
     if (isNew) Object.assign(data, {scope_id: Number(scope), channel, received_at: new Date(received).toISOString(), attachment_tokens: attachments}, statBlock ? {stat: statBlock} : {},
-      resolving ? {resolve_now: true, ...resolutionPayload(ctx.catalog, resolution)} : {});
+      resolving ? {resolve_now: true, ...resolutionPayload(ctx.catalog, resolution)} : {}, noticing ? noticePayload(notice, noticePreview, restriction !== '') : {});
     else data.reason = reason;
     pending.current = {type: isNew ? 'ATTENTION_CREATE' : 'ATTENTION_SAVE', id: row ? number(row, 'id') : null, revision: row ? number(row, 'revision') : null, data, key: opKey.current};
     void execute();
@@ -246,7 +254,9 @@ export default function Attention({ctx, row, completed}: {ctx: Context; row?: Ro
             <div className="step-pane" hidden={step !== 2}><Listening c={c}/></div>
             <div className="step-pane" hidden={step !== 3}><Outcome c={c} resolution={isNew ? <ImmediateFields catalog={ctx.catalog} value={resolution} onChange={v => {setResolution(v); setDirty(true);}}
               vulnerability={isVulnerability(ctx.catalog, newRecordVars(ctx.catalog, channel), stat)} legend="Resolución en el acto" offLabel="Guardar y continuar después" onLabel="Resolver ahora"
-              unavailable={form.course === 'SEGUIMIENTO' && !resolution.on ? 'La ficha indica seguimiento: la jefatura abre un Caso en este REQ. Para resolver en el acto, cambia la continuidad.' : undefined}/> : undefined}/></div>
+              unavailable={form.course === 'SEGUIMIENTO' && !resolution.on ? 'La ficha indica seguimiento: la jefatura abre un Caso en este REQ. Para resolver en el acto, cambia la continuidad.' : undefined}/> : undefined}/>
+              {isNew && resolution.on && <CloseNoticeForm base={{act: 'ATTENTION_CREATE', scope_id: scope}} result={resolution.result} enabled={ctx.catalog.citizen_mail_enabled === true}
+                offered={offeredForNew(ctx.catalog, form.contact_email)} restrictions={attentionRestriction(form)} state={notice} onChange={v => {setNotice(v); setDirty(true);}} onPreview={setNoticePreview} disabled={busy}/>}</div>
             {!isNew && <section className="panel form-section">
               <LabeledField label="Motivo de esta complementación o rectificación" required help="Queda registrado junto a la nueva versión."><input required maxLength={2000} value={reason} onChange={e => {setReason(e.target.value); setDirty(true);}}/></LabeledField>
             </section>}
