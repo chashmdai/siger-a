@@ -26,7 +26,8 @@ bitacoras). Cada modulo trae el texto que antes estaba en `CLAUDE.md` y en este 
 | `docs/arquitectura/cortes-exportaciones.md` | Cortes, vistas, exportaciones y series | cortes, vistas guardadas, exportaciones ZIP/CSV/XLSX o series historicas |
 | `docs/arquitectura/frontend.md` | Frontend: estructura y convenciones | cualquier cambio de interfaz |
 | `docs/arquitectura/frontend-captura.md` | Frontend: captura, persona y vinculo | interfaz de fichas, captura estadistica, derechos, actuaciones o vinculo y distribucion |
-| `docs/arquitectura/frontend-explorador.md` | Frontend: explorador estadistico | interfaz del explorador estadistico, graficos, cortes o calidad |
+| `docs/arquitectura/frontend-explorador.md` | Frontend: explorador estadistico | interfaz del explorador estadistico, graficos o la consulta rapida |
+| `docs/arquitectura/frontend-explorador-cortes.md` | Frontend: cortes, series y calidad del explorador | interfaz de cortes, series o calidad del explorador |
 | `docs/arquitectura/pruebas.md` | Pruebas: MySQL desechable, barridos y pruebas manuales | pruebas MySQL, actualizacion, barridos de permisos o pruebas manuales |
 | `docs/arquitectura/migraciones.md` | Base de datos, perfiles, version y migraciones | migraciones, perfiles, version, esquema o manifest |
 | `docs/arquitectura/operacion.md` | Operacion en Windows y scripts | scripts/, servicio Windows, identidades, DPAPI, rotacion o instalacion en la VM |

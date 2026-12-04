@@ -314,3 +314,28 @@ MySQL 8.4.13 aislado (datadir y temporales en D:), 50.005 COM sinteticas de `Sta
 - Repeticion sobre el codigo final: corte de la Cuenta Publica 11,7 s (E10) y 12,6 s (E11, dentro de `medicionE11`), ZIP
   vigente 13,3 s y desde el corte 6,4 s con 431 y 419 MiB despues de recolectar (42 y 41 % de 1.024 MiB), segundo ZIP 429
   de inmediato; filtro "Con datos estadisticos pendientes" 1,0-1,6 s por pagina (E13).
+
+## 15. Expedientes de la consulta rápida (0.9.2, B11b; D84; ruta nueva, cambio aditivo)
+
+`POST /api/stats/records` lista los REQ o Casos que componen la cifra de una consulta y que la cuenta puede leer. La cifra
+de `POST /api/stats/query` no cambia.
+
+- Petición: `{query, page, size}` (lista cerrada; un campo ajeno o sin `query` es 400). `query` es el cuerpo de la sección 2.
+  `page` va de 0 a 100.000 y `size` de 1 a 100, como en las bandejas (por defecto 0 y 25; fuera de rango, 409 «Pagina fuera
+  de rango.»).
+- Solo `REQ_CONSTITUIDOS` y `CASOS`, en el modo `VIGENTE`, sin `cut_id`, sin `rows` ni `columns` y sin `compare` (400 en
+  otro caso). No se ofrece en Explorar avanzado.
+- Conjunto: el motor, con la misma consulta de la cifra (alcance, filtros, población y periodo), entrega los ids de sus
+  unidades (`StatSource.Plan.members`). Para REQ constituidos, el REQ de cada COM contada (`requirement.communication_id` es
+  UNIQUE). Para Casos, los Casos contados, con los filtros del Caso. Con lectura total, la lista y la cifra coinciden por
+  construcción.
+- Lectura: la regla de las bandejas (`BoardQueries.Visibility`, equivalente a `Access`). Filas, columnas, orden (id
+  descendente) y paginación son los de las bandejas `req` y `cas`.
+- Respuesta: `kind` (`req` o `cas`), `items`, `counted` (M: expedientes contados), `readable` (N: los que la cuenta puede
+  abrir), `page` y `size`. M, N y la página se calculan en cada solicitud, en la transacción de la consulta. Si los datos
+  cambiaron después de la cifra, rige el M de la lista.
+- Acceso, límites y auditoría: los de la sección 1 (403, 503, 429, plazo común y REPEATABLE READ; CSRF y GET 405). Se audita
+  `STAT_CONSULTA` con los nombres de la sección 10 más «; lista de expedientes», sin ids, folios ni cifras. Un rechazo no se
+  audita.
+- Rendimiento (regla 15): primera página con lectura institucional y sin filtros, con 50.005 COM, bajo 3 s
+  (`StatLoadMeasureTest.medicionE14`).

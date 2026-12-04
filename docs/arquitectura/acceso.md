@@ -28,3 +28,5 @@ Leer si el gate toca: permisos, roles, visibilidad, bandejas, errores o validaci
 - `Api` / `ApiErrors` / `SecurityConfig` / `Input` / `Problem`: HTTP, sesion, CSRF, validacion de entrada y errores
   sin datos ciudadanos. Actor del servidor, nunca un rol enviado por el cliente. Texto de busqueda solo en cuerpos POST.
   La vista previa (`POST /api/close-notice/preview`) se autoriza con el mismo control del acto que se previsualiza.
+  Los expedientes de la consulta rapida (`POST /api/stats/records`, D84) se autorizan con el control de
+  `/api/stats/query` y se leen con la regla de las bandejas (`BoardQueries.members` sobre `Visibility`, sin permiso nuevo).

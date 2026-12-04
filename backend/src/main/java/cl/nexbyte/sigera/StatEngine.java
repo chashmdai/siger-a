@@ -89,21 +89,31 @@ public class StatEngine {
      * Permiso (403), motor habilitado (503), cupos de concurrencia (429, antes de pedir conexion) y una sola transaccion
      * REPEATABLE READ con el plazo comun de StatGuard para la consulta, su comparacion y las lecturas auxiliares.
      */
-    public Map<String,Object> query(Access.Actor a,Map<String,Object> body){
+    public Map<String,Object> query(Access.Actor a,Map<String,Object> body){return guarded(a,body,"",this::calculate);}
+    /**
+     * Controles y transaccion de query, reutilizables por otra lectura del motor (B11b, StatRecords): 403, 503, 429 y una
+     * sola transaccion REPEATABLE READ con el plazo comun; valida la peticion, hace el trabajo y audita STAT_CONSULTA con
+     * los nombres de la consulta mas el sufijo (vacio en query). Un rechazo no audita.
+     */
+    <T> T guarded(Access.Actor a,Map<String,Object> body,String suffix,java.util.function.Function<Parsed,T> work){
         if(!allowed(a))Problem.denied();
         guard.requireEnabled();
         var names=new java.util.concurrent.atomic.AtomicReference<String>();
-        return guard.run(a.id(),()->guard.read(a.id(),names::get,()->execute(a,body,names)));
+        return guard.run(a.id(),()->guard.read(a.id(),names::get,()->execute(a,body,names,suffix,work)));
     }
-    private Map<String,Object> execute(Access.Actor a,Map<String,Object> body,java.util.concurrent.atomic.AtomicReference<String> names){
+    private <T> T execute(Access.Actor a,Map<String,Object> body,java.util.concurrent.atomic.AtomicReference<String> names,String suffix,java.util.function.Function<Parsed,T> work){
         var r=parse(a,body==null?Map.of():body);
-        var q=r.query();
-        var dims=q.axesDims().stream().map(Dim::code).toList();
-        names.set("Medida "+q.measure().code()+"; modo "+q.mode().name()+(r.cut()==null?"":"; sobre un corte")+(dims.isEmpty()?"":"; dimensiones: "+String.join(", ",dims))
-            +(q.filters().isEmpty()?"":"; filtros: "+q.filters().keySet().stream().map(Dim::code).collect(Collectors.joining(", ")))+(r.compare()==null?"":"; comparacion "+r.compare()));
-        var out=calculate(r);
+        names.set(auditNames(r)+suffix);
+        var out=work.apply(r);
         db.audit(a.id(),AUDIT,"SISTEMA",0,null,names.get());
         return out;
+    }
+    /** Nombres de medida, modo, dimensiones, filtros y comparacion de STAT_CONSULTA; jamas valores, fechas ni resultados. */
+    static String auditNames(Parsed r){
+        var q=r.query();
+        var dims=q.axesDims().stream().map(Dim::code).toList();
+        return "Medida "+q.measure().code()+"; modo "+q.mode().name()+(r.cut()==null?"":"; sobre un corte")+(dims.isEmpty()?"":"; dimensiones: "+String.join(", ",dims))
+            +(q.filters().isEmpty()?"":"; filtros: "+q.filters().keySet().stream().map(Dim::code).collect(Collectors.joining(", ")))+(r.compare()==null?"":"; comparacion "+r.compare());
     }
     /** Comparación y agregado idénticos para la consulta interactiva y la exportación. */
     Map<String,Object> calculate(Parsed r){

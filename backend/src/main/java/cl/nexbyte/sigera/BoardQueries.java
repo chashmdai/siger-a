@@ -194,6 +194,26 @@ public class BoardQueries {
         if(kind.equals("com"))rows=rows.stream().map(BoardQueries::comMark).toList();
         return Map.of("items",rows,"total",total,"page",actual,"size",size);
     }
+    /**
+     * Expedientes de la consulta rapida (0.9.2, B11b; D84): las filas, el orden, la paginacion y la lectura (Visibility, sin
+     * cambios) de la bandeja req o cas sobre los ids del CTE ids que entrega el motor (StatSource.Plan.members). counted (M)
+     * = expedientes del conjunto; readable (N) = los que la cuenta puede leer; la pagina, solo de los legibles. Se llama
+     * dentro de la transaccion del motor: M, N y la pagina leen la misma instantanea.
+     */
+    Map<String,Object> members(Actor a,String kind,StatSource.Sql with,int page,int size){
+        if(!kind.equals("req")&&!kind.equals("cas"))throw new IllegalArgumentException(kind);
+        Problem.require(page>=0&&page<=100000&&size>0&&size<=100,"Pagina fuera de rango.");
+        var v=new Visibility(a);Spec s=spec(v,kind);
+        String from=" FROM "+s.from()+" WHERE "+(kind.equals("req")?"r":"c")+".id IN (SELECT ix.id+0 FROM ids ix)";
+        var counts=db.one(with.text()+"SELECT COUNT(*) AS m,COALESCE(SUM(CASE WHEN ("+s.permission()+") THEN 1 ELSE 0 END),0) AS n"+from,with.args());
+        long counted=n(counts,"m"),readable=n(counts,"n");
+        int actual=(int)Math.min(page,Math.max(0,(readable-1)/size));
+        var args=new ArrayList<>(Arrays.asList(with.args()));args.add(size);args.add((long)actual*size);
+        var rows=db.rows(with.text()+"SELECT "+s.select()+from+" AND ("+s.permission()+") ORDER BY "+s.order()+" LIMIT ? OFFSET ?",args.toArray());
+        var out=new LinkedHashMap<String,Object>();
+        out.put("kind",kind);out.put("items",rows);out.put("counted",counted);out.put("readable",readable);out.put("page",actual);out.put("size",size);
+        return out;
+    }
     private long count(Visibility v,String kind,String filter){var s=spec(v,kind);return db.count("SELECT COUNT(*) FROM "+s.from()+" WHERE ("+s.permission()+") AND ("+filter(v,kind,filter)+")");}
     private Map<String,Object> metric(Visibility v,String label,String kind,String filter,String hint){return Map.of("label",label,"count",count(v,kind,filter),"route",kind,"filter",filter,"hint",hint);}
     private Map<String,Object> section(String id,String title,String help,List<Map<String,Object>> metrics){return Map.of("id",id,"title",title,"help",help,"metrics",metrics);}

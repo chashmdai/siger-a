@@ -68,6 +68,18 @@ public class StatLoadMeasureTest extends StatFixture {
             new Consulta("REQ abiertos por unidad",map("measure","REQ_CONSTITUIDOS","rows",List.of("UNIDAD"),"period",cp(),"filters",map("ESTADO_REQ",List.of("ABIERTO")))));
     }
 
+    /**
+     * Expedientes de la consulta rapida (B11b, D84; regla 15): primera pagina de la lista, peor caso con lectura institucional
+     * y sin filtros (REQ y Casos), mas «Casos abiertos». Cuerpo de POST /api/stats/records.
+     */
+    static List<Consulta> consultasB11b(){
+        return List.of(
+            new Consulta("REQ constituidos sin filtros",map("query",map("measure","REQ_CONSTITUIDOS","period",cp()),"page",0,"size",25)),
+            new Consulta("Casos sin filtros",map("query",map("measure","CASOS","period",cp()),"page",0,"size",25)),
+            new Consulta("Casos abiertos",map("query",map("measure","CASOS","period",cp(),"filters",map("CASO_ESTADO",List.of("EN_GESTION","EN_ESPERA","EN_REVISION"))),"page",0,"size",25)));
+    }
+    static final String READER="lectura.medicion";
+
     Connection raw()throws Exception{return new Connection(DriverManager.getConnection(System.getProperty("siger.mysql.base")+"/?sslMode=REQUIRED",System.getProperty("siger.mysql.user"),System.getProperty("siger.mysql.password")));}
     record Connection(java.sql.Connection c) implements AutoCloseable{
         long number(String sql)throws Exception{try(var st=c.createStatement();var rs=st.executeQuery(sql)){return rs.next()?rs.getLong(1):0;}}
@@ -169,6 +181,7 @@ public class StatLoadMeasureTest extends StatFixture {
     @org.springframework.beans.factory.annotation.Autowired StatExport exportService;
 
     @org.springframework.beans.factory.annotation.Autowired BoardQueries boardsService;
+    @org.springframework.beans.factory.annotation.Autowired StatRecords records;
 
     /**
      * E13 (condicion 4 del GO): filtro "Con datos estadisticos pendientes" de las bandejas COM, SOL y REQ con 50.005 COM, para
@@ -248,6 +261,9 @@ public class StatLoadMeasureTest extends StatFixture {
             // Fase 1: lecturas del motor sobre stat_declared_* recien llenadas.
             for(var q:consultas()){capture.phase("motor: "+q.name());cengine.query(rep,q.body());}
             for(var q:consultasB11()){capture.phase("motor: "+q.name());cengine.query(rep,q.body());}
+            var reader=access.actor(staff(READER,"REPORTES","CONSULTA_INSTITUCIONAL"));
+            var crecords=new StatRecords(cengine,new BoardQueries(cdb));
+            for(var q:consultasB11b()){capture.phase("expedientes: "+q.name());crecords.list(reader,q.body());}
             long cut=cut(gest,null,cp());
             for(var q:consultas()){
                 if(q.body().containsKey("compare")||q.body().containsKey("time_mode"))continue;
@@ -296,6 +312,12 @@ public class StatLoadMeasureTest extends StatFixture {
                 for(var q:consultasB11()){
                     long s=System.nanoTime();engine.query(rep,q.body());
                     times.computeIfAbsent("explorador B11: "+q.name(),k->new ArrayList<>()).add((System.nanoTime()-s)/1_000_000);
+                }
+                for(var q:consultasB11b()){
+                    long s=System.nanoTime();var r=records.list(reader,q.body());
+                    times.computeIfAbsent("expedientes B11b: "+q.name(),k->new ArrayList<>()).add((System.nanoTime()-s)/1_000_000);
+                    assertEquals(n(r,"counted"),n(r,"readable"),"lectura institucional: N = M en "+q.name());
+                    assertTrue(n(r,"counted")>0,q.name());
                 }
             }
             out.append("consulta;ms (primera, segunda, tercera);maximo;proyeccion_ms\n");

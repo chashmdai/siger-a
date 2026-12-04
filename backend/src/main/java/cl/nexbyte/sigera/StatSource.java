@@ -758,6 +758,25 @@ final class StatSource {
             return new Sql(with+String.join(" UNION ALL ",parts),args.toArray());
         }
         record Extras(Long until,List<Dim> versions,List<Dim> coverage,List<Dim> history){}
+        /**
+         * Expedientes que componen la cifra (0.9.2, B11b; D84): la misma base, alcance, filtros, periodo y unidades de main,
+         * sin ejes, como el CTE ids(id). REQ constituidos: el REQ de cada COM de src (requirement.communication_id es UNIQUE,
+         * V1); Casos: las unidades distintas de src, ya acotadas por los filtros del Caso. El texto termina en el WITH, listo
+         * para la consulta que lo usa; los argumentos son los de los filtros.
+         */
+        Sql members(){
+            boolean cases=q.measure().unit()==Unit.CASO;
+            if(!cases&&!q.measure().code().equals("REQ_CONSTITUIDOS")||!q.axesDims().isEmpty()||q.mention()!=null)
+                throw new IllegalArgumentException("Los expedientes se listan solo para REQ constituidos o Casos, sin ejes.");
+            var unitArgs=new ArrayList<Object>();
+            var more=new LinkedHashMap<String,String>();
+            more.put("src",source(List.of(),unitArgs));
+            more.put("ids",cases?"SELECT DISTINCT sx.unit+0 AS id FROM src sx":"SELECT b.req+0 AS id FROM base b WHERE b.id+0 IN (SELECT sx.com+0 FROM src sx)");
+            var args=new ArrayList<Object>();
+            String with=with(args,more);
+            args.addAll(unitArgs);
+            return new Sql(with,args.toArray());
+        }
         private String part(String name,int from,int to,int all,int limit){
             var keys=new ArrayList<String>();for(int i=from;i<to;i++)keys.add("k"+i);
             var columns=new StringBuilder();

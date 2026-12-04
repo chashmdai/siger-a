@@ -8,7 +8,7 @@ import type {Axis} from './FieldPicker';
 import {FieldPicker} from './FieldPicker';
 import type {Query, Result, StatsCatalog} from './statsModel';
 import type {Period} from './statsModel';
-import {BASIS_LABELS, chileDay, COMPARE_LABELS, dimOf, encodeRoute, fieldLabel, filterValues, fmtInt, GUIDED, guidedQuery, isMultiple, measureHelp, measureOf, MODE_HELP,
+import {BASIS_LABELS, chileDay, COMPARE_LABELS, dimOf, encodeRoute, errorText, fieldLabel, filterValues, fmtInt, GUIDED, guidedQuery, isMultiple, measureHelp, measureOf, MODE_HELP,
   MODE_LABELS, multipleIn, panoramaPeriod, PERCENT_LABELS, PERIOD_LABELS, periodLabel, periodStart, queryProblem, readResult, requestBody, RIGHTS_LEVELS, rightsTree,
   vigentItems} from './statsModel';
 import type {QuickDraft} from './statsQuickModel';
@@ -17,8 +17,12 @@ import {useStat} from './statQuery';
 import {queryTitle, ResultView} from './ResultView';
 import {SavedViews} from './SavedViews';
 import {ExportBar, FreezeButton} from './ExportBar';
-import {request} from '../../lib/api';
+import {postJson, request} from '../../lib/api';
 import type {Row} from '../../lib/rows';
+import {list, number} from '../../lib/rows';
+import {Table} from '../../components/Table';
+import {columnsFor, opener, PAGE_SIZE, Pager} from '../worklist/WorkspaceList';
+import {RECORDS_NOTE, recordsBody, recordsGap, recordsKind, recordsSummary} from './statsRecordsModel';
 import type {CutRow} from './cutsModel';
 import {readCut} from './cutsModel';
 
@@ -103,11 +107,13 @@ function QuickQuery({ctx, cat, base}: {ctx: Context; cat: StatsCatalog; base: Pe
   const today = chileDay();
   const [draft, setDraft] = useState<QuickDraft>({measure: 'REQ_CONSTITUIDOS', period: base, values: {}});
   const [asked, setAsked] = useState<Row | null>(null);
+  const [records, setRecords] = useState<Row | null>(null);
   const q = quickQuery(draft);
   const problem = queryProblem(cat, q);
   const body = problem ? null : requestBody(q, cat);
   const result = useStat(asked, ctx.user.id);
-  const change = (next: QuickDraft) => {setDraft(next); setAsked(null);};
+  const change = (next: QuickDraft) => {setDraft(next); setAsked(null); setRecords(null);};
+  const kind = recordsKind(draft.measure);
   const r = asked && result.status === 'ok' && result.data ? readResult(result.data) : null;
   const unit = draft.measure === 'CASOS' ? 'Casos' : 'requerimientos constituidos (REQ)';
   return <Panel title="Consulta rápida" icon="search">
@@ -126,7 +132,7 @@ function QuickQuery({ctx, cat, base}: {ctx: Context; cat: StatsCatalog; base: Pe
     <p className="field-help">{periodLabel(draft.period)}</p>
     {problem && <Callout tone="info">{problem}</Callout>}
     <div className="actions">
-      <button type="button" className="primary" disabled={!body} onClick={() => setAsked(body)}><Icon name="chart" size={18}/>Calcular</button>
+      <button type="button" className="primary" disabled={!body} onClick={() => {setAsked(body); setRecords(null);}}><Icon name="chart" size={18}/>Calcular</button>
       <a className="button ghost" href={'#' + encodeRoute('explorar', q)}><Icon name="arrowRight" size={18}/>Abrir en Explorar</a>
     </div>
     <div aria-live="polite">
@@ -134,7 +140,53 @@ function QuickQuery({ctx, cat, base}: {ctx: Context; cat: StatsCatalog; base: Pe
       {asked && result.status === 'loading' && <p className="field-help">Calculando…</p>}
       {r && <p className="stat-quick-figure"><strong>{fmtInt(r.grand.n)}</strong> {unit}</p>}
     </div>
+    {r && kind && asked && !records && <div className="actions">
+      <button type="button" onClick={() => setRecords(asked)}><Icon name="folder" size={18}/>Ver expedientes</button>
+    </div>}
+    {records && kind && <QuickRecords ctx={ctx} kind={kind} query={records} close={() => setRecords(null)}/>}
   </Panel>;
+}
+
+/**
+ * Expedientes de la consulta rapida (B11b, D84): los REQ o Casos de la cifra que la cuenta puede abrir, con las filas, las
+ * columnas, el orden, la paginacion y el enlace a la ficha de la bandeja. M y N los calcula el servidor en cada solicitud.
+ * Es estado de la pantalla: al volver de una ficha no se conserva.
+ */
+function QuickRecords({ctx, kind, query, close}: {ctx: Context; kind: 'req' | 'cas'; query: Row; close: () => void}) {
+  const [page, setPage] = useState(0), [data, setData] = useState<Row | null>(null), [busy, setBusy] = useState(true), [error, setError] = useState('');
+  useEffect(() => {
+    let active = true;
+    setBusy(true);
+    void postJson('/stats/records', recordsBody(query, page, PAGE_SIZE))
+      .then(r => {if (active) {setData(r); setError('');}})
+      .catch(e => {if (active) setError(errorText(e as Error & {status?: number}));})
+      .finally(() => {if (active) setBusy(false);});
+    return () => {active = false;};
+  }, [query, page, ctx.user.id]);
+  return <RecordsList ctx={ctx} kind={kind} data={data} busy={busy} error={error} go={setPage} close={close}/>;
+}
+
+/** Presentacion de la lista de expedientes (exportada para las pruebas de presentacion). */
+export function RecordsList({ctx, kind, data, busy, error, go, close}: {ctx: Context; kind: 'req' | 'cas'; data: Row | null; busy: boolean; error: string; go: (page: number) => void; close: () => void}) {
+  const readable = number(data ?? {}, 'readable'), counted = number(data ?? {}, 'counted'), page = number(data ?? {}, 'page');
+  const gap = data ? recordsGap(readable, counted) : '';
+  return <section className="stat-records" aria-labelledby="stat-records-title">
+    <div className="stat-records-head">
+      <h3 id="stat-records-title">{kind === 'req' ? 'Requerimientos' : 'Casos'} de la cifra</h3>
+      <button type="button" className="sm ghost" onClick={close}><Icon name="close" size={16}/>Cerrar lista</button>
+    </div>
+    {data && <p className="stat-records-summary" aria-live="polite"><strong>{recordsSummary(readable, counted)}</strong></p>}
+    {gap && <Callout tone="info">{gap}</Callout>}
+    <p className="field-help">{RECORDS_NOTE}</p>
+    {error && <ErrorMessage>{error}</ErrorMessage>}
+    <div className="table-busy" aria-busy={busy}>
+      {!data ? !error && <div className="table-skeleton" aria-label="Consultando expedientes" role="status">{Array.from({length: 4}, (_, i) => <span key={i} className="skeleton line"/>)}</div>
+        : <Table rows={list(data, 'items')} columns={columnsFor(kind, ctx)} local={false} open={opener(kind, ctx)} emptyIcon={kind === 'req' ? 'folder' : 'briefcase'}
+          empty={counted === 0 ? 'La cifra no tiene expedientes.' : 'Ninguno de estos expedientes está en tu lectura.'}
+          emptyHint="Solo se muestran expedientes que puedes abrir."/>}
+    </div>
+    {readable > 0 && <Pager total={readable} page={page} size={PAGE_SIZE} busy={busy} go={go}/>}
+  </section>;
 }
 
 /**

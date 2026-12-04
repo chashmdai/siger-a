@@ -90,7 +90,7 @@ El plan declara para cada gate su «Contexto» (módulos y secciones de diseño)
 | derechos, actuaciones, dimensiones, completitud | `docs/arquitectura/derechos-dimensiones.md` |
 | motor estadístico y sus límites | `docs/arquitectura/estadistica-motor.md` |
 | cortes, vistas, exportaciones, series | `docs/arquitectura/cortes-exportaciones.md` |
-| cualquier interfaz | `docs/arquitectura/frontend.md` y, según el tema, `frontend-captura.md` o `frontend-explorador.md` |
+| cualquier interfaz | `docs/arquitectura/frontend.md` y, según el tema, `frontend-captura.md`, `frontend-explorador.md` o `frontend-explorador-cortes.md` (cortes, series y calidad) |
 | pruebas MySQL, actualización, barridos, pruebas manuales | `docs/arquitectura/pruebas.md` |
 | migraciones, perfiles, versión, esquema | `docs/arquitectura/migraciones.md` |
 | `scripts/`, servicio Windows, identidades, VM | `docs/arquitectura/operacion.md`; guías `docs/INSTALACION_VM.md` y `docs/DESPLIEGUE_VM.md` |
@@ -105,7 +105,7 @@ trazabilidad de BD1 (`docs/agentes/MATRIZ_TRAZABILIDAD.md`, sección «Obligacio
   (sin categoría la prueba falla); barrido de `InstitutionalReaderTest` (lectura institucional, por materia, TI y
   auditoría no escriben); revisión optimista con `Db.revision`; auditoría `db.audit` sin datos ciudadanos.
 - **Ruta `/api` nueva**: clasificarla en `PermisosFinalesTest.ROUTES` y actualizar su conteo total escrito a mano (hoy
-  40) y, si es estadística o de reportes, los conteos de esas rutas y de sus POST; POST con CSRF y GET 405 con `Allow`;
+  42) y, si es estadística o de reportes, los conteos de esas rutas y de sus POST; POST con CSRF y GET 405 con `Allow`;
   401 sin sesión.
 - **Lectura o visibilidad**: la misma regla en `Access` y en `BoardQueries.Visibility`, con
   `InstitutionalReaderTest.bandejasEquivalentesAAccess`; nada ilegible se muestra ni se cuenta.

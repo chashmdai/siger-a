@@ -1029,3 +1029,8 @@ section[aria-label="Cortes y series"] .empty-icon svg { width: 28px; height: 28p
 /* Consulta rapida del Explorador (0.9.2, B11; D79): la cifra del servidor, grande y con su unidad en texto. */
 .stat-quick-figure { margin: 12px 0 0; font-size: 1rem; }
 .stat-quick-figure strong { font-size: 2rem; font-variant-numeric: tabular-nums; margin-right: 6px; }
+/* Expedientes de la consulta rapida (B11b, D84): la tabla y el pie son los de la bandeja. */
+.stat-records { margin-top: 18px; border-top: 1px solid var(--line); padding-top: 14px; display: grid; gap: 10px; min-width: 0; }
+.stat-records-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.stat-records-head h3 { margin: 0; font-size: 1.05rem; }
+.stat-records-summary { margin: 0; font-variant-numeric: tabular-nums; }

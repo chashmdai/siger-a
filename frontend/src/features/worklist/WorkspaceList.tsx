@@ -39,7 +39,7 @@ const FILTERS: Record<string, [string, string][]> = {
   tareas: [['pending', 'Pendientes'], ['overdue', 'Vencidas'], ['soon', 'Próximos 7 días'], ['all', 'Incluye terminadas']],
   avisos: [['all', 'Todos'], ['unread', 'Sin leer']],
 };
-const PAGE_SIZE = 25;
+export const PAGE_SIZE = 25;
 const defaultFilter = (kind: string, initial: string) => initial || (kind === 'tareas' ? 'pending' : 'all');
 
 /** Columnas de cada bandeja (exportada para las pruebas de presentacion). */
@@ -86,10 +86,24 @@ export function columnsFor(kind: string, ctx: Context): Column[] {
 }
 
 /** Fila que abre su ficha al hacer clic en cualquier parte (el enlace de referencia sigue disponible por teclado). */
-function opener(kind: string, ctx: Context): ((r: Row) => void) | undefined {
+export function opener(kind: string, ctx: Context): ((r: Row) => void) | undefined {
   if (kind === 'avisos') return undefined;
   if (kind === 'tareas') return r => ctx.go('CAS', number(r, 'case_id'));
   return r => ctx.go(BOARD_DETAIL[kind] ?? 'FLUJO', number(r, 'id'));
+}
+
+/** Pie de la bandeja: rango mostrado y paginas (tambien en los expedientes de la consulta rapida, B11b). */
+export function Pager({total, page, size, busy, go}: {total: number; page: number; size: number; busy: boolean; go: (page: number) => void}) {
+  const pages = Math.max(1, Math.ceil(total / size));
+  const from = total === 0 ? 0 : page * size + 1, to = Math.min(total, (page + 1) * size);
+  return <div className="table-foot">
+    <span className="tabular">Mostrando {from}–{to} de {total.toLocaleString('es-CL')} · {size} por página</span>
+    <div className="pager">
+      <button className="sm" disabled={busy || page === 0} onClick={() => go(page - 1)}><Icon name="left" size={16}/>Anterior</button>
+      <span>Página {page + 1} de {pages}</span>
+      <button className="sm" disabled={busy || (page + 1) * size >= total} onClick={() => go(page + 1)}>Siguiente<Icon name="right" size={16}/></button>
+    </div>
+  </div>;
 }
 
 /**
@@ -128,8 +142,7 @@ export default function WorkspaceList({kind, initialFilter, ctx, version}: {kind
     return () => {active = false;};
   }, [kind, page, query, state, scope, ctx.user.id, version]);
 
-  const total = number(data ?? {}, 'total'), actual = number(data ?? {}, 'page'), pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
-  const from = total === 0 ? 0 : actual * PAGE_SIZE + 1, to = Math.min(total, (actual + 1) * PAGE_SIZE);
+  const total = number(data ?? {}, 'total'), actual = number(data ?? {}, 'page');
   const filtered = Boolean(query || scope);
   const clear = () => {setQ(''); setQuery(''); setScope(''); setPage(0);};
   return <>
@@ -166,13 +179,6 @@ export default function WorkspaceList({kind, initialFilter, ctx, version}: {kind
           empty={filtered ? 'Sin resultados con esta búsqueda' : board?.empty ?? 'No hay registros para este filtro.'}
           emptyHint={filtered ? <>Revisa el texto o el ámbito elegido. <button className="link" onClick={clear}>Limpiar búsqueda</button></> : 'Solo se muestran registros de tu alcance autorizado.'}/>}
     </div>
-    {total > 0 && <div className="table-foot">
-      <span className="tabular">Mostrando {from}–{to} de {total.toLocaleString('es-CL')} · {PAGE_SIZE} por página</span>
-      <div className="pager">
-        <button className="sm" disabled={busy || actual === 0} onClick={() => setPage(actual - 1)}><Icon name="left" size={16}/>Anterior</button>
-        <span>Página {actual + 1} de {pages}</span>
-        <button className="sm" disabled={busy || (actual + 1) * PAGE_SIZE >= total} onClick={() => setPage(actual + 1)}>Siguiente<Icon name="right" size={16}/></button>
-      </div>
-    </div>}
+    {total > 0 && <Pager total={total} page={actual} size={PAGE_SIZE} busy={busy} go={setPage}/>}
   </>;
 }

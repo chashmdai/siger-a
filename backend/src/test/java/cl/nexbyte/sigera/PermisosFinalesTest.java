@@ -72,6 +72,8 @@ class PermisosFinalesTest {
         r("GET /api/documents/{id}/download",Kind.OTRA,"/documents/1/download",null);
         // Estadisticas (E08-E13): REPORTES en su alcance, nunca TI.
         r("POST /api/stats/query",Kind.ESTADISTICA,"/stats/query",QUERY);
+        // Expedientes de la consulta rapida (B11b, D84): el mismo control que /stats/query.
+        r("POST /api/stats/records",Kind.ESTADISTICA,"/stats/records","{\"query\":{\"measure\":\"REQ_CONSTITUIDOS\",\"period\":{\"type\":\"CUENTA_PUBLICA\",\"from\":\"2025-07-01\"}},\"page\":0,\"size\":25}");
         r("GET /api/stats/cuts",Kind.ESTADISTICA,"/stats/cuts",null);
         r("GET /api/stats/cuts/{id}",Kind.ESTADISTICA,"/stats/cuts/1",null);
         r("POST /api/stats/cuts/{id}/verify",Kind.ESTADISTICA,"/stats/cuts/1/verify","{}");
@@ -155,7 +157,7 @@ class PermisosFinalesTest {
         var stale=ROUTES.keySet().stream().filter(k->!real.contains(k)).collect(Collectors.toCollection(TreeSet::new));
         assertEquals(Set.of(),missing,"rutas sin clasificar en PermisosFinalesTest.ROUTES");
         assertEquals(Set.of(),stale,"rutas clasificadas que ya no existen");
-        assertEquals(41,real.size(),"cantidad de rutas /api (escrita a mano: 39 al cierre de E14, mas GET /api/tracking de B01 y POST /api/close-notice/preview de B12)");
+        assertEquals(42,real.size(),"cantidad de rutas /api (escrita a mano: 39 al cierre de E14, mas GET /api/tracking de B01, POST /api/close-notice/preview de B12 y POST /api/stats/records de B11b)");
     }
 
     @Test void sinSesionSoloLasPublicas()throws Exception{
@@ -179,7 +181,7 @@ class PermisosFinalesTest {
             assertEquals(403,mixed.call(method(e.getKey()),e.getValue(),true).statusCode(),e.getKey()+": TI con concesion inconsistente");
             checked++;
         }
-        assertEquals(15,checked,"rutas estadisticas y de reportes (a mano)");
+        assertEquals(16,checked,"rutas estadisticas y de reportes (a mano; B11b agrega POST /api/stats/records)");
         assertEquals(before,audited(),"ningun rechazo se audita como consulta o exportacion");
     }
 
@@ -224,6 +226,25 @@ class PermisosFinalesTest {
             assertEquals(403,ti.send("POST","/close-notice/preview","application/json","{\"act\":\""+act+"\",\"scope_id\":"+scope+"}",true).statusCode(),"TI: "+act);
     }
 
+    /** Expedientes de la consulta rapida (B11b, D84): 401 sin sesion, 200 con REPORTES y CSRF, 403 sin CSRF, GET 405 con Allow POST y 403 a TI, sin auditar los rechazos. */
+    @Test void expedientesDeLaConsultaRapida()throws Exception{
+        var route=ROUTES.get("POST /api/stats/records");
+        assertEquals(401,new Browser(null).call("POST",route,true).statusCode(),"sin sesion");
+        var rep=new Browser(account("rep.final","REPORTES","EXPORTACION"));
+        long before=audited();
+        var ok=rep.call("POST",route,true);
+        assertEquals(200,ok.statusCode(),ok.body());
+        var body=mapper.readTree(ok.body());
+        assertTrue(body.has("counted")&&body.has("readable")&&body.path("items").isArray(),ok.body());
+        assertEquals(before+1,audited(),"se audita como la consulta");
+        assertEquals(403,rep.call("POST",route,false).statusCode(),"sin CSRF");
+        var get=rep.call("GET",new Route(route.kind(),route.sample(),null),true);
+        assertEquals(405,get.statusCode());
+        assertTrue(get.headers().allValues("Allow").stream().anyMatch(a->a.contains("POST")),"Allow POST");
+        assertEquals(403,new Browser(account("ti.final","TI")).call("POST",route,true).statusCode(),"TI");
+        assertEquals(before+1,audited(),"los rechazos no se auditan");
+    }
+
     @Test void postsSinCsrfYGet405()throws Exception{
         var rep=new Browser(account("rep.final","REPORTES","EXPORTACION"));
         long before=audited();
@@ -237,7 +258,7 @@ class PermisosFinalesTest {
             assertTrue(get.headers().allValues("Allow").stream().anyMatch(a->a.contains("POST")),e.getKey()+": Allow POST");
             posts++;
         }
-        assertEquals(8,posts,"POST estadisticos y de reportes (a mano)");
+        assertEquals(9,posts,"POST estadisticos y de reportes (a mano; B11b agrega POST /api/stats/records)");
         assertEquals(before,audited());
     }
 }
