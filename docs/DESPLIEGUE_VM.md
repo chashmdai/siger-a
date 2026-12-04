@@ -24,7 +24,7 @@ no se inspecciona ni modifica SMR ni otros volumenes (D15).
 3. **MySQL 8.4 Community ZIP** ya extraido en `D:\Herramientas\mysql-8.4` (lo usa la validacion y lo usara produccion).
 4. **`estructura-inicial.json` real de produccion** (decision abierta antes de V4): ambitos, la persona TI y los funcionarios con sus funciones (plantilla y reglas en `config-ejemplo\`). Toda sede regional lleva `"region"` (codigo del Formulario) o `Init-Server.ps1` la rechaza: el `D:\Entregas\estructura-inicial.json` de la validacion es de 0.4.0, no la trae y solo sirve de base. Debe contener el ambito que recibe las Comunicaciones del Formulario (el `scope` de `config\formulario-pull.json` de la validacion, por ejemplo `UPR-REQ`). Con el paquete 0.7.0 admite ademas `"cobertura"` en cada sede regional (regiones que la sede atiende ademas de su region fisica, por ejemplo `["03"]`) y `"coberturaNivelCentral"` en la raiz (regiones que atiende el nivel central, por ejemplo `["13"]`), ambas opcionales (reglas en `config-ejemplo\LEEME.txt`). Si V4 vuelve a 0.6.0, esas dos claves se retiran del archivo: 0.6.0 las ignora sin aviso.
 5. **Graph (opcional, D16)**: Tenant ID, Client ID y valor vigente del secreto de SIGER-Notificaciones (permiso `Mail.Send` limitado a `siger@defensorianinez.cl`), entregados de forma privada para escribirlos en la consola de `Import-GraphCredential.ps1`; el destinatario fijo de la prueba de envio (decision abierta); salida desde la VM a `login.microsoftonline.com:443` y `graph.microsoft.com:443` (no verificada en la VM).
-6. **Acceso de funcionarios** (decidido el 2026-11-22: produccion **con acceso por red**, `-AccesoRed`, como ya se usa la validacion): regla de firewall entrante al puerto 18543 limitada a sus direcciones (en la VM ya existe "SIGER-A Validacion HTTPS - Red DDN": TCP 18543, perfil Dominio, origen 192.168.100.0/24) y, cuando exista, certificado HTTPS institucional (PFX) para el nombre de la VM; se parte con el autofirmado de `Init-Server.ps1`.
+6. **Acceso de funcionarios** (decidido el 2026-11-22: produccion **con acceso por red**, `-AccesoRed`, como ya se usa la validacion): regla de firewall entrante al puerto 18543 limitada a sus direcciones (en la VM ya existe "SIGER-A Validacion HTTPS - Red DDN": TCP 18543, perfil Dominio, origen la red de funcionarios (dato del responsable, no se publica)) y, cuando exista, certificado HTTPS institucional (PFX) para el nombre de la VM; se parte con el autofirmado de `Init-Server.ps1`.
 7. **Motor antivirus** (decision abierta): produccion parte sin motor; mientras tanto los originales del Formulario se
    liberan por el modo de emergencia D17 (ver V4 y la seccion 4).
 
@@ -517,7 +517,7 @@ socket de doble pila: `::` tambien atiende IPv4; ensayo de H06e) y el 13326 solo
 Get-NetTCPConnection -LocalPort 18543,13326 -State Listen | Select-Object LocalAddress,LocalPort,OwningProcess
 ```
 
-Luego, desde un PC de funcionarios de la red 192.168.100.0/24, abrir `https://<nombre o IP de la VM>:18543` (con el
+Luego, desde un PC de la red de funcionarios, abrir `https://<nombre o IP de la VM>:18543` (con el
 autofirmado el navegador advierte que no es de confianza y que el nombre no coincide: seccion 4). Debe mostrar el ingreso
 de SIGER. Si no responde: revisar la regla de firewall de Windows del puerto 18543 (la de la validacion sirve, porque el
 puerto es el mismo) y, si existe, el firewall por aplicacion de Kaspersky, que puede exigir una regla para el Java de
@@ -1103,6 +1103,8 @@ El archivo no lleva secretos. Cada cambio rige al reiniciar el servicio: la orde
 `Start.ps1` de U5, y luego `Estado.ps1` (U6) con `Health` UP y `Version` 0.9.1.
 
 ### 7.2 C-0.9.1. Encender el aviso de cierre
+
+Desde 0.9.2 no se ejecuta: el aviso pasó al REQ (D81). La sección C-0.9.2 (§8) la reemplaza; el cambio y la detención de esta sección se siguen usando allí.
 
 | | |
 |---|---|
