@@ -22,6 +22,7 @@ Estado vivo de `docs/PLAN_0_9_2.md` (diseño: `docs/DISENO_0_9_2.md`; serie: `do
 | B11 | Consulta rápida del Explorador y periodo de consulta (servidor e interfaz) | CERRADO |
 | B12 | Aviso de cierre del REQ, plantilla de TI e integración de SIGER (servidor e interfaz) | CERRADO |
 | B13 | Formulario: pulido visual y editorial [FORMULARIO] (CachyOS) | CERRADO |
+| B11b | Expedientes de la consulta rápida (servidor e interfaz) | ABIERTO |
 | B14 | Auditoría complementaria del delta | EXTERNO |
 | B10 | Build de entrega y etiqueta | ABIERTO |
 
@@ -53,6 +54,8 @@ BF1 y B13, que van en CachyOS (`~/sigera` y `~/formulario-web`; DI-17 de 0.9.1).
 | Producción sin movimiento operativo real: B12 no programa tratamiento de avisos por Caso; UV-0.9.2 y U-0.9.2 comprueban que no existen (`DISENO_0_9_2.md` §12) | B12 | 2026-12-04: decisión del responsable |
 | El correo ciudadano no se enciende mientras producción siga en 0.9.1: C-0.9.1 pasa a C-0.9.2 (después de U-0.9.2) y H-0.9.1 queda después de U-0.9.2; `ESTADO.md` lo actualiza B10 | B10 | 2026-12-04: decisión del responsable |
 | Formulario: etiqueta `siger-v0.9.2-r2` y paso F2-0.9.2; `siger-v0.9.2` y su paquete no cambian; la certificación de ClaveÚnica admite el pulido y el botón no cambia | B13 | 2026-12-04: decisión del responsable |
+| B11b antes de B14: «Ver expedientes» en la consulta rápida (D84, decisiones a-f). Se conservan los cierres de B11, B12 y B13; B14 audita hasta el cierre de B11b; la evidencia MySQL de B10 es la del último gate que cambie código de SIGER | B11b | 2026-12-04: decisión del responsable |
+| Diagnóstico del hallazgo NNA de B13 en CachyOS, con servidor de ensayo y datos sintéticos (no es un gate, sin cambios publicados). B13b queda sujeto al resultado: si bloquea el envío o conserva datos del RUN abandonado, se propone B13b antes de B14; si no, va a 0.9.3 | B14 | 2026-12-04: decisión del responsable |
 
 ## Definiciones pendientes
 

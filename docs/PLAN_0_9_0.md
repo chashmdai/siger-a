@@ -35,7 +35,7 @@ Reglas de la serie:
 | 30/11-06/12 | Gates A03-A05 |
 | 07-10/12 | A06 (auditoría), A07 (build de SIGER, TEST-SIGER), A08 (paquete del Formulario, CachyOS) |
 | 10-12/12 | Paso U de SIGER 0.9.1; actualización en sitio del Formulario |
-| 01-18/12 | 0.9.2 (B00-B14 y B10; ampliación del 2026-12-04) |
+| 01-18/12 | 0.9.2 (B00-B14, B11b y B10; ampliación del 2026-12-04) |
 | 22-23/12 | Paso U de SIGER 0.9.2 |
 | 24-31/12 | 0.9.3, y el bloque SMS si llegó su insumo |
 
@@ -82,7 +82,7 @@ D44-D49 (hoja de ruta heredada de 0.8.0) se implementan en 0.9.2. Las nuevas son
 | D68-D72 | 0.9.1 | Aviso de cierre por correo (D68 y D70 sustituidas por D81) |
 | D73-D74 | 0.9.1 | Despliegue del Formulario y confianza entre sistemas |
 | D75-D78 | 0.9.2 | Selector de antecedentes, seguimiento por folio, distribución ágil, reportes sin TI inconsistente |
-| D79-D83 | 0.9.2 | Consulta rápida, periodo de consulta, aviso de cierre del REQ, plantilla de TI, pulido del Formulario |
+| D79-D84 | 0.9.2 | Consulta rápida, periodo de consulta, aviso de cierre del REQ, plantilla de TI, pulido del Formulario, expedientes de la consulta rápida |
 | propuestas DS-1 a DS-4 | bloque SMS | SMS al requirente, pendientes de validación institucional |
 
 El gate 00 copia a `docs/DECISIONES_FUNCIONALES.md` el texto completo de las decisiones del plan de su versión.

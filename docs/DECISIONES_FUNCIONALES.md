@@ -1,9 +1,9 @@
 # Base funcional de esta reconstruccion
 
-## Indice de decisiones D1-D83
+## Indice de decisiones D1-D84
 
 Una fila por decision: titulo, seccion donde esta su texto completo y estado. Regla de vigencia: "D1-D74 siguen
-vigentes sin cambio salvo lo que digan D44-D49 [...] y D75-D83" (seccion "Precision 0.9.2"). El texto de cada
+vigentes sin cambio salvo lo que digan D44-D49 [...] y D75-D84" (seccion "Precision 0.9.2"). El texto de cada
 decision no cambia; una decision nueva agrega su fila.
 
 | D | Titulo | Seccion | Estado |
@@ -91,6 +91,7 @@ decision no cambia; una decision nueva agrega su fila.
 | D81 | Aviso de cierre del REQ | Precisión 0.9.2 - operación y pendientes | vigente |
 | D82 | Plantilla del aviso de cierre | Precisión 0.9.2 - operación y pendientes | vigente |
 | D83 | Pulido del Formulario Público | Precisión 0.9.2 - operación y pendientes | vigente |
+| D84 | Expedientes de la consulta rápida | Precisión 0.9.2 - operación y pendientes | vigente |
 
 Corte de decisiones: conversacion del 7 de noviembre de 2026 con el responsable del proyecto. Los documentos de octubre son referencias, no mandatos para reproducir todas sus decisiones tecnicas. Esta lista no acredita designaciones personales, produccion o cumplimiento completo.
 
@@ -664,7 +665,7 @@ formulario-web.
 Decisiones del responsable del 2026-11-26 y del 2026-11-27, copiadas textualmente de la sección 0 de `docs/PLAN_0_9_2.md`
 en el gate B00 (serie 0.9.x: `docs/PLAN_0_9_0.md`); D77 con el texto corregido el 2026-12-01 (GO de B00). Las decisiones
 D1-D74 siguen vigentes sin cambio salvo lo que digan D44-D49 (heredadas de 0.8.0, rótulo "Heredadas de 0.8.0, vigentes
-en 0.9.2") y D75-D83. D47 (observaciones de funcionarios) va en 0.9.3.
+en 0.9.2") y D75-D84. D47 (observaciones de funcionarios) va en 0.9.3.
 
 - **D75 Selector de antecedentes (P-001).** En el diálogo "Vincular al REQ existente" de la COM, el campo de folio
   exacto se reemplaza por el buscador institucional (folio SIGER, COM o REQ, RUN o nombre), sin salir de la COM. Si la
@@ -744,3 +745,13 @@ aviso de DI-19; DI-20 rige en el acto de cierre del REQ; D65 no cambia.
   integración con SIGER, PULL/ACK, el inspector ni los flujos; sin migraciones ni dependencias nuevas. Entrega con la
   etiqueta `siger-v0.9.2-r2`; `siger-v0.9.2` y su paquete no cambian. La actualización de DDN-UBUNTU (F2-0.9.2) la
   ejecuta el responsable con autorización expresa.
+- **D84 Expedientes de la consulta rápida (B11b).** En la consulta rápida (D79), «Ver expedientes» lista los REQ o
+  Casos que componen la cifra y que la cuenta puede leer, con las filas, el orden, la paginación y el enlace a la
+  ficha de las bandejas existentes. El conjunto lo define el motor estadístico con la misma consulta de la cifra
+  (alcance, filtros, población y periodo). La lectura la define la regla de las bandejas (Visibility, equivalente a
+  Access). En cada solicitud, el servidor calcula los dos totales: los expedientes contados (M) y los que la cuenta
+  puede abrir (N). La lista muestra «N que puedes abrir de M contados» y, si N es menor que M, que el resto no está en
+  su lectura, sin identificarlos. Los datos vigentes pueden cambiar, así que el M de la lista puede diferir de la
+  cifra mostrada antes: rige el de la lista. Solo con cifras vigentes y sin corte, para REQ constituidos y Casos; no
+  se ofrece en Explorar avanzado. Sin permisos nuevos, migraciones ni exportaciones. La ruta la autoriza el mismo
+  control que la consulta estadística y se audita con el mismo evento, sin ids.

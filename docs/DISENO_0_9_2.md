@@ -206,7 +206,30 @@ comprueba en su inventario.
   nueva. Nada de SIGER corre en CachyOS.
 - B14 (EXTERNO) audita el delta de ambos repositorios: permisos y alcance de las dimensiones del Caso, privacidad y
   unicidad del aviso, V29, plantilla de TI, y que el diff del Formulario sea solo de interfaz y documentos.
+- B11b cambia código de SIGER después de B12: corre su propia integración (suite MySQL completa, humo de B11 y B11b,
+  regla 15 de la lista). B14 audita también B11b.
 - B10: traspasos de su detalle en el plan.
+
+## 15. Expedientes de la consulta rápida (B11b, D84)
+
+- Referencias (verificadas sobre 72f8442):
+  - Bandejas: `BoardQueries.spec("req"/"cas")` (`BoardQueries.java:113-114`), con columnas y lectura (Visibility),
+    y `page` (`:180-195`), con paginación de hasta 100 filas y total. La equivalencia Visibility-Access está en
+    `InstitutionalReaderTest.bandejasEquivalentesAAccess`.
+  - Motor: la cifra se calcula sobre unidades COM para los REQ (`requirement.communication_id` UNIQUE, V1) y Caso
+    para los Casos (`caseUnits`, `StatSource.java:631`). La consulta y la auditoría están en `StatEngine.query`
+    (`StatEngine.java:92-106`) y `/api/stats/query` en `Api.java:87`.
+- Conjunto: la misma consulta del motor que produce la cifra, seleccionando los ids de las unidades en vez del
+  conteo. Es una extracción sin cambio de comportamiento: la cifra de `/stats/query` no cambia y, con lectura total,
+  la lista y la cifra coinciden por construcción. No se traducen los filtros a la bandeja (UNIDAD, MATERIA,
+  población y periodo tienen definiciones propias del motor).
+- Lectura: la regla de la bandeja (spec y Visibility, sin cambios) sobre ese conjunto. Filas, orden, paginación y
+  enlace a la ficha son los de la bandeja.
+- Ruta: POST /api/stats/records, con CSRF, con el cuerpo de la consulta y la página. La autoriza el control de
+  /stats/query y la audita con su evento, sin ids. Responde la página, M y N, calculados en esa misma solicitud.
+- Restricciones: solo REQ_CONSTITUIDOS y CASOS, solo modo VIGENTE y sin corte (400 en otro caso).
+- Riesgos: la forma del SQL en H2 y MySQL (CTE del motor dentro de la consulta de la bandeja; error 1112) y la regla
+  15. Si no se puede conservar la igualdad entre cifra y lista, el ejecutor se detiene.
 
 ## Diferencias aprobadas
 
