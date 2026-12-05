@@ -99,7 +99,7 @@ El plan declara para cada gate su «Contexto» (módulos y secciones de diseño)
 ## Listas de verificación por tipo de cambio
 
 Se aplican además de las condiciones de la §2 del plan y del protocolo; el origen de cada una está en la matriz de
-trazabilidad de BD1 (`docs/agentes/MATRIZ_TRAZABILIDAD.md`, sección «Obligaciones heredadas»).
+trazabilidad de BD1 (`git show 4011346:docs/agentes/MATRIZ_TRAZABILIDAD.md`, sección «Obligaciones heredadas»).
 
 - **Comando nuevo**: `switch` de `Workflow.run` y `run()` del servicio de su dominio; categoría en `ImmutabilityTest`
   (sin categoría la prueba falla); barrido de `InstitutionalReaderTest` (lectura institucional, por materia, TI y
