@@ -5,7 +5,7 @@
 El estado de los gates está solo en la tabla de la bitácora de su versión; los pasos de producción de la versión en curso,
 solo en su bitácora.
 
-Actualizado: 2026-12-04 (B10).
+Actualizado: 2026-12-04 (F2-0.9.2).
 
 ## Serie 0.9.x (plazo 31/12/2026; hoja de ruta `docs/PLAN_0_9_0.md`)
 
@@ -24,7 +24,7 @@ Versión declarada en el código (`backend/pom.xml`, `frontend/package.json`): 0
 |---|---|---|---|---|
 | SIGER producción | DDN-SIGER (solo `D:`) | SIGER 0.9.1, esquema 26; antecedentes y aviso de cierre apagados; SIGER Updater 1.0.6 | U-0.9.1, 2026-12-01 | DI-23 de `BITACORA_0_9_2.md` |
 | SIGER Validación | DDN-TEST-SIGER (equipo físico), D:\sigervalidacion | SIGER 0.9.1; datos sintéticos; SIGER Updater 1.0.6 | U-0.9.1 | DI-23 y precisión del responsable del 2026-12-02 (DECISIONES_FUNCIONALES.md, D10, D12 y D14) |
-| Formulario producción | DDN-UBUNTU (`/srv/formulario`) | Formulario `eeb1058` (`siger-v0.9.2`, paquete `release-eeb1058e0d9e`), Flyway V14; antecedentes apagados; timer de respaldo automático (§11) sin activar | F-0.9.2, 2026-12-02 | registro de BF1 y "Hallazgos del responsable" de `BITACORA_0_9_2.md` |
+| Formulario producción | DDN-UBUNTU (`/srv/formulario`) | Formulario `0301581` (`siger-v0.9.2-r3`, paquete `release-0301581219fa`), Flyway V14; antecedentes apagados; timer de respaldo automático (§11) sin activar | F2-0.9.2, 2026-12-04 | registros de B13 y B13b y "Hallazgos del responsable" de `BITACORA_0_9_2.md` |
 
 ## Etiquetas y paquetes
 
@@ -40,7 +40,7 @@ Versión declarada en el código (`backend/pom.xml`, `frontend/package.json`): 0
 | `siger-v0.9.2` (Formulario) | `release-eeb1058e0d9e` (BF1, desde `eeb1058`) | `BITACORA_0_9_2.md`, BF1 |
 | `v0.9.2` | `SIGER-20261204-214528.zip` (B10, desde `5d50397`), esquema 29 | `BITACORA_0_9_2.md`, "Cierre del plan 0.9.2" |
 | `siger-v0.9.2-r2` (Formulario) | `release-6a795042f024` (B13, desde `6a79504`); no se despliega | `BITACORA_0_9_2.md`, B13 |
-| `siger-v0.9.2-r3` (Formulario) | `release-0301581219fa` (B13b, desde `0301581`); la instala F2-0.9.2 | `BITACORA_0_9_2.md`, B13b |
+| `siger-v0.9.2-r3` (Formulario) | `release-0301581219fa` (B13b, desde `0301581`); instalada en producción (F2-0.9.2, 2026-12-04) | `BITACORA_0_9_2.md`, B13b |
 
 Nombre, tamaño y SHA-256 de cada paquete: en su registro.
 
@@ -50,7 +50,6 @@ Nombre, tamaño y SHA-256 de cada paquete: en su registro.
 |---|---|---|---|
 | UV-0.9.2: actualización de SIGER Validación (DDN-TEST-SIGER) con el paquete de B10, con la comprobación previa de avisos por Caso (`DESPLIEGUE_VM.md` §8) | 0.9.2 | PENDIENTE | `BITACORA_0_9_2.md`, pasos en producción |
 | U-0.9.2: actualización de SIGER a 0.9.2 en DDN-SIGER (solo `D:`), con la comprobación previa de avisos por Caso (`DESPLIEGUE_VM.md` §8) | 0.9.2 | PENDIENTE: después de UV-0.9.2 CONFORME | `BITACORA_0_9_2.md`, pasos en producción |
-| F2-0.9.2: actualización en sitio del Formulario con `siger-v0.9.2-r3` (`REINSTALACION_LIMPIA_FORMULARIO.md` §10) | 0.9.2 | PENDIENTE: no el mismo día que el retiro del acceso temporal ni con un cambio autorizado abierto | `BITACORA_0_9_2.md`, pasos en producción y B13b |
 | R-0.9.2: acceso por red con el script de B07 | 0.9.2 | PENDIENTE: requiere TI y la red institucional | `BITACORA_0_9_2.md`, pasos en producción |
 | C-0.9.2: encender el aviso de cierre (`siger.mail.citizen.enabled=true`); reemplaza a C-0.9.1 | 0.9.2 | PENDIENTE: después de U-0.9.2 | `BITACORA_0_9_2.md`, decisiones del responsable (2026-12-04); `DESPLIEGUE_VM.md` §8 |
 | H-0.9.1: encender las invitaciones en ambos sistemas | 0.9.1 | PENDIENTE: después de U-0.9.2 y del 15/12, con ClaveÚnica certificada y sin acceso temporal; exige el Formulario en `siger-v0.9.2` | DI-23, registro de BF1 y decisiones del responsable (2026-12-04) de `BITACORA_0_9_2.md` |
