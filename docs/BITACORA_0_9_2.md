@@ -24,7 +24,7 @@ Estado vivo de `docs/PLAN_0_9_2.md` (diseño: `docs/DISENO_0_9_2.md`; serie: `do
 | B13 | Formulario: pulido visual y editorial [FORMULARIO] (CachyOS) | CERRADO |
 | B13b | Formulario: «Continuar sin RUN» del NNA después de revisar un RUN [FORMULARIO] (CachyOS) | CERRADO |
 | B11b | Expedientes de la consulta rápida (servidor e interfaz) | CERRADO |
-| B14 | Auditoría complementaria del delta | EXTERNO |
+| B14 | Auditoría complementaria del delta | CERRADO |
 | B10 | Build de entrega y etiqueta | ABIERTO |
 
 0.9.2 empieza con A08 de 0.9.1 CERRADO (`docs/agentes/ESTADO.md`). Equipo: TEST-SIGER (`C:\sigera`) en todos los gates salvo
@@ -58,6 +58,7 @@ BF1, B13 y B13b, que van en CachyOS (`~/sigera` y `~/formulario-web`; DI-17 de 0
 | B11b antes de B14: «Ver expedientes» en la consulta rápida (D84, decisiones a-f). Se conservan los cierres de B11, B12 y B13; B14 audita hasta el cierre de B11b; la evidencia MySQL de B10 es la del último gate que cambie código de SIGER | B11b | 2026-12-04: decisión del responsable |
 | Diagnóstico del hallazgo NNA de B13 en CachyOS, con servidor de ensayo y datos sintéticos (no es un gate, sin cambios publicados). B13b queda sujeto al resultado: si bloquea el envío o conserva datos del RUN abandonado, se propone B13b antes de B14; si no, va a 0.9.3 | B14 | 2026-12-04: decisión del responsable |
 | B13b antes de B11b: corrección de «Continuar sin RUN» del NNA según el diagnóstico del 2026-12-04 (se reproduce en la interfaz; no bloquea el envío ni deja rastros del RUN en la entrega). Etiqueta `siger-v0.9.2-r3`; F2-0.9.2 instala r3 y r2 no se despliega | B13b | 2026-12-04: decisión del responsable |
+| Precisión de AGENTS.md («Lectura o visibilidad»): lo ilegible no se muestra ni se cuenta en bandejas, fichas, búsquedas y seguimiento; las estadísticas cuentan según su alcance estadístico y D84 informa M sin identificar (hallazgo (1) de B11b) | B10 | 2026-12-04: decisión del responsable |
 
 ## Definiciones pendientes
 
@@ -397,3 +398,26 @@ BF1, B13 y B13b, que van en CachyOS (`~/sigera` y `~/formulario-web`; DI-17 de 0
 - Hallazgos para gates siguientes: (1) `AGENTS.md` dice en «Lectura o visibilidad» que «nada ilegible se muestra ni se cuenta». D84 cuenta en M los expedientes ilegibles, sin identificarlos, y las bandejas no cambian: el responsable decide si precisa esa línea. (2) B14 audita SIGER desde `57cf492` hasta este commit. (3) B10: la evidencia MySQL es la de este gate mientras `backend/src` no cambie.
 - Pendientes: B14 (EXTERNO, Claude Padre); borrar `D:\Ensayo-B11b` tras la verificación -> responsable.
 - Verificación manual sugerida al usuario: Estadísticas › Explorar › Consulta rápida: «Casos», «Abiertos», «Calcular» y «Ver expedientes»; abrir un Caso y volver; repetir con una cuenta que lea solo una sede (N menor que M, con el aviso del resto).
+
+### B14 - Auditoría complementaria del delta (EXTERNO)   (CERRADO)
+- Fecha: 2026-12-04. Claude Padre, en conversación y sin implementación; lo transcribe el ejecutor por encargo del responsable (commit SIGER `docs: registro de B14 (auditoria del delta) y precision de AGENTS.md`). Alcance: SIGER `57cf492..31d953e` (B11, B12 y su corrección, B13b documental y B11b) y Formulario `eeb1058..0301581` (B13, B13b; etiquetas `siger-v0.9.2-r2` y `r3`).
+- Resultado: CONFORME con observaciones; sin ciclo B14b/B14c.
+- Hecho: revisión estática del delta.
+  - Permisos: dimensiones del Caso con `caseReach`; vista previa del aviso con el control del acto; plantilla solo de TI; lista de D84 con el control de `/stats/query` y `Visibility`.
+  - Privacidad: mensajes de actuaciones no reservadas, vigentes y legibles; restricciones solo a quien cierra; auditoría sin datos ciudadanos ni ids; la lista no identifica a los ilegibles.
+  - Integridad: un aviso por cierre; 409 de versión; correo armado desde la versión guardada; descarte al reactivar; M y N de la misma instantánea.
+  - Migración: V29 con la excepción aprobada y la comprobación previa de `DESPLIEGUE_VM.md` §8.
+  - Compatibilidad: `scripts/` sin cambios; el Updater se acredita en UV.
+  - Rendimiento: regla 15 medida en B11 y B11b.
+  - Formulario: solo interfaz y documentos; botón de ClaveÚnica y servidor sin cambios; la corrección NNA sigue el patrón de la opción extranjera; r2 no se despliega.
+  - El delta no agrega direcciones IP en ninguno de los dos repositorios.
+- Migraciones: no aplica (auditoría).
+- Verificación: sin corridas propias (el entorno de la auditoría no compila Java 25 ni instala dependencias). Se apoya en la evidencia de B11, B12, B11b, B13 y B13b y en la CI 3/3 del Formulario. Evidencia MySQL para B10: la de B11b (549/5), último gate que cambia código de SIGER.
+- Evidencia de mutación: no aplica.
+- Condiciones de la sección 2: verificadas en cada cierre y revisadas en el diff.
+- Facilidad de uso: no aplica.
+- Definiciones usadas: D79-D84 y los GO de B11, B12, B13, B13b y B11b.
+- Desvíos del plan: ninguno. Desvío aceptado vigente: regla 15, «caracterización completa».
+- Hallazgos para gates siguientes: (1) Responsable: el repositorio público formulario-web expone direcciones internas de producción (documentos de instalación y LAB), como el hallazgo 5 de B09 en el Updater. (2) Resuelto en este commit: precisión de AGENTS.md sobre lectura y estadísticas. (3) Sin acción: `StatRecordsTest` no tiene un caso con alcance estadístico menor que institucional; `members()` y la cifra comparten `Query.reach`.
+- Pendientes: B10 en TEST-SIGER. F2-0.9.2 (r3) queda habilitado en las condiciones de `REINSTALACION_LIMPIA_FORMULARIO.md` §10.0r3.
+- Verificación manual sugerida al usuario: no aplica.

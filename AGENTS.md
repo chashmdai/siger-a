@@ -108,7 +108,9 @@ trazabilidad de BD1 (`docs/agentes/MATRIZ_TRAZABILIDAD.md`, sección «Obligacio
   42) y, si es estadística o de reportes, los conteos de esas rutas y de sus POST; POST con CSRF y GET 405 con `Allow`;
   401 sin sesión.
 - **Lectura o visibilidad**: la misma regla en `Access` y en `BoardQueries.Visibility`, con
-  `InstitutionalReaderTest.bandejasEquivalentesAAccess`; nada ilegible se muestra ni se cuenta.
+  `InstitutionalReaderTest.bandejasEquivalentesAAccess`; en bandejas, fichas, búsquedas y seguimiento, nada ilegible se
+  muestra ni se cuenta. Las estadísticas cuentan según su alcance estadístico (`Reports.Reach`), sin identificar
+  expedientes; la lista de D84 muestra solo los legibles e informa el total contado (M).
 - **Migración**: la siguiente `Vn__` aditiva y portable (H2 y MySQL, sin CHECK); migraciones existentes intactas; pruebas de
   actualización desde 0.4.0, 0.7.0, 0.8.0 y 0.9.1 (`MySql84UpgradeTest`, `MySql84Upgrade070Test`,
   `MySql84Upgrade080Test`/`H2Upgrade080Test`, `MySql84Upgrade091Test`/`H2Upgrade091Test`).
