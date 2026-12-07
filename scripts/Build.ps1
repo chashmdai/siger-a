@@ -67,7 +67,7 @@ try {
     } finally { Pop-Location }
     Push-Location $project
     try {
-        $arguments=@('-B','-ntp','-f','backend\pom.xml','clean','verify')
+        $arguments=@('-B','-ntp','-f','backend\pom.xml','clean','verify',"-Dsiger.source.commit=$sourceRevision")
         if ($SkipChecks) { $arguments += '-DskipTests' }
         & (Join-Path $project 'mvnw.cmd') @arguments
         if ($LASTEXITCODE -ne 0) { throw 'Fallo Maven. Revisa el primer error; no hay release acreditado.' }
@@ -84,6 +84,7 @@ try {
         $reader = New-Object IO.StreamReader($entry.Open())
         try { $jarBuildInfo = $reader.ReadToEnd() } finally { $reader.Dispose() }
         if (($jarBuildInfo -split '\r?\n') -cnotcontains "build.version=$releaseVersion") { throw 'El JAR no contiene la version del POM. No se empaqueta.' }
+        if (($jarBuildInfo -split '\r?\n') -cnotcontains "build.sourceCommit=$sourceRevision") { throw 'El JAR no contiene el commit de origen esperado. No se empaqueta.' }
     } finally { $archive.Dispose() }
     $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
     $release = Join-Path $project "release\SIGER-$stamp"

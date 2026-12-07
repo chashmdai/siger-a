@@ -13,7 +13,7 @@ import cl.nexbyte.sigera.Access.Actor;
 import static cl.nexbyte.sigera.Db.*;
 import static cl.nexbyte.sigera.Problem.require;
 
-/** Copia fuera de la transaccion; confirmacion corta con permisos actuales. Todo entra en cuarentena. */
+/** Copia fuera de la transaccion; confirmacion corta con permisos actuales. Las cargas manuales se custodian bajo confianza institucional. */
 @Service
 public class Documents {
     final Db db; final Access access; final Path directory; final TransactionTemplate tx;
@@ -25,6 +25,12 @@ public class Documents {
         this.scanner=scanner;this.syntheticRelease=syntheticRelease;this.releaseWindowMs=releaseWindowMs;
     }
 
+    private static final String MANUAL_CUSTODY="DOCUMENTO_CUSTODIA_MANUAL";
+    private static final String REGULARIZED="DOCUMENTO_MANUAL_REGULARIZADO";
+    static final String BASIS_SQL="CASE WHEN d.quarantined=FALSE AND EXISTS(SELECT 1 FROM audit_event e"
+        +" WHERE e.resource_type='DOCUMENTO' AND e.resource_id=d.id AND e.action IN ('"+MANUAL_CUSTODY+"','"+REGULARIZED+"'))"
+        +" THEN 'CONFIANZA_INSTITUCIONAL' ELSE NULL END AS manual_basis";
+
     // --- Liberacion segura de originales ------------------------------------------------------------
     /** Politica visible para TI: motor configurado y si la instancia admite la liberacion manual de pruebas. */
     Map<String,Object> releasePolicy(){return Map.of("engine",scanner.engine(),"synthetic_release",syntheticRelease,"release_window_ms",releaseWindowMs);}
@@ -34,7 +40,7 @@ public class Documents {
         try{
             Path p=path(key);if(!Files.isRegularFile(p,LinkOption.NOFOLLOW_LINKS)||Files.size(p)!=size)return null;
             var hash=MessageDigest.getInstance("SHA-256");
-            try(var in=Files.newInputStream(p)){byte[] block=new byte[65536];int count;while((count=in.read(block))!=-1)hash.update(block,0,count);}
+            try(var in=Files.newInputStream(p,LinkOption.NOFOLLOW_LINKS)){byte[] block=new byte[65536];int count;while((count=in.read(block))!=-1)hash.update(block,0,count);}
             return HexFormat.of().formatHex(hash.digest());
         }catch(IOException|GeneralSecurityException|RuntimeException e){return null;}
     }
@@ -45,7 +51,11 @@ public class Documents {
      */
     public Map<String,Object> scan(String username,long id){
         Actor a=active(username);if(!a.role("TI"))Problem.denied();
-        var d=db.one("SELECT id,storage_key,sha256,size_bytes,quarantined FROM document_item WHERE id=?",id);
+        return Objects.requireNonNull(tx.execute(st->scanLocked(a,id)));
+    }
+
+    private Map<String,Object> scanLocked(Actor a,long id){
+        var d=db.one("SELECT id,storage_key,sha256,size_bytes,quarantined FROM document_item WHERE id=? FOR UPDATE",id);
         require(b(d,"quarantined"),"El documento no esta en cuarentena.");
         require(scanner.configured(),"No hay un motor antivirus configurado; los originales permanecen en cuarentena.");
         long started=System.currentTimeMillis();String expected=s(d,"sha256");
@@ -58,13 +68,10 @@ public class Documents {
                 v=new DocumentScanner.Verdict("ERROR",v.exitCode(),v.engine(),v.engineVersion(),"INTEGRIDAD_POSTERIOR_FALLIDA");
         }
         var verdict=v;long finished=System.currentTimeMillis();
-        long scan=Objects.requireNonNull(tx.execute(st->{
-            long row=db.insert("INSERT INTO document_scan(document_id,sha256,engine,engine_version,verdict,exit_code,detail,requested_by,started_ms,finished_ms) VALUES(?,?,?,?,?,?,?,?,?,?)",
+        long scan=db.insert("INSERT INTO document_scan(document_id,sha256,engine,engine_version,verdict,exit_code,detail,requested_by,started_ms,finished_ms) VALUES(?,?,?,?,?,?,?,?,?,?)",
                 id,expected,verdict.engine(),verdict.engineVersion(),verdict.verdict(),verdict.exitCode(),verdict.detail(),a.id(),started,finished);
-            db.audit(a.id(),verdict.verdict().equals("INFECTADO")?"DOCUMENTO_INFECTADO_DETECTADO":"DOCUMENTO_ANALIZADO","DOCUMENTO",id,null,
-                "Analisis #"+row+" "+verdict.engine()+" "+verdict.verdict()+(verdict.detail()==null?"":" ("+verdict.detail()+")"));
-            return row;
-        }));
+        db.audit(a.id(),verdict.verdict().equals("INFECTADO")?"DOCUMENTO_INFECTADO_DETECTADO":"DOCUMENTO_ANALIZADO","DOCUMENTO",id,null,
+            "Analisis #"+scan+" "+verdict.engine()+" "+verdict.verdict()+(verdict.detail()==null?"":" ("+verdict.detail()+")"));
         var out=new LinkedHashMap<String,Object>();out.put("scan",scan);out.put("verdict",verdict.verdict());out.put("detail",verdict.detail());out.put("engine",verdict.engine());
         return out;
     }
@@ -95,6 +102,51 @@ public class Documents {
         db.audit(a.id(),"LIBERACION_TRAS_ANALISIS","DOCUMENTO",id,null,"Analisis #"+n(last,"id")+" "+s(last,"engine")+" "+s(last,"engine_version")+". "+in.reason());
         return Workflow.done("DOCUMENTO",id);
     }
+    public Map<String,Object> previewRegularization(String username,long id){
+        Actor a=active(username);
+        if(!a.role("TI"))Problem.denied();
+        String problem=regularizationProblem(db.one("SELECT * FROM document_item WHERE id=?",id));
+        return Map.of("eligible",problem.isEmpty(),"message",problem.isEmpty()
+            ?"Procedencia manual e integridad verificadas. El historial disponible no registra detecciones ni análisis inconclusos.":problem);
+    }
+
+    Workflow.Result regularize(Actor a,long id,Input in){
+        if(!a.role("TI"))Problem.denied();
+        String reason=in.reason();
+        var d=db.one("SELECT * FROM document_item WHERE id=? FOR UPDATE",id);
+        if(!b(d,"quarantined")&&db.count("SELECT COUNT(*) FROM audit_event WHERE resource_type='DOCUMENTO' AND resource_id=? AND action=?",id,REGULARIZED)>0)
+            return Workflow.done("DOCUMENTO",id);
+        String problem=regularizationProblem(d);
+        require(problem.isEmpty(),problem);
+        db.update("UPDATE document_item SET quarantined=FALSE WHERE id=?",id);
+        db.audit(a.id(),REGULARIZED,"DOCUMENTO",id,null,reason);
+        return Workflow.done("DOCUMENTO",id);
+    }
+
+    private String regularizationProblem(Map<String,Object> d){
+        long id=n(d,"id");
+        if(!b(d,"quarantined"))return "El documento ya está disponible.";
+        if(db.count("SELECT COUNT(*) FROM external_document WHERE document_id=?",id)>0
+            ||db.count("SELECT COUNT(*) FROM staff WHERE id=? AND technical=FALSE",n(d,"uploaded_by"))!=1)
+            return "No se acredita una carga manual.";
+        Long com=nullableId(d,"communication_id");
+        var origin=com==null?Map.<String,Object>of():db.one("SELECT origin_scope,external_source FROM communication WHERE id=?",com);
+        if(origin.get("external_source")!=null)return "El ingreso es externo.";
+        String key=s(d,"storage_key"),hash=s(d,"sha256"),upload=s(d,"upload_key");
+        boolean direct=upload!=null&&upload.matches("[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}");
+        boolean staged=com!=null&&db.rows("SELECT * FROM intake_upload WHERE communication_id=? AND storage_key=?",com,key).stream()
+            .anyMatch(r->key.equals(s(r,"storage_key"))&&hash.equals(s(r,"sha256"))&&s(d,"name").equals(s(r,"name"))
+                &&n(d,"uploaded_by")==n(r,"user_id")&&n(d,"size_bytes")==n(r,"size_bytes")
+                &&n(origin,"origin_scope")==n(r,"scope_id"));
+        if(!direct&&!staged)return "Falta evidencia del recorrido de carga manual.";
+        if(db.count("SELECT COUNT(*) FROM audit_event WHERE resource_type='DOCUMENTO' AND resource_id=? AND action='DOCUMENTO_INFECTADO_DETECTADO'",id)>0
+            ||db.rows("SELECT verdict,sha256 FROM document_scan WHERE document_id=?",id).stream()
+                .anyMatch(scan->!"LIMPIO".equals(s(scan,"verdict"))||!hash.equals(s(scan,"sha256"))))
+            return "Hay una detección o evidencia técnica que impide acreditar la integridad o descartar una detección anterior.";
+        if(!hash.equals(storedHash(key,n(d,"size_bytes"))))return "El archivo custodiado no supera la comprobación de integridad.";
+        return "";
+    }
+
     private record Stored(String name,String key,String hash,long size,Path path) { }
     private Stored conserve(MultipartFile upload)throws Exception{
         require(!upload.isEmpty()&&upload.getSize()<=25L*1024*1024,"Archivo vacio o mayor a 25 MiB.");
@@ -147,8 +199,9 @@ public class Documents {
             String token;try{token=UUID.fromString(Objects.toString(raw,"")).toString();}catch(Exception e){throw new Problem(400,"Token de adjunto invalido.");}
             require(unique.add(token),"Adjunto repetido.");var r=db.one("SELECT * FROM intake_upload WHERE token=?",token);
             require(n(r,"user_id")==a.id()&&n(r,"scope_id")==scope&&r.get("communication_id")==null,"Adjunto de otra atencion o ya incorporado.");
-            try{require(Files.isRegularFile(path(s(r,"storage_key")))&&Files.size(path(s(r,"storage_key")))==n(r,"size_bytes"),"Adjunto no disponible.");}catch(IOException e){throw new Problem(409,"No se pudo verificar el archivo preparado.");}
-            db.update("INSERT INTO document_item(communication_id,name,storage_key,sha256,size_bytes,content_type,uploaded_by,created_ms,document_type) VALUES(?,?,?,?,?,'application/octet-stream',?,?,'INGRESO')",com,s(r,"name"),s(r,"storage_key"),s(r,"sha256"),n(r,"size_bytes"),a.id(),System.currentTimeMillis());
+            require(s(r,"sha256").equals(storedHash(s(r,"storage_key"),n(r,"size_bytes"))),"El adjunto preparado no supera la comprobación de integridad.");
+            long id=db.insert("INSERT INTO document_item(communication_id,name,storage_key,sha256,size_bytes,content_type,uploaded_by,created_ms,document_type,quarantined) VALUES(?,?,?,?,?,'application/octet-stream',?,?,'INGRESO',FALSE)",com,s(r,"name"),s(r,"storage_key"),s(r,"sha256"),n(r,"size_bytes"),a.id(),System.currentTimeMillis());
+            db.audit(a.id(),MANUAL_CUSTODY,"DOCUMENTO",id,scope,"Adjunto de ingreso custodiado bajo confianza institucional.");
             db.update("UPDATE intake_upload SET communication_id=? WHERE token=?",com,token);
         }
     }
@@ -175,9 +228,10 @@ public class Documents {
                 return Map.<String,Object>of("id",n(d,"id"),"name",s(d,"name"),"quarantined",b(d,"quarantined"));
             }
             if(previous!=null)require(db.count("SELECT COUNT(*) FROM document_item WHERE previous_document_id=?",previous)==0,"Este documento ya tiene una version posterior.");
-            long id=db.insert("INSERT INTO document_item(communication_id,requirement_id,case_id,name,storage_key,sha256,size_bytes,content_type,uploaded_by,created_ms,reserved,note_id,document_type,description,previous_document_id,upload_key) VALUES(?,?,?,?,?,?,?,'application/octet-stream',?,?,?,?,?,?,?,?)",kind.equals("COM")?target:null,kind.equals("REQ")?target:null,kind.equals("CAS")?target:null,stored.name(),stored.key(),stored.hash(),stored.size(),a.id(),System.currentTimeMillis(),effectiveReserved,note,type,description,previous,key.toString());
-            db.audit(a.id(),"DOCUMENTO_CUSTODIADO",kind,target,scope,"Documento "+id+" en cuarentena"+(note==null?"":"; actuacion "+note)+(previous==null?"":"; version de "+previous));
-            used[0]=true;return Map.<String,Object>of("id",id,"name",stored.name(),"sha256",stored.hash(),"quarantined",true);
+            long id=db.insert("INSERT INTO document_item(communication_id,requirement_id,case_id,name,storage_key,sha256,size_bytes,content_type,uploaded_by,created_ms,reserved,note_id,document_type,description,previous_document_id,upload_key,quarantined) VALUES(?,?,?,?,?,?,?,'application/octet-stream',?,?,?,?,?,?,?,?,FALSE)",kind.equals("COM")?target:null,kind.equals("REQ")?target:null,kind.equals("CAS")?target:null,stored.name(),stored.key(),stored.hash(),stored.size(),a.id(),System.currentTimeMillis(),effectiveReserved,note,type,description,previous,key.toString());
+            db.audit(a.id(),"DOCUMENTO_CUSTODIADO",kind,target,scope,"Documento "+id+(note==null?"":"; actuacion "+note)+(previous==null?"":"; version de "+previous));
+            db.audit(a.id(),MANUAL_CUSTODY,"DOCUMENTO",id,scope,"Carga custodiada bajo confianza institucional.");
+            used[0]=true;return Map.<String,Object>of("id",id,"name",stored.name(),"sha256",stored.hash(),"quarantined",false);
         });}catch(Exception e){used[0]=false;throw e;}finally{if(!used[0])Files.deleteIfExists(stored.path());}
     }
     // --- Originales ciudadanos del Formulario (consumidor PULL) -------------------------------------

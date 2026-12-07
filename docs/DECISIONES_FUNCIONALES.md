@@ -1,6 +1,6 @@
 # Base funcional de esta reconstruccion
 
-## Indice de decisiones D1-D84
+## Indice de decisiones D1-D90
 
 Una fila por decision: titulo, seccion donde esta su texto completo y estado. Regla de vigencia: "D1-D74 siguen
 vigentes sin cambio salvo lo que digan D44-D49 [...] y D75-D84" (seccion "Precision 0.9.2"). El texto de cada
@@ -92,6 +92,12 @@ decision no cambia; una decision nueva agrega su fila.
 | D82 | Plantilla del aviso de cierre | Precisión 0.9.2 - operación y pendientes | vigente |
 | D83 | Pulido del Formulario Público | Precisión 0.9.2 - operación y pendientes | vigente |
 | D84 | Expedientes de la consulta rápida | Precisión 0.9.2 - operación y pendientes | vigente |
+| D85 | Custodia de adjuntos de funcionarios | Precisión 0.9.3 | vigente |
+| D86 | Asunción de SOL con primer Caso opcional | Precisión 0.9.3 | vigente |
+| D87 | Actuación vigente y cierre por apertura errónea | Precisión 0.9.3 | vigente |
+| D88 | Reactivación directa del REQ | Precisión 0.9.3 | vigente |
+| D89 | Vigencia del encargo tras transferir | Precisión 0.9.3 | vigente |
+| D90 | Estado de la COM y coordinación de Casos externos | Precisión 0.9.3 | vigente |
 
 Corte de decisiones: conversacion del 7 de noviembre de 2026 con el responsable del proyecto. Los documentos de octubre son referencias, no mandatos para reproducir todas sus decisiones tecnicas. Esta lista no acredita designaciones personales, produccion o cumplimiento completo.
 
@@ -755,3 +761,30 @@ aviso de DI-19; DI-20 rige en el acto de cierre del REQ; D65 no cambia.
   cifra mostrada antes: rige el de la lista. Solo con cifras vigentes y sin corte, para REQ constituidos y Casos; no
   se ofrece en Explorar avanzado. Sin permisos nuevos, migraciones ni exportaciones. La ruta la autoriza el mismo
   control que la consulta estadística y se audita con el mismo evento, sin ids.
+
+
+## Precisión 0.9.3
+
+- **D85. Custodia de adjuntos de funcionarios.** Una carga autenticada y autorizada queda disponible bajo
+  confianza institucional en Kaspersky. Esto acredita la custodia, la integridad y la procedencia manual.
+  SIGER no emite un veredicto antivirus sobre esa carga. D17 sigue aplicándose a originales del Formulario.
+  TI puede simular y regularizar expresamente un histórico manual de procedencia e integridad verificadas,
+  con fundamento y auditoría. Se excluyen los documentos con detección, evidencia técnica inconclusa,
+  integridad comprometida o procedencia incierta.
+- **D86. Asunción de SOL.** La autoridad receptora puede constituir el REQ y abrir su primer Caso asignado en
+  un solo acto, con la complejidad del REQ registrada. Sigue disponible asumir para atención sin Caso.
+- **D87. Cierre de Caso.** La solicitud y la confirmación ordinarias requieren al menos una actuación vigente
+  del Caso. Una constancia sustituida conserva su historia. Una tarea no acredita una actuación. Si la apertura
+  fue errónea, la jefatura del Caso puede cerrar directamente mediante una decisión expresa y fundada. Conserva
+  los bloqueos de tareas, derivación y subrogancia propia. El cierre por derivación mantiene su modalidad.
+- **D88. Reactivación directa.** La jefatura principal vigente puede reactivar formalmente su REQ cerrado con
+  fundamento. Conserva cierres y referencia de reapertura para D35 y D42. Si había una solicitud del REQ sin
+  Caso se resuelve con esa decisión. Las solicitudes de Caso conservan su circuito propio.
+- **D89. Vigencia del encargo.** La transferencia aceptada extingue el encargo anterior de atención sin Caso,
+  cualquiera sea su ámbito. La nueva jefatura puede ratificarlo expresamente. Las entregas posteriores válidas
+  pueden conferir un encargo nuevo. Una solicitud de entrega anterior no restituye facultades. Casos,
+  asignaciones, tareas y accesos independientes conservan sus reglas.
+- **D90. Continuidad con acceso limitado.** La ficha de COM distingue el estado que la cuenta puede conocer de
+  los vínculos y expedientes que tiene facultad de leer. Los contadores operativos se ajustan a ese alcance.
+  La jefatura principal conserva en la ficha del REQ los datos de coordinación de Casos que no puede abrir.
+  En el seguimiento rige D76 y en la consulta rápida se conserva el alcance estadístico de D84.

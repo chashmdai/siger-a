@@ -40,7 +40,7 @@ public class Attention {
     }
     private long now(){return System.currentTimeMillis();}
     public boolean exists(long req){return db.count("SELECT COUNT(*) FROM attention_record WHERE requirement_id=?",req)>0;}
-    public static String stateSql(String r,String t){return "CASE WHEN "+r+".state='CERRADO' THEN 'RESUELTA' WHEN EXISTS(SELECT 1 FROM case_record ac WHERE ac.requirement_id="+r+".id) THEN 'CON_CASO' WHEN EXISTS(SELECT 1 FROM attention_handoff ah WHERE ah.requirement_id="+r+".id AND ah.state='PENDIENTE') THEN 'PENDIENTE_RECEPCION' WHEN "+t+".followup_required=TRUE THEN 'REQUIERE_CASO' ELSE 'EN_ATENCION' END";}
+    public static String stateSql(String r,String t){return "CASE WHEN "+r+".state='CERRADO' THEN 'RESUELTA' WHEN EXISTS(SELECT 1 FROM case_record ac WHERE ac.requirement_id="+r+".id) THEN 'CON_CASO' WHEN EXISTS(SELECT 1 FROM attention_handoff ah WHERE ah.requirement_id="+r+".id AND "+AttentionAuthority.pending("ah")+") THEN 'PENDIENTE_RECEPCION' WHEN "+t+".followup_required=TRUE THEN 'REQUIERE_CASO' ELSE 'EN_ATENCION' END";}
     private Map<String,Object> req(long id){return db.one("SELECT * FROM requirement WHERE id=?",id);}
     private boolean receiving(Actor a,Map<String,Object> h){return access.handoffRecipient(a,h);}
     public boolean mayRead(Actor a,Map<String,Object> r){
@@ -242,7 +242,7 @@ public class Attention {
         long id=n(r,"id");require(db.count("SELECT COUNT(*) FROM flow_request WHERE requirement_id=? AND state='PENDIENTE'",id)==0,"Resuelve primero la transferencia o colaboracion pendiente.");
         // send/save/resolve se ejecutan solo tras writable(): REQ abierto, sin Caso ni entrega pendiente.
         String kind=in.choice("recipient_kind","PROFESIONAL","JEFATURA");long target=in.id("scope_id");access.scope(target);Long user=null;
-        if(kind.equals("PROFESIONAL")){user=in.id("user_id");access.assignable(user,target);require(!Objects.equals(user,nullableId(r,"attention_user"))||target!=n(r,"attention_scope"),"La persona ya esta a cargo de esta atencion.");}
+        if(kind.equals("PROFESIONAL")){user=in.id("user_id");access.assignable(user,target);require(!Objects.equals(user,nullableId(r,"attention_user"))||target!=n(r,"attention_scope")||!AttentionAuthority.current(db,r),"La persona ya esta a cargo de esta atencion.");}
         else target=access.solDestination(in).scope();
         String reason=in.text("reason",2000,true);
         long t=now();
@@ -256,12 +256,12 @@ public class Attention {
     }
     private Workflow.Result decide(Actor a,Map<String,Object> r,Input in){
         long id=n(r,"id");var h=db.one("SELECT * FROM attention_handoff WHERE id=? AND requirement_id=?",in.id("handoff_id"),id);
-        require(s(h,"state").equals("PENDIENTE"),"La entrega ya fue resuelta.");
+        require(db.count("SELECT COUNT(*) FROM attention_handoff h WHERE id=? AND "+AttentionAuthority.pending("h"),n(h,"id"))==1,"La entrega ya fue resuelta o perdió vigencia con la transferencia.");
         require(s(r,"state").equals("ABIERTO")&&db.count("SELECT COUNT(*) FROM case_record WHERE requirement_id=?",id)==0,"La atencion ya tiene gestion formal o esta cerrada.");
         require(n(h,"from_user")==n(r,"attention_user")&&n(h,"from_scope")==n(r,"attention_scope"),"El encargo cambio; actualiza la ficha.");
         String decision=in.choice("decision","RECIBIDA","DEVUELTA","RETIRADA");String reason=in.text("reason",2000,true);
         if(decision.equals("RETIRADA")){if(!access.reqMain(a,r))Problem.denied();}else if(!receiving(a,h))Problem.denied();
-        if(decision.equals("RECIBIDA"))db.update("UPDATE requirement SET attention_user=?,attention_scope=? WHERE id=?",a.id(),n(h,"target_scope"),id);
+        if(decision.equals("RECIBIDA"))db.update("UPDATE requirement SET attention_user=?,attention_scope=?,attention_authority_flow_id=? WHERE id=?",a.id(),n(h,"target_scope"),AttentionAuthority.lastTransfer(db,id),id);
         long t=now();
         db.update("UPDATE attention_handoff SET state=?,decided_by=?,decided_ms=?,decision_reason=? WHERE id=?",decision,a.id(),t,reason,n(h,"id"));
         life.milestone("ENTREGA_DECIDIDA","ENTREGA",n(h,"id"),n(r,"communication_id"),id,null,a.id(),nullableId(h,"target_user"),n(h,"target_scope"),t,decision);
@@ -312,7 +312,7 @@ public class Attention {
             out.put("suggested_region",access.suggestedRegion(n(r,"communication_id"),form.get("region") instanceof String region?region:null));
             out.put("origin_region",regions.ofRequirement(id)); // D21: registrada, vigente y si fue corregida (solo con la ficha legible).
             out.put("versions",db.rows("SELECT v.id,v.requirement_revision,v.author_id,v.registered_ms,v.reason,v.change_summary,u.name AS author FROM attention_revision v JOIN staff u ON u.id=v.author_id WHERE v.requirement_id=? ORDER BY v.id DESC LIMIT 50",id));
-            out.put("handoffs",db.rows("SELECT * FROM attention_handoff WHERE requirement_id=? ORDER BY id DESC LIMIT 50",id).stream().map(h->{var row=new LinkedHashMap<>(h);row.put("can_receive",receiving(a,h));row.put("can_withdraw",s(h,"state").equals("PENDIENTE")&&access.reqMain(a,r));return row;}).toList());
+            out.put("handoffs",db.rows("SELECT * FROM attention_handoff WHERE requirement_id=? ORDER BY id DESC LIMIT 50",id).stream().map(h->{var row=new LinkedHashMap<>(h);row.put("can_receive",receiving(a,h));row.put("can_withdraw",access.reqMain(a,r)&&db.count("SELECT COUNT(*) FROM attention_handoff ph WHERE id=? AND "+AttentionAuthority.pending("ph"),n(h,"id"))==1);return row;}).toList());
         }else out.put("handoffs",db.rows("SELECT h.id,h.state,h.sent_ms,h.target_scope,h.decided_ms FROM attention_handoff h WHERE requirement_id=? AND (sent_by=? OR from_user=?) ORDER BY id DESC LIMIT 50",id,a.id(),a.id()));
         return out;
     }

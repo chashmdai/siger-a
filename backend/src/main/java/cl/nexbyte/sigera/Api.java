@@ -19,11 +19,13 @@ import static cl.nexbyte.sigera.Db.*;
 public class Api {
     final Attention attention;final BoardQueries boards;volatile boolean ready;
     final Access access;final Workflow flow;final Queries queries;final Documents documents;final Db db;final PasswordEncoder passwords;
-    final Integrations integrations;final PersonSearch search;final Holidays holidays;final Reports reports;final Personnel personnel;final StatCatalogs catalogs;final IntakeRecord intake;final StatEngine stats;final StatCuts cuts;final StatViews views;final StatExport statsExport;final StatSeries statSeries;final Tracking tracking;final CloseNotices notices;final StatRecords statRecords;final String environment;final String releaseVersion;
+    final Integrations integrations;final PersonSearch search;final Holidays holidays;final Reports reports;final Personnel personnel;final StatCatalogs catalogs;final IntakeRecord intake;final StatEngine stats;final StatCuts cuts;final StatViews views;final StatExport statsExport;final StatSeries statSeries;final Tracking tracking;final CloseNotices notices;final StatRecords statRecords;final String environment;final String releaseVersion;final String sourceCommit;
     public Api(Access access,Workflow flow,Queries queries,Documents documents,Db db,PasswordEncoder passwords,BoardQueries boards,Attention attention,Integrations integrations,PersonSearch search,Holidays holidays,Reports reports,Personnel personnel,StatCatalogs catalogs,IntakeRecord intake,StatEngine stats,StatCuts cuts,StatViews views,StatExport statsExport,StatSeries statSeries,Tracking tracking,CloseNotices notices,StatRecords statRecords,
                @org.springframework.beans.factory.annotation.Value("${siger.environment-label:}")String environment,BuildProperties buildProperties){
         this.attention=attention;this.access=access;this.flow=flow;this.queries=queries;this.documents=documents;this.db=db;this.passwords=passwords;this.boards=boards;
         this.integrations=integrations;this.search=search;this.holidays=holidays;this.reports=reports;this.personnel=personnel;this.catalogs=catalogs;this.intake=intake;this.stats=stats;this.cuts=cuts;this.views=views;this.environment=environment.strip();this.releaseVersion=buildProperties.getVersion();
+        String commit=buildProperties.get("sourceCommit");
+        this.sourceCommit=commit!=null&&commit.matches("[0-9a-f]{40}")?commit:null;
         this.statsExport=statsExport;this.statSeries=statSeries;this.tracking=tracking;this.notices=notices;this.statRecords=statRecords;
     }
     private String name(Authentication auth){if(auth==null||!(auth.getPrincipal() instanceof SecurityConfig.Principal))throw new Problem(401,"Inicia sesion.");return auth.getName();}
@@ -35,7 +37,7 @@ public class Api {
             // G11/G12: reportes agregados, su desglose por funcionario y la exportacion de filas (cada uno con REPORTES en su alcance).
             user.put("can_report",Reports.canReport(a));user.put("can_report_people",Reports.canReportPeople(a));user.put("can_export",Reports.canExport(a));
             // E02 (D43): gestion estadistica con REPORTES en el mismo alcance (sin efecto hasta E10 y E11).
-            user.put("can_manage_stats",!Roles.ruling(a,Roles.GESTION_ESTADISTICA).isEmpty());result.put("user",user);}
+            user.put("can_manage_stats",!Roles.ruling(a,Roles.GESTION_ESTADISTICA).isEmpty());result.put("user",user);if(sourceCommit!=null)result.put("source_commit",sourceCommit);}
         return result;
     }
     @PostMapping("/password") @Transactional public Map<String,String> password(Authentication auth,@RequestBody Map<String,Object> body,HttpServletRequest req){
@@ -148,6 +150,8 @@ public class Api {
     @PostMapping(value="/documents",consumes=MediaType.MULTIPART_FORM_DATA_VALUE)
     public Map<String,Object> upload(Authentication a,@RequestParam String kind,@RequestParam long target,@RequestParam(defaultValue="false")boolean reserved,@RequestParam(required=false)Long note,@RequestParam(required=false)Long previous,@RequestParam(defaultValue="OTRO")String type,@RequestParam(defaultValue="")String description,@RequestParam UUID key,@RequestParam MultipartFile file)throws Exception{return documents.upload(name(a),kind,target,reserved,note,previous,type,description,key,file);}
     /** Analisis antivirus de un original en cuarentena (solo TI). Registra evidencia; no libera ni entrega contenido. */
+    @GetMapping("/documents/{id}/regularization")
+    public Map<String,Object> previewRegularization(Authentication a,@PathVariable long id){return documents.previewRegularization(name(a),id);}
     @PostMapping("/documents/{id}/scan") public Map<String,Object> scan(Authentication a,@PathVariable long id){return documents.scan(name(a),id);}
     @GetMapping("/documents/{id}/download") public ResponseEntity<FileSystemResource> download(Authentication a,@PathVariable long id)throws Exception{
         var d=documents.download(access.actor(name(a)),id);

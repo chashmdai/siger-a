@@ -8,7 +8,7 @@ import type {Row} from '../../lib/rows.ts';
 
 export type CatalogItem = {code: string; label: string; parent: string; level: number; selectable: boolean; description: string};
 export type StatList = {catalog: string; label: string; version: number | null; items: CatalogItem[]};
-export type Special = {code: string; label: string};
+export type Special = {code: string; label: string; writable?: boolean};
 export type Completeness = {intake: string[]; vulnerability: string[]; duplicate: string[]};
 /** Variable de valor unico tal como la entrega la ficha (characterization.variables) o, sin ficha, una pendiente. */
 export type StatVar = {variable: string; label: string; state: string; code: string; value_label: string; catalog_current: boolean; proposal: {code: string; label: string} | null};
@@ -32,7 +32,8 @@ export function statLists(catalog: unknown): Record<string, StatList> {
 }
 /** Estados especiales con su rotulo, como los publica el servidor. */
 export const specials = (catalog: unknown): Special[] =>
-  rowsOf((catalog as {stat_catalogs?: {special?: unknown}} | undefined)?.stat_catalogs?.special).map(s => ({code: str(s.code), label: str(s.label)}));
+  rowsOf((catalog as {stat_catalogs?: {special?: unknown}} | undefined)?.stat_catalogs?.special).map(s => ({code: str(s.code), label: str(s.label), writable: s.writable !== false}));
+export const writableSpecials = (special: Special[]) => special.filter(s => s.writable !== false && s.code !== PENDING);
 /** Variables exigibles por tipo de cierre (solo las de catalogo vigente; StatCompleteness.requirements). */
 export function completeness(catalog: unknown): Completeness {
   const c = ((catalog as {stat_completeness?: unknown} | undefined)?.stat_completeness ?? {}) as Row;
@@ -65,14 +66,14 @@ export const currentChoice = (v: StatVar) => v.state === INFORMED ? 'code:' + v.
 export function choiceOf(block: StatBlock | undefined, variable: string): string {
   const entry = block?.[variable];
   if (!entry || typeof entry === 'string') return '';
-  return entry.code ? 'code:' + entry.code : entry.status ? 'status:' + entry.status : '';
+  return entry.code ? 'code:' + entry.code : entry.status && entry.status !== PENDING ? 'status:' + entry.status : '';
 }
 /** Nuevo bloque con la eleccion de una variable ('' la quita); sin elecciones ni motivo, undefined. */
 export function setChoice(block: StatBlock | undefined, variable: string, choice: string): StatBlock | undefined {
   const next: StatBlock = {...(block ?? {})};
   delete next[variable];
   if (choice.startsWith('code:')) next[variable] = {code: choice.slice(5)};
-  else if (choice.startsWith('status:')) next[variable] = {status: choice.slice(7)};
+  else if (choice.startsWith('status:') && choice !== 'status:' + PENDING) next[variable] = {status: choice.slice(7)};
   return tidy(next);
 }
 export function setReason(block: StatBlock | undefined, reason: string): StatBlock | undefined {

@@ -3,7 +3,7 @@
 Única fuente del estado. Lo actualiza el commit de entrega de cada versión o un cambio de documentación autorizado por
 el responsable. Para versiones trabajadas por gates, el estado de los gates está en la bitácora de su versión.
 
-Actualizado: 2026-12-07 (metodología de 0.9.3 y 0.9.4).
+Actualizado: 2026-12-07 (implementación de 0.9.3 en rama de trabajo).
 
 ## Serie 0.9.x (plazo 31/12/2026; hoja de ruta `docs/PLAN_0_9_0.md`)
 
@@ -11,11 +11,11 @@ Actualizado: 2026-12-07 (metodología de 0.9.3 y 0.9.4).
 |---|---|---|---|---|
 | 0.9.1 | CERRADA | `docs/PLAN_0_9_1.md` | `docs/BITACORA_0_9_1.md` | `docs/DISENO_0_9_1.md` |
 | 0.9.2 | CERRADA | `docs/PLAN_0_9_2.md` | `docs/BITACORA_0_9_2.md` | `docs/DISENO_0_9_2.md` |
-| 0.9.3 | **EN CURSO** (preparación; pendiente el encargo integral de implementación) | `docs/PLAN_0_9_3.md` | - | - |
+| 0.9.3 | **EN CURSO** (implementación en `fix/0.9.3`; sin entrega definitiva) | `docs/PLAN_0_9_3.md` | - | - |
 | 0.9.4 | PLANIFICADA | `docs/PLAN_0_9_3.md` | - | - |
 | SMS (siguiente número libre) | BLOQUEADA (insumos institucionales) | `docs/PLAN_0_9_X_PDF_SMS.md` | - | - |
 
-Versión declarada en el código (`backend/pom.xml`, `frontend/package.json`): 0.9.2. Última migración: V29 (esquema 29).
+Versión declarada en el código (`backend/pom.xml`, `frontend/package.json`): 0.9.3. Última migración: V30 (esquema 30).
 
 ## Producción y SIGER Validación
 

@@ -305,7 +305,7 @@ public class PersonSearch {
             String in=BoardQueries.ids(ids);
             for(var c:db.rows("SELECT c.id,c.folio,c.state,c.channel,c.received_ms,c.created_ms,c.origin_scope,c.external_source,c.created_by FROM communication c WHERE c.id IN ("+in+") AND "+v.comRead("c")))byCom.get(n(c,"id")).communication=c;
             for(var s:db.rows("SELECT s.id,s.communication_id,s.state,s.destination_scope,s.suggested_matter,s.created_ms FROM solicitation s JOIN communication c ON c.id=s.communication_id WHERE s.communication_id IN ("+in+") AND "+v.solChain("s","c")+" ORDER BY s.id"))byCom.get(n(s,"communication_id")).sols.add(s);
-            String reqColumns="r.id,r.folio,r.state,r.principal_scope,r.attention_user,r.complexity,r.matter,r.created_ms,r.solicitation_id";
+            String reqColumns="r.id,r.folio,r.state,r.principal_scope,CASE WHEN "+AttentionAuthority.current("r")+" THEN r.attention_user END AS attention_user,r.complexity,r.matter,r.created_ms,r.solicitation_id";
             for(var r:db.rows("SELECT r.communication_id AS cid,'ORIGEN' AS relation,"+reqColumns+" FROM requirement r WHERE r.communication_id IN ("+in+") AND "+v.reqRead("r")
                 +" UNION ALL SELECT l.communication_id AS cid,'ANTECEDENTE' AS relation,"+reqColumns+" FROM communication_link l JOIN requirement r ON r.id=l.requirement_id WHERE l.communication_id IN ("+in+") AND l.state='ADMITIDA' AND l.returned_ms IS NULL AND "+v.reqRead("r")))
                 byCom.get(n(r,"cid")).reqs.add(r);

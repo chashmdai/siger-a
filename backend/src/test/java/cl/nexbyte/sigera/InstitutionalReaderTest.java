@@ -144,6 +144,7 @@ class InstitutionalReaderTest {
   matter(x,closedReq);
   run(head,"REQ_CLASSIFY","requirement",closedReq,Map.of("complexity","BAJA","reason","Clasificacion sintetica"));
   long closedCase=run(head,"REQ_CASE_CREATE","requirement",closedReq,Map.of("scope_id",site,"responsible_id",user(prof),"objective","Gestion breve","matter",x.caseMatter()));
+  run(prof,"CASE_NOTE","case_record",closedCase,Map.of("body","Actuación sintética","effective_at",java.time.Instant.now().minusSeconds(1).toString()));
   run(prof,"CASE_REQUEST_CLOSE","case_record",closedCase,Map.of("reason","Gestion concluida"));
   run(head,"CASE_CLOSE","case_record",closedCase,Map.of("reason","Cierre confirmado"));
   run(head,"REQ_CLOSE","requirement",closedReq,Map.of("reason","Motivo de cierre sintetico"));
@@ -345,6 +346,8 @@ class InstitutionalReaderTest {
   attempts.put("REQ_NOTE",new Attempt("requirement",f.attention(),note("Intento",false)));
   attempts.put("FLOW_REQUEST",new Attempt("requirement",f.req(),Map.of("kind","COLABORACION","target_scope",scope("UEP"),"reason","Intento","objective","Intento")));
   attempts.put("FLOW_DECIDE",new Attempt("flow_request",f.flow(),Map.of("decision","ACEPTADA","responsible_id",prof,"reason","Intento")));
+  attempts.put("REOPEN_DIRECT",new Attempt("requirement",f.closedReq(),anyReason));
+  attempts.put("REQ_RATIFY_ATTENTION",new Attempt("requirement",f.closedReq(),anyReason));
   attempts.put("REOPEN_REQUEST",new Attempt("requirement",f.closedReq(),anyReason));
   attempts.put("REOPEN_AUTHORIZE",new Attempt("reopening",f.reopening(),anyReason));
   attempts.put("REOPEN_DECIDE",new Attempt("reopening",f.reopening(),Map.of("decision","ACEPTADA","reason","Intento")));
@@ -373,6 +376,7 @@ class InstitutionalReaderTest {
   attempts.put("DESIGNATE",new Attempt(null,null,Map.of("scope_id",upr,"titular_id",user(HEAD),"substitute_id",prof,"reason","Intento")));
   attempts.put("SUBSTITUTE_ACTIVATE",new Attempt(null,f.designation(),Map.of("from_at",ago(0),"until_at",Instant.now().plusSeconds(3600).toString(),"reason","Intento")));
   attempts.put("SUBSTITUTE_END",new Attempt("substitution",f.substitution(),anyReason));
+  attempts.put("DOC_REGULARIZE",new Attempt(null,f.caseOpenDoc(),anyReason));
   attempts.put("DOC_RELEASE",new Attempt(null,f.caseOpenDoc(),Map.of("reason","Intento","synthetic_review",true)));
   attempts.put("INTEGRATION_PAUSE",new Attempt(null,1L,anyReason));
   attempts.put("INTEGRATION_RESUME",new Attempt(null,1L,anyReason));

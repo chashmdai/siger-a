@@ -9,7 +9,7 @@
 
 La rama de 0.9.3 es `fix/0.9.3`, creada desde `main` actualizado después de la entrega `v0.9.2`. El
 responsable inicia 0.9.4 sobre la base de 0.9.3. Cada versión se implementa mediante un único encargo integral
-del responsable, sin subdividirlo en gates ni solicitar autorizaciones intermedias. Los pendientes de
+del responsable conforme al protocolo directo, sin subdividir la ejecución aprobada en gates. Los pendientes de
 `docs/ALCANCE_Y_PENDIENTES.md` y las observaciones de la validación institucional sirven de insumo para los
 encargos. El estado de las versiones está en [ESTADO.md](agentes/ESTADO.md).
 

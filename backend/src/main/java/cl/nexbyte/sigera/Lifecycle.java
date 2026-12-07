@@ -99,6 +99,10 @@ public class Lifecycle {
         caseMilestone("CASO_ASIGNADO","ASIGNACION",id,cas,a.id(),user,t,null);
         access.notice(user,"Tienes una asignacion de Caso. El acuse es independiente de la responsabilidad.","CAS",cas);
     }
+    boolean hasCurrentCaseActuation(long cas){
+        return db.count("SELECT COUNT(*) FROM management_note mn WHERE mn.case_id=? AND NOT EXISTS(SELECT 1 FROM management_note correction WHERE correction.rectifies_id=mn.id)",cas)>0;
+    }
+
     void finishCase(Actor a,Map<String,Object> c,String mode,String reason){
         long id=n(c,"id"),t=now();
         db.update("UPDATE case_record SET state='CERRADO',closed_ms=?,closed_by=?,closure_mode=?,close_reason=?,revision=revision+1 WHERE id=?",t,a.id(),mode,reason,id);

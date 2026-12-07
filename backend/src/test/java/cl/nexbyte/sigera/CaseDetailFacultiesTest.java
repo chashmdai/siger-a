@@ -54,6 +54,7 @@ class CaseDetailFacultiesTest {
 
  @Test void responsableSolicitaTerminoAunqueNoPuedaConfirmarlo(){
   long req=directAttentionReq(),c=openCase(req);
+  run(PROF,"CASE_NOTE","case_record",c,Map.of("body","Actuación sintética","effective_at",java.time.Instant.now().minusSeconds(1).toString()));
   for(String level:List.of("","ALTA")){
    if(!level.isEmpty())run(HEAD,"REQ_CLASSIFY","requirement",req,Map.of("complexity",level,"reason","Clasificacion sintetica"));
    var view=cas(PROF,c);

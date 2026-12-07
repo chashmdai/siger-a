@@ -79,15 +79,27 @@ public class Queries {
         var out=new LinkedHashMap<>(r);long id=n(r,"id");
         if(!access.reqRecords(a,r))out.remove("close_reason");
         out.put("can_head",a.head(n(r,"principal_scope")));out.put("can_attention",access.reqMain(a,r));
-        out.put("open_cases",db.count("SELECT COUNT(*) FROM case_record WHERE requirement_id=? AND state<>'CERRADO'",id));
-        out.put("total_cases",db.count("SELECT COUNT(*) FROM case_record WHERE requirement_id=?",id));
+        boolean head=a.head(n(r,"principal_scope"));
+        var cases=db.rows("SELECT * FROM case_record WHERE requirement_id=? ORDER BY id",id);
+        var visible=cases.stream().filter(c->head||access.caseRead(a,c)).toList();
+        boolean hasCases=!cases.isEmpty(), currentAttention=AttentionAuthority.current(db,r);
+        out.remove("attention_authority_flow_id");
+        if(!currentAttention){out.remove("attention_user");out.remove("attention_scope");}
+        if(head&&s(r,"state").equals("ABIERTO")&&!hasCases&&access.pendingHandoffs(id)==0
+            &&!currentAttention&&r.get("attention_user")!=null&&AttentionAuthority.lastTransfer(db,id)!=null){
+            out.put("previous_attention_user",r.get("attention_user"));
+            out.put("previous_attention_scope",r.get("attention_scope"));
+        }
+        out.put("can_attention_without_case",b(out,"can_attention")&&!hasCases&&s(r,"state").equals("ABIERTO"));
+        out.put("open_cases",visible.stream().filter(c->!s(c,"state").equals("CERRADO")).count());
+        out.put("total_cases",visible.size());
         if(a.head(n(r,"principal_scope"))){
             long pending=db.count("SELECT COUNT(*) FROM flow_request WHERE requirement_id=? AND state='PENDIENTE'",id)+db.count("SELECT COUNT(*) FROM reopening WHERE requirement_id=? AND state='PENDIENTE'",id);
             long tasks=db.count("SELECT COUNT(*) FROM task_item t JOIN case_record c ON c.id=t.case_id WHERE c.requirement_id=? AND t.state IN ('PENDIENTE','EN_CURSO')",id);
             var blockers=new ArrayList<String>();
             if(s(r,"state").equals("CERRADO"))blockers.add("El Requerimiento ya esta cerrado.");
             if(((Number)out.get("open_cases")).longValue()>0)blockers.add(out.get("open_cases")+" Casos abiertos.");
-            pending+=db.count("SELECT COUNT(*) FROM attention_handoff WHERE requirement_id=? AND state='PENDIENTE'",id);
+            pending+=access.pendingHandoffs(id);
             if(db.count("SELECT COUNT(*) FROM attention_record ar WHERE ar.requirement_id=? AND ar.followup_required=TRUE AND NOT EXISTS(SELECT 1 FROM case_record ac WHERE ac.requirement_id=ar.requirement_id)",id)>0)blockers.add("Primera atencion pendiente de apertura de Caso para seguimiento.");
             if(pending>0)blockers.add(pending+" decisiones de continuidad pendientes.");
             if(tasks>0)blockers.add(tasks+" tareas pendientes.");
@@ -108,12 +120,20 @@ public class Queries {
         out.put("can_write",access.caseWrite(a,c));out.put("can_head",a.head(n(c,"scope_id")));out.put("is_owner",a.id()==n(c,"responsible_id"));out.put("own_substitution",a.substitutions().contains(n(c,"scope_id"))&&a.id()==n(c,"responsible_id"));
         long pending=db.count("SELECT COUNT(*) FROM task_item WHERE case_id=? AND state IN ('PENDIENTE','EN_CURSO')",n(c,"id"));out.put("pending_tasks",pending);
         boolean flow=db.count("SELECT COUNT(*) FROM flow_request WHERE origin_case_id=? AND state='PENDIENTE'",n(c,"id"))>0;
+        boolean active=s(r,"state").equals("ABIERTO");
+        boolean hasActuation=life.hasCurrentCaseActuation(n(c,"id"));
         var blockers=new ArrayList<String>();
-        try{Rules.closure(s(r,"complexity"),a.id()==n(c,"responsible_id"),a.head(n(c,"scope_id")),a.substitutions().contains(n(c,"scope_id")),s(c,"state"),(int)pending,flow);out.put("can_close",true);}catch(Problem e){out.put("can_close",false);blockers.add(e.getMessage());}
+        try{Rules.closure(s(r,"complexity"),a.id()==n(c,"responsible_id"),a.head(n(c,"scope_id")),a.substitutions().contains(n(c,"scope_id")),s(c,"state"),(int)pending,flow);Rules.requireActuation(hasActuation);Problem.require(active,"El REQ está cerrado.");out.put("can_close",true);}catch(Problem e){out.put("can_close",false);blockers.add(e.getMessage());}
         out.put("closure_blockers",blockers);
+        boolean canCloseErroneous=false;
+        if(active&&a.head(n(c,"scope_id")))try{
+            Rules.closeErroneous(a.id()==n(c,"responsible_id"),true,a.substitutions().contains(n(c,"scope_id")),s(c,"state"),(int)pending,flow);
+            canCloseErroneous=true;
+        }catch(Problem ignored){}
+        out.put("can_close_erroneous",canCloseErroneous);
         // Solicitar termino (responsable) se evalua aparte de confirmar el cierre (can_close).
         var requestBlockers=new ArrayList<String>();
-        try{Rules.closeRequest(a.id()==n(c,"responsible_id"),s(c,"state"),(int)pending,flow);}catch(Problem e){requestBlockers.add(e.getMessage());}
+        try{Rules.closeRequest(a.id()==n(c,"responsible_id"),s(c,"state"),(int)pending,flow);Rules.requireActuation(hasActuation);}catch(Problem e){requestBlockers.add(e.getMessage());}
         if(!s(r,"state").equals("ABIERTO"))requestBlockers.add("El REQ esta cerrado; requiere nueva gestion autorizada.");
         out.put("can_request_close",requestBlockers.isEmpty());out.put("close_request_blockers",requestBlockers);
         out.put("assignment_pending",db.count("SELECT COUNT(*) FROM case_assignment WHERE case_id=? AND current_flag=TRUE AND acknowledged_ms IS NULL",n(c,"id"))>0);
@@ -143,7 +163,13 @@ public class Queries {
                 out.put("can_assume",a.head(scope)&&s(c,"state").equals("NUEVA"));out.put("attention_scopes",access.managementScopes(a,scope));
                 out.put("solicitations",sols.stream().filter(s->solVisible(a,s)).toList());
                 out.put("requirements",reqs.stream().filter(r->access.reqRead(a,r)).map(r->reqSummary(a,r)).toList());
-                out.put("links",db.rows("SELECT l.id,l.requirement_id,l.state,l.returned_ms,r.folio FROM communication_link l JOIN requirement r ON r.id=l.requirement_id WHERE l.communication_id=?",id));
+                out.put("links",db.rows("SELECT id,requirement_id,state,returned_ms FROM communication_link WHERE communication_id=?",id).stream()
+                    .map(l->{
+                        var target=db.one("SELECT * FROM requirement WHERE id=?",n(l,"requirement_id"));
+                        if(!access.reqRead(a,target))return null;
+                        l.put("folio",target.get("folio"));
+                        return l;
+                    }).filter(Objects::nonNull).toList());
                 out.put("documents",documents(a,"COM",id));
                 // Solo en la ficha autorizada (comForRead): datos de identificacion y registrales del Formulario.
                 if(c.get("external_source")!=null)out.put("external",external(id));
@@ -190,9 +216,10 @@ public class Queries {
                 out.put("notes",reqNotes(a,r));
                 // Derechos, contexto, caracterizacion, rol del Estado y grupos prioritarios (E06): solo de lo legible.
                 out.put("rights",rights.view(a,Rights.REQ,r,access.reqRecords(a,r)));
-                out.put("documents",documents(a,"REQ",id));out.put("citizen_documents",access.comRead(a,com)?db.rows("SELECT d.id,d.name,d.size_bytes,d.quarantined,d.document_type,d.created_ms,cm.folio AS source_folio,"+OriginRelease.BASIS_SQL+" FROM document_item d JOIN communication cm ON cm.id=d.communication_id WHERE cm.id=? ORDER BY d.id",n(r,"communication_id")):List.of());out.put("closures",access.reqRecords(a,r)?db.rows("SELECT * FROM closure_record WHERE requirement_id=? AND case_id IS NULL ORDER BY id",id):List.of());
+                out.put("documents",documents(a,"REQ",id));out.put("citizen_documents",access.comRead(a,com)?db.rows("SELECT d.id,d.name,d.size_bytes,d.quarantined,d.document_type,d.created_ms,cm.folio AS source_folio,"+OriginRelease.BASIS_SQL+","+Documents.BASIS_SQL+" FROM document_item d JOIN communication cm ON cm.id=d.communication_id WHERE cm.id=? ORDER BY d.id",n(r,"communication_id")):List.of());out.put("closures",access.reqRecords(a,r)?db.rows("SELECT * FROM closure_record WHERE requirement_id=? AND case_id IS NULL ORDER BY id",id):List.of());
                 boolean wide=access.reqWideRead(a,r);
-                out.put("links",db.rows("SELECT l.*,c.folio AS com_folio FROM communication_link l JOIN communication c ON c.id=l.communication_id WHERE l.requirement_id=? ORDER BY l.id",id).stream().filter(l->wide||a.head(scope)||s(l,"state").equals("ADMITIDA")&&(l.get("target_case_id")==null?access.reqMain(a,r):access.caseRead(a,db.one("SELECT * FROM case_record WHERE id=?",n(l,"target_case_id"))))).toList());
+                out.put("links",db.rows("SELECT l.*,c.folio AS com_folio FROM communication_link l JOIN communication c ON c.id=l.communication_id WHERE l.requirement_id=? ORDER BY l.id",id).stream().filter(l->(wide||a.head(scope)||s(l,"state").equals("ADMITIDA")&&(l.get("target_case_id")==null?access.reqMain(a,r):access.caseRead(a,db.one("SELECT * FROM case_record WHERE id=?",n(l,"target_case_id")))))
+                    &&access.comRead(a,db.one("SELECT * FROM communication WHERE id=?",n(l,"communication_id")))).toList());
                 out.put("flows",db.rows("SELECT * FROM flow_request WHERE requirement_id=? ORDER BY id",id).stream().filter(f->flowVisible(a,f)).toList());
                 out.put("reopenings",db.rows("SELECT * FROM reopening WHERE requirement_id=? ORDER BY id",id).stream().filter(p->wide||a.head(scope)||a.id()==n(p,"requested_by")||p.get("case_id")!=null&&a.head(n(db.one("SELECT scope_id FROM case_record WHERE id=?",n(p,"case_id")),"scope_id"))).toList());
             }
@@ -213,7 +240,13 @@ public class Queries {
             case "FLUJO" -> {var f=db.one("SELECT * FROM flow_request WHERE id=?",id);if(!flowVisible(a,f))Problem.denied();scope=n(f,"origin_scope");out=new LinkedHashMap<>(f);out.put("can_accept",a.head(n(f,"target_scope")));out.put("can_withdraw",a.head(scope));out.put("case_scopes",access.managementScopes(a,n(f,"target_scope")));}
             default -> throw new Problem(404,"Tipo de ficha desconocido.");
         }
-        out.put("history",kind.equals("REQ")&&!access.reqRecords(a,db.one("SELECT * FROM requirement WHERE id=?",id))?List.of():history(a,kind,id,scope));
+        var events=kind.equals("REQ")&&!access.reqRecords(a,db.one("SELECT * FROM requirement WHERE id=?",id))
+            ?List.<Map<String,Object>>of():history(a,kind,id,scope);
+        if(kind.equals("COM")&&out.get("links") instanceof List<?> links&&links.isEmpty()){
+            for(var event:events)if("COM_HIJA_PROPUESTA".equals(s(event,"action")))
+                event.put("note","Vínculo propuesto.");
+        }
+        out.put("history",events);
         // Aviso de la ficha: se lee solo por la consulta institucional (sin ella, la misma cuenta no la veria).
         boolean institutional=a.institutionalReader()&&!readable(a.withoutInstitutionalReader(),kind,id);
         out.put("institutional_read",institutional);
@@ -298,13 +331,13 @@ public class Queries {
 
     /** Original de COM y COM hijas admitidas expresamente para este Caso; sin copiar archivos. */
     private List<Map<String,Object>> incomingDocuments(long caseId){
-        return db.rows("SELECT d.id,d.name,d.size_bytes,d.sha256,d.created_ms,d.uploaded_by,d.reserved,d.quarantined,cm.folio AS source_folio,"+OriginRelease.BASIS_SQL+" FROM document_item d JOIN communication cm ON cm.id=d.communication_id WHERE d.communication_id=(SELECT r.communication_id FROM requirement r JOIN case_record c ON c.requirement_id=r.id WHERE c.id=?) OR d.communication_id IN (SELECT l.communication_id FROM communication_link l WHERE l.target_case_id=? AND l.state='ADMITIDA' AND l.returned_ms IS NULL) ORDER BY d.id",caseId,caseId);
+        return db.rows("SELECT d.id,d.name,d.size_bytes,d.sha256,d.created_ms,d.uploaded_by,d.reserved,d.quarantined,cm.folio AS source_folio,"+OriginRelease.BASIS_SQL+","+Documents.BASIS_SQL+" FROM document_item d JOIN communication cm ON cm.id=d.communication_id WHERE d.communication_id=(SELECT r.communication_id FROM requirement r JOIN case_record c ON c.requirement_id=r.id WHERE c.id=?) OR d.communication_id IN (SELECT l.communication_id FROM communication_link l WHERE l.target_case_id=? AND l.state='ADMITIDA' AND l.returned_ms IS NULL) ORDER BY d.id",caseId,caseId);
     }
     public List<Map<String,Object>> documents(Actor a,String kind,long id){
         String column=switch(kind){case "COM"->"communication_id";case "REQ"->"requirement_id";case "CAS"->"case_id";default->throw new Problem(400,"Contexto documental invalido.");};
         if(kind.equals("REQ")&&!access.reqRecords(a,db.one("SELECT * FROM requirement WHERE id=?",id)))return List.of();
         // release_basis ORIGEN: liberado por analisis en origen del Formulario (D17), no por un analisis local.
-        return db.rows("SELECT d.id,d.name,d.size_bytes,d.sha256,d.created_ms,d.uploaded_by,d.reserved,d.quarantined,d.note_id,d.document_type,d.description,d.previous_document_id,"+OriginRelease.BASIS_SQL
+        return db.rows("SELECT d.id,d.name,d.size_bytes,d.sha256,d.created_ms,d.uploaded_by,d.reserved,d.quarantined,d.note_id,d.document_type,d.description,d.previous_document_id,"+OriginRelease.BASIS_SQL+","+Documents.BASIS_SQL
             +" FROM document_item d WHERE d."+column+"=? ORDER BY d.id",id).stream().filter(d->!b(d,"reserved")||kind.equals("CAS")&&access.reserved(a,db.one("SELECT * FROM case_record WHERE id=?",id))||kind.equals("REQ")&&a.head(n(db.one("SELECT principal_scope FROM requirement WHERE id=?",id),"principal_scope"))).toList();
     }
     public Map<String,Object> administration(Actor a){

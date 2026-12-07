@@ -171,6 +171,7 @@ class RegionalSitesTest {
         sameBlockers(sur,refusal("ti","SCOPE_CLOSE",sur,rev("org_scope",sur),reason()));
         assertEquals(1L,n(structure(sur),"open_cases"));
         assertTrue(refusal("ti","SCOPE_CLOSE",sur,rev("org_scope",sur),reason()).contains("1 Caso abierto"));
+        run("prof.sur","CASE_NOTE",cas,rev("case_record",cas),Map.of("body","Actuación sintética","effective_at",Instant.now().minusSeconds(1).toString()));
         run("prof.sur","CASE_CLOSE",cas,rev("case_record",cas),Map.of("reason","Gestion concluida"));
         run("coord.sur","REQ_CLOSE",req,rev("requirement",req),Map.of("reason","Cierre expreso"));
 

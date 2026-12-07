@@ -78,6 +78,33 @@ class DocumentReleaseTest {
     Workflow.Result release(long id,Map<String,Object> data){return flow.run("ti.doc",new Workflow.Command(UUID.randomUUID(),"DOC_RELEASE",id,null,data));}
     boolean quarantined(long id){return b(db.one("SELECT quarantined FROM document_item WHERE id=?",id),"quarantined");}
 
+    @Test void regularizacionSimuladaYAplicadaExigeEvidenciaYNoAcreditaAntivirus()throws Exception{
+        long verified=original("histórico manual verificable"), unknown=original("origen incierto"),
+             altered=original("histórico alterado"), infected=original("detección anterior");
+        for(long id:List.of(verified,altered,infected))
+            db.update("UPDATE document_item SET upload_key=? WHERE id=?",UUID.randomUUID().toString(),id);
+        Files.writeString(documents.directory.resolve(s(db.one("SELECT storage_key FROM document_item WHERE id=?",altered),"storage_key")),"bytes diferentes");
+        EXIT.set(1);OUTPUT.set("%s: Firma.Sintetica FOUND");
+        assertEquals("INFECTADO",documents.scan("ti.doc",infected).get("verdict"));
+        assertEquals(403,assertThrows(Problem.class,()->documents.previewRegularization("otra.doc",verified)).status);
+        assertEquals(true,documents.previewRegularization("ti.doc",verified).get("eligible"));
+        assertTrue(quarantined(verified));
+        for(long id:List.of(unknown,altered,infected)){
+            assertEquals(false,documents.previewRegularization("ti.doc",id).get("eligible"));
+            assertEquals(409,assertThrows(Problem.class,()->regularize(id)).status);
+            assertTrue(quarantined(id));
+        }
+        regularize(verified);
+        regularize(verified);
+        assertFalse(quarantined(verified));
+        assertEquals(1,db.count("SELECT COUNT(*) FROM audit_event WHERE action='DOCUMENTO_MANUAL_REGULARIZADO' AND resource_id=? AND actor_id=?",verified,ti));
+        assertEquals(0,db.count("SELECT COUNT(*) FROM document_scan WHERE document_id=?",verified));
+    }
+
+    private void regularize(long id){
+        flow.run("ti.doc",new Workflow.Command(UUID.randomUUID(),"DOC_REGULARIZE",id,null,Map.of("reason","Prueba histórica")));
+    }
+
     @Test void soloUnAnalisisLimpioRecienteDeLosMismosBytesLibera()throws Exception{
         long id=original("contenido real de prueba");
         // Sin analisis, ni siquiera declarando revision manual (la instancia no es de pruebas).

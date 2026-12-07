@@ -6,6 +6,11 @@ Leer si el gate toca: derechos, actuaciones, dimensiones declaradas o completitu
 
 **Dimensiones y completitud** (V21): `TerritorialDims` ofrece expresiones SQL portables para versiones al ingreso, al constituirse el REQ, vigentes y a una fecha. Lee el primer destino de SOL o el hito REQ_CREADO, el principal vigente y las transferencias aceptadas. La cobertura a recepción usa la región de origen registrada, los períodos de `territorial_coverage` y las acciones de activación y cierre de sedes. La región física se toma del valor actual. `PersonDims` proyecta cada versión de ficha en `stat_declared_version` y `stat_declared_person` con `DIMENSIONES_V21` para la carga idempotente desde `Bootstrap`, también con `migrate-only`. Calcula la edad a recepción en hora de Chile y conserva solo años y origen. Los textos históricos de edad quedan sin interpretar. Lee los datos estructurados del Formulario desde `external_*`. `StatCompleteness` calcula los mismos bloqueos que presentan las fichas y exigen los comandos de cierre y descarte duplicado. Solo se exigen variables con catálogo vigente. La región del requirente aporta al indicador de calidad. En el cierre con vulneración se revisan derechos y contexto consolidados del REQ y sus Casos. `REQ_CLOSE` y `ATTENTION_RESOLVE` admiten `stat`; `COM_IMMEDIATE` y `ATTENTION_CREATE` con `resolve_now` admiten además `rights` con las validaciones de `RIGHTS_CLASSIFY`. `/api/catalog` publica `stat_completeness` para los diálogos de E09: exigibles por acto (`intake`, `vulnerability`, `duplicate`), variables de derechos de un registro nuevo (`rights` = `StatValues.MULTIPLE`) y el código del tipo de solicitud que activa la regla de vulneración (`vulnerability_code` = `StatCompleteness.VULNERATION_CODE`, única fuente también de la regla). Los indicadores se calculan por variable, ámbito y período en SQL.
 
+**Estados de lectura y de escritura.** El catálogo publica `writable` para los estados especiales.
+`PENDIENTE` representa la falta de clasificación, conserva sus usos de lectura y no se ofrece como
+valor de escritura en la caracterización ni en derechos. Los bloqueos de D28 siguen dependiendo de
+las variables exigibles por el acto.
+
 ## Panorama (texto movido de ARQUITECTURA.md)
 
 - `Rights` (0.8.0, E06): derechos, contexto, caracterizacion, rol del Estado y grupos prioritarios de cada REQ y Caso

@@ -65,6 +65,7 @@ class CitizenMailTest {
         long sol=command(DIST,"COM_ROUTE","communication",com,Map.of("scope_id",scope));
         long req=command(HEAD,"SOL_ASSUME","solicitation",sol,Map.of("responsible_id",user(PROF)));
         long cas=command(HEAD,"REQ_CASE_CREATE","requirement",req,Map.of("scope_id",scope,"responsible_id",user(PROF),"objective","Gestión sintética","matter","UPR"));
+        command(PROF,"CASE_NOTE","case_record",cas,Map.of("body","Actuación sintética","effective_at",java.time.Instant.now().minusSeconds(1).toString()));
         db.update("UPDATE communication SET contact_email=?,contact_restrictions=? WHERE id=?",EMAIL,restricted?RESTRICTION:null,com);
         if(eligible)AntecedentesTestData.eligible(db,com);
         return new CaseInvitationTest.Chain(com,req,cas);

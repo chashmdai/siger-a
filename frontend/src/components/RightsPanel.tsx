@@ -8,7 +8,7 @@ import {ChipRadios} from './Choice';
 import {Icon} from './Icon';
 import {Callout, EmptyState, Panel} from './Primitives';
 import type {CatalogItem, Special, StatList} from '../features/detail/characterizationModel.ts';
-import {specials, statLists} from '../features/detail/characterizationModel.ts';
+import {specials, writableSpecials, statLists} from '../features/detail/characterizationModel.ts';
 import type {Changes, RightsVar} from '../lib/rightsModel.ts';
 import {children, consolidatedRows, PENDING, rightsPayload, rightsProblems, rightsVars, searchCodes, selection, toggle, withStatus} from '../lib/rightsModel.ts';
 
@@ -79,7 +79,7 @@ export function RightsEditor({vars, lists, special, value, onChange, disabled, i
     <label><span>Sin un valor del listado</span>
       <select value={status} disabled={disabled} onChange={e => set({...value, [v.variable]: withStatus(current, e.target.value)})}>
         <option value="">{selected.size ? 'No aplica: hay valores marcados' : 'Elegir si no hay un valor que marcar'}</option>
-        {special.map(s => <option key={s.code} value={s.code}>{s.label}</option>)}
+        {writableSpecials(special).map(s => <option key={s.code} value={s.code}>{s.label}</option>)}
       </select>
       <small>Por ejemplo, «Sin información». Elegirlo quita los valores marcados de esta lista.</small>
     </label>

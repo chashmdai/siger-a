@@ -31,10 +31,10 @@ public class RequirementCommands {
 
     Result run(Actor a,String type,long id,Long expected,Input in){
         return switch(type){
-            case "REQ_CLASSIFY","REQ_CASE_CREATE","REQ_CLOSE","REQ_NOTE","REQ_MATTER" -> req(a,type,id,expected,in);
+            case "REQ_CLASSIFY","REQ_CASE_CREATE","REQ_CLOSE","REQ_NOTE","REQ_MATTER","REQ_RATIFY_ATTENTION" -> req(a,type,id,expected,in);
             case "FLOW_REQUEST" -> requestFlow(a,id,expected,in);
             case "FLOW_DECIDE" -> decideFlow(a,id,expected,in);
-            case "REOPEN_REQUEST","REOPEN_AUTHORIZE","REOPEN_DECIDE" -> reopen(a,type,id,expected,in);
+            case "REOPEN_REQUEST","REOPEN_AUTHORIZE","REOPEN_DECIDE","REOPEN_DIRECT" -> reopen(a,type,id,expected,in);
             default -> throw new Problem(400,"Comando desconocido.");
         };
     }
@@ -53,6 +53,16 @@ public class RequirementCommands {
             return done("REQ",id);
         }
         access.head(a,scope);
+        if(type.equals("REQ_RATIFY_ATTENTION")){
+            Long transfer=AttentionAuthority.lastTransfer(db,id), holder=nullableId(r,"attention_user");
+            require(transfer!=null&&holder!=null&&!AttentionAuthority.current(db,r),"El REQ no tiene un encargo anterior pendiente de ratificación.");
+            require(db.count("SELECT COUNT(*) FROM case_record WHERE requirement_id=?",id)==0&&access.pendingHandoffs(id)==0,
+                "Solo se ratifica un encargo de atención sin Caso y sin entrega pendiente.");
+            require(access.user(holder).registrar(n(r,"attention_scope")),"La persona ya no tiene función vigente en ese ámbito.");
+            db.update("UPDATE requirement SET attention_authority_flow_id=?,revision=revision+1 WHERE id=?",transfer,id);
+            life.changed(a,"ATENCION_RATIFICADA","REQ",id,scope,in.reason());
+            return done("REQ",id);
+        }
         if(type.equals("REQ_CLASSIFY")){
             String level=in.choice("complexity","BAJA","MEDIANA","ALTA");
             String reason=in.reason();
@@ -145,7 +155,8 @@ public class RequirementCommands {
         if(decision.equals("ACEPTADA")){
             life.openReq(r);
             if(kind.equals("TRANSFERENCIA")){
-                // Cambia solo el principal; Casos, profesionales y tareas permanecen.
+                // El encargo anterior conserva su historia y pierde vigencia al quedar aceptado este flujo.
+                require(access.pendingHandoffs(req)==0,"Resuelve la entrega de primera atención antes de transferir.");
                 require(n(r,"principal_scope")==origin,"El principal cambio desde la solicitud.");
                 db.update("UPDATE requirement SET principal_scope=?,revision=revision+1 WHERE id=?",target,req);
             }else{
@@ -176,6 +187,7 @@ public class RequirementCommands {
 
     private Result reopen(Actor a,String type,long id,Long expected,Input in){
         if(type.equals("REOPEN_REQUEST"))return requestReopening(a,id,in);
+        if(type.equals("REOPEN_DIRECT"))return reopenDirect(a,id,expected,in);
         var p=db.one("SELECT * FROM reopening WHERE id=?",id);
         revision(p,expected);
         require(s(p,"state").equals("PENDIENTE"),"Ya fue resuelta.");
@@ -201,10 +213,7 @@ public class RequirementCommands {
                     Long approver=nullableId(p,"principal_approved_by");
                     require(approver!=null&&Objects.equals(nullableId(p,"principal_scope_at_approval"),principal)&&access.user(approver).head(principal),"Falta autorizacion vigente de la jefatura principal.");
                 }
-                db.update("UPDATE requirement SET state='ABIERTO',closed_ms=NULL,closed_by=NULL,close_reason=NULL,revision=revision+1 WHERE id=?",req);
-                notices.reactivated(req);
-                long at=life.changed(a,"REQ_REACTIVADO","REQ",req,principal,in.reason());
-                life.milestone("REQ_REACTIVADO","REQ",req,n(r,"communication_id"),req,null,a.id(),null,principal,at,null);
+                reactivate(a,r,in.reason());
             }
             if(cas!=null){
                 var closedCase=Objects.requireNonNull(c);
@@ -216,6 +225,36 @@ public class RequirementCommands {
         }
         db.update("UPDATE reopening SET state=?,decided_by=?,decided_ms=?,decision_reason=?,revision=revision+1 WHERE id=?",decision,a.id(),now(),in.reason(),id);
         life.changed(a,"REAPERTURA_"+decision,"REAPERTURA",id,scope,in.reason());
+        return done("REQ",req);
+    }
+
+    private void reactivate(Actor a,Map<String,Object> r,String reason){
+        long req=n(r,"id"),principal=n(r,"principal_scope");
+        db.update("UPDATE requirement SET state='ABIERTO',closed_ms=NULL,closed_by=NULL,close_reason=NULL,revision=revision+1 WHERE id=?",req);
+        notices.reactivated(req);
+        long at=life.changed(a,"REQ_REACTIVADO","REQ",req,principal,reason);
+        life.milestone("REQ_REACTIVADO","REQ",req,n(r,"communication_id"),req,null,a.id(),null,principal,at,null);
+    }
+
+    private Result reopenDirect(Actor a,long req,Long expected,Input in){
+        var r=access.reqForRead(a,req);
+        long principal=n(r,"principal_scope");
+        access.head(a,principal);
+        revision(r,expected);
+        require(s(r,"state").equals("CERRADO"),"El REQ ya está abierto.");
+        String reason=in.reason();
+        long t=now();
+        var pending=db.rows("SELECT id FROM reopening WHERE requirement_id=? AND case_id IS NULL AND state='PENDIENTE' ORDER BY id",req);
+        long id;
+        if(pending.isEmpty()){
+            id=db.insert("INSERT INTO reopening(requirement_id,requested_by,requested_ms,reason,state,decided_by,decided_ms,decision_reason) VALUES(?,?,?,?,'ACEPTADA',?,?,?)",
+                req,a.id(),t,reason,a.id(),t,reason);
+        }else{
+            id=n(pending.getFirst(),"id");
+            db.update("UPDATE reopening SET state='ACEPTADA',decided_by=?,decided_ms=?,decision_reason=?,revision=revision+1 WHERE id=?",a.id(),t,reason,id);
+        }
+        reactivate(a,r,reason);
+        life.changed(a,"REAPERTURA_DIRECTA","REAPERTURA",id,principal,"Reactivación directa del REQ "+req+".");
         return done("REQ",req);
     }
 

@@ -67,6 +67,7 @@ export const ACTION_LABELS: Record<string, string> = {
   LINK_DECIDE: 'Antecedente evaluado', LINK_RETURN: 'Antecedente devuelto a clasificación',
   REQ_CLASSIFY: 'Complejidad clasificada', REQ_CASE_CREATE: 'Caso abierto', REQ_CLOSE: 'REQ cerrado', REQ_NOTE: 'Atención sin Caso registrada',
   FLOW_REQUEST: 'Petición entre unidades solicitada', FLOW_DECIDE: 'Petición entre unidades decidida',
+  REOPEN_DIRECT: 'Requerimiento reactivado', REAPERTURA_DIRECTA: 'Reactivación directa del REQ', ATENCION_RATIFICADA: 'Encargo de atención ratificado',
   REOPEN_REQUEST: 'Nueva gestión solicitada', REOPEN_AUTHORIZE: 'Reactivación autorizada', REOPEN_DECIDE: 'Nueva gestión decidida',
   CASE_NOTE: 'Actuación registrada', CASE_ACK: 'Asignación acusada', CASE_MEMBER_ADD: 'Integrante incorporado', CASE_MEMBER_REMOVE: 'Integrante retirado',
   CASE_REQUEST_CLOSE: 'Término solicitado', CASE_WITHDRAW_CLOSE: 'Solicitud de término retirada', CASE_CLOSE: 'Caso cerrado', CASE_ASSIGN: 'Responsable reasignado',

@@ -11,8 +11,8 @@ SIGER (antes SIGER A; Nexbyte, Defensoria de la Ninez de Chile) es un monolito S
 ## Reglas permanentes
 
 - **No se trabaja sin instruccion del responsable**: ni cambios de codigo o documentos por iniciativa propia. Una sesion nueva espera su pedido explicito.
-- **0.9.3 y 0.9.4 se implementan con un único encargo directo integral por versión.** El pedido del responsable
-  autoriza revisar, implementar, probar y hacer commits descriptivos en la rama de trabajo dentro del alcance pedido.
+- **0.9.3 y 0.9.4 se implementan con un único encargo directo integral por versión.** El encargo autoriza el inventario y plan iniciales. Tras las precisiones, un único GO explícito
+  autoriza implementar, probar y hacer commits descriptivos en la rama de trabajo dentro del alcance aprobado.
   Aplica `docs/agentes/PROTOCOLO_DIRECTO.md`, sin gates, prompt universal, bitácoras ni autorizaciones intermedias.
   El alcance está en `docs/PLAN_0_9_3.md`. La modalidad de gates sigue disponible para versiones de mayor alcance.
 - No se guardan datos sensibles en localStorage. La unica excepcion aprobada es el texto de busqueda en `sessionStorage` de la pestana: el termino del buscador y el de las bandejas, que se borran al cerrar o perder la sesion. Ningun texto de busqueda va en una ruta ni en una URL de consulta.
@@ -112,7 +112,7 @@ trazabilidad de BD1 (`git show 4011346:docs/agentes/MATRIZ_TRAZABILIDAD.md`, sec
   (sin categoría la prueba falla); barrido de `InstitutionalReaderTest` (lectura institucional, por materia, TI y
   auditoría no escriben); revisión optimista con `Db.revision`; auditoría `db.audit` sin datos ciudadanos.
 - **Ruta `/api` nueva**: clasificarla en `PermisosFinalesTest.ROUTES` y actualizar su conteo total escrito a mano (hoy
-  42) y, si es estadística o de reportes, los conteos de esas rutas y de sus POST; POST con CSRF y GET 405 con `Allow`;
+  43) y, si es estadística o de reportes, los conteos de esas rutas y de sus POST; POST con CSRF y GET 405 con `Allow`;
   401 sin sesión.
 - **Lectura o visibilidad**: la misma regla en `Access` y en `BoardQueries.Visibility`, con
   `InstitutionalReaderTest.bandejasEquivalentesAAccess`; en bandejas, fichas, búsquedas y seguimiento, nada ilegible se

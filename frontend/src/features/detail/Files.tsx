@@ -33,7 +33,7 @@ function DocumentTable({documents, includeSource, empty}: {documents: Row[]; inc
 
 /**
  * Documentos de una ficha. En REQ y Caso muestra tambien los originales del requiriente (solo lectura).
- * Toda carga queda en cuarentena; una version posterior referencia al documento anterior.
+ * Una versión posterior referencia al documento anterior.
  */
 export function Files({row, kind, ctx, editable}: {row: Row; kind: string; ctx: Context; editable: boolean}) {
   const [file, setFile] = useState<File | null>(null), [reserved, setReserved] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState(''), [epoch, setEpoch] = useState(0);
@@ -55,7 +55,7 @@ export function Files({row, kind, ctx, editable}: {row: Row; kind: string; ctx: 
       setPrevious('');
       setDescription('');
       setUploadKey(crypto.randomUUID());
-      ctx.message('Original custodiado en cuarentena. No se ejecutó un antivirus.');
+      ctx.message('Documento custodiado y disponible para las cuentas autorizadas.');
       ctx.reload();
     } catch (e) {
       setError((e as Error).message);
@@ -69,7 +69,7 @@ export function Files({row, kind, ctx, editable}: {row: Row; kind: string; ctx: 
       <DocumentTable documents={list(row, 'citizen_documents')} includeSource={true} empty="Sin documentos del requiriente"/>
     </Panel>}
     <Panel title={TITLES[kind] ?? 'Documentos del Requerimiento'} icon="file" count={documents.length}
-      description="Los originales se guardan en cuarentena con huella SHA-256. No hay antivirus ni visor integrados; solo personal autorizado libera archivos sintéticos tras una revisión externa.">
+      description="Los documentos se guardan con huella SHA-256 y se descargan según las facultades de cada cuenta.">
       <DocumentTable documents={documents} includeSource={false} empty="Sin documentos cargados"/>
       {editable && <details className="upload-box">
         <summary><Icon name="upload" size={18}/>{kind === 'CAS' ? 'Adjuntar documento de gestión' : 'Cargar original'}<small>Máximo 25 MiB</small></summary>

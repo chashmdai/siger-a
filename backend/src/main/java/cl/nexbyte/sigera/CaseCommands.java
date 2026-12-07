@@ -90,6 +90,7 @@ public class CaseCommands {
             }
             case "CASE_REQUEST_CLOSE" -> {
                 Rules.closeRequest(owner,s(c,"state"),(int)life.pendingTasks(id),life.pendingDerivations(id)>0);
+                Rules.requireActuation(life.hasCurrentCaseActuation(id));
                 db.update("UPDATE case_record SET state='EN_REVISION' WHERE id=?",id);
                 access.notifyHeads(scope,"Un Caso requiere revision de termino.","CAS",id);
             }
@@ -100,8 +101,17 @@ public class CaseCommands {
                 access.notifyHeads(scope,"El responsable retiro su solicitud de cierre; el Caso vuelve a gestion.","CAS",id);
             }
             case "CASE_CLOSE" -> {
-                var r=db.one("SELECT * FROM requirement WHERE id=?",req);
-                String mode=Rules.closure(s(r,"complexity"),owner,head,a.substitutions().contains(scope),s(c,"state"),(int)life.pendingTasks(id),life.pendingDerivations(id)>0);
+                String mode;
+                int pending=(int)life.pendingTasks(id);
+                boolean derivation=life.pendingDerivations(id)>0, substitution=a.substitutions().contains(scope);
+                if(in.flag("erroneous_opening")){
+                    Rules.closeErroneous(owner,head,substitution,s(c,"state"),pending,derivation);
+                    mode="APERTURA_ERRONEA";
+                }else{
+                    var r=db.one("SELECT complexity FROM requirement WHERE id=?",req);
+                    mode=Rules.closure(s(r,"complexity"),owner,head,substitution,s(c,"state"),pending,derivation);
+                    Rules.requireActuation(life.hasCurrentCaseActuation(id));
+                }
                 life.finishCase(a,c,mode,reason);
                 return done("CAS",id);
             }

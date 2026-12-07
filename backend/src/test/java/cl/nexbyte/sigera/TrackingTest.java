@@ -82,6 +82,7 @@ class TrackingTest {
         run(PROF,"CASE_NOTE","case_record",caseA1,note("Constancia abierta del Caso",false));
         long openCaseNote=lastNote("case_id",caseA1);
         long caseA2=run(HEAD,"REQ_CASE_CREATE","requirement",reqA,map("scope_id",upr,"responsible_id",user(HEAD),"objective","Gestion breve","matter","UPR"));
+        run(HEAD,"CASE_NOTE","case_record",caseA2,Map.of("body","Actuación sintética","effective_at",java.time.Instant.now().minusSeconds(1).toString()));
         run(HEAD,"CASE_CLOSE","case_record",caseA2,map("reason","Cierre sintetico"));
         run(HEAD,"FLOW_REQUEST","requirement",reqA,map("kind","COLABORACION","target_scope",scope("UPR-PD"),"reason","Colaboracion sintetica","objective","Apoyo sintetico"));
         long flowPd=n(db.one("SELECT MAX(id) AS id FROM flow_request WHERE requirement_id=?",reqA),"id");
@@ -150,6 +151,15 @@ class TrackingTest {
         assertEquals(List.of(f.reservedCaseNote(),f.openCaseNote()),ids(list(byId(list(t,"cases"),f.caseA1()),"notes")));
         // El Caso de la colaboracion en UPR-PD no lo lee la jefatura de UPR-REQ: no aparece, ni su id ni su folio.
         assertEquals(List.of(f.caseA1(),f.caseA2()),ids(list(t,"cases")));
+        var headDetail=queries.detail(access.actor(HEAD),"REQ",f.reqA());
+        assertEquals(3,n(headDetail,"total_cases"));
+        assertEquals(2,n(headDetail,"open_cases"));
+        var coordination=byId(list(headDetail,"case_rows"),f.caseA3());
+        assertEquals(false,coordination.get("readable"));
+        assertFalse(coordination.containsKey("responsible_id"));
+        var professionalDetail=queries.detail(access.actor(PROF),"REQ",f.reqA());
+        assertEquals(1,n(professionalDetail,"total_cases"));
+        assertEquals(List.of(f.caseA1()),ids(list(professionalDetail,"case_rows")));
         String folio=s(db.one("SELECT folio FROM case_record WHERE id=?",f.caseA3()),"folio");
         assertFalse(t.toString().contains(folio),"sin el folio del Caso ilegible");
         assertFalse(t.toString().contains("total"),"sin totales");

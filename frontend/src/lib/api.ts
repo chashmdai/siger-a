@@ -2,7 +2,7 @@ import type {Row} from './rows';
 import {text} from './rows';
 import type {User} from './access';
 
-export type Session = {authenticated: boolean; environment: string; user?: User; csrf: {token: string; header: string}};
+export type Session = {authenticated: boolean; environment: string; source_commit?: string; user?: User; csrf: {token: string; header: string}};
 export type Result = {kind: string; id: number; message: string};
 
 let csrf: Session['csrf'] | undefined;

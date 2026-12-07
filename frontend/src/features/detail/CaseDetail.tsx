@@ -56,6 +56,10 @@ export function CaseDetail({r, ctx}: {r: Row; ctx: Context}) {
       </ActionBar>
       {!closed && head && <ActionBar label="Jefatura">
         <button onClick={() => choice('Reasignar responsable', 'CASE_ASSIGN', [person(ctx.catalog, 'responsible_id', 'Nuevo responsable del Caso', number(r, 'scope_id')), reason], 'Todas las tareas pendientes del Caso pasan al nuevo profesional, incluidas las de colaboradores. No se modifican las terminadas.')}><Icon name="user" size={18}/>Reasignar</button>
+        {bool(r, 'can_close_erroneous') && <button onClick={() => choice('Cerrar Caso por apertura errónea', 'CASE_CLOSE', [
+          {...reason, label: 'Fundamento de la apertura errónea'},
+          {key: 'erroneous_opening', label: 'Confirmo que el Caso se abrió por error', type: 'checkbox', required: true},
+        ], 'El cierre queda registrado como apertura errónea. El REQ sigue abierto.')}><Icon name="lock" size={18}/>Cerrar por apertura errónea</button>}
         <button onClick={() => choice('Rectificar materia del Caso', 'CASE_MATTER', [{...matter, value: text(r, 'matter')}, reason])}><Icon name="edit" size={18}/>Materia</button>
         {state === 'EN_GESTION' && <>
           <button onClick={() => requestFlow(ctx, 'CAS', r, 'DERIVACION')}><Icon name="send" size={18}/>Derivar Caso</button>

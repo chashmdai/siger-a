@@ -1,7 +1,7 @@
 import {LabeledField} from './LabeledField';
 import {Icon} from './Icon';
 import type {CatalogItem, Special, StatBlock, StatList, StatVar} from '../features/detail/characterizationModel.ts';
-import {applicableProposals, applyAllProposals, choiceOf, currentChoice, needsReason, offered, PENDING, reasonOf, setChoice, setReason, statPayload, valueText} from '../features/detail/characterizationModel.ts';
+import {applicableProposals, applyAllProposals, choiceOf, currentChoice, needsReason, offered, PENDING, reasonOf, setChoice, setReason, statPayload, valueText, writableSpecials} from '../features/detail/characterizationModel.ts';
 
 /** Ayuda breve de un item: su definicion operativa, si el listado vigente la trae (descripcion del catalogo). */
 export const itemHelp = (items: CatalogItem[], code: string) => items.find(i => i.code === code)?.description || undefined;
@@ -63,7 +63,7 @@ export function StatFields({vars, lists, special, value, onChange, required = []
               {list.items.filter(i => i.selectable && 'code:' + i.code !== registered).map(i => <option key={i.code} value={'code:' + i.code}>{i.label}</option>)}
             </optgroup>
             <optgroup label="Sin un valor del listado">
-              {special.filter(s => 'status:' + s.code !== registered).map(s => <option key={s.code} value={'status:' + s.code}>{s.label}</option>)}
+              {writableSpecials(special).filter(s => 'status:' + s.code !== registered).map(s => <option key={s.code} value={'status:' + s.code}>{s.label}</option>)}
             </optgroup>
           </select>
         </LabeledField>

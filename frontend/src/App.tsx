@@ -186,7 +186,7 @@ export default function App() {
     default: content = <Dashboard ctx={ctx} version={tick}/>;
   }
 
-  return <Shell groups={groups} view={view} user={user} message={message} clearMessage={() => setMessage('')}
+  return <Shell sourceCommit={s?.source_commit} groups={groups} view={view} user={user} message={message} clearMessage={() => setMessage('')}
     refresh={() => {if (allowLeave()) {setError(''); reload();}}} logout={() => void logout()} palette={() => setPalette(true)}>
     {error && <ErrorMessage>{isDetail ? 'No fue posible abrir la ficha. ' + error : error}</ErrorMessage>}
     <div className="page" key={isDetail ? route : view}>{content}</div>

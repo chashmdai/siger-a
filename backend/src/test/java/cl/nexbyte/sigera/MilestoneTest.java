@@ -86,6 +86,7 @@ class MilestoneTest {
         var tasks=db.rows("SELECT id FROM task_item WHERE case_id=? ORDER BY id",cas);
         run(PROF,"TASK_COMPLETE","task_item",n(tasks.get(0),"id"),Map.of("reason","Llamada realizada"));
         run(PROF,"TASK_CANCEL","task_item",n(tasks.get(1),"id"),Map.of("reason","Ya no corresponde"));
+        run(PROF,"CASE_NOTE","case_record",cas,Map.of("body","Actuación sintética","effective_at",java.time.Instant.now().minusSeconds(1).toString()));
         run(PROF,"CASE_REQUEST_CLOSE","case_record",cas,Map.of("reason","Gestion concluida"));
         run(PROF,"CASE_WITHDRAW_CLOSE","case_record",cas,Map.of("reason","Falta un antecedente"));
         run(PROF,"CASE_REQUEST_CLOSE","case_record",cas,Map.of("reason","Gestion concluida"));
@@ -96,6 +97,7 @@ class MilestoneTest {
         long flowId=n(db.one("SELECT id FROM flow_request WHERE requirement_id=?",req),"id");
         run(DIR_UPD,"FLOW_DECIDE","flow_request",flowId,Map.of("decision","ACEPTADA","responsible_id",user(PROF_UPD),"case_scope_id",scope("UPD-EDU"),"matter","UPD","reason","Aceptada"));
         long collab=n(db.one("SELECT successor_case_id FROM flow_request WHERE id=?",flowId),"successor_case_id");
+        run(PROF_UPD,"CASE_NOTE","case_record",collab,Map.of("body","Actuación sintética","effective_at",java.time.Instant.now().minusSeconds(1).toString()));
         run(PROF_UPD,"CASE_CLOSE","case_record",collab,Map.of("reason","Apoyo entregado"));
         run(HEAD,"CASE_CLOSE","case_record",cas,Map.of("reason","Cierre confirmado"));
         run(HEAD,"REQ_CLOSE","requirement",req,Map.of("reason","Motivo de cierre sintetico"));

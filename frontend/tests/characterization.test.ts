@@ -3,7 +3,7 @@
 // motivo al corregir y cuenta de bloqueos que el dialogo de cierre puede resolver, todo desde datos del servidor.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {changed, closeState, completeness, currentChoice, fichaVars, needsReason, newRecordVars, setChoice, setReason, specials, statLists, statPayload, statProblems, valueText} from '../src/features/detail/characterizationModel.ts';
+import {changed, closeState, completeness, currentChoice, fichaVars, needsReason, newRecordVars, setChoice, setReason, specials, statLists, statPayload, statProblems, valueText, writableSpecials} from '../src/features/detail/characterizationModel.ts';
 
 const item = (code: string, label: string, extra: Record<string, unknown> = {}) => ({code, label, parent_code: null, level: 1, selectable: true, description: null, ...extra});
 const CATALOG = {
@@ -99,4 +99,14 @@ test('cierre: el diálogo resuelve solo las variables exigibles pendientes que i
   assert.equal(closeState(['Completa tipo de solicitud.', '1 Casos abiertos.'], required, vars).enabled, false, 'otro bloqueo no se resuelve en el diálogo');
   assert.equal(closeState(['1 Casos abiertos.'], required, fichaVars({variables: [variable('TIPO_SOLICITUD', 'INFORMADO', 'CONSULTA')]})).enabled, false);
   assert.equal(closeState(['Completa tipo de solicitud.'], [], vars).enabled, false, 'sin variables exigibles publicadas, nada se resuelve en el acto');
+});
+
+test('Pendiente se muestra al leer y no se envía ni satisface una variable exigible', () => {
+  const vars = fichaVars(CHARACTERIZATION);
+  const pending = {TIPO_SOLICITUD: {status: 'PENDIENTE'}};
+  assert.equal(setChoice(undefined, 'TIPO_SOLICITUD', 'status:PENDIENTE'), undefined);
+  assert.equal(statPayload(vars, pending), undefined);
+  assert.deepEqual(statProblems(vars, pending, ['TIPO_SOLICITUD']), ['Completa tipo de solicitud.']);
+  assert.deepEqual(writableSpecials([{code: 'PENDIENTE', label: 'Pendiente'}, ...specials(CATALOG)]).map(s => s.code),
+    ['SIN_INFORMACION', 'NO_DECLARADO', 'NO_APLICA']);
 });

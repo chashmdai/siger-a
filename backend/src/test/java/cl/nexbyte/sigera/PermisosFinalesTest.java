@@ -68,6 +68,7 @@ class PermisosFinalesTest {
         r("POST /api/close-notice/preview",Kind.OTRA,"/close-notice/preview","{}");
         r("POST /api/commands",Kind.OTRA,"/commands","{}");
         r("POST /api/documents",Kind.OTRA,"/documents",null);
+        r("GET /api/documents/{id}/regularization",Kind.OTRA,"/documents/1/regularization",null);
         r("POST /api/documents/{id}/scan",Kind.OTRA,"/documents/1/scan",null);
         r("GET /api/documents/{id}/download",Kind.OTRA,"/documents/1/download",null);
         // Estadisticas (E08-E13): REPORTES en su alcance, nunca TI.
@@ -157,7 +158,7 @@ class PermisosFinalesTest {
         var stale=ROUTES.keySet().stream().filter(k->!real.contains(k)).collect(Collectors.toCollection(TreeSet::new));
         assertEquals(Set.of(),missing,"rutas sin clasificar en PermisosFinalesTest.ROUTES");
         assertEquals(Set.of(),stale,"rutas clasificadas que ya no existen");
-        assertEquals(42,real.size(),"cantidad de rutas /api (escrita a mano: 39 al cierre de E14, mas GET /api/tracking de B01, POST /api/close-notice/preview de B12 y POST /api/stats/records de B11b)");
+        assertEquals(43,real.size(),"cantidad de rutas /api (escrita a mano: 39 al cierre de E14, mas GET /api/tracking de B01, POST /api/close-notice/preview de B12 y POST /api/stats/records de B11b)");
     }
 
     @Test void sinSesionSoloLasPublicas()throws Exception{

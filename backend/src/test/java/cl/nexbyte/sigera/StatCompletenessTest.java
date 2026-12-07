@@ -35,6 +35,11 @@ class StatCompletenessTest extends E07Fixture {
         Problem ex=assertThrows(Problem.class,()->on(HEAD,"REQ_CLOSE","requirement",req,Map.of("reason","Primera decisión")));
         assertEquals(409,ex.status);
         assertEquals(String.join(" ",expected),ex.getMessage());
+        var beforePending=state();
+        var malformed=assertThrows(Problem.class,()->on(HEAD,"REQ_CLOSE","requirement",req,Map.of(
+            "reason","Cierre sintético","stat",Map.of(TS,status("PENDIENTE")))));
+        assertEquals(400,malformed.status);
+        assertEquals(beforePending,state());
         on(HEAD,"REQ_CLOSE","requirement",req,Map.of("reason","Sin antecedentes disponibles",
             "stat",Map.of(TS,status("SIN_INFORMACION"),TR,status("NO_DECLARADO"))));
         assertEquals("CERRADO",s(db.one("SELECT state FROM requirement WHERE id=?",req),"state"));

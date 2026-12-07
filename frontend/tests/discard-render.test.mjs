@@ -55,7 +55,7 @@ test('distribución, asunción, redirección y redistribución abren sin campo d
     [ComDetail, {...com, can_assume: true}, 'Asumir como jefatura', 'COM_ASSUME'],
     [SolDetail, {...sol, can_decide: true}, 'Redirigir', 'SOL_ROUTE'],
     [SolDetail, {...sol, can_redistribute: true, state: 'DEVUELTA'}, 'Redistribuir', 'SOL_ROUTE'],
-    [SolDetail, {...sol, can_decide: true}, 'Asumir y asignar atención', 'SOL_ASSUME'],
+    [SolDetail, {...sol, can_decide: true}, 'Asumir sin Caso', 'SOL_ASSUME'],
   ]) {
     const {action, html} = await open(Component, row, label);
     assert.equal(action.type, command);

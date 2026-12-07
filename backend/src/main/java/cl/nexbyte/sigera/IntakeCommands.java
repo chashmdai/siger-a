@@ -334,6 +334,13 @@ public class IntakeCommands {
                 db.update("UPDATE solicitation SET state='ASUMIDA',revision=revision+1 WHERE id=?",id);
                 life.changed(a,"SOL_ASUMIDA","SOL",id,oldScope,reason);
                 life.solAssumed(a,id,req,false);
+                if(in.flag("open_case")){
+                    String level=in.choice("complexity","BAJA","MEDIANA","ALTA");
+                    db.update("UPDATE requirement SET complexity=? WHERE id=?",level,req);
+                    life.changed(a,"REQ_COMPLEJIDAD","REQ",req,oldScope,level+" al asumir la SOL.");
+                    long cas=life.newCase(a,req,attentionScope,user,in.text("objective",3000,true),in.choice("matter",Lifecycle.MATTERS),null);
+                    return done("CAS",cas);
+                }
                 access.notice(user,"Se te asigno la atencion de un REQ; si requiere seguimiento debe abrirse un Caso.","REQ",req);
                 return done("REQ",req);
             }

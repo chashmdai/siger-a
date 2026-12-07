@@ -1,9 +1,9 @@
 <project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
   <modelVersion>4.0.0</modelVersion>
   <parent><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-parent</artifactId><version>4.1.1</version><relativePath/></parent>
-  <groupId>cl.nexbyte</groupId><artifactId>siger-a</artifactId><version>0.9.2</version>
+  <groupId>cl.nexbyte</groupId><artifactId>siger-a</artifactId><version>0.9.3</version>
   <name>SIGER</name><description>SIGER, Defensoria de la Ninez: Comunicaciones, Solicitudes, Requerimientos y Casos.</description>
-  <properties><java.version>25</java.version><project.build.sourceEncoding>UTF-8</project.build.sourceEncoding></properties>
+  <properties><java.version>25</java.version><siger.source.commit>sin-identificar</siger.source.commit><project.build.sourceEncoding>UTF-8</project.build.sourceEncoding></properties>
   <dependencies>
     <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-webmvc</artifactId></dependency>
     <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-security</artifactId></dependency>
@@ -15,7 +15,7 @@
     <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-test</artifactId><scope>test</scope></dependency>
   </dependencies>
   <build><finalName>siger-a</finalName><plugins>
-    <plugin><groupId>org.springframework.boot</groupId><artifactId>spring-boot-maven-plugin</artifactId><configuration><outputFile>${project.build.outputDirectory}/siger/build-info.properties</outputFile></configuration><executions><execution><goals><goal>build-info</goal></goals></execution></executions></plugin>
+    <plugin><groupId>org.springframework.boot</groupId><artifactId>spring-boot-maven-plugin</artifactId><configuration><outputFile>${project.build.outputDirectory}/siger/build-info.properties</outputFile><additionalProperties><sourceCommit>${siger.source.commit}</sourceCommit></additionalProperties></configuration><executions><execution><goals><goal>build-info</goal></goals></execution></executions></plugin>
     <plugin><groupId>org.apache.maven.plugins</groupId><artifactId>maven-resources-plugin</artifactId><executions><execution><id>frontend</id><phase>process-resources</phase><goals><goal>copy-resources</goal></goals><configuration><outputDirectory>${project.build.outputDirectory}/static</outputDirectory><resources><resource><directory>${project.basedir}/../frontend/dist</directory><filtering>false</filtering></resource></resources></configuration></execution></executions></plugin>
   </plugins></build>
 </project>

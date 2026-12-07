@@ -73,7 +73,7 @@ class CloseNoticeTest {
         return new Chain(com,req,cas);
     }
     Chain closedCase(){var c=chain(EMAIL,null);closeCase(c.cas());return c;}
-    void closeCase(long cas){on(PROF,"CASE_CLOSE","case_record",cas,Map.of("reason","Cierre del Caso"));}
+    void closeCase(long cas){on(PROF,"CASE_NOTE","case_record",cas,Map.of("body","Actuación sintética","effective_at",java.time.Instant.now().minusSeconds(1).toString()));on(PROF,"CASE_CLOSE","case_record",cas,Map.of("reason","Cierre del Caso"));}
     void note(String who,long cas,String type,Object... extra){
         var m=map("effective_at",ago(60),"body","Constancia sintetica","action_type",type);
         for(int i=0;i<extra.length;i+=2)m.put((String)extra[i],extra[i+1]);
@@ -272,6 +272,7 @@ class CloseNoticeTest {
         assertFalse(access.caseRead(access.actor(HEAD),db.one("SELECT * FROM case_record WHERE id=?",parallel)));
         assertTrue(access.caseRead(access.actor(HEAD),db.one("SELECT * FROM case_record WHERE id=?",c.cas())));
         closeCase(c.cas());
+        on("profesional.upd","CASE_NOTE","case_record",parallel,Map.of("body","Actuación sintética","effective_at",java.time.Instant.now().minusSeconds(1).toString()));
         on("profesional.upd","CASE_CLOSE","case_record",parallel,Map.of("reason","Cierre del Caso paralelo"));
 
         var p=preview(HEAD,map("act","REQ_CLOSE","id",c.req()));

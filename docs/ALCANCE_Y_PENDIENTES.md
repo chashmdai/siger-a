@@ -3,7 +3,7 @@
 ## Incluido en el fuente
 
 Monolito de COM/SOL/REQ/Caso con roles por ambito y organigrama; derivaciones, colaboraciones y transferencias;
-subrogancias; actuaciones, tareas y recordatorios; cierres e historial; documentos privados en cuarentena con analisis
+subrogancias; actuaciones, tareas y recordatorios; cierres e historial; documentos privados bajo custodia con analisis
 antivirus para liberarlos; primera atencion progresiva (general y NNA, con versiones y entregas); dashboard por
 funciones; consumidor PULL/ACK del Formulario Publico, correo por Microsoft Graph y servicio Windows (inactivos hasta
 configurarlos).
@@ -40,7 +40,7 @@ migraciones):
   cuando WMI oculta la ruta, y guia de la salida a produccion (`docs/DESPLIEGUE_VM.md`, V1-V6 y plan B).
 - **Liberacion por analisis en origen** (D17, modo de emergencia): mientras no haya un motor antivirus admitido, los
   originales del Formulario se liberan al registrarse, despues de verificar la firma de la entrega y el SHA-256 de cada
-  original, con auditoria propia (nunca como un analisis local); los adjuntos subidos en SIGER siguen en cuarentena. Se
+  original, con auditoria propia (nunca como un analisis local); la carga manual se rige por D85. Se
   activa de forma expresa (`Set-OriginRelease.ps1`) y no tiene fecha de termino: rige hasta que se configure un motor
   admitido o se desactive de forma expresa; la revision periodica queda a cargo del responsable, segun el acta
   institucional. Mientras rige, TI ve un aviso permanente. Al regir de nuevo libera los originales del Formulario que
@@ -256,7 +256,7 @@ Pendientes sin version asignada (detalle en `docs/BITACORA_0_6_0.md`):
 - **Motor antivirus definitivo**: ClamAV en `D:\Herramientas\clamav` (sin codigo nuevo; requiere autorizacion de TI y
   salida de red para las firmas) o Kaspersky KES 14 (codigo nuevo en `DocumentScanner`, previa confirmacion con TI de
   que la cuenta de servicio puede analizar). Mientras tanto rige D17 para los originales del Formulario y los adjuntos
-  subidos en SIGER siguen en cuarentena.
+  subidos en SIGER se rigen por D85.
 
 Otros pendientes:
 

@@ -15,7 +15,7 @@ import Attention from '../attention/Attention';
 import {ClosureStatus} from './ClosureStatus';
 import {Files} from './Files';
 import {Notes} from './Notes';
-import {noteFields, requestFlow, requestReopening} from './actions';
+import {noteFields, requestFlow} from './actions';
 import {ActionBar, DetailGrid} from './parts';
 import {RightsPanel} from '../../components/RightsPanel';
 import {Callout} from '../../components/Primitives';
@@ -78,11 +78,13 @@ export function RequirementDetail({r, ctx}: {r: Row; ctx: Context}) {
             <button onClick={() => requestFlow(ctx, 'REQ', r, 'TRANSFERENCIA')}><Icon name="swap" size={18}/>Transferir principal</button>
             <button disabled={!bool(r, 'can_close') && !closing.enabled} title={bool(r, 'can_close') || closing.enabled ? undefined : 'Revisa las condiciones de cierre'} onClick={close}><Icon name="lock" size={18}/>Cerrar REQ</button>
           </>}
-          {!closed && bool(r, 'can_attention') && number(r, 'total_cases') === 0 && !hasAttention && <button onClick={() => choice('Registrar atención sin seguimiento', 'REQ_NOTE', noteFields(ctx.catalog, true))}><Icon name="file" size={18}/>Registrar atención sin Caso</button>}
-          {closed && head && <button onClick={() => requestReopening(ctx, 'REQ', r)}><Icon name="refresh" size={18}/>Evaluar nueva gestión</button>}
+          {!closed && bool(r, 'can_attention_without_case') && !hasAttention && <button onClick={() => choice('Registrar atención sin seguimiento', 'REQ_NOTE', noteFields(ctx.catalog, true))}><Icon name="file" size={18}/>Registrar atención sin Caso</button>}
+          {closed && head && <button onClick={() => choice('Reactivar Requerimiento', 'REOPEN_DIRECT', [reason], 'El REQ vuelve a quedar abierto. Sus Casos conservan su estado.')}><Icon name="refresh" size={18}/>Reactivar REQ</button>}
+          {head && r.previous_attention_user != null && <button onClick={() => choice('Ratificar encargo de atención', 'REQ_RATIFY_ATTENTION',
+            [reason], `Se restituye el encargo de atención sin Caso a ${nameOf(ctx.catalog, r.previous_attention_user)} (${scopeOf(ctx.catalog, r.previous_attention_scope)}).`)}>Ratificar encargo anterior</button>}
         </ActionBar>
         <Panel flush title="Casos del Requerimiento" icon="briefcase" count={list(r, 'case_rows').length}>
-          {list(r, 'case_rows').length === 0 ? <EmptyState compact icon="briefcase" title="Este REQ aún no tiene Casos">{head && !closed ? 'Si requiere seguimiento, abre un Caso y asigna a un profesional del área.' : 'La jefatura principal abre un Caso cuando se requiere seguimiento.'}</EmptyState>
+          {list(r, 'case_rows').length === 0 ? <EmptyState compact icon="briefcase" title={head ? "Este REQ aún no tiene Casos" : "Sin Casos visibles"}>{head && !closed ? 'Si requiere seguimiento, abre un Caso y asigna a un profesional del área.' : 'La jefatura principal abre un Caso cuando se requiere seguimiento.'}</EmptyState>
             : <div className="panel-table"><Table rows={list(r, 'case_rows')} open={c => {if (bool(c, 'readable')) ctx.go('CAS', number(c, 'id'));}} columns={[
               {name: 'Caso', render: c => bool(c, 'readable') ? <span className="ref-cell"><Kind kind="CAS"/><button className="link folio" onClick={() => ctx.go('CAS', number(c, 'id'))}>{text(c, 'folio')}</button></span> : <span className="folio">{text(c, 'folio')}</span>},
               {name: 'Estado', render: c => <Status value={c.state}/>},
@@ -90,7 +92,7 @@ export function RequirementDetail({r, ctx}: {r: Row; ctx: Context}) {
               {name: 'Objetivo autorizado', render: c => text(c, 'objective') || <span className="muted">Solo estado de coordinación</span>},
             ]}/></div>}
         </Panel>
-        <Notes row={r} ctx={ctx} editable={!closed && bool(r, 'can_attention')} rightsKind={Object.keys(obj(r, 'rights')).length ? 'REQ' : undefined}/>
+        <Notes row={r} ctx={ctx} editable={bool(r, 'can_attention_without_case')} rightsKind={Object.keys(obj(r, 'rights')).length ? 'REQ' : undefined}/>
         <Panel title="Comunicaciones posteriores" icon="mail" count={list(r, 'links').length} description="Antecedentes que llegaron después y se propusieron para este REQ.">
           {list(r, 'links').length === 0 ? <EmptyState compact icon="mail" title="Sin antecedentes vinculados visibles"/> : <ul className="stack-list">
             {list(r, 'links').map(l => <li key={number(l, 'id')} className="card">
@@ -111,7 +113,7 @@ export function RequirementDetail({r, ctx}: {r: Row; ctx: Context}) {
           </ul>
           {list(r, 'reopenings').map(p => <Reopening key={number(p, 'id')} p={p} r={r} ctx={ctx}/>)}
         </Panel>}
-        <Files row={r} kind="REQ" ctx={ctx} editable={!closed && bool(r, 'can_attention') && number(r, 'total_cases') === 0}/>
+        <Files row={r} kind="REQ" ctx={ctx} editable={!closed && bool(r, 'can_attention_without_case')}/>
       </>}
       side={<>
         <Panel title="Datos del REQ" icon="folder">

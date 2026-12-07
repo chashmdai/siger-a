@@ -140,6 +140,7 @@ class RightsTest {
         on(HEAD,"REQ_CLASSIFY","requirement",req,Map.of("complexity","BAJA","reason","Clasificacion sintetica"));
         long cas=newCase(req,PROF);
         classify(PROF,"CAS",cas,Map.of("CARACTERIZACION",add("VIOLENCIA")),null);
+        on(PROF,"CASE_NOTE","case_record",cas,Map.of("body","Actuación sintética","effective_at",java.time.Instant.now().minusSeconds(1).toString()));
         on(PROF,"CASE_CLOSE","case_record",cas,Map.of("reason","Cierre del Caso"));
         assertEquals(409,refused(()->classify(PROF,"CAS",cas,Map.of("CARACTERIZACION",add("AMENAZAS")),null)).status);
         assertEquals("El Caso está cerrado: la clasificación requiere reapertura formal.",rightsOf(HEAD,"CAS",cas).get("blocked"));

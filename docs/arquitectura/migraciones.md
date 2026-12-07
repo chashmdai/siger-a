@@ -12,7 +12,7 @@ Leer si el gate toca: migraciones, perfiles, version, esquema o manifest. Indice
 
 - El pool Hikari se ajusta con `SIGER_DB_POOL_MAX` (por defecto 6). Un comando retiene su conexion mientras espera el lock global.
 
-- `Build.ps1` añade `sourceCommit` a `manifest.json` con el SHA completo de `HEAD`. Una exportación de fuentes sin
+- `Build.ps1` escribe el mismo SHA completo como `sourceCommit` de `manifest.json` y `build.sourceCommit` del JAR. SIGER lo muestra junto a la versión mediante la sesión autenticada. Una exportación de fuentes sin
   `.git` requiere indicar el SHA del commit de origen mediante `SourceCommit`.
 
 ## Panorama (texto movido de ARQUITECTURA.md)
@@ -69,3 +69,6 @@ migracion siembra sedes, regiones, feriados, catalogos ni personas reales. La ac
 0.9.1 se prueba con volcados sinteticos (`MySql84UpgradeTest`, `MySql84Upgrade070Test`,
 `MySql84Upgrade080Test`/`H2Upgrade080Test`, `MySql84Upgrade091Test`/`H2Upgrade091Test`); una rutina de arranque nueva
 con marcador se agrega a `NEW_MARKERS` de esas pruebas.
+
+V30 vincula la ratificación o la entrega posterior con la transferencia aceptada que le da vigencia.
+Añade `requirement.attention_authority_flow_id` y el índice por REQ, tipo y estado de flujo.

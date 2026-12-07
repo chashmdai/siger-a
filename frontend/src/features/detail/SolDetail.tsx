@@ -1,9 +1,9 @@
 import type {ReactNode} from 'react';
 import type {Row} from '../../lib/rows';
 import {bool, number, obj, text} from '../../lib/rows';
-import {humanize, MATTER_LABELS} from '../../lib/labels';
+import {COMPLEXITY_LABELS, humanize, labeled, MATTER_LABELS} from '../../lib/labels';
 import {scopeOf, scopeRow, solicitationPeople} from '../../lib/catalog';
-import {choose, destinationField, optionalObservation} from '../../lib/fields';
+import {choose, destinationField, matter, objective, optionalObservation} from '../../lib/fields';
 import type {Context} from '../../app/context';
 import type {Field} from '../../components/ActionDialog';
 import {Icon} from '../../components/Icon';
@@ -19,6 +19,11 @@ export function SolDetail({r, ctx}: {r: Row; ctx: Context}) {
   const com = obj(r, 'communication');
   const regional = scopeRow(ctx.catalog, r.destination_scope)?.regional === true;
   const choice = (title: string, type: string, fields: Field[], note?: string) => () => choose(ctx, title, type, r, fields, note);
+  const responsible: Field = {key: 'responsible_id', label: 'Profesional responsable', type: 'select', required: true,
+    options: solicitationPeople(ctx.catalog, number(r, 'destination_scope'))};
+  const firstCase: Field[] = [responsible, objective, {...matter, value: text(r, 'suggested_matter')},
+    {key: 'complexity', label: 'Complejidad del Requerimiento', type: 'select', required: true, options: labeled(['BAJA', 'MEDIANA', 'ALTA'], COMPLEXITY_LABELS)},
+    {key: 'open_case', label: 'Confirmo que se abrirá el primer Caso', type: 'checkbox', required: true}];
   /**
    * Descarte (0.8.0, E09): una duplicada cuenta en las estadisticas y exige tipo de solicitud, requirente y via
    * (stat_completeness.duplicate); el dialogo permite completarlos en el mismo acto. Desde 0.9.2 (B05) la ficha de la SOL
@@ -38,7 +43,8 @@ export function SolDetail({r, ctx}: {r: Row; ctx: Context}) {
     main={<>
       <ActionBar label="Decisión">
         {bool(r, 'can_decide') && <>
-          <button className="primary" onClick={choice('Asumir SOL y crear REQ', 'SOL_ASSUME', [{key: 'responsible_id', label: 'Profesional encargado de la unidad', type: 'select', required: true, options: solicitationPeople(ctx.catalog, number(r, 'destination_scope'))}], 'Se crea un REQ sin Caso. Si hay seguimiento, abre un Caso desde el REQ.')}><Icon name="check" size={18}/>Asumir y asignar atención</button>
+          <button className="primary" onClick={choice('Asumir SOL y abrir el primer Caso', 'SOL_ASSUME', firstCase, 'Se crea el REQ con su complejidad y se asigna el Caso al confirmar.')}><Icon name="briefcase" size={18}/>Asumir y abrir Caso</button>
+          <button onClick={choice('Asumir SOL para atención sin Caso', 'SOL_ASSUME', [responsible], 'Se crea el REQ y se asigna la atención. La jefatura puede abrir un Caso si luego se requiere seguimiento.')}>Asumir sin Caso</button>
           <button onClick={choice('Redirigir la misma SOL', 'SOL_ROUTE', [destinationField(ctx.catalog, 'SOL', text(obj(r, 'communication'), 'suggested_region'))])}><Icon name="send" size={18}/>Redirigir</button>
           <button onClick={choice('Devolver a clasificación', 'SOL_RETURN', [optionalObservation], 'La misma SOL vuelve a su distribuidor; no se elimina ni se crea otro ingreso.')}><Icon name="arrowLeft" size={18}/>Devolver a Distribución</button>
           <button onClick={discard}>Inválida o duplicada</button>

@@ -43,6 +43,8 @@ export function currentState(data: Row): CurrentState {
   if (com && ['INVALIDA', 'DUPLICADA'].includes(text(com, 'state'))) return {text: `Ingreso desestimado (${humanize(text(com, 'state')).toLowerCase()}).`, tone: 'closed'};
   const closed = [...origin, ...antecedent].filter(r => text(r, 'state') === 'CERRADO' && r.closed_ms != null).sort((a, b) => number(b, 'closed_ms') - number(a, 'closed_ms'))[0];
   if (closed) return {text: `Cerrada el ${when(closed.closed_ms)} (Requerimiento ${text(closed, 'folio')}).`, tone: 'closed'};
+  if (com && text(com, 'state') === 'ENVIADA' && !cases.length && !reqs.length && !sols.length)
+    return {text: 'Ingreso enviado. La continuidad no está disponible para tu cuenta.', tone: 'neutral'};
   if (cases.length > 0) return {text: 'Casos cerrados; el Requerimiento no está a tu alcance.', tone: 'closed'};
   return {text: 'Sin registros en curso que puedas leer.', tone: 'neutral'};
 }

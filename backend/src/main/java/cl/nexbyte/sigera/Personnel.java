@@ -177,6 +177,7 @@ public class Personnel {
             }
             // Liberacion de cuarentena: analisis antivirus confiable previo (o, solo en instancias de pruebas, revision manual).
             case "DOC_RELEASE" -> {return documents.release(a,id,in);}
+            case "DOC_REGULARIZE" -> {return documents.regularize(a,id,in);}
             // Operacion de integraciones: TI pausa o reanuda y decide sobre correos ambiguos. No da acceso a expedientes.
             case "INTEGRATION_PAUSE","INTEGRATION_RESUME" -> {return integrations.control(a,id,revision,type.equals("INTEGRATION_PAUSE"),in.text("reason",1000,true));}
             case "MAIL_RESOLVE" -> {
@@ -310,7 +311,7 @@ public class Personnel {
         blocker(out,"COM sin encaminar","COM sin encaminar",db.count("SELECT COUNT(*) FROM communication WHERE origin_scope=? AND state='NUEVA'",scope));
         blocker(out,"SOL devuelta de una COM de la sede","SOL devueltas de COM de la sede",db.count("SELECT COUNT(*) FROM solicitation s JOIN communication c ON c.id=s.communication_id WHERE c.origin_scope=? AND s.state='DEVUELTA'",scope));
         blocker(out,"petición entre unidades pendiente","peticiones entre unidades pendientes",db.count("SELECT COUNT(*) FROM flow_request WHERE state='PENDIENTE' AND (origin_scope=? OR target_scope=?)",scope,scope));
-        blocker(out,"entrega de primera atención pendiente","entregas de primera atención pendientes",db.count("SELECT COUNT(*) FROM attention_handoff WHERE state='PENDIENTE' AND (from_scope=? OR target_scope=?)",scope,scope));
+        blocker(out,"entrega de primera atención pendiente","entregas de primera atención pendientes",db.count("SELECT COUNT(*) FROM attention_handoff h WHERE "+AttentionAuthority.pending("h")+" AND (from_scope=? OR target_scope=?)",scope,scope));
         blocker(out,"reapertura pendiente","reaperturas pendientes",db.count("SELECT COUNT(*) FROM reopening p JOIN requirement q ON q.id=p.requirement_id LEFT JOIN case_record c ON c.id=p.case_id WHERE p.state='PENDIENTE' AND (q.principal_scope=? OR c.scope_id=?)",scope,scope));
         blocker(out,"vinculación propuesta","vinculaciones propuestas",db.count("SELECT COUNT(*) FROM communication_link l JOIN requirement q ON q.id=l.requirement_id JOIN communication c ON c.id=l.communication_id WHERE l.state='PROPUESTA' AND (q.principal_scope=? OR c.origin_scope=?)",scope,scope));
         blocker(out,"función vigente o programada","funciones vigentes o programadas",db.count("SELECT COUNT(*) FROM role_assignment WHERE scope_id=? AND revoked_at IS NULL AND (valid_until IS NULL OR valid_until>?)",scope,now));

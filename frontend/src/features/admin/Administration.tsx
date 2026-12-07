@@ -81,7 +81,6 @@ export default function Administration({ctx, auditOnly}: {ctx: Context; auditOnl
   </div>;
   // Revocacion individual (por ejemplo, uno de dos periodos de la misma funcion); el perfil cubre el resto.
   const revoke = (g: Row) => choose(ctx, 'Revocar función', 'GRANT_REVOKE', g, [reason], 'Las sesiones abiertas de la cuenta se cierran. La historia de la función se conserva.');
-  // Liberacion: un original real sale de cuarentena solo tras un analisis antivirus limpio y reciente del servidor.
   // La revision manual sin motor existe unicamente en instancias de pruebas (politica del servidor).
   const policy = obj(data, 'document_policy');
   const synthetic = bool(policy, 'synthetic_release'), engine = text(policy, 'engine');
@@ -95,6 +94,17 @@ export default function Administration({ctx, auditOnly}: {ctx: Context; auditOnl
       ctx.reload();
       ctx.message(text(r, 'verdict') === 'LIMPIO' ? 'Análisis limpio registrado. Ya puedes liberar el original.' : 'Análisis registrado: ' + humanize(text(r, 'verdict')) + (text(r, 'detail') ? ' (' + humanize(text(r, 'detail')) + ')' : '') + '. El original sigue en cuarentena.');
     } catch (e) {setError((e as Error).message);} finally {setScanning(null);}
+  };
+  const [regularization, setRegularization] = useState<{id: number; eligible: boolean; message: string} | null>(null);
+  const [checking, setChecking] = useState(false);
+  const previewRegularization = async (d: Row) => {
+    setChecking(true);
+    setRegularization(null);
+    try {
+      const id = number(d, 'id');
+      const result = await request(`/documents/${id}/regularization`);
+      setRegularization({id, eligible: bool(result, 'eligible'), message: text(result, 'message')});
+    } catch (e) {setError((e as Error).message);} finally {setChecking(false);}
   };
   const release = (d: Row) => text(d, 'scan_verdict') === 'LIMPIO' && number(d, 'detections') === 0
     ? choose(ctx, 'Liberar original analizado', 'DOC_RELEASE', d, [reason], 'Se verifica de nuevo el SHA-256 y que el análisis limpio sea reciente. Una detección previa impide la liberación.')
@@ -192,10 +202,8 @@ export default function Administration({ctx, auditOnly}: {ctx: Context; auditOnl
       })}
     </Panel>}
     {auditOnly && ti && Object.keys(obj(data, 'close_notice_template')).length > 0 && <CloseNoticeTemplate ctx={ctx} template={obj(data, 'close_notice_template')}/>}
-    {auditOnly && ti && <Panel title='Cuarentena documental' icon='lock' count={list(data, 'quarantine').length} description={engine && engine !== 'NONE'
-      ? 'TI ve identificador, tamaño, huella y análisis, no el contenido del expediente. Un original sale de cuarentena solo con un análisis limpio y reciente de ' + engine + '.'
-      : 'Sin motor antivirus configurado: los originales permanecen en cuarentena' + (synthetic ? ' (en esta instancia de pruebas se admite la revisión manual).' : '.')
-        + (originActive ? ' Rige el modo de emergencia D17 (activado el ' + text(origin, 'since_day') + '): los originales del Formulario se liberan al registrarse por el análisis en origen; los adjuntos subidos en SIGER siguen aquí.' : '')}>
+    {auditOnly && ti && <Panel title='Cuarentena documental' icon='lock' count={list(data, 'quarantine').length}
+      description={`Documentos pendientes de liberación técnica o de regularización histórica. ${originActive ? 'Rige la liberación de originales del Formulario por análisis en origen (D17).' : ''}`}>
       <Table rows={list(data, 'quarantine')} emptyIcon='checkCircle' empty='Sin archivos en cuarentena' columns={[
         {name: 'ID', render: d => text(d, 'id')},
         {name: 'Bytes', render: d => <span className='tabular'>{number(d, 'size_bytes').toLocaleString('es-CL')}</span>},
@@ -205,6 +213,12 @@ export default function Administration({ctx, auditOnly}: {ctx: Context; auditOnl
         {name: 'Acciones', render: d => <div className='actions compact'>
           {engine && engine !== 'NONE' && <button className='sm' disabled={scanning === number(d, 'id')} onClick={() => void scan(d)}>{scanning === number(d, 'id') ? 'Analizando…' : 'Analizar'}</button>}
           {(text(d, 'scan_verdict') === 'LIMPIO' && number(d, 'detections') === 0 || synthetic) && <button className='sm' onClick={() => release(d)}>Liberar</button>}
+          <button className="sm" disabled={checking} onClick={() => void previewRegularization(d)}>Simular regularización</button>
+          {regularization?.id === number(d, 'id') && <>
+            <p role="status">{regularization.message}</p>
+            {regularization.eligible && <button className="sm" onClick={() => choose(ctx, 'Regularizar documento histórico manual', 'DOC_REGULARIZE', d, [reason],
+              'Se vuelve a verificar la custodia. La disponibilidad se registra por confianza institucional, sin certificar un análisis antivirus.')}>Regularizar</button>}
+          </>}
         </div>},
       ]}/>
     </Panel>}

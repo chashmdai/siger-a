@@ -15,6 +15,7 @@ import {ActionBar, DetailGrid} from './parts';
 import {IntakeRecordPanel} from '../intake/IntakeRecordPanel';
 import {Characterization, characterizationOf, statField} from './Characterization';
 import {fichaVars} from './characterizationModel.ts';
+import {emptyContinuity} from './comContinuityModel';
 import {discardFields} from './actions';
 import {blockersOf} from './ClosureStatus';
 import {AntecedentReference} from './CaseCitizen';
@@ -39,7 +40,7 @@ export function ComDetail({r, ctx}: {r: Row; ctx: Context}) {
   ], 'La decisión es definitiva y el ingreso original se conserva.');
   const restrictions = text(r, 'contact_restrictions');
   const continuity = list(r, 'solicitations').length + list(r, 'requirements').length + list(r, 'links').length;
-  const discarded = ['INVALIDA', 'DUPLICADA'].includes(text(r, 'state'));
+  const empty = emptyContinuity(r);
   // COM del Formulario Publico: proyeccion autorizada que entrega el servidor (sin el documento original).
   const external = obj(r, 'external'), isExternal = Object.keys(external).length > 0;
   // COM manual con ficha de ingreso (0.8.0, D33): sus datos se leen de la ficha, con versiones y complementacion.
@@ -71,7 +72,7 @@ export function ComDetail({r, ctx}: {r: Row; ctx: Context}) {
         ]}/>
       </Panel>}
       <Panel title="Continuidad" icon="flow" description="Solicitudes, requerimientos y vínculos que nacieron de esta comunicación.">
-        {continuity === 0 ? <EmptyState compact icon="send" title={discarded ? 'Ingreso desestimado' : 'Aún sin destino'}>{discarded ? 'La decisión está registrada en la historia.' : bool(r, 'can_route') ? 'Distribúyela a la jefatura competente o propón vincularla a un REQ existente.' : 'Distribución todavía no la ha clasificado.'}</EmptyState> : <ul className="link-list">
+        {continuity === 0 ? <EmptyState compact icon="send" title={empty.title}>{empty.help}</EmptyState> : <ul className="link-list">
           {list(r, 'solicitations').map(s => <li key={'s' + number(s, 'id')}><button className="link-row" onClick={() => ctx.go('SOL', number(s, 'id'))}><Kind kind="SOL"/><span>Solicitud {number(s, 'id')}</span><Icon name="right" size={18}/></button></li>)}
           {list(r, 'requirements').map(q => <li key={'q' + number(q, 'id')}><button className="link-row" onClick={() => ctx.go('REQ', number(q, 'id'))}><Kind kind="REQ"/><span className="folio">{text(q, 'folio')}</span><Icon name="right" size={18}/></button></li>)}
           {list(r, 'links').map(l => <li key={'l' + number(l, 'id')} className="link-row static"><Icon name="link" size={18}/><span>Vínculo a <span className="folio">{text(l, 'folio')}</span>{l.returned_ms ? ' · Devuelta a clasificación' : ''}</span><Status value={l.state}/></li>)}

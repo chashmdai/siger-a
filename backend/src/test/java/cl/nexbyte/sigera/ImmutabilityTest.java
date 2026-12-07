@@ -28,7 +28,7 @@ import static cl.nexbyte.sigera.Db.*;
 @ActiveProfiles("test")
 class ImmutabilityTest {
     static final String HEAD="coordinacion.requerimientos",PROF="profesional",ADMIN="administrativo",DIST="distribucion",UPD="direccion.upd";
-    static final Set<String> EXCEPTIONS=Set.of("CASE_ACK","COM_LINK","LINK_DECIDE","LINK_RETURN","REOPEN_REQUEST","REOPEN_AUTHORIZE","REOPEN_DECIDE");
+    static final Set<String> EXCEPTIONS=Set.of("CASE_ACK","COM_LINK","LINK_DECIDE","LINK_RETURN","REOPEN_REQUEST","REOPEN_AUTHORIZE","REOPEN_DECIDE","REOPEN_DIRECT");
     static final Set<String> CREATE=Set.of("COM_CREATE","COM_IMMEDIATE","ATTENTION_CREATE","NOTICE_READ");
     /** Cortes y vistas del motor estadistico (E10): no actuan sobre un expediente (un corte es inmutable por si mismo: StatCutsTest). */
     static final Set<String> STATISTICS=Set.of("STAT_CUT_CREATE","STAT_CUT_ANNUL","STAT_VIEW_SAVE","STAT_VIEW_DELETE","STAT_VIEW_SHARE","STAT_SERIES_IMPORT","STAT_SERIES_ANNUL");
@@ -132,6 +132,7 @@ class ImmutabilityTest {
         attempts.put("REQ_CLASSIFY",new Attempt(HEAD,"requirement",req,Map.of("complexity","ALTA","reason","Intento")));
         attempts.put("REQ_CASE_CREATE",new Attempt(HEAD,"requirement",req,Map.of("scope_id",upr,"responsible_id",user(PROF),"objective","Intento","matter","UPR")));
         attempts.put("REQ_CLOSE",new Attempt(HEAD,"requirement",req,Map.of("reason","Intento")));
+        attempts.put("REQ_RATIFY_ATTENTION",new Attempt(HEAD,"requirement",req,Map.of("reason","Intento")));
         attempts.put("REQ_MATTER",new Attempt(HEAD,"requirement",req,Map.of("matter","UPR","reason","Intento")));
         attempts.put("REQ_NOTE",new Attempt(ADMIN,"requirement",att,Map.of("effective_at",ago(5),"body","Intento","no_followup",true,"action_type","ORIENTACION")));
         attempts.put("FLOW_REQUEST",new Attempt(HEAD,"requirement",req,Map.of("kind","TRANSFERENCIA","target_scope",scope("UPD"),"reason","Intento")));

@@ -280,18 +280,18 @@ public class Access {
     public boolean reserved(Actor a,Map<String,Object> c) { return a.head(n(c,"scope_id"))||n(c,"responsible_id")==a.id()&&a.professional(n(c,"scope_id")); }
     public boolean reqMain(Actor a,Map<String,Object> r) {
         long scope=n(r,"principal_scope");
-        return a.head(scope)||Objects.equals(nullableId(r,"attention_user"),a.id())&&a.registrar(n(r,"attention_scope"));
+        return a.head(scope)||Objects.equals(nullableId(r,"attention_user"),a.id())&&a.registrar(n(r,"attention_scope"))&&AttentionAuthority.current(db,r);
     }
     // --- Primera atencion ------------------------------------------------------------------
-    public long pendingHandoffs(long req){return db.count("SELECT COUNT(*) FROM attention_handoff WHERE requirement_id=? AND state='PENDIENTE'",req);}
+    public long pendingHandoffs(long req){return db.count("SELECT COUNT(*) FROM attention_handoff h WHERE requirement_id=? AND "+AttentionAuthority.pending("h"),req);}
     /** Destinatario vigente de una entrega pendiente: funcion receptora o profesional designado. */
     public boolean handoffRecipient(Actor a,Map<String,Object> h){
-        if(!s(h,"state").equals("PENDIENTE"))return false;
+        if(!s(h,"state").equals("PENDIENTE")||db.count("SELECT COUNT(*) FROM attention_handoff h WHERE id=? AND "+AttentionAuthority.pending("h"),n(h,"id"))==0)return false;
         return s(h,"recipient_kind").equals("JEFATURA")?solReceiver(a,n(h,"target_scope")):
             Objects.equals(nullableId(h,"target_user"),a.id())&&a.professional(n(h,"target_scope"));
     }
     public boolean pendingAttentionRecipient(Actor a,Map<String,Object> r){
-        return db.rows("SELECT * FROM attention_handoff WHERE requirement_id=? AND state='PENDIENTE'",n(r,"id")).stream().anyMatch(h->handoffRecipient(a,h));
+        return db.rows("SELECT * FROM attention_handoff h WHERE requirement_id=? AND "+AttentionAuthority.pending("h"),n(r,"id")).stream().anyMatch(h->handoffRecipient(a,h));
     }
     /** Ficha editable: encargado o jefatura principal, REQ abierto, sin Caso ni entrega pendiente. */
     public boolean attentionWritable(Actor a,Map<String,Object> r){

@@ -5,14 +5,25 @@ public final class Rules {
     private Rules() { }
     public static String closure(String level, boolean owner, boolean head, boolean ownSubstitution,
                                  String state, int pendingTasks, boolean pendingFlow) {
-        Problem.require(!"CERRADO".equals(state), "El Caso ya esta cerrado.");
-        Problem.require(pendingTasks == 0, "Hay tareas pendientes. Complétalas o cancélalas con fundamento antes de cerrar.");
-        Problem.require(!pendingFlow, "Hay decisiones de continuidad pendientes.");
-        Problem.require(!(owner && ownSubstitution), "El subrogante no confirma su propio Caso: requiere revision titular.");
+        closeGuards(owner, ownSubstitution, state, pendingTasks, pendingFlow);
         if (head && owner) return "JEFATURA_PROPIA";
         if (owner && "BAJA".equals(level)) return "PROFESIONAL_BAJA";
         if (head && "EN_REVISION".equals(state)) return "JEFATURA";
         throw new Problem(403, "El responsable solicita termino; la jefatura confirma, salvo BAJA o jefatura propia.");
+    }
+    static void closeErroneous(boolean owner, boolean head, boolean ownSubstitution, String state,
+                               int pendingTasks, boolean pendingFlow) {
+        if (!head) Problem.denied();
+        closeGuards(owner,ownSubstitution,state,pendingTasks,pendingFlow);
+    }
+    private static void closeGuards(boolean owner, boolean ownSubstitution, String state, int pendingTasks, boolean pendingFlow) {
+        Problem.require(!"CERRADO".equals(state), "El Caso ya esta cerrado.");
+        Problem.require(pendingTasks == 0, "Hay tareas pendientes. Complétalas o cancélalas con fundamento antes de cerrar.");
+        Problem.require(!pendingFlow, "Hay decisiones de continuidad pendientes.");
+        Problem.require(!(owner && ownSubstitution), "El subrogante no confirma su propio Caso: requiere revision titular.");
+    }
+    static void requireActuation(boolean hasActuation) {
+        Problem.require(hasActuation,"Registra una actuación vigente de este Caso antes del cierre ordinario.");
     }
     /**
      * Solicitar termino es una facultad distinta de confirmar el cierre: la ejerce solo el responsable,

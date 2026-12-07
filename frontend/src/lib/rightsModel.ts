@@ -75,11 +75,11 @@ export function toggle(items: CatalogItem[], current: string[], change: Change |
   return diff(current, selected, on ? undefined : change?.status);
 }
 /** Estado especial (Sin informacion, ...): solo sin valores; elegirlo quita los valores marcados. '' vuelve a lo registrado. */
-export const withStatus = (current: string[], status: string): Change => status ? diff(current, new Set(), status) : {add: [], remove: []};
+export const withStatus = (current: string[], status: string): Change => status && status !== PENDING ? diff(current, new Set(), status) : {add: [], remove: []};
 
 /** Cambio efectivo de una variable (vacio = no se envia). */
 export function effective(v: RightsVar, change?: Change): Change | undefined {
-  if (!change) return undefined;
+  if (!change || change.status === PENDING) return undefined;
   const add = change.add.filter(c => !v.values.some(x => x.code === c));
   const remove = change.remove.filter(c => v.values.some(x => x.code === c));
   const status = change.status && change.status !== v.state ? change.status : undefined;

@@ -49,7 +49,10 @@ class Version031Test {
         UUID token=UUID.randomUUID();docs.stage("administrativo",sc,token,new MockMultipartFile("file","constancia.txt","text/plain","Sintetico".getBytes()));
         var data=intake(sc,"Atencion resuelta con evidencia");data.put("attachment_tokens",List.of(token.toString()));data.put("effective_at",Instant.now().minusSeconds(5).toString());data.put("result","ORIENTACION");data.put("reason","Orientacion concluida");data.put("intake",Map.of("persons",List.of(Map.of("role","NNA","first_name","NNA sintetico","location_text","Localizacion declarada")),"contact_restrictions","No llamar"));
         long req=run("administrativo","COM_IMMEDIATE",null,null,data).id();long com=n(db.one("SELECT communication_id FROM requirement WHERE id=?",req),"communication_id");
-        assertEquals(1,db.count("SELECT COUNT(*) FROM document_item WHERE communication_id=? AND quarantined=TRUE",com));assertEquals(1,records.persons(com).size(),"persona relacionada en la ficha de ingreso (E05: communication_person ya no recibe filas)");assertEquals(0,db.count("SELECT COUNT(*) FROM case_record WHERE requirement_id=?",req));
+        long doc=n(db.one("SELECT id FROM document_item WHERE communication_id=? AND quarantined=FALSE",com),"id");
+        assertEquals(0,db.count("SELECT COUNT(*) FROM document_scan WHERE document_id=?",doc));
+        assertEquals(1,db.count("SELECT COUNT(*) FROM audit_event WHERE resource_type='DOCUMENTO' AND resource_id=? AND action='DOCUMENTO_CUSTODIA_MANUAL'",doc));
+        assertEquals(1,records.persons(com).size(),"persona relacionada en la ficha de ingreso (E05: communication_person ya no recibe filas)");assertEquals(0,db.count("SELECT COUNT(*) FROM case_record WHERE requirement_id=?",req));
         long child=run("distribucion","COM_CREATE",null,null,intake(sc,"Otro ingreso")).id();
         run("distribucion","COM_LINK",child,revision("communication",child),Map.of("folio",s(db.one("SELECT folio FROM requirement WHERE id=?",req),"folio"),"reason","Posible relacion"));
         long link=n(db.one("SELECT id FROM communication_link WHERE communication_id=?",child),"id");

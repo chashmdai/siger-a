@@ -24,9 +24,9 @@ export function Brand() {
 
 export const Thread = () => <div className="brand-thread" aria-hidden="true"><span/><span/><span/><span/><span/><span/></div>;
 
-type SidebarProps = {groups: MenuGroup[]; view: string; user: User; refresh: () => void; logout: () => void; palette: () => void; navigate?: () => void};
+type SidebarProps = {groups: MenuGroup[]; view: string; user: User; refresh: () => void; logout: () => void; palette: () => void; navigate?: () => void; sourceCommit?: string};
 
-function Sidebar({groups, view, user, refresh, logout, palette, navigate}: SidebarProps) {
+function Sidebar({groups, view, user, refresh, logout, palette, navigate, sourceCommit}: SidebarProps) {
   const current = activePath(view);
   return <div className="sidebar">
     <Brand/>
@@ -52,6 +52,7 @@ function Sidebar({groups, view, user, refresh, logout, palette, navigate}: Sideb
         <button className="sm" onClick={logout}><Icon name="logout" size={16}/>Salir</button>
       </div>
       <p className="app-meta">Fechas en hora de Chile continental (America/Santiago). Versión {__SIGER_VERSION__}.</p>
+      {sourceCommit && <p className="app-meta">Commit de compilación <code style={{overflowWrap: 'anywhere'}}>{sourceCommit}</code></p>}
     </div>
   </div>;
 }
@@ -101,7 +102,7 @@ export function Toast({message, close}: {message: string; close: () => void}) {
   </div>;
 }
 
-export function Shell({groups, view, user, refresh, logout, palette, message, clearMessage, children}: SidebarProps & {message: string; clearMessage: () => void; children: ReactNode}) {
+export function Shell({groups, view, user, refresh, logout, palette, sourceCommit, message, clearMessage, children}: SidebarProps & {message: string; clearMessage: () => void; children: ReactNode}) {
   const [drawer, setDrawer] = useState(false);
   // Cualquier cambio de pantalla (enlace, Atras del navegador, paleta) cierra el cajon movil.
   useEffect(() => {setDrawer(false);}, [view]);
@@ -111,7 +112,7 @@ export function Shell({groups, view, user, refresh, logout, palette, message, cl
     <Progress/>
     {environment() && <div className="environment" role="note"><span className="environment-dot" aria-hidden="true"/>{environment()}</div>}
     <div className="app">
-      <aside className="sidebar-slot" aria-label="Menú lateral"><Sidebar {...{groups, view, user, refresh, logout, palette}}/></aside>
+      <aside className="sidebar-slot" aria-label="Menú lateral"><Sidebar {...{groups, view, user, refresh, logout, palette, sourceCommit}}/></aside>
       <div className="workspace">
         <header className="topbar">
           <button className="ghost icon-only" aria-label="Abrir menú" aria-haspopup="dialog" onClick={() => setDrawer(true)}><Icon name="menu"/></button>
@@ -124,7 +125,7 @@ export function Shell({groups, view, user, refresh, logout, palette, message, cl
         <main id="contenido" tabIndex={-1}>{children}</main>
       </div>
     </div>
-    {drawer && <Drawer {...{groups, view, user, refresh, logout, palette}} close={() => setDrawer(false)}/>}
+    {drawer && <Drawer {...{groups, view, user, refresh, logout, palette, sourceCommit}} close={() => setDrawer(false)}/>}
     <div className="toasts" aria-live="polite" role="status">{message && <Toast key={message} message={message} close={clearMessage}/>}</div>
   </>;
 }

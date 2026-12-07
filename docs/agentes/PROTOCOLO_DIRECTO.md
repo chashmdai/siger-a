@@ -5,10 +5,11 @@ el alcance está en [el plan vigente](../PLAN_0_9_3.md) y el estado en [ESTADO.m
 
 ## 1. Autorización y comunicación
 
-El responsable define un único encargo integral de implementación por versión. Ese pedido autoriza al ejecutor
-(Codex o Claude Code) a revisar, implementar, verificar y hacer los commits de todo lo que incluya. Se prescinde
-de gates, prompt universal, bitácoras y autorizaciones intermedias. Mantén el alcance y las decisiones funcionales
-vigentes. Comunica en español los hallazgos, las decisiones relevantes y los bloqueos.
+El responsable define un único encargo integral por versión. El encargo inicia la revisión y la preparación del
+inventario técnico y el plan. Antes de implementar, el ejecutor presenta ambos y espera las precisiones del
+responsable y su GO explícito. Ese único GO autoriza implementar, verificar y hacer los commits del alcance
+aprobado, sin gates, prompt universal, bitácoras ni autorizaciones intermedias. Para iteraciones mayores sigue
+disponible la metodología de gates. Comunica en español los hallazgos, decisiones y bloqueos.
 
 ## 2. Ejecución de un encargo
 
@@ -19,13 +20,15 @@ vigentes. Comunica en español los hallazgos, las decisiones relevantes y los bl
    solo las decisiones y los módulos de arquitectura aplicables. Localiza las rutas, implementaciones y pruebas
    afectadas. Contrasta la documentación con el código real antes de editar. Corrige dentro del alcance autorizado
    y comunica cualquier discrepancia que requiera una decisión.
-3. **Implementar y verificar.** Aplica las restricciones del plan y las listas de `AGENTS.md`. Ejecuta las pruebas
+3. **Presentar inventario y plan.** Separa defectos comprobados, hipótesis y cambios de regla. Incluye decisiones,
+   archivos, dependencias, migraciones, riesgos, pruebas y aceptación. Espera las precisiones y el GO único.
+4. **Implementar y verificar.** Aplica las restricciones del plan y las listas de `AGENTS.md`. Ejecuta las pruebas
    de la sección 3 que correspondan al cambio y actualiza la documentación según la sección 4.
-4. **Registrar en Git.** Revisa el diff completo y prepara las rutas explícitas del encargo. Comprueba que el
+5. **Registrar en Git.** Revisa el diff completo y prepara las rutas explícitas del encargo. Comprueba que el
    commit excluya datos ciudadanos, archivos locales, credenciales, configuración privada y artefactos generados.
    Haz commits descriptivos en la rama de trabajo. La publicación, la fusión a `main` y la entrega se realizan
    mediante un encargo que las incluya.
-5. **Informar el resultado.** Indica qué cambió, el commit y las verificaciones realizadas, con los bloqueos o
+6. **Informar el resultado.** Indica qué cambió, el commit y las verificaciones realizadas, con los bloqueos o
    pruebas pendientes que correspondan.
 
 ## 3. Pruebas y entornos

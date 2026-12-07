@@ -288,7 +288,7 @@ public class StatCatalogs {
         row.put("selectable",b(i,"selectable"));row.put("range_from",i.get("range_from"));row.put("range_to",i.get("range_to"));row.put("source_ref",i.get("source_ref"));row.put("description",i.get("description"));
         return row;
     }
-    private static List<Map<String,Object>> specials(){return SPECIAL.entrySet().stream().map(e->Map.<String,Object>of("code",e.getKey(),"label",e.getValue())).toList();}
+    private static List<Map<String,Object>> specials(){return SPECIAL.entrySet().stream().map(e->Map.<String,Object>of("code",e.getKey(),"label",e.getValue(),"writable",StatValues.SPECIAL.contains(e.getKey()))).toList();}
     private Map<String,Object> version(long id){
         var rows=db.rows("SELECT * FROM stat_catalog_version WHERE id=?",id);
         if(rows.isEmpty())throw new Problem(404,"La versión "+id+" del catálogo no existe.");

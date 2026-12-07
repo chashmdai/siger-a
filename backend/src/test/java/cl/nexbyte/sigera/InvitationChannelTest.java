@@ -105,6 +105,7 @@ class InvitationChannelTest {
         long sol=run(DIST,"COM_ROUTE","communication",com,Map.of("scope_id",upr,"reason","Distribucion"));
         long req=run(HEAD,"SOL_ASSUME","solicitation",sol,Map.of("responsible_id",user(PROF),"reason","Asume"));
         long cas=run(HEAD,"REQ_CASE_CREATE","requirement",req,Map.of("scope_id",upr,"responsible_id",user(PROF),"objective","Gestion","matter","UPR"));
+        run(PROF,"CASE_NOTE","case_record",cas,Map.of("body","Actuación sintética","effective_at",java.time.Instant.now().minusSeconds(1).toString()));
         AntecedentesTestData.eligible(db,com);
         run(PROF,"CASE_INVITE","case_record",cas,Map.of("request_text",TEXT));
         return new Created(cas,n(db.one("SELECT MAX(id) AS id FROM case_invitation WHERE case_id=?",cas),"id"));

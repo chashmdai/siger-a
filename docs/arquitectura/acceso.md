@@ -8,6 +8,12 @@ Leer si el gate toca: permisos, roles, visibilidad, bandejas, errores o validaci
 
 **`Rules`**: reglas de cierre puras (cierre de Caso por nivel o jefatura, cierre de REQ, derivacion), cubiertas por `RulesTest`. Solicitar termino (`Rules.closeRequest`, responsable) y confirmar el cierre (`Rules.closure`) son facultades distintas: la ficha del Caso expone `can_request_close`/`close_request_blockers` aparte de `can_close`/`closure_blockers`, y el frontend no debe inferir una de la otra. El origen del REQ (`solicitation_id` nulo = primera atencion directa; en el Caso, `req_origin`) se toma del servidor.
 
+**Encargo y coordinación (D89–D90).** `AttentionAuthority` aplica en Java y SQL la vigencia tras la última
+transferencia aceptada. La ratificación expresa y las entregas recibidas nuevas vinculan el encargo con ese
+flujo. Para un histórico se reconoce la entrega recibida posterior que coincide con el funcionario y el ámbito.
+Las entregas pendientes anteriores no conceden facultad de lectura ni permiten recibir. Los contadores
+operativos de REQ consideran Casos legibles y, para la jefatura principal, los estados de coordinación.
+
 ## Panorama (texto movido de ARQUITECTURA.md)
 
 - `Db`: envoltorio de JdbcTemplate con SQL directo (filas `Map<String,Object>` con claves en minusculas), sin capas JPA

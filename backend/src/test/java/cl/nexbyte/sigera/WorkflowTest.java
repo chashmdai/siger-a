@@ -12,7 +12,7 @@ import static cl.nexbyte.sigera.Db.*;
 @SpringBootTest(webEnvironment=SpringBootTest.WebEnvironment.NONE)
 @ActiveProfiles("test")
 class WorkflowTest {
-    @Autowired Workflow flow;@Autowired Db db;
+    @Autowired Workflow flow;@Autowired Db db;@Autowired Access access;@Autowired Queries queries;
     long scope1,scope2,dist,head1,head2,prof;
     long rev(String table,long id){return n(db.one("SELECT revision FROM "+table+" WHERE id=?",id),"revision");}
     long user(String name,long scope,String role){
@@ -44,6 +44,9 @@ class WorkflowTest {
         assertThrows(Problem.class,()->run("prof","CASE_REQUEST_CLOSE",cas,rev("case_record",cas),Map.of("reason","Aun hay una tarea")));
         assertThrows(Problem.class,()->run("prof","CASE_CLOSE",cas,rev("case_record",cas),Map.of("reason","Aun hay una tarea")));
         run("prof","TASK_COMPLETE",reminderTask,rev("task_item",reminderTask),Map.of("reason","Contacto realizado"));
+        assertThrows(Problem.class,()->run("prof","CASE_REQUEST_CLOSE",cas,rev("case_record",cas),Map.of("reason","Sin actuación")));
+        assertThrows(Problem.class,()->run("prof","CASE_CLOSE",cas,rev("case_record",cas),Map.of("reason","Sin actuación")));
+        run("prof","CASE_NOTE",cas,rev("case_record",cas),Map.of("body","Orientación dada","effective_at",Instant.now().minusSeconds(1).toString()));
         run("prof","CASE_REQUEST_CLOSE",cas,rev("case_record",cas),Map.of("reason","Listo para cerrar"));
         run("prof","CASE_WITHDRAW_CLOSE",cas,rev("case_record",cas),Map.of("reason","Necesito registrar otra gestion"));
         assertEquals("EN_GESTION",s(db.one("SELECT state FROM case_record WHERE id=?",cas),"state"));
@@ -86,9 +89,76 @@ class WorkflowTest {
         assertThrows(Problem.class,()->run("coordinadora-prueba","SOL_ASSUME",sol4,rev("solicitation",sol4),Map.of("responsible_id",head2,"reason","No tiene competencia")));
         long req4=run("jefe2","SOL_ASSUME",sol4,rev("solicitation",sol4),Map.of("responsible_id",head2,"reason","Asuncion Direccion UPD")).id();
         assertEquals(updRoot,n(db.one("SELECT principal_scope FROM requirement WHERE id=?",req4),"principal_scope"));
+        var sender=access.actor("distribuidor");
+        var sentDetail=queries.detail(sender,"COM",com4);
+        assertEquals("ENVIADA",s(sentDetail,"state"));
+        assertEquals(List.of(),sentDetail.get("requirements"));
+        run("jefe2","FLOW_REQUEST",req4,rev("requirement",req4),Map.of("kind","TRANSFERENCIA","target_scope",uprRoot,"reason","Competencia"));
+        long transfer=n(db.one("SELECT id FROM flow_request WHERE requirement_id=?",req4),"id");
+        run("jefe1","FLOW_DECIDE",transfer,rev("flow_request",transfer),Map.of("decision","ACEPTADA","reason","Procede"));
+        var transferred=db.one("SELECT * FROM requirement WHERE id=?",req4);
+        assertEquals(uprRoot,n(transferred,"principal_scope"));
+        assertEquals(head2,n(transferred,"attention_user"),"el encargo anterior se conserva como historia");
+        assertFalse(access.reqMain(access.actor("jefe2"),transferred));
+        assertEquals(403,assertThrows(Problem.class,()->run("jefe2","REQ_NOTE",req4,rev("requirement",req4),
+            Map.of("no_followup",true,"body","Intento","effective_at",Instant.now().minusSeconds(1).toString()))).status);
+        run("jefe1","REQ_RATIFY_ATTENTION",req4,rev("requirement",req4),Map.of("reason","Continuidad acreditada"));
+        assertTrue(access.reqMain(access.actor("jefe2"),db.one("SELECT * FROM requirement WHERE id=?",req4)));
+        run("jefe2","REQ_NOTE",req4,rev("requirement",req4),Map.of("no_followup",true,"body","Atención",
+            "effective_at",Instant.now().minusSeconds(1).toString()));
+        run("jefe1","FLOW_REQUEST",req4,rev("requirement",req4),Map.of("kind","TRANSFERENCIA","target_scope",updRoot,"reason","Segunda transferencia"));
+        long nextTransfer=n(db.one("SELECT MAX(id) AS id FROM flow_request WHERE requirement_id=?",req4),"id");
+        run("jefe2","FLOW_DECIDE",nextTransfer,rev("flow_request",nextTransfer),Map.of("decision","ACEPTADA","reason","Procede"));
+        assertNull(queries.detail(access.actor("jefe2"),"REQ",req4).get("attention_user"),"la ratificación anterior perdió vigencia aunque el encargado pertenece al nuevo ámbito");
+        long directAttention=run("distribuidor","ATTENTION_CREATE",0,null,Map.of(
+            "scope_id",scope1,"channel","PRESENCIAL","received_at",Instant.now().minusSeconds(20).toString(),
+            "form",Map.of("schema_version","1.2","modality","GENERAL","course","EN_ATENCION","motive","Consulta sintética"))).id();
+        run("jefe1","FLOW_REQUEST",directAttention,rev("requirement",directAttention),
+            Map.of("kind","TRANSFERENCIA","target_scope",updRoot,"reason","Ámbito competente"));
+        long attentionTransfer=n(db.one("SELECT id FROM flow_request WHERE requirement_id=?",directAttention),"id");
+        run("jefe2","FLOW_DECIDE",attentionTransfer,rev("flow_request",attentionTransfer),Map.of("decision","ACEPTADA","reason","Procede"));
+        long transferredAt=n(db.one("SELECT decided_ms FROM flow_request WHERE id=?",attentionTransfer),"decided_ms");
+        long stale=db.insert("INSERT INTO attention_handoff(requirement_id,from_user,from_scope,sent_by,sent_ms,target_scope,target_user,recipient_kind,reason) VALUES(?,?,?,?,?,?,?,'PROFESIONAL',?)",
+            directAttention,dist,scope1,head1,transferredAt-1,scope1,prof,"Solicitud histórica");
+        assertFalse(access.pendingAttentionRecipient(access.actor("prof"),db.one("SELECT * FROM requirement WHERE id=?",directAttention)));
+        assertEquals(409,assertThrows(Problem.class,()->run("prof","ATTENTION_DECIDE",directAttention,rev("requirement",directAttention),
+            Map.of("handoff_id",stale,"decision","RECIBIDA","reason","Solicitud antigua"))).status);
+        run("jefe2","ATTENTION_SEND",directAttention,rev("requirement",directAttention),
+            Map.of("recipient_kind","PROFESIONAL","user_id",prof,"scope_id",scope1,"reason","Encargo nuevo"));
+        long newHandoff=n(db.one("SELECT MAX(id) AS id FROM attention_handoff WHERE requirement_id=?",directAttention),"id");
+        run("prof","ATTENTION_DECIDE",directAttention,rev("requirement",directAttention),
+            Map.of("handoff_id",newHandoff,"decision","RECIBIDA","reason","Recibida"));
+        var current=db.one("SELECT * FROM requirement WHERE id=?",directAttention);
+        assertEquals(attentionTransfer,n(current,"attention_authority_flow_id"));
+        assertTrue(access.reqMain(access.actor("prof"),current));
         long com5=run("distribuidor","COM_CREATE",0,null,Map.of("intake",Map.of(),"scope_id",scope1,"channel","TELEFONO","received_at",Instant.now().minusSeconds(15).toString(),"subject","UPR sin area","body","Sintetico")).id();
         long sol5=run("distribuidor","COM_ROUTE",com5,rev("communication",com5),Map.of("scope_id",uprRoot,"reason","Sin area decidida")).id();
         assertThrows(Problem.class,()->run("jefe1","SOL_ASSUME",sol5,rev("solicitation",sol5),Map.of("responsible_id",reqProfessional,"reason","No salta la coordinacion")));
-        run("jefe1","SOL_ASSUME",sol5,rev("solicitation",sol5),Map.of("responsible_id",prof,"reason","Prof autorizado por su Directora"));
+        var invalid=Map.<String,Object>of("responsible_id",prof,"open_case",true,"objective","Seguimiento","matter","UPR","complexity","INVALIDA");
+        assertThrows(Problem.class,()->run("jefe1","SOL_ASSUME",sol5,rev("solicitation",sol5),invalid));
+        assertEquals(0,db.count("SELECT COUNT(*) FROM requirement WHERE solicitation_id=?",sol5));
+        assertEquals("PENDIENTE",s(db.one("SELECT state FROM solicitation WHERE id=?",sol5),"state"));
+        var firstCase=new Workflow.Command(UUID.randomUUID(),"SOL_ASSUME",sol5,rev("solicitation",sol5),
+            Map.of("responsible_id",prof,"open_case",true,"objective","Seguimiento","matter","UPR","complexity","MEDIANA"));
+        long opened=flow.run("jefe1",firstCase).id();
+        assertEquals(opened,flow.run("jefe1",firstCase).id());
+        var openedCase=db.one("SELECT * FROM case_record WHERE id=?",opened);
+        long req5=n(openedCase,"requirement_id");
+        assertEquals(prof,n(openedCase,"responsible_id"));
+        assertEquals("MEDIANA",s(db.one("SELECT complexity FROM requirement WHERE id=?",req5),"complexity"));
+        assertEquals(403,assertThrows(Problem.class,()->run("prof","CASE_CLOSE",opened,rev("case_record",opened),
+            Map.of("erroneous_opening",true,"reason","Error"))).status);
+        run("jefe1","CASE_CLOSE",opened,rev("case_record",opened),Map.of("erroneous_opening",true,"reason","Error"));
+        assertEquals("APERTURA_ERRONEA",s(db.one("SELECT mode FROM closure_record WHERE case_id=?",opened),"mode"));
+        run("jefe1","REQ_CLOSE",req5,rev("requirement",req5),Map.of("reason","Cierre expreso"));
+        run("prof","REOPEN_REQUEST",req5,rev("requirement",req5),Map.of("case_id",opened,"reason","Nueva información"));
+        var direct=new Workflow.Command(UUID.randomUUID(),"REOPEN_DIRECT",req5,rev("requirement",req5),Map.of("reason","Nueva gestión"));
+        assertEquals(403,assertThrows(Problem.class,()->flow.run("prof",direct)).status);
+        flow.run("jefe1",direct);
+        flow.run("jefe1",direct);
+        assertEquals(1,db.count("SELECT COUNT(*) FROM reopening WHERE requirement_id=? AND case_id IS NULL AND state='ACEPTADA'",req5));
+        assertEquals(1,db.count("SELECT COUNT(*) FROM reopening WHERE requirement_id=? AND case_id=? AND state='PENDIENTE'",req5,opened));
+        assertEquals("CERRADO",s(db.one("SELECT state FROM case_record WHERE id=?",opened),"state"));
+        assertEquals("ABIERTO",s(db.one("SELECT state FROM requirement WHERE id=?",req5),"state"));
     }
 }
