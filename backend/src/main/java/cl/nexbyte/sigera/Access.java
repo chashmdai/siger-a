@@ -88,7 +88,7 @@ public class Access {
                 list.removeIf(g -> Objects.equals(g.scope(),scope)&&g.role().equals(role));
                 // Retirar jefatura no retira la cartera personal que el titular gestionaba.
                 boolean personal=db.count("SELECT COUNT(*) FROM case_record c WHERE c.scope_id=? AND (c.responsible_id=? OR EXISTS(SELECT 1 FROM case_member m WHERE m.case_id=c.id AND m.user_id=?))",scope,id,id)>0
-                    ||db.count("SELECT COUNT(*) FROM requirement WHERE attention_scope=? AND attention_user=?",scope,id)>0;
+                    ||db.count("SELECT COUNT(*) FROM requirement r WHERE attention_scope=? AND attention_user=? AND "+AttentionAuthority.current("r"),scope,id)>0;
                 if(personal)list.add(new Grant("PROFESIONAL",scope));
             }
             if(n(r,"substitute_id")==id){list.add(new Grant(role,scope));substituted.add(scope);}

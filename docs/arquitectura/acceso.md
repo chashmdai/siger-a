@@ -11,7 +11,8 @@ Leer si el gate toca: permisos, roles, visibilidad, bandejas, errores o validaci
 **Encargo y coordinación (D89–D90).** `AttentionAuthority` aplica en Java y SQL la vigencia tras la última
 transferencia aceptada. La ratificación expresa y las entregas recibidas nuevas vinculan el encargo con ese
 flujo. Para un histórico se reconoce la entrega recibida posterior que coincide con el funcionario y el ámbito.
-Las entregas pendientes anteriores no conceden facultad de lectura ni permiten recibir. Los contadores
+Las entregas pendientes anteriores no conceden facultad de lectura ni permiten recibir. Se usa el orden
+de los hitos registrados en vivo y, para históricos sin esos hitos, las fechas registradas. Los contadores
 operativos de REQ consideran Casos legibles y, para la jefatura principal, los estados de coordinación.
 
 ## Panorama (texto movido de ARQUITECTURA.md)
