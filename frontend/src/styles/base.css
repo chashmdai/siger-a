@@ -179,3 +179,6 @@ kbd {
   button, .button, input, select, textarea { border: 1px solid ButtonText; }
   :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible { outline: 3px solid Highlight; }
 }
+/* Area minima de los enlaces que son botones (folios en filas y tarjetas): WCAG 2.2, 24 px */
+button.link { min-height: 24px; }
+@media (max-width: 640px) { button.link { min-height: 32px; } }

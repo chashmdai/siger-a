@@ -98,11 +98,12 @@
 .topbar-menu, .topbar-brand { display: none; }
 .palette-trigger {
   --btn-bg: var(--surface); --btn-line: var(--line-strong); --btn-ink: var(--ink-600);
-  flex: 0 1 560px; justify-content: flex-start; gap: .6rem; min-height: 40px; padding: .4rem .55rem .4rem .75rem;
+  flex: 0 1 560px; min-width: 0; justify-content: flex-start; gap: .6rem; min-height: 40px; padding: .4rem .55rem .4rem .75rem;
   font-weight: 500;
 }
 .palette-trigger:hover:not(:disabled) { --btn-bg: var(--surface); --btn-line: var(--ink-500); color: var(--ink-800); }
-.palette-trigger-text { flex: 1; min-width: 0; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.palette-trigger-text, .palette-trigger-short { flex: 1; min-width: 0; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.palette-trigger-short { display: none; }
 .palette-trigger kbd { margin-left: auto; }
 @media (hover: none) { .palette-trigger kbd { display: none; } }
 .topbar-badge { position: relative; margin-left: auto; }
@@ -185,7 +186,8 @@ main#contenido {
   .toasts { left: 1rem; right: 1rem; bottom: 1rem; width: auto; }
 }
 @media (max-width: 560px) {
-  .palette-trigger-text { font-size: var(--fs-2); }
+  .palette-trigger-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .palette-trigger-short { display: block; }
   .palette-trigger kbd { display: none; }
   .topbar-brand .brand-name { display: none; }
   main#contenido { padding-top: 1.1rem; }

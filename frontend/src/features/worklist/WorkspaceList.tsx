@@ -245,6 +245,14 @@ export default function WorkspaceList({kind, initialFilter, ctx, version}: {kind
               {scopes(ctx.catalog).map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
             </select>
           </label>}
+          {/* En pantallas angostas la tabla pasa a tarjetas sin encabezados: el orden se elige aqui, con las mismas claves. */}
+          <label className="board-sort">
+            <span className="sr-only">Ordenar por</span>
+            <select value={sort ? sort.key + ':' + sort.dir : ''} onChange={e => {const [key, dir] = e.target.value.split(':'); setSort(key ? {key, dir: dir as 'asc' | 'desc'} : null); setPage(0);}}>
+              <option value="">Orden de la bandeja</option>
+              {columnsFor(kind, ctx).filter(c => c.sort).flatMap(c => [<option key={c.sort + 'a'} value={c.sort + ':asc'}>{c.name} (ascendente)</option>, <option key={c.sort + 'd'} value={c.sort + ':desc'}>{c.name} (descendente)</option>])}
+            </select>
+          </label>
         </form>
       </div>
       {error && <ErrorMessage>{error}</ErrorMessage>}

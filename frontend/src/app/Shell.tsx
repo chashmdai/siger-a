@@ -134,6 +134,7 @@ export function Shell({groups, view, user, refresh, logout, palette, sourceCommi
           <button className="palette-trigger" onClick={palette} aria-keyshortcuts="Control+K">
             <Icon name="search" size={18}/>
             <span className="palette-trigger-text">{canSearch ? 'Buscar persona o folio, o ir a una pantalla' : 'Ir a una pantalla'}</span>
+            <span className="palette-trigger-short" aria-hidden="true">{canSearch ? 'Buscar o ir a…' : 'Ir a…'}</span>
             <kbd>Ctrl K</kbd>
           </button>
           <a className="button ghost icon-only topbar-badge" href="#avisos" aria-label={unread ? `Mis avisos, ${unread} sin leer` : 'Mis avisos'}>

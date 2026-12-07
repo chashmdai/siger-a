@@ -191,7 +191,7 @@ export default function Attention({ctx, row, completed}: {ctx: Context; row?: Ro
 
   // Contexto del ingreso (0.9.4): sus valores por omision (tu ambito, ahora, presencial) se ven en una linea y se cambian al abrirla.
   const contextSummary = [CHANNEL_LABELS[channel] ?? channel, scopeOf(ctx.catalog, Number(scope)), received ? when(new Date(received).getTime()) : 'sin fecha'].join(' · ');
-  const intakeContext = isNew ? <Fold title="Contexto del ingreso" icon="inbox" hint={contextSummary + '. Cámbialo si no corresponde.'} open={contextOpen || resolution.on}>
+  const intakeContext = isNew ? <Fold title="Contexto del ingreso" icon="inbox" hint={contextSummary.replace(/\.$/, '') + '. Cámbialo si no corresponde.'} open={contextOpen || resolution.on}>
     <FormSection title="Contexto del ingreso" icon="inbox" lead="La identidad y las facultades de quien registra provienen de su sesión; no se elige un rol para obtener permisos.">
     <div className="form-grid">
       <LabeledField label="Ámbito donde se atiende" required><select required value={scope} onChange={e => {setScope(e.target.value); setAttachments([]); setDirty(true);}}>{scopes(ctx.catalog, s => registersAt(ctx.user, number(s, 'id'))).map(o => <option key={o.value} value={o.value}>{o.label}</option>)}</select></LabeledField>

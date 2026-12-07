@@ -1,6 +1,6 @@
 # Base funcional de esta reconstruccion
 
-## Indice de decisiones D1-D90
+## Indice de decisiones D1-D95
 
 Una fila por decision: titulo, seccion donde esta su texto completo y estado. Regla de vigencia: "D1-D74 siguen
 vigentes sin cambio salvo lo que digan D44-D49 [...] y D75-D84" (seccion "Precision 0.9.2"). El texto de cada
@@ -62,7 +62,7 @@ decision no cambia; una decision nueva agrega su fila.
 | D52 | Alcance | Precision 0.8.1 - rediseno visual del explorador estadistico e iconografia | vigente |
 | D53 | Tarjetas del Panorama | Precision 0.8.1 - rediseno visual del explorador estadistico e iconografia | vigente |
 | D54 | Iconos: autorizacion de dependencia (DI-12 de 0.8.0, para este caso) | Precision 0.8.1 - rediseno visual del explorador estadistico e iconografia | vigente |
-| D55 | Direccion visual | Precision 0.8.1 - rediseno visual del explorador estadistico e iconografia | vigente |
+| D55 | Direccion visual | Precision 0.8.1 - rediseno visual del explorador estadistico e iconografia | sustituida por D91 |
 | D56 | Sentido de la variacion | Precision 0.8.1 - rediseno visual del explorador estadistico e iconografia | vigente |
 | D57 | Entrega y produccion | Precision 0.8.1 - rediseno visual del explorador estadistico e iconografia | vigente |
 | D58 | Invitación | Precisión 0.9.1 - antecedentes complementarios y aviso de cierre de gestión | vigente |
@@ -98,6 +98,11 @@ decision no cambia; una decision nueva agrega su fila.
 | D88 | Reactivación directa del REQ | Precisión 0.9.3 | vigente |
 | D89 | Vigencia del encargo tras transferir | Precisión 0.9.3 | vigente |
 | D90 | Estado de la COM y coordinación de Casos externos | Precisión 0.9.3 | vigente |
+| D91 | Dirección visual «Pliego y margen» y temas | Precisión 0.9.4 | vigente; reemplaza D55 |
+| D92 | Tipografía de la interfaz | Precisión 0.9.4 | vigente |
+| D93 | Bandejas con asunto, antigüedad y orden | Precisión 0.9.4 | vigente |
+| D94 | Ortografía de los mensajes del servidor | Precisión 0.9.4 | vigente |
+| D95 | Compilación atribuida solo con árbol limpio | Precisión 0.9.4 | vigente |
 
 Corte de decisiones: conversacion del 7 de noviembre de 2026 con el responsable del proyecto. Los documentos de octubre son referencias, no mandatos para reproducir todas sus decisiones tecnicas. Esta lista no acredita designaciones personales, produccion o cumplimiento completo.
 
@@ -788,3 +793,35 @@ aviso de DI-19; DI-20 rige en el acto de cierre del REQ; D65 no cambia.
   los vínculos y expedientes que tiene facultad de leer. Los contadores operativos se ajustan a ese alcance.
   La jefatura principal conserva en la ficha del REQ los datos de coordinación de Casos que no puede abrir.
   En el seguimiento rige D76 y en la consulta rápida se conserva el alcance estadístico de D84.
+
+## Precisión 0.9.4
+
+Decisiones del responsable del 2026-12-07 (GO de 0.9.4, rediseño integral de la interfaz). El diseño está en
+`docs/DISENO_0_9_4.md`. Ninguna cambia permisos, comandos, contratos de escritura, migraciones ni la semántica
+estadística de 0.9.3.
+
+- **D91. Dirección visual «Pliego y margen» y temas.** Reemplaza D55 en toda la aplicación. Cada registro se lee
+  como un pliego (su contenido) con su margen (recorrido COM → SOL → REQ → Caso y datos clave), y una banda de
+  decisión arriba muestra lo pendiente, quién decide, la evidencia y las salidas; la banda solo ubica las mismas
+  acciones que habilita el servidor. Hay cuatro temas completos: claro, oscuro, alto contraste y rosado (el rosado
+  es decisión expresa del responsable), elegidos en un selector accesible y guardados como preferencia local del
+  navegador (solo el nombre del tema). Los temas son tokens semánticos; el emblema va siempre sobre placa blanca.
+  Los gráficos usan en pantalla los colores del tema y las descargas conservan la paleta de `chartModel.ts`. Se
+  mantienen D53 y D56 y el contraste probado (texto 4,5:1, marcas 3:1; 7:1 del texto en alto contraste).
+- **D92. Tipografía.** Cabin sigue siendo la voz de la marca (títulos y cifras de presentación). La interfaz y los
+  datos usan Atkinson Hyperlegible Next (SIL OFL 1.1), con cifras tabulares verificadas, servida desde el JAR sin
+  recursos remotos. Licencia en `docs/LICENCIAS_TERCEROS.md`.
+- **D93. Bandejas (F1).** Las bandejas muestran el asunto (en la de REQ, el de su COM solo con la regla con que la
+  ficha REQ entrega el motivo: lectura de la COM o de los registros del REQ; en flujos, su objetivo), la
+  antigüedad en días hábiles con el calendario institucional (feriados nacionales y los de la región de la sede;
+  desde la recepción de la COM, el envío de la SOL, la constitución del REQ, la apertura del Caso o la petición
+  del flujo) y el orden por columna con claves cerradas, aplicado antes de paginar. La antigüedad no equivale
+  por sí sola a urgencia. La ficha REQ entrega el asunto con la misma regla.
+- **D94. Ortografía (F3).** Los mensajes de error, de resultado y los textos de Inicio que entrega el servidor
+  llevan ortografía completa. No cambian los códigos, los textos de aviso (marcadores de `MailOutbox.SUBJECTS` y
+  `DistributionNotices`; la bandeja los presenta con ortografía completa), la auditoría ni los registros
+  históricos.
+- **D95. Compilación atribuida (F5).** `Build.ps1` solo compila y empaqueta con el árbol de trabajo idéntico al
+  commit declarado (sin cambios ni archivos sin seguimiento, y con el mismo `HEAD` al empaquetar). Para iterar
+  se usa Maven directamente, sin atribución de commit.
+

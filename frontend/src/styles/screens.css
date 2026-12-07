@@ -1088,3 +1088,5 @@ section[aria-label="Cortes y series"] .empty-icon svg { width: 28px; height: 28p
 .admin-tabs { margin: 0 0 1rem; }
 /* Cifras de presentacion en Cabin: el cero con barra de Atkinson ayuda en folios y RUN, no en una cifra grande */
 .metric-value, .stat-card-value, .stat-ring-value, .stat-report-total, .stat-total, .report-tally strong, .stat-quick-figure strong { font-family: var(--font-brand); }
+.board-sort { display: none; flex: 1 1 100%; margin: 0; }
+@media (max-width: 720px) { .board-sort { display: block; } .board-search { flex-wrap: wrap; } }
