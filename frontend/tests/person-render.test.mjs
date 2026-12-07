@@ -11,7 +11,7 @@ import {renderToStaticMarkup} from 'react-dom/server';
 
 let vite, sections, schema, ficha, person, intakeScreen, fields, intakeModel, panel, preview;
 before(async () => {
-  vite = await createServer({root: fileURLToPath(new URL('..', import.meta.url)), server: {middlewareMode: true, hmr: false}, appType: 'custom', logLevel: 'error'});
+  vite = await createServer({root: fileURLToPath(new URL('..', import.meta.url)), server: {middlewareMode: true, hmr: false, ws: false}, appType: 'custom', logLevel: 'error'});
   sections = await vite.ssrLoadModule('/src/features/attention/FormSections.tsx');
   schema = await vite.ssrLoadModule('/src/features/attention/schema.ts');
   ficha = await vite.ssrLoadModule('/src/features/attention/fichaModel.ts');

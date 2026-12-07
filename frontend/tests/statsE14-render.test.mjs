@@ -12,7 +12,7 @@ import {CATALOG, response} from './stats-fixture.mjs';
 
 let vite, chart, model, view, panorama;
 before(async () => {
-  vite = await createServer({root: fileURLToPath(new URL('..', import.meta.url)), server: {middlewareMode: true, hmr: false}, appType: 'custom', logLevel: 'error'});
+  vite = await createServer({root: fileURLToPath(new URL('..', import.meta.url)), server: {middlewareMode: true, hmr: false, ws: false}, appType: 'custom', logLevel: 'error'});
   chart = await vite.ssrLoadModule('/src/components/charts/Chart.tsx');
   model = await vite.ssrLoadModule('/src/features/stats/statsModel.ts');
   view = await vite.ssrLoadModule('/src/features/stats/ResultView.tsx');

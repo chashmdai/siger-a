@@ -11,7 +11,7 @@ import {createServer} from 'vite';
 
 let vite, ComDetail, ActionDialog, picker, actions, payloadOf;
 before(async () => {
-  vite = await createServer({root: fileURLToPath(new URL('..', import.meta.url)), server: {middlewareMode: true, hmr: false}, appType: 'custom', logLevel: 'error'});
+  vite = await createServer({root: fileURLToPath(new URL('..', import.meta.url)), server: {middlewareMode: true, hmr: false, ws: false}, appType: 'custom', logLevel: 'error'});
   ({ComDetail} = await vite.ssrLoadModule('/src/features/detail/ComDetail.tsx'));
   ({ActionDialog} = await vite.ssrLoadModule('/src/components/ActionDialog.tsx'));
   picker = await vite.ssrLoadModule('/src/features/detail/LinkPicker.tsx');

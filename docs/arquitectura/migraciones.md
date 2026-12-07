@@ -13,7 +13,10 @@ Leer si el gate toca: migraciones, perfiles, version, esquema o manifest. Indice
 - El pool Hikari se ajusta con `SIGER_DB_POOL_MAX` (por defecto 6). Un comando retiene su conexion mientras espera el lock global.
 
 - `Build.ps1` escribe el mismo SHA completo como `sourceCommit` de `manifest.json` y `build.sourceCommit` del JAR. SIGER lo muestra junto a la versión mediante la sesión autenticada. Una exportación de fuentes sin
-  `.git` requiere indicar el SHA del commit de origen mediante `SourceCommit`.
+  `.git` requiere indicar el SHA del commit de origen mediante `SourceCommit`. Con `.git`, `Assert-SigerCleanTree` exige antes
+  de compilar y otra vez antes de empaquetar que `git status --porcelain --untracked-files=all` esté vacío y que `HEAD` siga
+  siendo el commit declarado (lo ignorado, como `dist`, `target` o `var`, no cuenta). Para iterar con cambios sin commit se
+  usa `mvnw` directamente, que deja `build.sourceCommit=sin-identificar` y SIGER no muestra commit.
 
 ## Panorama (texto movido de ARQUITECTURA.md)
 

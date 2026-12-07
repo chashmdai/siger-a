@@ -12,7 +12,7 @@ import {renderToStaticMarkup} from 'react-dom/server';
 
 let vite, panel, model;
 before(async () => {
-  vite = await createServer({root: fileURLToPath(new URL('..', import.meta.url)), server: {middlewareMode: true, hmr: false}, appType: 'custom', logLevel: 'error'});
+  vite = await createServer({root: fileURLToPath(new URL('..', import.meta.url)), server: {middlewareMode: true, hmr: false, ws: false}, appType: 'custom', logLevel: 'error'});
   panel = await vite.ssrLoadModule('/src/components/RightsPanel.tsx');
   model = await vite.ssrLoadModule('/src/lib/rightsModel.ts');
 });

@@ -12,7 +12,7 @@ import {renderToStaticMarkup} from 'react-dom/server';
 const root = fileURLToPath(new URL('..', import.meta.url));
 let vite, icon;
 before(async () => {
-  vite = await createServer({root, server: {middlewareMode: true, hmr: false}, appType: 'custom', logLevel: 'error'});
+  vite = await createServer({root, server: {middlewareMode: true, hmr: false, ws: false}, appType: 'custom', logLevel: 'error'});
   icon = await vite.ssrLoadModule('/src/components/Icon.tsx');
 });
 after(async () => {await vite?.close();});

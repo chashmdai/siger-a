@@ -10,7 +10,7 @@ import {renderToStaticMarkup} from 'react-dom/server';
 
 let vite, picker, destination, structure;
 before(async () => {
-  vite = await createServer({root: fileURLToPath(new URL('..', import.meta.url)), server: {middlewareMode: true, hmr: false}, appType: 'custom', logLevel: 'error'});
+  vite = await createServer({root: fileURLToPath(new URL('..', import.meta.url)), server: {middlewareMode: true, hmr: false, ws: false}, appType: 'custom', logLevel: 'error'});
   picker = await vite.ssrLoadModule('/src/components/DestinationPicker.tsx');
   destination = await vite.ssrLoadModule('/src/lib/destination.ts');
   structure = await vite.ssrLoadModule('/src/features/admin/Structure.tsx');

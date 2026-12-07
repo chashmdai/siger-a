@@ -12,7 +12,7 @@ import {renderToStaticMarkup} from 'react-dom/server';
 
 let vite, fields, card, model, intake, dialog;
 before(async () => {
-  vite = await createServer({root: fileURLToPath(new URL('..', import.meta.url)), server: {middlewareMode: true, hmr: false}, appType: 'custom', logLevel: 'error'});
+  vite = await createServer({root: fileURLToPath(new URL('..', import.meta.url)), server: {middlewareMode: true, hmr: false, ws: false}, appType: 'custom', logLevel: 'error'});
   fields = await vite.ssrLoadModule('/src/components/StatFields.tsx');
   card = await vite.ssrLoadModule('/src/features/detail/Characterization.tsx');
   model = await vite.ssrLoadModule('/src/features/detail/characterizationModel.ts');

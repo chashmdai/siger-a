@@ -12,7 +12,7 @@ import {renderToStaticMarkup} from 'react-dom/server';
 
 let vite, mark, worklist, dashboard;
 before(async () => {
-  vite = await createServer({root: fileURLToPath(new URL('..', import.meta.url)), server: {middlewareMode: true, hmr: false}, appType: 'custom', logLevel: 'error'});
+  vite = await createServer({root: fileURLToPath(new URL('..', import.meta.url)), server: {middlewareMode: true, hmr: false, ws: false}, appType: 'custom', logLevel: 'error'});
   mark = await vite.ssrLoadModule('/src/components/RegionMark.tsx');
   worklist = await vite.ssrLoadModule('/src/features/worklist/WorkspaceList.tsx');
   dashboard = await vite.ssrLoadModule('/src/features/dashboard/Dashboard.tsx');

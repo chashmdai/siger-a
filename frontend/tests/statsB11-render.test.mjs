@@ -12,7 +12,7 @@ import {B11_CATALOG} from './statsB11-fixture.mjs';
 
 let vite, stats, model, exportBar;
 before(async () => {
-  vite = await createServer({root: fileURLToPath(new URL('..', import.meta.url)), server: {middlewareMode: true, hmr: false}, appType: 'custom', logLevel: 'error'});
+  vite = await createServer({root: fileURLToPath(new URL('..', import.meta.url)), server: {middlewareMode: true, hmr: false, ws: false}, appType: 'custom', logLevel: 'error'});
   stats = await vite.ssrLoadModule('/src/features/stats/Stats.tsx');
   model = await vite.ssrLoadModule('/src/features/stats/statsModel.ts');
   exportBar = await vite.ssrLoadModule('/src/features/stats/ExportBar.tsx');

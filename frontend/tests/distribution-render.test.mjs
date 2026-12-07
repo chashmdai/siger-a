@@ -12,7 +12,7 @@ import {createServer} from 'vite';
 let vite, list, dashboard, actions;
 before(async () => {
   globalThis.window ??= new EventTarget();
-  vite = await createServer({root: fileURLToPath(new URL('..', import.meta.url)), server: {middlewareMode: true, hmr: false}, appType: 'custom', logLevel: 'error'});
+  vite = await createServer({root: fileURLToPath(new URL('..', import.meta.url)), server: {middlewareMode: true, hmr: false, ws: false}, appType: 'custom', logLevel: 'error'});
   list = await vite.ssrLoadModule('/src/features/worklist/WorkspaceList.tsx');
   dashboard = await vite.ssrLoadModule('/src/features/dashboard/Dashboard.tsx');
   actions = await vite.ssrLoadModule('/src/features/detail/comActions.tsx');

@@ -15,7 +15,7 @@ import {CASES, chartSvg, essence} from './chart-export-fixture.mjs';
 
 let vite, model, panorama, chart, exporter, stats, view;
 before(async () => {
-  vite = await createServer({root: fileURLToPath(new URL('..', import.meta.url)), server: {middlewareMode: true, hmr: false}, appType: 'custom', logLevel: 'error'});
+  vite = await createServer({root: fileURLToPath(new URL('..', import.meta.url)), server: {middlewareMode: true, hmr: false, ws: false}, appType: 'custom', logLevel: 'error'});
   model = await vite.ssrLoadModule('/src/features/stats/statsModel.ts');
   panorama = await vite.ssrLoadModule('/src/features/stats/Panorama.tsx');
   chart = await vite.ssrLoadModule('/src/components/charts/Chart.tsx');

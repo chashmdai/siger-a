@@ -10,7 +10,7 @@ import {renderToStaticMarkup} from 'react-dom/server';
 
 let vite, screen;
 before(async () => {
-  vite = await createServer({root: fileURLToPath(new URL('..', import.meta.url)), server: {middlewareMode: true, hmr: false}, appType: 'custom', logLevel: 'error'});
+  vite = await createServer({root: fileURLToPath(new URL('..', import.meta.url)), server: {middlewareMode: true, hmr: false, ws: false}, appType: 'custom', logLevel: 'error'});
   screen = await vite.ssrLoadModule('/src/features/admin/StatCatalogs.tsx');
 });
 after(async () => {await vite?.close();});

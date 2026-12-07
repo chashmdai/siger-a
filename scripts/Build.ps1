@@ -14,7 +14,22 @@ function Get-SigerSourceCommit([string]$Project,[string]$ExplicitCommit){
     if($ExplicitCommit -cnotmatch '\A[0-9a-f]{40}\z'){throw 'Una exportacion sin .git exige SourceCommit con el SHA completo del commit de origen.'}
     return $ExplicitCommit
 }
+# 0.9.4 (hallazgo B10 de 0.9.2): un paquete solo se atribuye a un commit si el arbol de trabajo es identico a ese commit.
+# Cuenta los archivos versionados modificados y los no versionados que Git no ignora; lo ignorado (dist, target, var,
+# release, .tools, node_modules) no cuenta. Para iterar con cambios sin commit se usa mvnw directamente.
+function Assert-SigerCleanTree([string]$Project,[string]$ExpectedCommit){
+    if(-not (Test-Path -LiteralPath (Join-Path $Project '.git'))){return}
+    $status=@(& git -C $Project status --porcelain --untracked-files=all)
+    if($LASTEXITCODE -ne 0){throw 'No se pudo verificar el estado del arbol de trabajo.'}
+    $changes=@($status | Where-Object {$_})
+    if($changes.Count -gt 0){throw "El arbol de trabajo tiene $($changes.Count) cambio(s) sin commit o archivo(s) sin seguimiento. Un paquete solo se atribuye a un commit limpio: confirma o descarta los cambios. Para iterar usa mvnw directamente."}
+    if($ExpectedCommit){
+        $head=& git -C $Project rev-parse --verify HEAD
+        if($LASTEXITCODE -ne 0 -or $head -cne $ExpectedCommit){throw 'HEAD cambio durante la compilacion. No se empaqueta.'}
+    }
+}
 $sourceRevision=Get-SigerSourceCommit $project $SourceCommit
+Assert-SigerCleanTree $project $sourceRevision
 # Unica version del release: backend/pom.xml. El frontend debe declarar la misma.
 [xml]$pom = Get-Content -LiteralPath (Join-Path $project 'backend\pom.xml') -Raw
 $releaseVersion = [string]$pom.project.version
@@ -86,6 +101,8 @@ try {
         if (($jarBuildInfo -split '\r?\n') -cnotcontains "build.version=$releaseVersion") { throw 'El JAR no contiene la version del POM. No se empaqueta.' }
         if (($jarBuildInfo -split '\r?\n') -cnotcontains "build.sourceCommit=$sourceRevision") { throw 'El JAR no contiene el commit de origen esperado. No se empaqueta.' }
     } finally { $archive.Dispose() }
+    # El build no debe haber cambiado archivos versionados (por ejemplo, una sincronizacion de package-lock.json).
+    Assert-SigerCleanTree $project $sourceRevision
     $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
     $release = Join-Path $project "release\SIGER-$stamp"
     New-Item -ItemType Directory -Force -Path (Join-Path $release 'app') | Out-Null

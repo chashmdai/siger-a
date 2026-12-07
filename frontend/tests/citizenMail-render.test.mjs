@@ -7,7 +7,7 @@ import {createServer} from 'vite';
 
 let vite, ui, notice, template;
 before(async () => {
-  vite = await createServer({root: fileURLToPath(new URL('..', import.meta.url)), server: {middlewareMode: true, hmr: false}, appType: 'custom', logLevel: 'error'});
+  vite = await createServer({root: fileURLToPath(new URL('..', import.meta.url)), server: {middlewareMode: true, hmr: false, ws: false}, appType: 'custom', logLevel: 'error'});
   ui = await vite.ssrLoadModule('/src/features/detail/CaseCitizen.tsx');
   notice = await vite.ssrLoadModule('/src/features/detail/CloseNotice.tsx');
   template = await vite.ssrLoadModule('/src/features/admin/CloseNoticeTemplate.tsx');

@@ -13,7 +13,7 @@ import {CATALOG, DERECHOS, response, USER} from './stats-fixture.mjs';
 
 let vite, stats, view, chart, model, explore;
 before(async () => {
-  vite = await createServer({root: fileURLToPath(new URL('..', import.meta.url)), server: {middlewareMode: true, hmr: false}, appType: 'custom', logLevel: 'error'});
+  vite = await createServer({root: fileURLToPath(new URL('..', import.meta.url)), server: {middlewareMode: true, hmr: false, ws: false}, appType: 'custom', logLevel: 'error'});
   stats = await vite.ssrLoadModule('/src/features/stats/Stats.tsx');
   view = await vite.ssrLoadModule('/src/features/stats/ResultView.tsx');
   chart = await vite.ssrLoadModule('/src/components/charts/Chart.tsx');

@@ -8,7 +8,7 @@ import {createServer} from 'vite';
 let vite, ComDetail, SolDetail, Detail, ActionDialog;
 before(async () => {
   vite = await createServer({root: fileURLToPath(new URL('..', import.meta.url)),
-    server: {middlewareMode: true, hmr: false}, appType: 'custom', logLevel: 'error'});
+    server: {middlewareMode: true, hmr: false, ws: false}, appType: 'custom', logLevel: 'error'});
   ({ComDetail} = await vite.ssrLoadModule('/src/features/detail/ComDetail.tsx'));
   ({SolDetail} = await vite.ssrLoadModule('/src/features/detail/SolDetail.tsx'));
   ({default: Detail} = await vite.ssrLoadModule('/src/features/detail/Detail.tsx'));

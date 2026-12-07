@@ -165,6 +165,41 @@ try{
     }
     Test-B07 'SHA explicito en exportacion sin git' {(Get-SigerSourceCommit $b07Root ('a'*40)) -ceq ('a'*40)}
     Test-B07 'exportacion sin SHA rechazada' {(Get-B07Outcome {Get-SigerSourceCommit $b07Root ''}) -like '*SourceCommit*' -and $null -ne $sourceFunction}
+    # 0.9.4: el paquete solo se atribuye a un commit con el arbol limpio (hallazgo B10 de 0.9.2).
+    $cleanFunction=$buildAst.Find({param($node) $node -is [Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -ceq 'Assert-SigerCleanTree'},$true)
+    if($cleanFunction){. ([scriptblock]::Create($cleanFunction.Extent.Text))}
+    Test-B07 'build exige arbol limpio antes y despues' {$null -ne $cleanFunction -and ([regex]::Matches([IO.File]::ReadAllText($buildScript),'(?m)^\s*Assert-SigerCleanTree \$project \$sourceRevision\s*$')).Count -ge 2}
+    $treeRoot=Join-Path $b07Root 'arbol'
+    [IO.Directory]::CreateDirectory($treeRoot) | Out-Null
+    $gitPrevious=$ErrorActionPreference;$ErrorActionPreference='Continue'
+    try{
+        $null=& git -C $treeRoot init -q 2>&1
+        $null=& git -C $treeRoot config user.email 'b07@siger.invalid' 2>&1
+        $null=& git -C $treeRoot config user.name 'B07' 2>&1
+        [IO.File]::WriteAllText((Join-Path $treeRoot '.gitignore'),"ignorado/`n")
+        [IO.File]::WriteAllText((Join-Path $treeRoot 'versionado.txt'),'uno')
+        $null=& git -C $treeRoot add -A 2>&1
+        $null=& git -C $treeRoot commit -q -m b07 2>&1
+        $treeHead=(& git -C $treeRoot rev-parse HEAD).Trim()
+    }finally{$ErrorActionPreference=$gitPrevious}
+    Test-B07 'arbol limpio aceptado' {(Get-B07Outcome {Assert-SigerCleanTree $treeRoot $treeHead}) -ceq 'OK'}
+    Test-B07 'archivo ignorado no impide el paquete' {
+        [IO.Directory]::CreateDirectory((Join-Path $treeRoot 'ignorado')) | Out-Null
+        [IO.File]::WriteAllText((Join-Path $treeRoot 'ignorado\dist.js'),'x')
+        (Get-B07Outcome {Assert-SigerCleanTree $treeRoot $treeHead}) -ceq 'OK'
+    }
+    Test-B07 'archivo versionado modificado rechazado' {
+        [IO.File]::WriteAllText((Join-Path $treeRoot 'versionado.txt'),'dos')
+        try{(Get-B07Outcome {Assert-SigerCleanTree $treeRoot $treeHead}) -like '*sin commit*'}finally{[IO.File]::WriteAllText((Join-Path $treeRoot 'versionado.txt'),'uno')}
+    }
+    Test-B07 'archivo sin seguimiento rechazado' {
+        [IO.File]::WriteAllText((Join-Path $treeRoot 'nuevo.txt'),'x')
+        try{(Get-B07Outcome {Assert-SigerCleanTree $treeRoot $treeHead}) -like '*sin seguimiento*'}finally{[IO.File]::Delete((Join-Path $treeRoot 'nuevo.txt'))}
+    }
+    Test-B07 'HEAD distinto del declarado rechazado' {(Get-B07Outcome {Assert-SigerCleanTree $treeRoot ('a'*40)}) -like '*HEAD*'}
+    Test-B07 'exportacion sin git no exige arbol' {(Get-B07Outcome {Assert-SigerCleanTree (Join-Path $b07Root 'config') ('a'*40)}) -ceq 'OK'}
+    # Git deja sus objetos en solo lectura; sin esto, el borrado final de la carpeta temporal falla.
+    Get-ChildItem -LiteralPath $treeRoot -Recurse -Force | Where-Object {-not $_.PSIsContainer} | ForEach-Object {$_.Attributes='Normal'}
 } finally {if([IO.Directory]::Exists($b07Root)){[IO.Directory]::Delete($b07Root,$true)}}
 if($b07Failures.Count -gt 0){throw "B07: $($b07Failures.Count) casos fallaron: $($b07Failures -join '; ')"}
 Write-Host "B07: $b07Passed casos conformes."

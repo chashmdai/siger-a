@@ -9,7 +9,7 @@ import {renderToStaticMarkup} from 'react-dom/server';
 
 let vite, sections, form, adult;
 before(async () => {
-  vite = await createServer({root: new URL('..', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'), server: {middlewareMode: true, hmr: false}, appType: 'custom', logLevel: 'error'});
+  vite = await createServer({root: new URL('..', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'), server: {middlewareMode: true, hmr: false, ws: false}, appType: 'custom', logLevel: 'error'});
   sections = await vite.ssrLoadModule('/src/features/attention/FormSections.tsx');
   form = await vite.ssrLoadModule('/src/features/attention/schema.ts');
   adult = await vite.ssrLoadModule('/src/features/attention/adult/adultForm.ts');
