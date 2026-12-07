@@ -1,9 +1,9 @@
 # AGENTS.md
 
-Fuente editada a mano; no se regenera (PROTOCOLO.md §8).
+Fuente editada a mano. No se regenera (`docs/agentes/PROTOCOLO.md` §8).
 
 Núcleo único para agentes de código (Claude Code o Codex): Codex lo carga solo y `CLAUDE.md` lo importa. No se relee al
-empezar. Estado: `docs/agentes/ESTADO.md`. Protocolo de sesión y gate, comunicación y roles: `docs/agentes/PROTOCOLO.md`.
+empezar. El estado está en `docs/agentes/ESTADO.md` y el flujo de trabajo en `docs/agentes/PROTOCOLO.md`.
 Responde siempre en español.
 
 SIGER (antes SIGER A; Nexbyte, Defensoria de la Ninez de Chile) es un monolito Spring Boot 4.1.1 / Java 25 con el frontend React 19 + TypeScript 6 + Vite 8 empaquetado dentro del mismo JAR. Usa MySQL independiente en la VM y H2 para pruebas locales. Los nombres internos (paquete `cl.nexbyte.sigera`, esquema `siger_a_*`, raiz `D:\SIGER-A`, namespace `SIGER-A-2026`, cookie `SIGERA_SESSION`) se conservan por compatibilidad; lo visible dice SIGER. El consumidor PULL/ACK del Formulario (manual o automatico), el correo Graph y el servicio Windows existen pero estan inactivos salvo configuracion explicita (ver `docs/arquitectura/formulario.md` y `docs/arquitectura/correo-documentos.md`). La documentacion y los mensajes al usuario estan en espanol.
@@ -11,6 +11,10 @@ SIGER (antes SIGER A; Nexbyte, Defensoria de la Ninez de Chile) es un monolito S
 ## Reglas permanentes
 
 - **No se trabaja sin instruccion del responsable**: ni cambios de codigo o documentos por iniciativa propia. Una sesion nueva espera su pedido explicito.
+- **0.9.3 y 0.9.4 se implementan con un único encargo directo integral por versión.** El pedido del responsable
+  autoriza revisar, implementar, probar y hacer commits descriptivos en la rama de trabajo dentro del alcance pedido.
+  Aplica `docs/agentes/PROTOCOLO_DIRECTO.md`, sin gates, prompt universal, bitácoras ni autorizaciones intermedias.
+  El alcance está en `docs/PLAN_0_9_3.md`. La modalidad de gates sigue disponible para versiones de mayor alcance.
 - No se guardan datos sensibles en localStorage. La unica excepcion aprobada es el texto de busqueda en `sessionStorage` de la pestana: el termino del buscador y el de las bandejas, que se borran al cerrar o perder la sesion. Ningun texto de busqueda va en una ruta ni en una URL de consulta.
 - **Ninguna migración existente en `backend/src/main/resources/db/migration` se modifica nunca**; un cambio nuevo es la siguiente `Vn__...` aditiva y portable (H2 y MySQL, sin CHECK).
 
@@ -69,13 +73,16 @@ Las lecturas usan endpoints GET en `Api.java`: `Queries` (detalle autorizado, ca
 - H2 abre en solo lectura, sin avisar, un archivo que el proceso no puede escribir (por ejemplo, `var\local-db.mv.db` creado desde una consola elevada y usado luego sin elevacion). `Bootstrap` llama a `Db.requireWritable` y aborta el arranque en ese caso, y `Run-Local.ps1` lo verifica antes de iniciar. El ingreso solo queda abierto si se audita (`SecurityConfig.loginSucceeded`). Detalle en `docs/INCIDENTE_LOGIN_0_4_0.md`.
 - Una instancia en ejecucion bloquea `backend\target\siger-a.jar` y `mvnw clean` falla. No se detiene la instancia del usuario: se compila en una copia del proyecto.
 - `SOURCE_SHA256.txt` es el manifiesto de hashes de la entrega fuente (`sha256  ruta` de cada archivo versionado salvo el propio, calculado sobre el contenido de git, no sobre la copia local: los `.ps1` tienen CRLF en la copia) y queda desactualizado al editar archivos. Se regenera al final de una entrega (H06e de 0.6.0).
-- En DDN-TEST-SIGER, `D:\sigervalidacion` (SIGER Validación) no se toca en gates ni ensayos (precisión de D10, D12 y D14).
+- SIGER Validación (`D:\sigervalidacion` en DDN-TEST-SIGER) queda fuera de los trabajos y ensayos de desarrollo
+  (precisión de D10, D12 y D14). En 0.9.3 y 0.9.4 quedan fuera también producción, el Formulario y SIGER Updater.
 
 ## Mapa de carga
 
-El plan declara para cada gate su «Contexto» (módulos y secciones de diseño). Por tema:
+Lee únicamente las decisiones y los módulos pertinentes al encargo. Contrástalos con el código y las pruebas actuales
+antes de editar. Usa este mapa para seleccionar el contexto por tema. En versiones por gates, sigue el «Contexto»
+de cada gate según su plan.
 
-| Si el gate toca | Leer |
+| Si el encargo toca | Leer |
 |---|---|
 | permisos, roles, visibilidad, bandejas, errores | `docs/arquitectura/acceso.md` |
 | comandos COM/SOL/REQ/Caso, primera atención, desestimación, arranque | `docs/arquitectura/flujo.md` |
@@ -118,7 +125,7 @@ trazabilidad de BD1 (`git show 4011346:docs/agentes/MATRIZ_TRAZABILIDAD.md`, sec
   corresponde y se agrega a `NEW_MARKERS` de las pruebas de actualización.
 - **SQL nuevo o cambiado**: portable (sin `table_schema='public'` ni `LIMIT` en subconsultas `IN`); igualdad exacta
   confirmada en Java; suite sobre MySQL 8.4 aislado y desechable.
-- **Motor estadístico o exportaciones**: criterios medidos en E14 (§2 del plan); `StatExpressionsTest` fija las
+- **Motor estadístico o exportaciones**: criterios medidos en E14 (§2 de `docs/PLAN_0_9_3.md`); `StatExpressionsTest` fija las
   expresiones; barridos con EXPLAIN sobre MySQL.
 - **`scripts/`**: Windows PowerShell 5.1; `Check-Scripts.ps1` en TEST-SIGER; `ScriptsUpdaterContractTest` en verde sin
   modificarla salvo coordinación registrada con SIGER Updater.
@@ -130,8 +137,8 @@ trazabilidad de BD1 (`git show 4011346:docs/agentes/MATRIZ_TRAZABILIDAD.md`, sec
   (`ReferenceCatalogsTest`).
 - **Textos marcadores** (`DistributionNotices.TEXT`/`RISK_TEXT`): revisar la marca de "ya avisado".
 - **Versión**: `backend/pom.xml`, `frontend/package.json` y los dos `version` de `package-lock.json`.
-- **Entrega (gate de build)**: `SOURCE_SHA256.txt` regenerado desde el índice de git (se desactualiza con cada cambio
+- **Entrega**: `SOURCE_SHA256.txt` regenerado desde el índice de git (se desactualiza con cada cambio
   de un archivo versionado y solo se regenera aquí); `docs/agentes/ESTADO.md` actualizado en el mismo commit;
   `SHA256SUMS.txt` sale con CRLF (`tr -d '\r'` para `sha256sum -c`).
-- **Documentación**: un hecho, un lugar (`docs/agentes/PROTOCOLO.md` §8); comportamiento nuevo en su módulo, sin
-  historia; tamaños máximos.
+- **Documentación**: un hecho, un lugar (`docs/agentes/PROTOCOLO.md` §8). La documentación funcional se actualiza
+  cuando cambia el comportamiento documentado. Cada módulo describe el comportamiento vigente y respeta su tamaño máximo.

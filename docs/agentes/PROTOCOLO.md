@@ -1,15 +1,13 @@
-# Protocolo de sesión y gate
+# Protocolo de trabajo
 
-Rige para todas las versiones de la serie desde 0.9.2. `<P>` es el prefijo de gates de la versión en curso
-(`docs/agentes/ESTADO.md`) y `<P>NN` un gate. Cambia solo con aprobación del responsable.
+El responsable aprueba los cambios de protocolo y elige la modalidad. Para 0.9.3 y 0.9.4 rige el
+[encargo directo](PROTOCOLO_DIRECTO.md). A continuación se describe el trabajo por gates para versiones de mayor
+alcance. `<P>NN` es un gate con el prefijo `<P>` de su versión.
 
 ## 1. Comunicación de los agentes
 
-Mantén una comunicación concisa y de alta densidad informativa. Evita narrar operaciones rutinarias, repetir
-instrucciones, reproducir resultados innecesariamente y elaborar explicaciones no solicitadas. La brevedad de la
-comunicación no debe limitar la profundidad del razonamiento, la integridad del código, la calidad de la planificación,
-el rigor de las pruebas ni la suficiencia de la documentación y las evidencias obligatorias. Informa siempre los hallazgos
-relevantes, riesgos, bloqueos y decisiones que requieran autorización del responsable.
+Comunica con concisión, manteniendo el rigor de las pruebas y la suficiencia de la documentación y la evidencia.
+Informa siempre los hallazgos relevantes, riesgos, bloqueos y decisiones que requieran autorización del responsable.
 
 ## 2. Estados de un gate
 

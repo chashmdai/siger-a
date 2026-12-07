@@ -1,69 +1,47 @@
-# SIGER 0.9.3 - plan de implementación (correcciones)
+# Plan de correcciones y refinamiento de SIGER
 
-Correcciones derivadas de la **validación institucional** (validación de uso con la Dirección de UEP, E15 de 0.8.0,
-postergado) y de las **observaciones de funcionarios** (D47). Versión 0.9.3, prefijo de gates **C**, registro en
-`docs/BITACORA_0_9_3.md`, serie en `docs/PLAN_0_9_0.md`. Empieza con B10 (0.9.2) CERRADO. Solo SIGER, salvo decisión
-expresa del responsable. Este plan solo cambia con aprobación del responsable.
+## 1. Alcance
 
-## 0. Cómo se arman los gates
+| Versión | Alcance |
+|---|---|
+| 0.9.3 | Correcciones funcionales acotadas de SIGER. Pueden provenir de la validación institucional con UEP, de observaciones de funcionarios (D47) o de otros defectos que el responsable encargue. |
+| 0.9.4 | Refinamiento visual y cohesión de la experiencia de uso de SIGER. Los encargos pueden ajustar jerarquía visual, consistencia de componentes, textos, estados de interfaz, accesibilidad y comportamiento adaptable, dentro de las reglas funcionales vigentes. |
 
-Los gates de corrección no existen al planificar: dependen de lo que observe la institución.
-1. El responsable registra cada observación en la bitácora (sección "Observaciones"): fecha, origen (UEP, funcionario,
-   rol), pantalla o flujo, texto, evidencia (sin datos personales reales).
-2. Claude Padre las clasifica: defecto (no cumple una decisión vigente), ajuste de uso (texto, flujo, ayuda), cambio de
-   regla (requiere decisión nueva) o fuera de alcance.
-3. El responsable decide y aprueba un lote. Claude Padre redacta los gates del lote en la sección 6 de este plan
-   (alcance, archivos autorizados, pruebas, aceptación), con un commit de documentación, y los agrega a la bitácora como
-   ABIERTO. Un cambio de regla lleva su decisión nueva (siguiente número libre en `DECISIONES_FUNCIONALES.md`).
-4. Se ejecutan con el protocolo de siempre. Al final: integración, auditoría y build.
+La rama de 0.9.3 es `fix/0.9.3`, creada desde `main` actualizado después de la entrega `v0.9.2`. El
+responsable inicia 0.9.4 sobre la base de 0.9.3. Cada versión se implementa mediante un único encargo integral
+del responsable, sin subdividirlo en gates ni solicitar autorizaciones intermedias. Los pendientes de
+`docs/ALCANCE_Y_PENDIENTES.md` y las observaciones de la validación institucional sirven de insumo para los
+encargos. El estado de las versiones está en [ESTADO.md](agentes/ESTADO.md).
 
-Criterio de corte: lo que llegue después del **26/12/2026** o requiera más de un gate grande pasa a una versión
-posterior, salvo un defecto que bloquee la operación.
+## 2. Restricciones
 
-## 1. Punto de partida
+- Aplica [el protocolo de encargos directos](agentes/PROTOCOLO_DIRECTO.md) y los controles de `AGENTS.md`. Conserva las
+  decisiones funcionales vigentes, en particular la privacidad, la visibilidad por alcance, la inmutabilidad
+  (D35) y la auditoría con el actor real. El servidor resuelve rol, autor y alcance. Los datos ciudadanos y
+  secretos quedan fuera de logs, URL, auditoría y salidas de pruebas.
+- Producción, el repositorio y el servicio del Formulario, SIGER Updater y SIGER Validación quedan fuera del
+  alcance de ambas versiones. Conserva también la recepción y el contrato del Formulario en SIGER respecto
+  de `v0.9.2`: `FormularioClient`, `FormularioConsumer`, `FormularioAutomatic`, `FormularioPull`,
+  `ExternalOriginal`, `ExternalProjection`, `FormularioReception` e `IntakeCommands.conserveExternal`.
+  Conserva la inmutabilidad de `communication_original`, `external_person`, `external_attribute`,
+  `external_field` y `external_document`.
+- Conserva las etiquetas, los paquetes, las evidencias, los respaldos y las constancias de entregas anteriores.
+  Usa `v0.9.2` como referencia del diff de 0.9.3. Mantén `scripts/` y `.mvn/` sin cambios salvo encargo
+  explícito compatible con las restricciones de esta sección.
+- Si el encargo toca el motor estadístico o las exportaciones, conserva los umbrales medidos en E14 con
+  50.005 COM: Panorama < 3 s por consulta, corte ≤ 13 s, ZIP ≤ 25 s y memoria ≤ 75 % del heap. Ejecuta las
+  mediciones y los barridos con EXPLAIN sobre MySQL.
 
-Se verifica en C00 sobre el HEAD posterior a B10: versión 0.9.2, conteos de B08, `v0.9.2` etiquetada.
+## 3. Verificación de entrega
 
-## 2. Reglas
+Cuando el encargo incluya la entrega, comprueba la integración y la aceptación de la versión sobre el
+candidato. Verifica la suite H2, MySQL 8.4 aislado y desechable, frontend, el barrido de permisos y el humo de los
+flujos afectados. Ejecuta `Check-Scripts.ps1` en TEST-SIGER e incorpora la revisión independiente del diff de la versión.
+La evidencia de MySQL debe corresponder al último cambio de código del backend.
 
-Las de `PLAN_0_9_2.md` 2, con `v0.9.2` como referencia de `git diff` (Formulario solo lectura; `scripts/` sin cambios
-salvo un gate de corrección que lo autorice expresamente).
-
-## 3. Relación con producción y plazo
-
-- La validación institucional se hace sobre producción (0.8.0, 0.9.1 o 0.9.2, la que esté instalada), con usuarios
-  reales y datos reales, por el responsable con UEP. No es tarea del ejecutor.
-- Paso U de 0.9.3 antes del 31/12/2026 (redacta el gate de integración, ejecuta el responsable).
-
-## 4. Documentación
-
-`DECISIONES_FUNCIONALES.md` (si hay decisiones nuevas), `docs/agentes/ESTADO.md`, `AGENTS.md` y los módulos de
-`docs/arquitectura/` que cambien, `ALCANCE_Y_PENDIENTES.md`, `DESPLIEGUE_VM.md`
-(paso U de 0.9.3), `docs/PRUEBAS_MANUALES_0_9_3.md`.
-
-## 5. Protocolo
-
-`docs/agentes/PROTOCOLO.md` con el prefijo C, esta bitácora y sin gates [FORMULARIO]. Equipo: TEST-SIGER en todos los gates.
-
-## 6. Gates
-
-| Gate | Título | Depende de |
-|---|---|---|
-| C00 | Línea base y registro de observaciones | B10 |
-| CV | Validación de uso con la Dirección de UEP (EXTERNO; antes E15) | - |
-| C01-Cnn | Correcciones por lote (se redactan según la sección 0) | C00 y su lote aprobado |
-| Cxx-I | Integración MySQL, aceptación y cierre de versión | todos los de corrección |
-| Cxx-A | Auditoría independiente (EXTERNO) | Cxx-I |
-| Cxx-B | Build de entrega y etiqueta `v0.9.3`; marcar 0.9.3 CERRADA en `docs/agentes/ESTADO.md` | Ciclo de Cxx-A cerrado |
-
-**C00 - Línea base y registro de observaciones**: conteos sobre el HEAD; verificar 0.9.3 EN CURSO en `docs/agentes/ESTADO.md`;
-copiar a la sección "Observaciones" de la bitácora las que el responsable haya dejado en `BITACORA_0_8_0.md`
-(observaciones de funcionarios) y en sus notas; sin cambios de `src`.
-
-## 7. Formato del registro de cierre
-
-`docs/agentes/PROTOCOLO.md` §7 con el prefijo C.
-
-## 8. Prompt universal
-
-El de `docs/PLAN_0_9_0.md` sección 5.
+Para el build de entrega en TEST-SIGER, usa un clon limpio, compila el frontend antes de empaquetar el JAR y
+verifica la concordancia de la versión y el esquema. Aplica los controles de manifiestos de `AGENTS.md`,
+incluidos `SOURCE_SHA256.txt` y la verificación de `SHA256SUMS.txt`. Registra nombre, tamaño y SHA-256 del ZIP,
+número de archivos del ZIP, SHA-256 del JAR, versión, esquema y SHA-256 de `scripts/Test-ServiceIdentity.ps1`
+del paquete. Actualiza `ESTADO.md` en el commit de entrega y etiqueta el commit verificado con el árbol limpio
+(`v0.9.3` o `v0.9.4`, según corresponda). Estas verificaciones se hacen en ensayos aislados.

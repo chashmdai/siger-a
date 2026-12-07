@@ -2,28 +2,29 @@
 
 Documento rector de la serie 0.9.x. Planificación consolidada por el responsable el 2026-11-26 y el 2026-11-27
 sobre `v0.8.1` (`99c31b2`, rediseño visual sobre `v0.8.0`). Producción, etiquetas y pasos pendientes: `docs/agentes/ESTADO.md`. Las decisiones D52-D57 son de 0.8.1; la serie 0.9.x empieza en D58. Cada versión 0.9.X es un ciclo completo con plan,
-bitácora, diseño, gates, etiqueta y paso U propios. Este documento solo cambia con aprobación del responsable.
+etiqueta y modalidad de trabajo que define el responsable. Este documento solo cambia con aprobación del responsable.
 
 Plazo de la serie: **31 de diciembre de 2026**.
 
 ## 1. Versiones de la serie
 
-| Versión | Contenido | Prefijo de gates | Documentos |
+| Versión | Contenido | Modalidad | Documentos |
 |---|---|---|---|
-| 0.9.1 | Ampliación contractual, parte habilitable: antecedentes complementarios vía Formulario con ClaveÚnica y aviso de cierre por correo | A | `PLAN_0_9_1.md`, `BITACORA_0_9_1.md`, `DISENO_0_9_1.md` |
-| 0.9.2 | Operación y pendientes: seguimiento por folio, selector de antecedentes, distribución ágil, sedes, distribución territorial, correo de avisos, hallazgos de 0.8.0 y scripts, consulta rápida del Explorador, aviso de cierre del REQ y pulido del Formulario | B | `PLAN_0_9_2.md`, `BITACORA_0_9_2.md`, `DISENO_0_9_2.md` |
-| 0.9.3 | Correcciones de la validación institucional (UEP, E15 postergado de 0.8.0) y observaciones de funcionarios (D47) | C | `PLAN_0_9_3.md`, `BITACORA_0_9_3.md` |
-| siguiente número libre | Bloque SMS al requirente (el PDF de cierre se sustituyó por el aviso de cierre configurable de 0.9.2, D81) | P | `PLAN_0_9_X_PDF_SMS.md` |
+| 0.9.1 | Ampliación contractual, parte habilitable: antecedentes complementarios vía Formulario con ClaveÚnica y aviso de cierre por correo | Gates A | `PLAN_0_9_1.md`, `BITACORA_0_9_1.md`, `DISENO_0_9_1.md` |
+| 0.9.2 | Operación y pendientes: seguimiento por folio, selector de antecedentes, distribución ágil, sedes, distribución territorial, correo de avisos, hallazgos de 0.8.0 y scripts, consulta rápida del Explorador, aviso de cierre del REQ y pulido del Formulario | Gates B | `PLAN_0_9_2.md`, `BITACORA_0_9_2.md`, `DISENO_0_9_2.md` |
+| 0.9.3 | Correcciones funcionales acotadas | Encargo directo integral | `PLAN_0_9_3.md` |
+| 0.9.4 | Refinamiento visual y cohesión UX | Encargo directo integral | `PLAN_0_9_3.md` |
+| siguiente número libre | Bloque SMS al requirente (el PDF de cierre se sustituyó por el aviso de cierre configurable de 0.9.2, D81) | Gates P | `PLAN_0_9_X_PDF_SMS.md` |
 
 El estado de cada versión (CERRADA, EN CURSO, PLANIFICADA, BLOQUEADA) está solo en `docs/agentes/ESTADO.md`.
 
 Reglas de la serie:
-- Un solo ejecutor a la vez. Una versión empieza cuando la anterior tiene su gate de build CERRADO; el paso U de
-  producción de la anterior puede ir en paralelo con el inicio de la siguiente.
-- La **versión en curso** es la que `docs/agentes/ESTADO.md` marca EN CURSO. El gate de build de cada versión la deja
-  CERRADA y marca EN CURSO la siguiente en ese archivo, en el mismo commit.
-- El bloque SMS toma el número siguiente al de la última versión etiquetada cuando el responsable registre el
-  insumo (proveedor de SMS) y lo marque EN CURSO; hasta entonces no tiene gates ejecutables.
+- Un solo ejecutor a la vez. Una versión empieza tras la entrega de la anterior. Los pasos de producción de una
+  versión cerrada son independientes del trabajo de la siguiente.
+- La **versión en curso** es la que `docs/agentes/ESTADO.md` marca EN CURSO. El commit de entrega la deja CERRADA
+  en ese archivo. El responsable da inicio a la versión siguiente.
+- El bloque SMS toma el siguiente número libre cuando el responsable registre el insumo
+  (proveedor de SMS) y lo marque EN CURSO.
 - La validación institucional no es una versión: es una actividad del responsable sobre lo que esté en producción.
   Sus observaciones alimentan 0.9.3.
 
@@ -37,7 +38,7 @@ Reglas de la serie:
 | 10-12/12 | Paso U de SIGER 0.9.1; actualización en sitio del Formulario |
 | 01-18/12 | 0.9.2 (B00-B14, B11b y B10; ampliación del 2026-12-04) |
 | 22-23/12 | Paso U de SIGER 0.9.2 |
-| 24-31/12 | 0.9.3, y el bloque SMS si llegó su insumo |
+| 24-31/12 | Referencia de calendario para 0.9.3 |
 
 Fechas de corte para la Defensoría (las comunica el responsable):
 1. Proveedor de SMS: antes del **19/12/2026**. Después, el bloque pasa a enero. La plantilla del PDF de cierre ya no
@@ -47,17 +48,17 @@ Fechas de corte para la Defensoría (las comunica el responsable):
 3. Certificación de ClaveÚnica (Gobierno Digital): habilita las invitaciones de 0.9.1 por configuración. Si no llega,
    0.9.1 se entrega igual, con las invitaciones apagadas.
 
-El plazo no reduce pruebas, mutaciones, auditoría ni ensayos. Un gate sin sus verificaciones no se cierra; solo el
-responsable puede pasarlo a POSTERGADO con fundamento.
+El plazo no reduce pruebas, mutaciones, auditoría ni ensayos. El protocolo de gates define el cierre y la
+postergación cuando se aplica esa modalidad.
 
 ## 3. Trabajo en el Formulario Público
 
 0.9.1 modifica el repositorio `formulario-web`. 0.9.2 lo modifica solo en BF1 [FORMULARIO] (admisión OPC del XLSX y
 operación de `/srv/formulario`, agregado por el responsable el 2026-12-01 con el inventario de B00) y B13 [FORMULARIO]
-(pulido visual y editorial, agregado el 2026-12-04). Ambos van en CachyOS. 0.9.3 solo lo lee. B00 confirmó que D45
-no necesita cambios del Formulario (la región llega en las entregas).
+(pulido visual y editorial, agregado el 2026-12-04). Ambos van en CachyOS. El Formulario queda fuera de 0.9.3 y 0.9.4.
+B00 confirmó que D45 no necesita cambios del Formulario (la región llega en las entregas).
 
-- Equipos: TEST-SIGER (Windows Server) es el equipo principal de toda la serie. CachyOS (Linux con Docker) se usa
+- Equipos para los gates de 0.9.1 y 0.9.2: TEST-SIGER (Windows Server) es el equipo principal. CachyOS (Linux con Docker) se usa
   solo para lo del Formulario que exige Linux y Docker (A08 de 0.9.1, BF1 y B13 de 0.9.2). Cada plan indica el equipo de cada gate; el
   ejecutor comprueba el equipo al empezar y avisa al cerrar si el gate siguiente va en otro.
 - Un solo plan y una sola bitácora: los gates del Formulario están en `PLAN_0_9_1.md` marcados **[FORMULARIO]** y se
@@ -88,11 +89,12 @@ D44-D49 (hoja de ruta heredada de 0.8.0) se implementan en 0.9.2. Las nuevas son
 El gate 00 copia a `docs/DECISIONES_FUNCIONALES.md` el texto completo de las decisiones del plan de su versión.
 D79-D83 se incorporaron directamente a ese documento con la ampliación del 2026-12-04.
 
-## 5. Prompt universal de continuidad (idéntico en todas las sesiones de la serie)
+## 5. Prompt universal de continuidad para el trabajo por gates
 
-El responsable inicia cada sesión de Claude Code con `/clear`, o una conversación nueva de Codex, y pega siempre este
-texto, sin cambios. No nombra versión ni gate. La fuente de verdad es el repositorio. Versión 2 del prompt (BD1,
-2026-12-02): lectura selectiva.
+Este prompt corresponde al trabajo por gates y queda disponible para futuras versiones que adopten esa modalidad.
+0.9.3 y 0.9.4 siguen el [protocolo de encargos directos](agentes/PROTOCOLO_DIRECTO.md). Para una sesión por gates,
+el responsable inicia con `/clear` en Claude Code o una conversación nueva en Codex y pega el texto de continuidad
+(versión 2, BD1, 2026-12-02).
 
 > `AGENTS.md` y `CLAUDE.md` ya están cargados; no los releas. Lee `docs/agentes/ESTADO.md` y `docs/agentes/PROTOCOLO.md`. Con `ESTADO.md` identifica la versión EN CURSO. De su bitácora lee solo el estado vivo (Estado, Decisiones del responsable, Definiciones pendientes, GO aprobados pendientes de ejecución, Pasos en producción, Hallazgos del responsable) y el registro del último gate cerrado; de su plan, la sección 2 y el detalle del gate; y los módulos de `docs/arquitectura/` y las secciones de diseño que el gate declara en «Contexto». Si el gate actual tiene registros previos (correcciones, cortes por cuota, resguardo `wip/` o GO aprobados pendientes), léelos completos. Si el inventario exige un módulo no declarado en «Contexto», léelo y decláralo en el plan.
 > Identifica el primer gate `ABIERTO` según esa bitácora (salta los `CERRADO`, `BLOQUEADO`, `POSTERGADO` y `EXTERNO`) y trabaja exclusivamente en él, respetando el protocolo de la sección 5 de su plan. Si el gate está marcado [FORMULARIO], lee además `AGENTS.md` y `CLAUDE.md` del clon del Formulario indicado en la bitácora.
@@ -117,7 +119,7 @@ texto, sin cambios. No nombra versión ni gate. La fuente de verdad es el reposi
 
 ## 6. Roles
 
-En `docs/agentes/PROTOCOLO.md` §10 (responsable, ejecutor, Claude Padre y apoyo).
+En `docs/agentes/PROTOCOLO.md` §10 para gates y en `docs/agentes/PROTOCOLO_DIRECTO.md` §1 para encargos directos.
 
 ## 7. Pendientes fuera de la serie (no tienen gate)
 
