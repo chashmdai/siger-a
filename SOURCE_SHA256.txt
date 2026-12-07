@@ -55,9 +55,9 @@ ca615111ee2835d71b113b125f21a5b05c6034d8141b947e383baa83ec2fed61  backend/src/ma
 56df1af7b2f416f18c39e884231f75fd9a1f2fe5659f99709262a585dca49944  backend/src/main/java/cl/nexbyte/sigera/PersonSearch.java
 fbf359976ef850cac531f420a5d8730c073bc07fedcc4c8a508405c542917f7f  backend/src/main/java/cl/nexbyte/sigera/Personnel.java
 cbb9a01fc8e2a22476195c54b13aea4d9ca38659683fcb6e40ad2f826a19acea  backend/src/main/java/cl/nexbyte/sigera/Problem.java
-b12c1a733862fd96323b0aae0edceab57c2f0f4a45215af50675525182895936  backend/src/main/java/cl/nexbyte/sigera/Queries.java
+f77d6f1b42503dae060e2db1e510884fc5e64c9418c9bdb650591cb82318d00b  backend/src/main/java/cl/nexbyte/sigera/Queries.java
 28257d720d895d2528e3057dd3aea9dbaf1e6389977e4766649d433b762f4505  backend/src/main/java/cl/nexbyte/sigera/Reports.java
-55b8a37f5330f25ac252a5357514f662614ee3a08e2cef4f6bc31b960eec00fc  backend/src/main/java/cl/nexbyte/sigera/RequirementCommands.java
+6d1b678545c8d0e654f2765b31d6982701423c378eb903c0985fb53c48905f37  backend/src/main/java/cl/nexbyte/sigera/RequirementCommands.java
 c1efed5cb10ff1f2257ee332d8be9651f9dea9f8bde7e33c332de46386dc3aec  backend/src/main/java/cl/nexbyte/sigera/Rights.java
 c40464ab18c0251382fe57926feb4ca110e9cbe5ce89982fdc18cc973666d075  backend/src/main/java/cl/nexbyte/sigera/Roles.java
 1ab29f065be1371f1109a11fa7586bc3060e60505fd746e7c8aea9544ac81c52  backend/src/main/java/cl/nexbyte/sigera/Rules.java

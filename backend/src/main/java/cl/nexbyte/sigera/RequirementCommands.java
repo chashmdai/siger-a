@@ -41,9 +41,10 @@ public class RequirementCommands {
 
     private Result req(Actor a,String type,long id,Long expected,Input in){
         var r=access.reqForRead(a,id);
+        long scope=n(r,"principal_scope");
+        if(type.equals("REQ_RATIFY_ATTENTION"))access.head(a,scope);
         revision(r,expected);
         life.openReq(r);
-        long scope=n(r,"principal_scope");
         if(type.equals("REQ_NOTE")){
             if(!access.reqMain(a,r))Problem.denied();
             require(db.count("SELECT COUNT(*) FROM case_record WHERE requirement_id=?",id)==0,"Registra actuaciones en el Caso correspondiente.");
