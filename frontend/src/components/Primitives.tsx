@@ -2,11 +2,13 @@ import type {ReactNode} from 'react';
 import {Icon} from './Icon';
 import type {IconName} from './Icon';
 
-/** Encabezado de pantalla: contexto, titulo, explicacion breve y acciones propias. */
-export function PageHeader({eyebrow, title, lead, aside}: {eyebrow?: ReactNode; title: ReactNode; lead?: ReactNode; aside?: ReactNode}) {
+/**
+ * Encabezado de pantalla: titulo, explicacion breve y acciones propias. Desde 0.9.4 no se dibuja un rotulo sobre el titulo
+ * (eyebrow): el carril ya indica la seccion; la propiedad se acepta por compatibilidad y no se muestra.
+ */
+export function PageHeader({title, lead, aside}: {eyebrow?: ReactNode; title: ReactNode; lead?: ReactNode; aside?: ReactNode}) {
   return <header className="page-header">
     <div className="page-header-text">
-      {eyebrow && <p className="eyebrow">{eyebrow}</p>}
       <h1>{title}</h1>
       {lead && <p className="lead">{lead}</p>}
     </div>

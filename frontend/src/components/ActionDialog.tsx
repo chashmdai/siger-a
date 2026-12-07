@@ -57,6 +57,22 @@ function initialData(fields: Field[]): Row {
     : f.value ?? (f.type === 'checkbox' ? false : f.type === 'checklist' ? [] : '')]));
 }
 
+const fieldId = (key: string) => 'campo-' + key.replace(/[^A-Za-z0-9_-]/g, '-');
+/** Nombre visible del control: su etiqueta, su leyenda o su nombre accesible. */
+function fieldLabel(el: HTMLElement) {
+  const label = el.closest('label')?.querySelector('span')?.textContent ?? el.closest('label')?.textContent ?? el.closest('fieldset')?.querySelector('legend')?.textContent ?? el.getAttribute('aria-label') ?? '';
+  return label.replace('*', '').trim() || 'Campo';
+}
+/** Motivo de la restriccion incumplida en lenguaje llano (la regla es la del control; el texto, el de SIGER). */
+function validityText(el: HTMLInputElement) {
+  const v = el.validity;
+  if (v.valueMissing) return el.type === 'checkbox' ? 'marca la casilla para confirmar' : el.tagName === 'SELECT' ? 'elige una opción' : 'completa este campo';
+  if (v.tooLong) return 'el texto es demasiado largo';
+  if (v.typeMismatch || v.badInput || v.patternMismatch) return 'revisa el formato';
+  if (v.rangeUnderflow || v.rangeOverflow) return 'el valor está fuera del rango permitido';
+  return 'revisa este dato';
+}
+
 /** Contador visible en textos largos; se destaca al acercarse al limite. */
 function Counter({value, max}: {value: string; max: number}) {
   if (!value) return null;
@@ -69,7 +85,10 @@ function Counter({value, max}: {value: string; max: number}) {
  */
 export function ActionDialog({action, close, completed}: {action: Action; close: () => void; completed: (r: Result) => void}) {
   const [data, setData] = useState<Row>(() => initialData(action.fields));
-  const [busy, setBusy] = useState(false), [error, setError] = useState('');
+  const [busy, setBusy] = useState(false), [error, setError] = useState(''), [uncertain, setUncertain] = useState(false);
+  // Errores de validacion junto a cada campo y en un resumen enfocable (0.9.4; reemplaza el globo nativo del navegador).
+  const [invalid, setInvalid] = useState<{key: string; label: string; message: string}[]>([]);
+  const summary = useRef<HTMLDivElement>(null);
   const [key] = useState(() => crypto.randomUUID());
   // Revision vigente solo para los datos con que se pidio (signature); cambiar un dato la deja sin efecto.
   const [review, setReview] = useState<(Review & {signature: string}) | null>(null), [confirmed, setConfirmed] = useState(false);
@@ -82,9 +101,16 @@ export function ActionDialog({action, close, completed}: {action: Action; close:
 
   async function submit(e: FormEvent) {
     e.preventDefault();
+    // Las mismas restricciones de los controles (required, largo, formato) que antes validaba el navegador; ahora se
+    // informan junto al campo y en un resumen que recibe el foco.
+    const problems = [...(e.currentTarget as HTMLFormElement).elements]
+      .filter((el): el is HTMLInputElement => 'validity' in el && !(el as HTMLInputElement).validity.valid)
+      .map(el => ({key: el.name || el.id, label: fieldLabel(el), message: validityText(el)}));
+    setInvalid(problems);
+    if (problems.length) {setError(''); window.setTimeout(() => summary.current?.focus(), 0); return;}
     // Campos propios: su validacion se informa en el dialogo, sin enviar.
-    const invalid = action.fields.map(f => f.validate?.(data[f.key], data) ?? null).find(Boolean);
-    if (invalid) {setError(invalid); return;}
+    const custom = action.fields.map(f => f.validate?.(data[f.key], data) ?? null).find(Boolean);
+    if (custom) {setError(custom); return;}
     setBusy(true);
     setError('');
     try {
@@ -101,6 +127,9 @@ export function ActionDialog({action, close, completed}: {action: Action; close:
       exit();
     } catch (e) {
       setError((e as Error).message);
+      // Sin respuesta o error del servidor: no se sabe si quedo registrado; reintentar con la misma clave no duplica.
+      const status = (e as {status?: number}).status;
+      setUncertain(!status || status >= 500);
       // Un rechazo descarta la revision: la situacion pudo cambiar y hay que revisarla de nuevo antes de reenviar.
       if (action.review) setReview(null);
       action.failed?.(e as Error & {status?: number});
@@ -115,14 +144,14 @@ export function ActionDialog({action, close, completed}: {action: Action; close:
   function control(f: Field) {
     if (f.type === 'select') {
       const options = f.options?.filter(o => !f.dependsOn || String(o.parent) === String(data[f.dependsOn] ?? '')) ?? [];
-      return <select required={f.required} value={String(data[f.key] ?? '')} onChange={e => selectChanged(f, e.target.value)}>
+      return <select name={f.key} id={fieldId(f.key)} required={f.required} aria-invalid={has(f.key) || undefined} aria-describedby={has(f.key) ? fieldId(f.key) + '-error' : undefined} value={String(data[f.key] ?? '')} onChange={e => selectChanged(f, e.target.value)}>
         {/* Si una opcion ya usa el valor vacio (por ejemplo "Nacional"), no se agrega el marcador. */}
         {!options.some(o => o.value === '') && <option value="">{f.dependsOn && !data[f.dependsOn] ? 'Elige primero el campo anterior' : f.required ? 'Seleccionar' : 'Sin especificar'}</option>}
         {options.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
       </select>;
     }
     if (f.type === 'textarea') return <>
-      <textarea required={f.required} maxLength={f.max ?? 12000} rows={4} value={String(data[f.key] ?? '')} onChange={e => setData({...data, [f.key]: e.target.value})}/>
+      <textarea name={f.key} id={fieldId(f.key)} required={f.required} aria-invalid={has(f.key) || undefined} aria-describedby={has(f.key) ? fieldId(f.key) + '-error' : undefined} maxLength={f.max ?? 12000} rows={4} value={String(data[f.key] ?? '')} onChange={e => setData({...data, [f.key]: e.target.value})}/>
       <Counter value={String(data[f.key] ?? '')} max={f.max ?? 12000}/>
     </>;
     if (f.type === 'checklist') {
@@ -134,21 +163,27 @@ export function ActionDialog({action, close, completed}: {action: Action; close:
         })}/><span>{o.label}</span>
       </label>)}</div>;
     }
-    if (f.type === 'checkbox') return <><input type="checkbox" required={f.required} checked={data[f.key] === true} onChange={e => setData({...data, [f.key]: e.target.checked})}/><span>{f.label}{f.required && <span className="required-mark" aria-hidden="true">*</span>}</span></>;
-    return <input type={f.type ?? 'text'} required={f.required} maxLength={f.max ?? 1000} value={String(data[f.key] ?? '')} autoComplete={f.type === 'password' ? 'new-password' : 'off'} onChange={e => setData({...data, [f.key]: e.target.value})}/>;
+    if (f.type === 'checkbox') return <><input type="checkbox" name={f.key} id={fieldId(f.key)} aria-invalid={has(f.key) || undefined} required={f.required} checked={data[f.key] === true} onChange={e => setData({...data, [f.key]: e.target.checked})}/><span>{f.label}{f.required && <span className="required-mark" aria-hidden="true">*</span>}</span></>;
+    return <input type={f.type ?? 'text'} name={f.key} id={fieldId(f.key)} aria-invalid={has(f.key) || undefined} aria-describedby={has(f.key) ? fieldId(f.key) + '-error' : undefined} required={f.required} maxLength={f.max ?? 1000} value={String(data[f.key] ?? '')} autoComplete={f.type === 'password' ? 'new-password' : 'off'} onChange={e => setData({...data, [f.key]: e.target.value})}/>;
   }
   const anyRequired = action.fields.some(f => f.required);
+  const has = (k: string) => invalid.some(x => x.key === k);
+  const fieldError = (k: string) => {const x = invalid.find(p => p.key === k); return x ? <small className="field-error" id={fieldId(k) + '-error'}>{x.message}</small> : null;};
+  const submitLabel = action.title.length <= 30 ? action.title : 'Registrar';
 
   return <dialog ref={dialog} className={'modal' + (action.wide ? ' wide' : '') + (leaving ? ' closing' : '')} aria-labelledby="action-title" onCancel={e => {e.preventDefault(); if (!busy) exit();}}>
-    <form onSubmit={submit}>
+    <form onSubmit={submit} noValidate>
       <header className="modal-head">
         <div>
-          <p className="eyebrow">Confirmar acción</p>
           <h2 id="action-title">{action.title}</h2>
         </div>
         <button type="button" className="ghost icon-only" aria-label="Cerrar sin registrar" disabled={busy} onClick={exit}><Icon name="close"/></button>
       </header>
       <div className="modal-body">
+        {invalid.length > 0 && <div className="error-summary" role="alert" tabIndex={-1} ref={summary}>
+          <h3>{invalid.length === 1 ? 'Falta un dato para registrar' : `Faltan ${invalid.length} datos para registrar`}</h3>
+          <ul>{invalid.map(x => <li key={x.key + x.label}><a href={'#' + fieldId(x.key)} onClick={ev => {ev.preventDefault(); document.getElementById(fieldId(x.key))?.focus();}}>{x.label}: {x.message}</a></li>)}</ul>
+        </div>}
         {action.note && <Callout>{action.note}</Callout>}
         {action.fields.length === 0 && <p>Esta acción no requiere datos adicionales. Confirma para registrarla.</p>}
         {action.fields.map(f => f.type === 'custom'
@@ -163,6 +198,7 @@ export function ActionDialog({action, close, completed}: {action: Action; close:
           : <label key={f.key} className={f.type === 'checkbox' ? 'check' : ''}>
           {f.type !== 'checkbox' && <span>{f.label}{f.required && <span className="required-mark" aria-hidden="true">*</span>}</span>}
           {control(f)}
+          {fieldError(f.key)}
           {f.help && <small>{f.help}</small>}
         </label>)}
         {action.fields.some(f => f.type === 'datetime-local') && <p className="field-help">Fechas en la zona horaria de este equipo ({Intl.DateTimeFormat().resolvedOptions().timeZone}). Se guardan en UTC.</p>}
@@ -175,12 +211,12 @@ export function ActionDialog({action, close, completed}: {action: Action; close:
         {error && <ErrorMessage>{error}</ErrorMessage>}
       </div>
       <footer className="modal-foot">
-        <small>Si la red falla, vuelve a confirmar sin cambiar los datos: se usa la misma clave y no se duplica el registro.</small>
+        {uncertain ? <small role="status">No se pudo confirmar el resultado. Vuelve a registrar sin cambiar los datos: no se duplicará el registro.</small> : <span/>}
         <div className="actions">
           <button type="button" disabled={busy} onClick={exit}>Cancelar</button>
           {action.review && !current
             ? <button className="primary" disabled={busy}><Busy busy={busy} label="Revisando…" idle={<>Continuar<Icon name="right" size={18}/></>}/></button>
-            : <button className="primary" disabled={busy}><Busy busy={busy} label="Registrando…" idle={<><Icon name="check" size={18}/>Confirmar</>}/></button>}
+            : <button className="primary" disabled={busy}><Busy busy={busy} label="Registrando…" idle={<><Icon name="check" size={18}/>{submitLabel}</>}/></button>}
         </div>
       </footer>
     </form>

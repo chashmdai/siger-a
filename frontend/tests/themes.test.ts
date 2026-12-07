@@ -91,3 +91,14 @@ test('los componentes no usan colores fijos: solo tokens (salvo la placa del emb
     assert.deepEqual(hits, [], name + ' tiene colores fijos');
   }
 });
+
+test('cada color de chartModel tiene su equivalente del tema en pantalla; la descarga conserva la paleta', () => {
+  const model = readFileSync(fileURLToPath(new URL('../src/components/charts/chartModel.ts', import.meta.url)), 'utf8');
+  const palette = JSON.parse(/CHART_COLORS = (\[[^\]]+\])/.exec(model)![1].replace(/'/g, '"')) as string[];
+  const css = readFileSync(fileURLToPath(new URL('../src/styles/themes.css', import.meta.url)), 'utf8');
+  palette.forEach((color, i) => {
+    assert.ok(css.includes(`.stat-chart-canvas [fill="${color}"] { fill: var(--chart-${i + 1}); }`), 'relleno ' + color);
+    assert.ok(css.includes(`.stat-chart-canvas [stroke="${color}"] { stroke: var(--chart-${i + 1}); }`), 'trazo ' + color);
+    assert.equal(light.get('--chart-' + (i + 1)), color, 'el tema claro usa la misma paleta que se descarga');
+  });
+});

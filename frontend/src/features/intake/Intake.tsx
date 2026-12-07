@@ -192,7 +192,7 @@ export default function Intake({ctx, completed}: {ctx: Context; completed: (r: R
         </fieldset>
         {error && <ErrorMessage>{error}</ErrorMessage>}
         <div className="save-bar">
-          <span className="save-state"><Icon name="file" size={16}/>{selected.length === 1 ? '1 adjunto' : `${selected.length} adjuntos`} para esta comunicación<small>Si la red falla, reintenta sin cambiar datos: no se duplicará el registro.</small></span>
+          <span className="save-state"><Icon name="file" size={16}/>{selected.length === 1 ? '1 adjunto' : `${selected.length} adjuntos`} para esta comunicación<small>Solo se crea la COM; queda pendiente de distribución.</small></span>
           <div className="actions">
             <button className="primary" disabled={busy}><Busy busy={busy} label="Conservando…" idle={<><Icon name="check" size={18}/>{resolution.on ? 'Registrar y resolver en el acto' : 'Registrar COM pendiente'}</>}/></button>
           </div>

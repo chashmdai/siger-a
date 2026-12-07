@@ -52,6 +52,8 @@ export default function Administration({ctx, auditOnly}: {ctx: Context; auditOnl
   }, []);
   const ti = has(ctx.user, 'TI');
   const [profile, setProfile] = useState<Row | null>(null);
+  // 0.9.4: Cuentas, Estructura y Funciones en pestanas; antes, una sola pagina de tres tablas.
+  const [tab, setTab] = useState<'cuentas' | 'estructura' | 'funciones'>('cuentas');
   const [now] = useState(() => Date.now());
   const openProfile = (id: unknown) => {const account = list(data, 'users').find(u => number(u, 'id') === Number(id)); if (account) setProfile(account);};
 
@@ -145,7 +147,12 @@ export default function Administration({ctx, auditOnly}: {ctx: Context; auditOnl
           {name: 'Acción', render: r => number(r, 'id') === ctx.user.id ? <span className='muted'>Otra cuenta TI debe resolverla</span> : <button className='sm' onClick={() => openProfile(r.id)}>Abrir perfil</button>},
         ]}/>
       </Panel>}
-      <Panel title='Cuentas' icon='people' count={list(data, 'users').length}>
+      {ti && <div className="segmented admin-tabs" role="group" aria-label="Sección de administración">
+        <button aria-pressed={tab === 'cuentas'} onClick={() => setTab('cuentas')}>Cuentas <span className="panel-count">{list(data, 'users').length}</span></button>
+        <button aria-pressed={tab === 'estructura'} onClick={() => setTab('estructura')}>Estructura <span className="panel-count">{list(data, 'structure').length}</span></button>
+        <button aria-pressed={tab === 'funciones'} onClick={() => setTab('funciones')}>Funciones otorgadas <span className="panel-count">{list(data, 'grants').length}</span></button>
+      </div>}
+      {(!ti || tab === 'cuentas') && <Panel title='Cuentas' icon='people' count={list(data, 'users').length}>
         <Table rows={list(data, 'users')} columns={[
           {name: 'Usuario', render: r => <code>{text(r, 'username')}</code>},
           {name: 'Nombre', render: r => <span className='cell-strong'>{text(r, 'name')}</span>},
@@ -153,9 +160,9 @@ export default function Administration({ctx, auditOnly}: {ctx: Context; auditOnl
           {name: 'Ámbito', render: r => scopeOf(ctx.catalog, r.home_scope)},
           {name: 'Acciones TI', render: r => ti ? accountActions(r) : <span className='muted'>Consulta</span>},
         ]}/>
-      </Panel>
-      {ti && <Structure ctx={ctx} rows={list(data, 'structure')} users={list(data, 'users')} grants={list(data, 'grants')} central={obj(data, 'central_coverage')} openProfile={setProfile}/>}
-      {ti && <Panel title='Funciones otorgadas' icon='shield' count={list(data, 'grants').length} description='Vigentes, programadas e historia. Para cambiar las funciones de una cuenta usa su perfil; Revocar retira una sola concesión.'>
+      </Panel>}
+      {ti && tab === 'estructura' && <Structure ctx={ctx} rows={list(data, 'structure')} users={list(data, 'users')} grants={list(data, 'grants')} central={obj(data, 'central_coverage')} openProfile={setProfile}/>}
+      {ti && tab === 'funciones' && <Panel title='Funciones otorgadas' icon='shield' count={list(data, 'grants').length} description='Vigentes, programadas e historia. Para cambiar las funciones de una cuenta usa su perfil; Revocar retira una sola concesión.'>
         <Table rows={list(data, 'grants')} columns={[
           {name: 'Persona', render: g => nameOf(ctx.catalog, g.user_id)},
           {name: 'Función', render: g => <span className='chip'>{humanize(g.role_code, ROLE_LABELS)}</span>},
