@@ -1,7 +1,12 @@
 /*
- * Tokens de SIGER A. Paleta derivada de la guia de identidad (docs/MANUAL_IDENTIDAD_DDN_SIGER_A.md):
- * azul profundo institucional para la accion principal y colores del emblema solo como acentos.
- * Cabin (OFL) se distribuye dentro del JAR: no hay fuentes remotas en tiempo de ejecucion.
+ * Tokens de SIGER (0.9.4, D91, direccion "Pliego y margen"). Tres capas:
+ *   1. Valores del tema claro en :root, con nombres semanticos (tinta, superficies, accion, estados, tipos de registro).
+ *      Las pruebas de contraste (charts, statsF01, statsF02b, themes) leen aqui la primera definicion de cada token.
+ *   2. themes.css redefine la misma capa semantica para los temas oscuro, alto contraste y rosado ([data-theme]).
+ *   3. Los componentes (base, layout, components, screens) solo usan tokens semanticos; nunca un color fijo.
+ * El emblema siempre va sobre --plate (blanco en todos los temas, manual de identidad). Cabin (OFL) es la voz de la
+ * marca en titulos; Atkinson Hyperlegible Next (OFL, cifras tabulares verificadas) es la letra de la interfaz y los
+ * datos. Ambas se sirven desde el JAR, sin fuentes remotas.
  */
 @font-face {
   font-family: 'Cabin';
@@ -11,31 +16,80 @@
   src: url('../assets/fonts/cabin-latin-wght.woff2') format('woff2-variations'), url('../assets/fonts/cabin-latin-wght.woff2') format('woff2');
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
+@font-face {
+  font-family: 'Atkinson Hyperlegible Next';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 200 800;
+  src: url('../assets/fonts/atkinson-next-latin-wght.woff2') format('woff2-variations'), url('../assets/fonts/atkinson-next-latin-wght.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Atkinson Hyperlegible Next';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 200 800;
+  src: url('../assets/fonts/atkinson-next-latin-ext-wght.woff2') format('woff2-variations'), url('../assets/fonts/atkinson-next-latin-ext-wght.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
 
 :root {
-  --font: 'Cabin', system-ui, 'Segoe UI', Arial, sans-serif;
+  --font: 'Atkinson Hyperlegible Next', system-ui, 'Segoe UI', Arial, sans-serif;
+  --font-brand: 'Cabin', 'Atkinson Hyperlegible Next', system-ui, 'Segoe UI', Arial, sans-serif;
 
-  /* Tinta y superficies */
-  --ink-900: #102a35;
-  --ink-800: #1d3a47;
-  --ink-700: #2f4955;
-  --ink-600: #4a626d;
-  --ink-500: #5b6f79;
-  --line: #dce5ea;
-  --line-strong: #b9c8d0;
-  --field-line: #7d929c; /* borde de campos: contraste 3:1 sobre blanco y gris claro */
-  --bg: #f3f6f8;
+  /* Escala tipografica cerrada (7 pasos, razon cercana a 1,2): 12, 13, 14, 16, 20, 25 y 32 px. */
+  --fs-1: .75rem;
+  --fs-2: .8125rem;
+  --fs-3: .875rem;
+  --fs-4: 1rem;
+  --fs-5: 1.25rem;
+  --fs-6: 1.5625rem;
+  --fs-7: 2rem;
+
+  /* Tinta y superficies (tema claro: "mesa" gris frio, "papel" blanco) */
+  --ink-900: #132128;
+  --ink-800: #1c2d35;
+  --ink-700: #2f424b;
+  --ink-600: #45575f;
+  --ink-500: #55666e;
+  --line: #d3dbdf;
+  --line-strong: #aebcc3;
+  --field-line: #75898f; /* borde de campos: contraste >= 3:1 sobre blanco y gris claro */
+  --bg: #eef2f3;
   --surface: #ffffff;
-  --surface-2: #f8fafb;
-  --surface-3: #eef3f6;
+  --surface-2: #f7f9fa;
+  --surface-3: #e8eef0;
+  --plate: #ffffff;  /* placa del emblema: blanca en todos los temas */
 
-  /* Accion institucional */
+  /* Accion institucional: azul Defensoria */
   --primary: #146a8b;
   --primary-strong: #0e5470;
   --primary-ink: #0b4a63;
-  --primary-soft: #e5f1f6;
-  --primary-tint: #f1f8fb;
+  --primary-soft: #e1eff5;
+  --primary-tint: #f0f7fa;
+  --on-primary: #ffffff;
+  --link: #135f7d;
+  --focus: #146a8b;
   --ring: 0 0 0 3px rgba(20, 106, 139, .32);
+
+  /* Carril de navegacion (la paleta comprometida del armazon) */
+  --rail-bg: #0f3443;
+  --rail-ink: #e8f1f5;
+  --rail-muted: #a8c2cd;
+  --rail-line: #24505f;
+  --rail-hover: #174555;
+  --rail-active-bg: #ffffff;
+  --rail-active-ink: #0b4a63;
+  --rail-badge-bg: #f3c74c;
+  --rail-badge-ink: #241a00;
+
+  /* Banda de decision: la firma de la direccion (lo pendiente, quien decide y las salidas) */
+  --decision-bg: #146a8b;
+  --decision-ink: #ffffff;
+  --decision-muted: #d8ebf3;
+  --decision-line: #4f93ae;
+  --decision-btn-bg: #ffffff;
+  --decision-btn-ink: #0b4a63;
 
   /* Emblema: acentos, nunca fondo de texto largo */
   --ddn-celeste: #34aad7;
@@ -47,25 +101,30 @@
   --ddn-magenta: #9e1f63;
 
   /* Semantica operativa (siempre acompanada de texto) */
-  --warn-bg: #fff5de;
-  --warn-line: #efc46a;
-  --warn-ink: #6f4700;
-  --ok-bg: #e8f5ec;
-  --ok-line: #9fd0b0;
-  --ok-ink: #1b5a35;
-  --danger-bg: #fdebed;
-  --danger-line: #f0a9b0;
-  --danger-ink: #9c1f2b;
-  --info-bg: #e6f2f8;
-  --info-line: #a9d0e2;
+  --warn-bg: #fff4d9;
+  --warn-line: #e2b44f;
+  --warn-ink: #6b4400;
+  --warn-mark: #b07400;
+  --ok-bg: #e6f4ea;
+  --ok-line: #8fc6a2;
+  --ok-ink: #1a5733;
+  --ok-mark: #2d7d4c;
+  --danger-bg: #fcebed;
+  --danger-line: #eba3ab;
+  --danger-ink: #97202b;
+  --info-bg: #e5f1f7;
+  --info-line: #a5cde0;
   --info-ink: #0b4a63;
+  --overlay: rgba(10, 30, 38, .52);
+  --selection: #c9e3ef;
+  --highlight: #fff0b8;
 
   /* Tipos de registro: color de apoyo, el texto del tipo siempre visible */
-  --kind-com-bg: #e3f3fa;  --kind-com-ink: #0a5878;
-  --kind-sol-bg: #fff0d9;  --kind-sol-ink: #7f4500;
-  --kind-req-bg: #e8f4da;  --kind-req-ink: #355d10;
-  --kind-cas-bg: #f8e5ef;  --kind-cas-ink: #85184f;
-  --kind-flujo-bg: #fde8e1; --kind-flujo-ink: #9a3412;
+  --kind-com-bg: #e1f1f8;  --kind-com-ink: #0a5878;
+  --kind-sol-bg: #fdefd8;  --kind-sol-ink: #7a4300;
+  --kind-req-bg: #e6f2d8;  --kind-req-ink: #335a0f;
+  --kind-cas-bg: #f7e3ed;  --kind-cas-ink: #82184d;
+  --kind-flujo-bg: #fce6de; --kind-flujo-ink: #963211;
 
   /* Marca de la bandeja de comunicaciones (0.7.0, D23): region atendida por una sede ACTIVA y riesgo actual informado */
   --region-mark-bg: #ece6f8;  --region-mark-ink: #45237f;  --region-mark-line: #b9a6e3;
@@ -73,7 +132,8 @@
 
   /* Graficos del explorador estadistico (0.8.0, E12): paleta categorica en orden fijo, contraste >= 3:1 sobre la superficie
      y separacion validada para daltonismo; textos >= 4,5:1. components/charts/chartModel.ts usa los mismos valores
-     (tests/charts.test.ts los compara y calcula el contraste). */
+     (tests/charts.test.ts los compara y calcula el contraste). Los temas cambian solo el dibujo en pantalla (themes.css);
+     el SVG y el PNG descargados conservan esta paleta (chartExport.ts). */
   --chart-1: #1565c0; --chart-2: #c4501a; --chart-3: #6a4ce2; --chart-4: #c2307a;
   --chart-5: #2e7d32; --chart-6: #5c6bc0; --chart-7: #e05a00; --chart-8: #00866e;
   --chart-base: #66787f;
@@ -97,24 +157,26 @@
   --stat-spark-com: #1a76a3; --stat-spark-req: #4d7f1c; --stat-spark-cas: #a8336e;
   --stat-spark-act: #6b4fc8; --stat-spark-ok: #23794b;  --stat-spark-warn: #9a5d00;
 
-  --radius-sm: 8px;
-  --radius: 12px;
-  --radius-lg: 16px;
-  --radius-xl: 22px;
+  /* Forma: controles casi rectos, superficies de 8 px y pastilla solo para estados */
+  --radius-sm: 4px;
+  --radius: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 12px;
 
-  --shadow-1: 0 1px 2px rgba(16, 42, 53, .06), 0 1px 1px rgba(16, 42, 53, .03);
-  --shadow-2: 0 6px 18px -8px rgba(16, 42, 53, .18), 0 2px 4px rgba(16, 42, 53, .05);
-  --shadow-3: 0 28px 60px -16px rgba(16, 42, 53, .32), 0 8px 18px -8px rgba(16, 42, 53, .14);
+  /* Profundidad: los paneles se separan con borde; la sombra es solo para lo que flota */
+  --shadow-1: 0 1px 0 rgba(19, 33, 40, .04);
+  --shadow-2: 0 8px 24px -12px rgba(19, 33, 40, .28), 0 2px 6px rgba(19, 33, 40, .06);
+  --shadow-3: 0 30px 64px -20px rgba(10, 30, 38, .45), 0 10px 22px -10px rgba(10, 30, 38, .2);
 
   --ease: cubic-bezier(.2, .8, .2, 1);
   --ease-in-out: cubic-bezier(.65, 0, .35, 1);
-  --fast: 140ms;
-  --base: 220ms;
-  --slow: 380ms;
+  --fast: 120ms;
+  --base: 200ms;
+  --slow: 320ms;
 
-  --sidebar: 268px;
-  --content-max: 1360px;
-  --gutter: clamp(16px, 3vw, 40px);
+  --sidebar: 252px;
+  --content-max: 1440px;
+  --gutter: clamp(16px, 2.6vw, 36px);
 
   color-scheme: light;
 }

@@ -6,7 +6,7 @@ import type {Context} from '../app/context';
 import type {Field} from './ActionDialog';
 import {ChipRadios} from './Choice';
 import {Icon} from './Icon';
-import {Callout, EmptyState, Panel} from './Primitives';
+import {Callout, Panel} from './Primitives';
 import type {CatalogItem, Special, StatList} from '../features/detail/characterizationModel.ts';
 import {specials, writableSpecials, statLists} from '../features/detail/characterizationModel.ts';
 import type {Changes, RightsVar} from '../lib/rightsModel.ts';
@@ -112,21 +112,26 @@ export function RightsPanel({rights, kind, id, ctx}: {rights: Row; kind: 'REQ' |
     note: 'Marca solo lo que consta en los antecedentes. Quitar un valor o reemplazar un estado pide un motivo; todo queda en el historial.'});
   const editable = bool(rights, 'can_classify') && vars.some(v => v.catalog_current);
   const history = vars.flatMap(v => list(list(rights, 'variables').find(x => text(x, 'variable') === v.variable) ?? {}, 'history').map(h => ({...h, var: v.label}) as Row));
+  // Una sola nota para las variables sin listado vigente (antes se repetia en cada una).
+  const withoutList = vars.filter(v => !v.catalog_current).map(v => v.label);
+  const noLists = withoutList.length === vars.length && vars.every(v => !v.values.length && v.state === PENDING);
   return <Panel id={rightsAnchor(kind)} title="Derechos y contexto" icon="shield"
     description={kind === 'REQ' ? 'Clasificación del requerimiento. Un mismo valor en el REQ y en sus Casos se cuenta una vez.' : 'Clasificación de este Caso; se suma al requerimiento sin duplicar.'}
     actions={editable ? <button className="sm" onClick={() => open()}><Icon name="edit" size={16}/>Clasificar</button> : undefined}>
     {blocked && <Callout tone="neutral" title="Requiere reapertura formal">{blocked}</Callout>}
+    {noLists ? <p className="stat-off">Pendiente. No hay listados vigentes para clasificar derechos ni contexto; se clasifican cuando TI active los catálogos estadísticos.</p> : <>
     <dl className="stat-list">
       {vars.map(v => <div key={v.variable}>
         <dt>{v.label}</dt>
         <dd>
           {v.values.length ? <ul className="chips">{v.values.map(x => <li key={x.code} className="chip">{x.label || 'Valor de un listado anterior'}</li>)}</ul>
             : <span className={'stat-value' + (v.state === PENDING ? ' pending' : '')}>{stateText(v, special)}</span>}
-          {v.variable === PRIORITY && <small className="muted">{PRIORITY_HELP}</small>}
-          {!v.catalog_current && <small className="muted">Sin listado vigente: no se clasifica por ahora.</small>}
+          {v.variable === PRIORITY && editable && <small className="muted">{PRIORITY_HELP}</small>}
         </dd>
       </div>)}
     </dl>
+    {withoutList.length > 0 && <p className="stat-off">Sin listado vigente, no se clasifican por ahora: {withoutList.join(', ')}.</p>}
+    </>}
     {kind === 'REQ' && <Consolidated rights={rights} vars={vars}/>}
     {history.length > 0 && <details className="disclosure compact">
       <summary><Icon name="history" size={16}/>Historial <small className="muted">({history.length})</small></summary>
@@ -143,7 +148,7 @@ export function RightsPanel({rights, kind, id, ctx}: {rights: Row; kind: 'REQ' |
 /** Consolidado del REQ y de sus Casos legibles (el servidor ya excluye los Casos que la cuenta no lee). */
 function Consolidated({rights, vars}: {rights: Row; vars: RightsVar[]}) {
   const rows = vars.map(v => ({v, rows: consolidatedRows(rights, v.variable)})).filter(x => x.rows.length);
-  if (!rows.length) return <EmptyState compact icon="layers" title="Sin valores en el requerimiento ni en sus Casos visibles"/>;
+  if (!rows.length) return null;
   return <details className="disclosure compact">
     <summary><Icon name="layers" size={16}/>Requerimiento con sus Casos</summary>
     {rows.map(({v, rows: r}) => <div key={v.variable} className="consolidated">

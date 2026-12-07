@@ -12,11 +12,16 @@ import {blockersOf, ClosureStatus} from './ClosureStatus';
 import {Files} from './Files';
 import {Notes} from './Notes';
 import {noteFields, requestFlow, requestReopening, taskEditFields, taskFields} from './actions';
-import {ActionBar, DetailGrid} from './parts';
+import {DecisionBand, DetailGrid} from './parts';
+import type {Act} from './decisionModel';
+import {availableOf, casePlan, resolve} from './decisionModel';
 import {RightsPanel} from '../../components/RightsPanel';
 import {CaseInvitations} from './CaseCitizen';
 
 const OPEN_TASK = ['PENDIENTE', 'EN_CURSO'];
+const REQUEST_NOTE = 'El Caso pasa a revisión de cierre. Debes resolver primero todas las tareas pendientes.';
+const CLOSE_NOTE = 'Solo cierra este Caso. Las tareas pendientes impiden el cierre: deben estar completadas o canceladas con fundamento.';
+const ASSIGN_NOTE = 'Todas las tareas pendientes del Caso pasan al nuevo profesional, incluidas las de colaboradores. No se modifican las terminadas.';
 
 /**
  * Caso: una linea de gestion del REQ. El responsable gestiona y solicita termino; la jefatura
@@ -34,44 +39,38 @@ export function CaseDetail({r, ctx}: {r: Row; ctx: Context}) {
   // Confirmar cierre: jefatura propia, responsable de Caso BAJA o jefatura en revision; nunca el subrogante en su Caso.
   const mayConfirmClose = !closed && !bool(r, 'own_substitution') && (head && owner || owner && text(r, 'req_complexity') === 'BAJA' || head && state === 'EN_REVISION');
   const tasks = list(r, 'tasks');
+  const inReview = state === 'EN_REVISION';
+  // Acciones con las mismas condiciones y dialogos de 0.9.3; la banda solo decide donde se muestran (decisionModel).
+  const acts: Record<string, Act | undefined> = {
+    ACK: owner && unacknowledged ? {label: 'Acusar asignación', icon: 'check', run: () => choice('Acusar asignación', 'CASE_ACK', [], 'La responsabilidad ya es efectiva. Este acuse es manual y no registra una actuación.')} : undefined,
+    NOTE: !closed && write ? {label: 'Registrar actuación', icon: 'file', run: () => choice('Registrar actuación', 'CASE_NOTE', noteFields(ctx.catalog))} : undefined,
+    TASK: !closed && write ? {label: 'Nueva tarea', icon: 'tasks', run: () => choice('Crear tarea del Caso', 'TASK_CREATE', taskFields(ctx, r))} : undefined,
+    MEMBER: !closed && (head || owner) ? {label: 'Agregar integrante', icon: 'people', run: () => choice('Incorporar colaborador al equipo', 'CASE_MEMBER_ADD', [person(ctx.catalog, 'user_id', 'Colaborador del mismo ámbito', number(r, 'scope_id')), reason])} : undefined,
+    REQUEST_CLOSE: !closed && owner && !inReview ? {label: 'Solicitar término', icon: 'send', disabled: !bool(r, 'can_request_close'), title: requestBlockers[0] ?? 'Solicitar término',
+      run: () => choice('Solicitar término', 'CASE_REQUEST_CLOSE', [reason], REQUEST_NOTE)} : undefined,
+    WITHDRAW: !closed && owner && inReview ? {label: 'Retirar mi solicitud de cierre', icon: 'arrowLeft', run: () => choice('Retirar solicitud de cierre', 'CASE_WITHDRAW_CLOSE', [reason], 'El Caso volverá a En gestión. Se conserva la solicitud original y se avisa a la jefatura.')} : undefined,
+    CLOSE: mayConfirmClose ? {label: inReview ? 'Confirmar cierre' : 'Cerrar Caso', icon: 'lock', disabled: !bool(r, 'can_close'), title: pendingTasksTitle('Cerrar Caso'),
+      run: () => choice('Cerrar este Caso', 'CASE_CLOSE', [reason], CLOSE_NOTE)} : undefined,
+    REOPEN: closed && owner && text(r, 'closure_mode') !== 'DERIVACION' ? {label: 'Solicitar reapertura', icon: 'refresh', run: () => requestReopening(ctx, 'CAS', r, id)} : undefined,
+    ASSIGN: !closed && head ? {label: 'Reasignar responsable', icon: 'user', run: () => choice('Reasignar responsable', 'CASE_ASSIGN', [person(ctx.catalog, 'responsible_id', 'Nuevo responsable del Caso', number(r, 'scope_id')), reason], ASSIGN_NOTE)} : undefined,
+    ERRONEOUS: !closed && head && bool(r, 'can_close_erroneous') ? {label: 'Cerrar por apertura errónea', icon: 'lock', danger: true, hint: 'El REQ sigue abierto.', run: () => choice('Cerrar Caso por apertura errónea', 'CASE_CLOSE', [
+      {...reason, label: 'Fundamento de la apertura errónea'},
+      {key: 'erroneous_opening', label: 'Confirmo que el Caso se abrió por error', type: 'checkbox', required: true},
+    ], 'El cierre queda registrado como apertura errónea. El REQ sigue abierto.')} : undefined,
+    MATTER: !closed && head ? {label: 'Rectificar materia', icon: 'edit', run: () => choice('Rectificar materia del Caso', 'CASE_MATTER', [{...matter, value: text(r, 'matter')}, reason])} : undefined,
+    DERIVE: !closed && head && state === 'EN_GESTION' ? {label: 'Derivar Caso', icon: 'send', run: () => requestFlow(ctx, 'CAS', r, 'DERIVACION')} : undefined,
+    WAIT: !closed && head && state === 'EN_GESTION' ? {label: 'Poner en espera', icon: 'clock', run: () => choice('Confirmar espera de antecedentes', 'CASE_WAIT', [reason], 'El Caso sigue abierto. La espera no suspende automáticamente los plazos.')} : undefined,
+    RESUME: !closed && head && state === 'EN_ESPERA' ? {label: 'Salir de espera', icon: 'refresh', run: () => choice('Continuar gestión', 'CASE_RESUME', [reason])} : undefined,
+    RETURN: !closed && head && inReview ? {label: 'Devolver con observaciones', icon: 'arrowLeft', run: () => choice('Devolver término con observaciones', 'CASE_RETURN', [reason])} : undefined,
+  };
+  const closedSummary = closed ? [humanize(r.closure_mode), when(r.closed_ms), nameOf(ctx.catalog, r.closed_by)].filter(Boolean).join(' · ') : undefined;
+  const decisionFor = resolve(casePlan(r, availableOf(acts), {closedSummary, requestBlockers: acts.REQUEST_CLOSE?.disabled ? requestBlockers : []}), acts, 'decision-cas-' + id);
 
   return <DetailGrid
     main={<>
       {!write && !bool(r, 'institutional_read') && !bool(r, 'matter_read') && <Callout tone="neutral">Consulta autorizada. Poder leer no concede facultad de gestionar, reasignar ni cerrar.</Callout>}
-      {state === 'EN_REVISION' && <Callout tone="warn" role="status" title="En revisión de cierre">El responsable solicitó terminar este Caso; aún no está cerrado y la jefatura debe decidir. Mientras siga pendiente, el responsable puede retirar su solicitud y volver a gestión.</Callout>}
       {bool(r, 'own_substitution') && !closed && <Callout tone="warn">Ejerces subrogancia sobre tu propio Caso: puedes solicitar el término, pero no autoconfirmarlo. La revisión excepcional por un tercero aún no está disponible.</Callout>}
-      <ActionBar label="Gestión">
-        {owner && unacknowledged && <button className="primary" onClick={() => choice('Acusar asignación', 'CASE_ACK', [], 'La responsabilidad ya es efectiva. Este acuse es manual y no registra una actuación.')}><Icon name="check" size={18}/>Acusar asignación</button>}
-        {!closed && write && <>
-          <button className={(owner && unacknowledged) || (mayConfirmClose && state === 'EN_REVISION') ? '' : 'primary'} onClick={() => choice('Registrar actuación', 'CASE_NOTE', noteFields(ctx.catalog))}><Icon name="file" size={18}/>Registrar actuación</button>
-          <button onClick={() => choice('Crear tarea del Caso', 'TASK_CREATE', taskFields(ctx, r))}><Icon name="tasks" size={18}/>Nueva tarea</button>
-        </>}
-        {!closed && (head || owner) && <>
-          <button onClick={() => choice('Incorporar colaborador al equipo', 'CASE_MEMBER_ADD', [person(ctx.catalog, 'user_id', 'Colaborador del mismo ámbito', number(r, 'scope_id')), reason])}><Icon name="people" size={18}/>Agregar integrante</button>
-          {owner && state !== 'EN_REVISION' && <button disabled={!bool(r, 'can_request_close')} title={requestBlockers[0] ?? 'Solicitar término'} onClick={() => choice('Solicitar término', 'CASE_REQUEST_CLOSE', [reason], 'El Caso pasa a revisión de cierre. Debes resolver primero todas las tareas pendientes.')}><Icon name="flag" size={18}/>Solicitar cierre</button>}
-          {owner && state === 'EN_REVISION' && <button onClick={() => choice('Retirar solicitud de cierre', 'CASE_WITHDRAW_CLOSE', [reason], 'El Caso volverá a En gestión. Se conserva la solicitud original y se avisa a la jefatura.')}><Icon name="arrowLeft" size={18}/>Retirar mi solicitud de cierre</button>}
-        </>}
-        {mayConfirmClose && <button className={state === 'EN_REVISION' ? 'primary' : ''} disabled={!bool(r, 'can_close')} title={pendingTasksTitle('Cerrar Caso')} onClick={() => choice('Cerrar este Caso', 'CASE_CLOSE', [reason], 'Solo cierra este Caso. Las tareas pendientes impiden el cierre: deben estar completadas o canceladas con fundamento.')}><Icon name="lock" size={18}/>Confirmar cierre</button>}
-        {closed && owner && text(r, 'closure_mode') !== 'DERIVACION' && <button onClick={() => requestReopening(ctx, 'CAS', r, id)}><Icon name="refresh" size={18}/>Solicitar reapertura</button>}
-      </ActionBar>
-      {!closed && head && <ActionBar label="Jefatura">
-        <button onClick={() => choice('Reasignar responsable', 'CASE_ASSIGN', [person(ctx.catalog, 'responsible_id', 'Nuevo responsable del Caso', number(r, 'scope_id')), reason], 'Todas las tareas pendientes del Caso pasan al nuevo profesional, incluidas las de colaboradores. No se modifican las terminadas.')}><Icon name="user" size={18}/>Reasignar</button>
-        {bool(r, 'can_close_erroneous') && <button onClick={() => choice('Cerrar Caso por apertura errónea', 'CASE_CLOSE', [
-          {...reason, label: 'Fundamento de la apertura errónea'},
-          {key: 'erroneous_opening', label: 'Confirmo que el Caso se abrió por error', type: 'checkbox', required: true},
-        ], 'El cierre queda registrado como apertura errónea. El REQ sigue abierto.')}><Icon name="lock" size={18}/>Cerrar por apertura errónea</button>}
-        <button onClick={() => choice('Rectificar materia del Caso', 'CASE_MATTER', [{...matter, value: text(r, 'matter')}, reason])}><Icon name="edit" size={18}/>Materia</button>
-        {state === 'EN_GESTION' && <>
-          <button onClick={() => requestFlow(ctx, 'CAS', r, 'DERIVACION')}><Icon name="send" size={18}/>Derivar Caso</button>
-          <button onClick={() => choice('Confirmar espera de antecedentes', 'CASE_WAIT', [reason], 'El Caso sigue abierto. La espera no suspende automáticamente los plazos.')}><Icon name="clock" size={18}/>Poner en espera</button>
-        </>}
-        {state === 'EN_ESPERA' && <button onClick={() => choice('Continuar gestión', 'CASE_RESUME', [reason])}><Icon name="refresh" size={18}/>Salir de espera</button>}
-        {state === 'EN_REVISION' && <button onClick={() => choice('Devolver término con observaciones', 'CASE_RETURN', [reason])}><Icon name="arrowLeft" size={18}/>Devolver con observaciones</button>}
-      </ActionBar>}
-      {closed && <Panel title="Cierre conservado en el historial" icon="lock">
-        <p className="muted">{humanize(r.closure_mode)} · {when(r.closed_ms)} · {nameOf(ctx.catalog, r.closed_by)}</p>
-        <p className="preserve">{text(r, 'close_reason')}</p>
-      </Panel>}
+      <DecisionBand d={decisionFor}/>
       <CaseInvitations row={r} ctx={ctx}/>
       <Notes row={r} ctx={ctx} editable={!closed && write} rightsKind={Object.keys(obj(r, 'rights')).length ? 'CAS' : undefined}/>
       <Panel title="Agenda del Caso" icon="tasks" count={tasks.length}

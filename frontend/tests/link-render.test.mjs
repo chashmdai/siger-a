@@ -28,10 +28,15 @@ const com = {id: 1, revision: 3, state: 'NUEVA', origin_scope: 2, folio: 'COM-00
 const user = (can_search) => ({id: 8, name: 'Persona de ensayo', grants: [], can_search});
 const ctxOf = (can_search = true) => ({user: user(can_search), catalog, go() {}, reload() {}, message() {}});
 
+// 0.9.4: las acciones de la ficha viven en la banda de decision (prop d con objetos {label, run}); se recorren como
+// botones con el mismo run, de modo que el clic produce la misma accion que en 0.9.3.
 function* buttons(tree) {
   for (const node of Children.toArray(tree)) {
     if (!isValidElement(node)) continue;
     if (node.type === 'button') yield node;
+    const d = node.props?.d;
+    if (d && typeof d === 'object' && 'secondary' in d)
+      for (const a of [d.primary, ...d.secondary, ...d.more.flatMap(g => g.acts)].filter(Boolean)) yield {props: {children: [a.label], onClick: a.run}};
     yield* buttons(node.props.children);
   }
 }
@@ -47,26 +52,26 @@ function open(row, label, ctx = ctxOf()) {
 
 test('la ficha conserva Distribuir SOL y Proponer antecedente segun can_route y can_link', () => {
   const html = (r) => renderToStaticMarkup(createElement(ComDetail, {r, ctx: ctxOf()}));
-  assert.doesNotMatch(html(com), /Distribuir SOL|Proponer antecedente/);
-  assert.match(html({...com, can_route: true}), /Distribuir SOL/);
-  assert.doesNotMatch(html({...com, can_route: true}), /Proponer antecedente/);
-  assert.match(html({...com, can_route: true, can_link: true}), /Proponer antecedente/);
+  assert.doesNotMatch(html(com), />Distribuir<|Vincular a un REQ/);
+  assert.match(html({...com, can_route: true}), />Distribuir</);
+  assert.doesNotMatch(html({...com, can_route: true}), /Vincular a un REQ/);
+  assert.match(html({...com, can_route: true, can_link: true}), /Vincular a un REQ/);
 });
 
 test('la jefatura de origen con can_link y sin can_route ve Proponer antecedente y no Distribuir (correccion de B02)', () => {
   const html = (r) => renderToStaticMarkup(createElement(ComDetail, {r, ctx: ctxOf()}));
   const head = html({...com, can_link: true, can_assume: true});
-  assert.match(head, /Proponer antecedente/);
-  assert.doesNotMatch(head, /Distribuir SOL/);
-  assert.doesNotMatch(html({...com, can_assume: true}), /Proponer antecedente/);
+  assert.match(head, /Vincular a un REQ/);
+  assert.doesNotMatch(head, />Distribuir</);
+  assert.doesNotMatch(html({...com, can_assume: true}), /Vincular a un REQ/);
   // El dialogo es el mismo que con can_route.
-  const {action} = open({...com, can_link: true}, 'Proponer antecedente');
+  const {action} = open({...com, can_link: true}, 'Vincular a un REQ');
   assert.equal(action.type, 'COM_LINK');
   assert.deepEqual(action.fields.map(f => f.key), ['folio', 'reason']);
 });
 
 test('el dialogo de vinculo usa el selector y envia solo {folio, reason}', () => {
-  const {action, html} = open({...com, can_route: true, can_link: true}, 'Proponer antecedente');
+  const {action, html} = open({...com, can_route: true, can_link: true}, 'Vincular a un REQ');
   assert.equal(action.type, 'COM_LINK');
   assert.equal(action.revision, 3);
   assert.deepEqual(action.fields.map(f => f.key), ['folio', 'reason']);
@@ -88,10 +93,10 @@ test('el dialogo de vinculo usa el selector y envia solo {folio, reason}', () =>
 });
 
 test('sin RUN en la COM no hay sugeridos; sin el buscador queda el folio exacto de 0.9.1', () => {
-  const {html} = open({...com, external: {}, can_route: true, can_link: true}, 'Proponer antecedente');
+  const {html} = open({...com, external: {}, can_route: true, can_link: true}, 'Vincular a un REQ');
   assert.doesNotMatch(html, /Posibles gestiones relacionadas/);
   assert.match(html, /Buscar el REQ/);
-  const legacy = open({...com, can_route: true, can_link: true}, 'Proponer antecedente', ctxOf(false));
+  const legacy = open({...com, can_route: true, can_link: true}, 'Vincular a un REQ', ctxOf(false));
   assert.deepEqual(legacy.action.fields.map(f => f.key), ['folio', 'reason']);
   assert.equal(legacy.action.fields[0], actions.FOLIO_FIELD);
   assert.match(legacy.html, /Folio exacto del REQ/);
@@ -99,7 +104,7 @@ test('sin RUN en la COM no hay sugeridos; sin el buscador queda el folio exacto 
 });
 
 test('ambos caminos envian el mismo {folio, reason} de 0.9.1', () => {
-  const {action} = open({...com, can_route: true, can_link: true}, 'Proponer antecedente');
+  const {action} = open({...com, can_route: true, can_link: true}, 'Vincular a un REQ');
   for (const folio of ['REQ-A-000005', 'req-a-000009']) assert.deepEqual(payloadOf(action.fields, {folio, reason: 'Posible relacion'}), {folio, reason: 'Posible relacion'});
 });
 
@@ -116,7 +121,7 @@ test('cada resultado es un REQ con sus Casos y estados; el elegido queda marcado
 });
 
 test('el dialogo de distribucion de la ficha ofrece "Usar todas las propuestas"', () => {
-  const {action, html} = open({...com, can_route: true}, 'Distribuir SOL');
+  const {action, html} = open({...com, can_route: true}, 'Distribuir');
   assert.equal(action.type, 'COM_ROUTE');
   assert.equal(action.title, 'Clasificar y enviar SOL');
   assert.deepEqual(action.fields.map(f => f.key), ['destination', 'stat']);

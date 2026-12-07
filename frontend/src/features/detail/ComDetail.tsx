@@ -11,7 +11,9 @@ import {Table} from '../../components/Table';
 import {Icon} from '../../components/Icon';
 import {Callout, EmptyState, Facts, Panel} from '../../components/Primitives';
 import {Files} from './Files';
-import {ActionBar, DetailGrid} from './parts';
+import {DecisionBand, DetailGrid} from './parts';
+import type {Act} from './decisionModel';
+import {availableOf, comPlan, resolve} from './decisionModel';
 import {IntakeRecordPanel} from '../intake/IntakeRecordPanel';
 import {Characterization, characterizationOf, statField} from './Characterization';
 import {fichaVars} from './characterizationModel.ts';
@@ -38,6 +40,15 @@ export function ComDetail({r, ctx}: {r: Row; ctx: Context}) {
       render: (_value: unknown, _set: (value: unknown) => void, _disabled: boolean, data: Row) => data.disposition === 'DUPLICADA'
         ? <Callout tone="warn" title="Caracterización pendiente al abrir el diálogo">{pending.join(' ')}</Callout> : null}] : []),
   ], 'La decisión es definitiva y el ingreso original se conserva.');
+  // Acciones con las mismas condiciones y dialogos de 0.9.3; la banda solo decide donde se muestran (decisionModel).
+  const acts: Record<string, Act | undefined> = {
+    ROUTE: bool(r, 'can_route') ? {label: 'Distribuir', icon: 'send', run: route} : undefined,
+    // Correccion de B02: con can_link del servidor (distribucion o jefatura de origen), aunque no distribuya.
+    LINK: bool(r, 'can_link') ? {label: 'Vincular a un REQ', icon: 'link', run: link} : undefined,
+    ASSUME: bool(r, 'can_assume') ? {label: 'Asumir como jefatura', icon: 'check', run: assume} : undefined,
+    DISCARD: bool(r, 'can_discard') ? {label: 'Desestimar ingreso', icon: 'close', danger: true, hint: 'Inválido o duplicado; el original se conserva.', run: discard} : undefined,
+  };
+  const decisionFor = resolve(comPlan(availableOf(acts)), acts, 'decision-com-' + number(r, 'id'));
   const restrictions = text(r, 'contact_restrictions');
   const continuity = list(r, 'solicitations').length + list(r, 'requirements').length + list(r, 'links').length;
   const empty = emptyContinuity(r);
@@ -49,13 +60,7 @@ export function ComDetail({r, ctx}: {r: Row; ctx: Context}) {
   const identitySource = text(presenter, 'run_number') && bool(presenter, 'run_valid') ? humanize(presenter.run_source, SOURCE_LABELS) : text(presenter, 'foreign_document_number') ? 'Documento extranjero declarado' : '';
   return <DetailGrid
     main={<>
-      <ActionBar>
-        {bool(r, 'can_route') && <button className="primary" onClick={route}><Icon name="send" size={18}/>Distribuir SOL</button>}
-        {/* Correccion de B02: con can_link del servidor (distribucion o jefatura de origen), aunque no distribuya. */}
-        {bool(r, 'can_link') && <button onClick={link}><Icon name="link" size={18}/>Proponer antecedente</button>}
-        {bool(r, 'can_assume') && <button onClick={assume}><Icon name="check" size={18}/>Asumir como jefatura</button>}
-        {bool(r, 'can_discard') && <button onClick={discard}>Desestimar ingreso</button>}
-      </ActionBar>
+      <DecisionBand d={decisionFor}/>
       <AntecedentReference reference={obj(r, 'antecedent')}/>
       <Panel title="Relato original" icon="message" description="Tal como se registró al recibirlo.">
         <p className="preserve reading">{text(r, 'body') || (isExternal ? 'El tipo de presentación no incluye un relato.' : 'Sin relato registrado.')}</p>

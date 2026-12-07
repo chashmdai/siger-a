@@ -1,0 +1,296 @@
+/*
+ * Temas de SIGER (0.9.4, D91). Cada tema redefine la capa semantica de tokens.css; ningun componente invierte colores
+ * ni tiene reglas propias por tema salvo las de esta hoja. El tema se elige en el selector de apariencia
+ * (lib/theme.ts) y se aplica como <html data-theme="...">; sin eleccion rige "claro".
+ * - El emblema va siempre sobre --plate (blanco), tambien en oscuro y en alto contraste (manual de identidad).
+ * - Los graficos en pantalla usan --chart-* del tema; la descarga (SVG y PNG) conserva la paleta de chartModel.ts.
+ * - Contraste de cada par probado en tests/themes.test.ts para los cuatro temas.
+ */
+
+/* Muestras del selector de apariencia: cada opcion muestra sus propios colores en cualquier tema activo. */
+:root {
+  --swatch-claro-1: #0f3443; --swatch-claro-2: #eef2f3; --swatch-claro-3: #146a8b;
+  --swatch-oscuro-1: #091114; --swatch-oscuro-2: #203138; --swatch-oscuro-3: #5bb8dc;
+  --swatch-contraste-1: #000000; --swatch-contraste-2: #ffffff; --swatch-contraste-3: #ffd400;
+  --swatch-rosado-1: #5e1638; --swatch-rosado-2: #fcf0f4; --swatch-rosado-3: #ad2f68;
+}
+
+/* ---------- Oscuro: noche de oficina, superficies azul pizarra, acento celeste ---------- */
+:root[data-theme="oscuro"] {
+  --ink-900: #edf3f6;
+  --ink-800: #dbe5ea;
+  --ink-700: #c3d0d6;
+  --ink-600: #a9b8bf;
+  --ink-500: #9aaab2;
+  --line: #2b3c44;
+  --line-strong: #3f5560;
+  --field-line: #738993;
+  --bg: #0d1619;
+  --surface: #142024;
+  --surface-2: #18262b;
+  --surface-3: #203138;
+  --plate: #ffffff;
+
+  --primary: #5bb8dc;
+  --primary-strong: #7dcae8;
+  --primary-ink: #9fd9f0;
+  --primary-soft: #173b4b;
+  --primary-tint: #12303c;
+  --on-primary: #05202b;
+  --link: #8fd1ec;
+  --focus: #7dcae8;
+  --ring: 0 0 0 3px rgba(125, 202, 232, .36);
+
+  --rail-bg: #091114;
+  --rail-ink: #e3edf1;
+  --rail-muted: #93aab4;
+  --rail-line: #1d2c32;
+  --rail-hover: #13242a;
+  --rail-active-bg: #1f4757;
+  --rail-active-ink: #ffffff;
+  --rail-badge-bg: #f3c74c;
+  --rail-badge-ink: #241a00;
+
+  --decision-bg: #0f4459;
+  --decision-ink: #ffffff;
+  --decision-muted: #c8e3ee;
+  --decision-line: #2f6f87;
+  --decision-btn-bg: #ffffff;
+  --decision-btn-ink: #0b3e52;
+
+  --warn-bg: #33270c;
+  --warn-line: #7d6123;
+  --warn-ink: #f4d58a;
+  --warn-mark: #e9b949;
+  --ok-bg: #11291b;
+  --ok-line: #2f6845;
+  --ok-ink: #a9dfba;
+  --ok-mark: #64c088;
+  --danger-bg: #3a151a;
+  --danger-line: #8a3540;
+  --danger-ink: #ffb3bb;
+  --info-bg: #10303d;
+  --info-line: #2c6278;
+  --info-ink: #a8dcf0;
+  --overlay: rgba(0, 0, 0, .62);
+  --selection: #245a70;
+  --highlight: #5a4a0f;
+
+  --kind-com-bg: #12384a;  --kind-com-ink: #a6dcf2;
+  --kind-sol-bg: #3d2a0e;  --kind-sol-ink: #f6c98a;
+  --kind-req-bg: #213712;  --kind-req-ink: #c2e59d;
+  --kind-cas-bg: #3e1729;  --kind-cas-ink: #f6b3d3;
+  --kind-flujo-bg: #3f1d12; --kind-flujo-ink: #f9bba4;
+
+  --region-mark-bg: #2b2142;  --region-mark-ink: #d6c6fa;  --region-mark-line: #5d4a8e;
+  --risk-mark-bg: #d6303f;    --risk-mark-ink: #ffffff;    --risk-mark-glow: rgba(230, 70, 85, .5);
+
+  --chart-1: #6aa9f2; --chart-2: #f08b58; --chart-3: #a593f6; --chart-4: #ef74b1;
+  --chart-5: #74c477; --chart-6: #93a0ee; --chart-7: #ff9c55; --chart-8: #3ccaa8;
+  --chart-base: #8fa2a9;
+  --chart-text: #d0dce1;
+  --chart-muted: #a6b6bd;
+  --chart-grid: #2b3c44;
+
+  --stat-segment-bg: #1b2a30;
+  --stat-row-alt: #17242a;
+  --stat-row-hover: #1d3540;
+  --stat-databar: #1f4a5c;
+  --stat-track: #263a42;
+  --stat-ring: #64c088;
+  --stat-accent-act-bg: #2a2147; --stat-accent-act-ink: #cfc1fb;
+  --stat-hero-bg: #142a33;
+  --stat-hero-line: #2c5466;
+  --stat-spark-com: #6ec1e6; --stat-spark-req: #a5d36e; --stat-spark-cas: #ee8fbd;
+  --stat-spark-act: #ad9cf5; --stat-spark-ok: #6cc590;  --stat-spark-warn: #e9b949;
+
+  --shadow-1: 0 1px 0 rgba(0, 0, 0, .3);
+  --shadow-2: 0 10px 28px -12px rgba(0, 0, 0, .7), 0 2px 6px rgba(0, 0, 0, .4);
+  --shadow-3: 0 30px 64px -20px rgba(0, 0, 0, .85), 0 10px 22px -10px rgba(0, 0, 0, .5);
+
+  color-scheme: dark;
+}
+
+/* ---------- Alto contraste: negro sobre blanco, bordes negros, foco grueso (WCAG AAA en texto) ---------- */
+:root[data-theme="contraste"] {
+  --ink-900: #000000;
+  --ink-800: #000000;
+  --ink-700: #111111;
+  --ink-600: #1f1f1f;
+  --ink-500: #2b2b2b;
+  --line: #4d4d4d;
+  --line-strong: #000000;
+  --field-line: #000000;
+  --bg: #ffffff;
+  --surface: #ffffff;
+  --surface-2: #ffffff;
+  --surface-3: #ededed;
+  --plate: #ffffff;
+
+  --primary: #003a55;
+  --primary-strong: #00283b;
+  --primary-ink: #002233;
+  --primary-soft: #d6ebf5;
+  --primary-tint: #eef7fb;
+  --on-primary: #ffffff;
+  --link: #00375a;
+  --focus: #000000;
+  --ring: 0 0 0 3px #ffd400, 0 0 0 6px #000000;
+
+  --rail-bg: #000000;
+  --rail-ink: #ffffff;
+  --rail-muted: #e6e6e6;
+  --rail-line: #6b6b6b;
+  --rail-hover: #262626;
+  --rail-active-bg: #ffd400;
+  --rail-active-ink: #000000;
+  --rail-badge-bg: #ffd400;
+  --rail-badge-ink: #000000;
+
+  --decision-bg: #000000;
+  --decision-ink: #ffffff;
+  --decision-muted: #f2f2f2;
+  --decision-line: #8a8a8a;
+  --decision-btn-bg: #ffd400;
+  --decision-btn-ink: #000000;
+
+  --warn-bg: #fff2c4;
+  --warn-line: #000000;
+  --warn-ink: #3d2700;
+  --warn-mark: #6b4400;
+  --ok-bg: #ddf3e3;
+  --ok-line: #000000;
+  --ok-ink: #0b3a1e;
+  --ok-mark: #145c31;
+  --danger-bg: #fde2e5;
+  --danger-line: #000000;
+  --danger-ink: #6a0d17;
+  --info-bg: #e0f0f8;
+  --info-line: #000000;
+  --info-ink: #002a40;
+  --overlay: rgba(0, 0, 0, .72);
+  --selection: #ffd400;
+  --highlight: #ffe766;
+
+  --kind-com-bg: #ffffff;  --kind-com-ink: #00374f;
+  --kind-sol-bg: #ffffff;  --kind-sol-ink: #4d2a00;
+  --kind-req-bg: #ffffff;  --kind-req-ink: #1f3b05;
+  --kind-cas-bg: #ffffff;  --kind-cas-ink: #5c0f36;
+  --kind-flujo-bg: #ffffff; --kind-flujo-ink: #651f07;
+
+  --region-mark-bg: #ffffff;  --region-mark-ink: #2e1560;  --region-mark-line: #000000;
+  --risk-mark-bg: #8f0f1d;    --risk-mark-ink: #ffffff;    --risk-mark-glow: rgba(143, 15, 29, .55);
+
+  --chart-1: #0d47a1; --chart-2: #a63d0c; --chart-3: #4a2fbd; --chart-4: #9c1b5e;
+  --chart-5: #1b5e20; --chart-6: #303f9f; --chart-7: #b34700; --chart-8: #005c4b;
+  --chart-base: #333333;
+  --chart-text: #000000;
+  --chart-muted: #1f1f1f;
+  --chart-grid: #8a8a8a;
+
+  --stat-segment-bg: #ededed;
+  --stat-row-alt: #f4f4f4;
+  --stat-row-hover: #fff6c2;
+  --stat-databar: #b9d7e6;
+  --stat-track: #cccccc;
+  --stat-ring: #145c31;
+  --stat-accent-act-bg: #ffffff; --stat-accent-act-ink: #2e1560;
+  --stat-hero-bg: #ffffff;
+  --stat-hero-line: #000000;
+  --stat-spark-com: #00527a; --stat-spark-req: #2f5a0b; --stat-spark-cas: #86164f;
+  --stat-spark-act: #4a2fbd; --stat-spark-ok: #145c31;  --stat-spark-warn: #6b4400;
+
+  --shadow-1: none;
+  --shadow-2: 0 0 0 2px #000000;
+  --shadow-3: 0 0 0 3px #000000;
+
+  color-scheme: light;
+}
+
+/* ---------- Rosado: decision expresa del responsable; papel rosa claro, ciruela del emblema y rosado profundo ---------- */
+:root[data-theme="rosado"] {
+  --ink-900: #3a1225;
+  --ink-800: #47192f;
+  --ink-700: #5a2640;
+  --ink-600: #6b3350;
+  --ink-500: #763c5a;
+  --line: #efd1dd;
+  --line-strong: #ddaec2;
+  --field-line: #a8708a;
+  --bg: #fcf0f4;
+  --surface: #ffffff;
+  --surface-2: #fff7fa;
+  --surface-3: #f8e4ec;
+  --plate: #ffffff;
+
+  --primary: #ad2f68;
+  --primary-strong: #8f2355;
+  --primary-ink: #7a1d49;
+  --primary-soft: #fadbe8;
+  --primary-tint: #fdeff5;
+  --on-primary: #ffffff;
+  --link: #9a2a5d;
+  --focus: #ad2f68;
+  --ring: 0 0 0 3px rgba(173, 47, 104, .3);
+
+  --rail-bg: #5e1638;
+  --rail-ink: #fdeef4;
+  --rail-muted: #edbfd3;
+  --rail-line: #7a2a50;
+  --rail-hover: #6f1f45;
+  --rail-active-bg: #ffffff;
+  --rail-active-ink: #7a1d49;
+  --rail-badge-bg: #ffd5e5;
+  --rail-badge-ink: #4a0f2b;
+
+  --decision-bg: #ad2f68;
+  --decision-ink: #ffffff;
+  --decision-muted: #fde3ee;
+  --decision-line: #d0739c;
+  --decision-btn-bg: #ffffff;
+  --decision-btn-ink: #7a1d49;
+
+  --warn-bg: #fff2dc;
+  --warn-line: #e5b45a;
+  --warn-ink: #6b4400;
+  --warn-mark: #a86e00;
+  --ok-bg: #e7f4eb;
+  --ok-line: #93c9a5;
+  --ok-ink: #1a5733;
+  --ok-mark: #2d7d4c;
+  --danger-bg: #fde8ea;
+  --danger-line: #ec9da6;
+  --danger-ink: #951c29;
+  --info-bg: #f8e6f2;
+  --info-line: #e0aecb;
+  --info-ink: #6a1a45;
+  --overlay: rgba(58, 18, 37, .5);
+  --selection: #f7c6da;
+  --highlight: #ffe9a8;
+
+  --kind-com-bg: #e3f1f8;  --kind-com-ink: #0a5878;
+  --kind-sol-bg: #fdefd8;  --kind-sol-ink: #7a4300;
+  --kind-req-bg: #e8f2d9;  --kind-req-ink: #335a0f;
+  --kind-cas-bg: #f9e0ec;  --kind-cas-ink: #82184d;
+  --kind-flujo-bg: #fce6de; --kind-flujo-ink: #963211;
+
+  --region-mark-bg: #efe4f8;  --region-mark-ink: #4a237f;  --region-mark-line: #c0a4e3;
+
+  --chart-grid: #f0dbe4;
+  --chart-text: #4a2338;
+  --chart-muted: #6b3350;
+
+  --stat-segment-bg: #f6e1ea;
+  --stat-row-alt: #fff7fa;
+  --stat-row-hover: #fbe6ef;
+  --stat-databar: #f5c9dc;
+  --stat-track: #f2d6e2;
+  --stat-hero-bg: #fff4f8;
+  --stat-hero-line: #ebb8cd;
+
+  --shadow-1: 0 1px 0 rgba(58, 18, 37, .05);
+  --shadow-2: 0 8px 24px -12px rgba(58, 18, 37, .3), 0 2px 6px rgba(58, 18, 37, .07);
+  --shadow-3: 0 30px 64px -20px rgba(58, 18, 37, .45), 0 10px 22px -10px rgba(58, 18, 37, .2);
+
+  color-scheme: light;
+}

@@ -12,7 +12,8 @@ import {Icon} from '../../components/Icon';
 import {Busy, ErrorMessage, Panel} from '../../components/Primitives';
 import {fileStatus} from './filesModel.ts';
 
-const TITLES: Record<string, string> = {COM: 'Documentos del ingreso', CAS: 'Documentos de la gestión profesional'};
+/** Rotulo de los documentos propios de la ficha cuando conviven con los del requiriente. */
+const OWN_LABELS: Record<string, string> = {CAS: 'De la gestión profesional', REQ: 'Del Requerimiento'};
 
 function DocumentTable({documents, includeSource, empty}: {documents: Row[]; includeSource: boolean; empty: string}) {
   const source: Column[] = includeSource ? [{name: 'Comunicación', render: d => <span className="folio">{text(d, 'source_folio') || 'Ingreso'}</span>}] : [];
@@ -63,14 +64,20 @@ export function Files({row, kind, ctx, editable}: {row: Row; kind: string; ctx: 
       setBusy(false);
     }
   }
+  const citizen = list(row, 'citizen_documents'), withCitizen = kind === 'CAS' || kind === 'REQ';
+  const total = documents.length + (withCitizen ? citizen.length : 0);
   return <>
-    {(kind === 'CAS' || kind === 'REQ') && <Panel title="Documentos del requiriente" icon="inbox" count={list(row, 'citizen_documents').length}
-      description="Archivos del ingreso original y de comunicaciones posteriores admitidas. Solo lectura: no se duplican ni modifican los originales.">
-      <DocumentTable documents={list(row, 'citizen_documents')} includeSource={true} empty="Sin documentos del requiriente"/>
-    </Panel>}
-    <Panel title={TITLES[kind] ?? 'Documentos del Requerimiento'} icon="file" count={documents.length}
-      description="Los documentos se guardan con huella SHA-256 y se descargan según las facultades de cada cuenta.">
-      <DocumentTable documents={documents} includeSource={false} empty="Sin documentos cargados"/>
+    <Panel title="Documentos" icon="file" count={total} id={'documentos-' + kind.toLowerCase()}
+      description={total ? 'Se guardan con huella SHA-256 y se descargan según las facultades de cada cuenta. Los del requiriente son de solo lectura.' : undefined}>
+      {total === 0 && <p className="stat-off">{withCitizen ? 'Sin documentos del requiriente ni de la gestión.' : 'Sin documentos cargados.'}{editable ? ' Puedes adjuntar uno abajo.' : ''}</p>}
+      {withCitizen && citizen.length > 0 && <section className="doc-section">
+        <h3>Del requiriente</h3>
+        <DocumentTable documents={citizen} includeSource={true} empty="Sin documentos del requiriente"/>
+      </section>}
+      {documents.length > 0 && <section className="doc-section">
+        {withCitizen && <h3>{OWN_LABELS[kind] ?? 'De la gestión'}</h3>}
+        <DocumentTable documents={documents} includeSource={false} empty="Sin documentos cargados"/>
+      </section>}
       {editable && <details className="upload-box">
         <summary><Icon name="upload" size={18}/>{kind === 'CAS' ? 'Adjuntar documento de gestión' : 'Cargar original'}<small>Máximo 25 MiB</small></summary>
         <form onSubmit={upload}>

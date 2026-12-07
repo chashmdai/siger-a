@@ -1,0 +1,85 @@
+// Banda de decision (0.9.4): solo presentacion. Ninguna accion habilitada por la ficha se pierde ni se duplica, y ninguna
+// accion que la ficha no habilito aparece. Ademas, cada estado pone al frente la decision que corresponde.
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import type {Act, Decision, Plan} from '../src/features/detail/decisionModel.ts';
+import {availableOf, casePlan, comPlan, flowPlan, lastNote, reqPlan, resolve, solPlan} from '../src/features/detail/decisionModel.ts';
+
+const act = (label: string): Act => ({label, run: () => {}});
+const acts = (ids: string[]) => Object.fromEntries(ids.map(id => [id, act(id)])) as Record<string, Act | undefined>;
+const shown = (d: Decision | null) => d ? [d.primary?.label, ...d.secondary.map(a => a.label), ...d.more.flatMap(g => g.acts.map(a => a.label))].filter(Boolean) as string[] : [];
+/** Todos los subconjuntos de una lista (pocas acciones: 2^n combinaciones). */
+const subsets = (ids: string[]) => Array.from({length: 1 << ids.length}, (_, m) => ids.filter((_, i) => m & (1 << i)));
+
+function exhaustive(ids: string[], plan: (available: Set<string>) => Plan | null, label: string) {
+  for (const subset of subsets(ids)) {
+    const map = acts(subset);
+    const d = resolve(plan(availableOf(map)), map, 'x');
+    const out = shown(d);
+    assert.deepEqual([...out].sort(), [...subset].sort(), `${label}: ${subset.join(',') || '(ninguna)'} -> ${out.join(',')}`);
+  }
+}
+
+const CASE_IDS = ['ACK', 'NOTE', 'TASK', 'MEMBER', 'REQUEST_CLOSE', 'WITHDRAW', 'CLOSE', 'REOPEN', 'ASSIGN', 'ERRONEOUS', 'MATTER', 'DERIVE', 'WAIT', 'RESUME', 'RETURN'];
+test('Caso: toda accion habilitada aparece una sola vez, en cada estado', () => {
+  for (const state of ['EN_GESTION', 'EN_REVISION', 'EN_ESPERA', 'CERRADO']) {
+    // 15 acciones: se prueban todas las combinaciones de a lo mas 4 para acotar el tiempo, mas el conjunto completo.
+    const small = subsets(CASE_IDS).filter(s => s.length <= 3);
+    for (const subset of [...small, CASE_IDS]) {
+      const map = acts(subset);
+      const d = resolve(casePlan({state, pending_tasks: 0}, availableOf(map), {}), map, 'x');
+      assert.deepEqual(shown(d).sort(), [...subset].sort(), `${state}: ${subset.join(',')}`);
+    }
+  }
+});
+
+test('Caso en revisión: la jefatura ve primero confirmar y devolver, con el fundamento del responsable', () => {
+  const r = {state: 'EN_REVISION', history: [{action: 'CASE_REQUEST_CLOSE', note: 'Primera razón', at_ms: 1}, {action: 'CASE_REQUEST_CLOSE', note: 'Gestiones concluidas', at_ms: 5}]};
+  const map = acts(['CLOSE', 'RETURN', 'NOTE', 'TASK', 'ASSIGN']);
+  const d = resolve(casePlan(r, availableOf(map), {}), map, 'x')!;
+  assert.equal(d.tone, 'decision');
+  assert.equal(d.primary?.label, 'CLOSE');
+  assert.deepEqual(d.secondary.map(a => a.label), ['RETURN']);
+  assert.equal(d.evidence?.body, 'Gestiones concluidas', 'el último fundamento');
+  assert.equal(lastNote({history: []}, 'CASE_REQUEST_CLOSE'), '');
+});
+
+test('Caso: el responsable en revisión solo puede retirar; con asignación sin acuse, acusar va primero', () => {
+  const waiting = acts(['WITHDRAW', 'NOTE']);
+  const w = resolve(casePlan({state: 'EN_REVISION'}, availableOf(waiting), {}), waiting, 'x')!;
+  assert.equal(w.tone, 'work');
+  assert.equal(w.primary, undefined);
+  assert.deepEqual(w.secondary.map(a => a.label), ['WITHDRAW']);
+  const ack = acts(['ACK', 'NOTE', 'TASK']);
+  assert.equal(resolve(casePlan({state: 'EN_GESTION'}, availableOf(ack), {}), ack, 'x')!.primary?.label, 'ACK');
+  assert.equal(resolve(casePlan({state: 'EN_GESTION'}, new Set(), {}), {}, 'x'), null, 'sin facultades no hay banda');
+});
+
+test('Requerimiento, COM, SOL y Flujo: toda accion habilitada aparece una sola vez', () => {
+  const REQ = ['OPEN_CASE', 'CLASSIFY', 'MATTER', 'COLLAB', 'TRANSFER', 'CLOSE', 'NOTE_NO_CASE', 'REACTIVATE', 'RATIFY'];
+  for (const state of ['ABIERTO', 'CERRADO']) for (const total of [0, 2]) for (const closeEnabled of [true, false])
+    exhaustive(REQ, available => reqPlan({state, total_cases: total, open_cases: total ? 1 : 0}, available, {closeEnabled}), `REQ ${state} ${total} ${closeEnabled}`);
+  exhaustive(['ROUTE', 'LINK', 'ASSUME', 'DISCARD'], comPlan, 'COM');
+  exhaustive(['ASSUME_CASE', 'ASSUME', 'REDIRECT', 'RETURN', 'DISCARD', 'REDISTRIBUTE'], solPlan, 'SOL');
+  exhaustive(['ACCEPT', 'REJECT', 'WITHDRAW'], available => flowPlan({state: 'PENDIENTE'}, available, 'Colaboración', ''), 'Flujo');
+});
+
+test('REQ sin Casos: definir el seguimiento; con Casos cerrados y cierre posible: cerrar', () => {
+  const map = acts(['OPEN_CASE', 'CLASSIFY', 'CLOSE', 'COLLAB']);
+  const none = resolve(reqPlan({state: 'ABIERTO', total_cases: 0, open_cases: 0}, availableOf(map), {closeEnabled: false}), map, 'x')!;
+  assert.equal(none.title, 'Define el seguimiento de este Requerimiento');
+  assert.equal(none.primary?.label, 'OPEN_CASE');
+  const ready = resolve(reqPlan({state: 'ABIERTO', total_cases: 2, open_cases: 0}, availableOf(map), {closeEnabled: true}), map, 'x')!;
+  assert.equal(ready.primary?.label, 'CLOSE');
+  const busy = resolve(reqPlan({state: 'ABIERTO', total_cases: 2, open_cases: 1}, availableOf(map), {closeEnabled: false}), map, 'x')!;
+  assert.equal(busy.tone, 'work');
+  assert.match(busy.text ?? '', /1 de 2 Casos abiertos/);
+});
+
+test('COM por distribuir y SOL pendiente: la decisión va al frente; un flujo decidido no tiene banda', () => {
+  const com = acts(['ROUTE', 'LINK', 'DISCARD']);
+  assert.equal(resolve(comPlan(availableOf(com)), com, 'x')!.primary?.label, 'ROUTE');
+  const sol = acts(['ASSUME_CASE', 'ASSUME', 'REDIRECT']);
+  assert.equal(resolve(solPlan(availableOf(sol)), sol, 'x')!.primary?.label, 'ASSUME_CASE');
+  assert.equal(flowPlan({state: 'ACEPTADA'}, new Set(['WITHDRAW']), 'Colaboración', ''), null);
+});

@@ -77,12 +77,31 @@ export const ACTION_LABELS: Record<string, string> = {
 };
 
 /** Codigo legible: etiqueta conocida o el codigo en frase ("ATENCION_INICIADA" -> "Atencion iniciada"). */
+/**
+ * Ortografia de un texto derivado de un codigo (0.9.4): los codigos del servidor no llevan tildes (ATENCION_INICIADA);
+ * la pantalla los muestra con la palabra correcta. Solo presentacion: el codigo y la auditoria no cambian.
+ */
+const ACCENTED: Record<string, string> = {
+  atencion: 'atención', actuacion: 'actuación', actuaciones: 'actuaciones', clasificacion: 'clasificación', revision: 'revisión', funcion: 'función',
+  ambito: 'ámbito', region: 'región', version: 'versión', sesion: 'sesión', busqueda: 'búsqueda', liberacion: 'liberación', analisis: 'análisis',
+  configuracion: 'configuración', sintetica: 'sintética', sintetico: 'sintético', distribucion: 'distribución', asignacion: 'asignación',
+  derivacion: 'derivación', colaboracion: 'colaboración', peticion: 'petición', resolucion: 'resolución', admision: 'admisión', invitacion: 'invitación',
+  rectificacion: 'rectificación', vinculacion: 'vinculación', reactivacion: 'reactivación', autorizacion: 'autorización', complementacion: 'complementación',
+  designacion: 'designación', categoria: 'categoría', tecnica: 'técnica', tecnico: 'técnico', termino: 'término', vigencia: 'vigencia',
+  estadistica: 'estadística', estadisticas: 'estadísticas', informacion: 'información', recepcion: 'recepción', clave: 'clave', comunicacion: 'comunicación',
+};
+export function accentWords(sentence: string) {
+  return sentence.split(' ').map(w => ACCENTED[w.toLocaleLowerCase('es-CL')] ? matchCase(w, ACCENTED[w.toLocaleLowerCase('es-CL')]) : w).join(' ');
+}
+const matchCase = (original: string, word: string) => original.charAt(0) === original.charAt(0).toLocaleUpperCase('es-CL') && original.charAt(0) !== original.charAt(0).toLocaleLowerCase('es-CL')
+  ? word.charAt(0).toLocaleUpperCase('es-CL') + word.slice(1) : word;
+
 export function humanize(code: unknown, labels: Record<string, string> = STATE_LABELS) {
   const v = String(code ?? '');
   if (!v) return '';
   if (labels[v]) return labels[v];
-  const plain = v.replaceAll('_', ' ').toLocaleLowerCase('es-CL');
-  const sentence = plain.charAt(0).toLocaleUpperCase('es-CL') + plain.slice(1);
+  const plain = v.replaceAll('_', ' ').toLocaleLowerCase('es-CL').trim();
+  const sentence = accentWords(plain.charAt(0).toLocaleUpperCase('es-CL') + plain.slice(1));
   return sentence.split(' ').map(w => ['req', 'com', 'sol', 'ti'].includes(w.toLowerCase()) ? w.toUpperCase() : w).join(' ');
 }
 

@@ -40,9 +40,12 @@ export function Characterization({c, comId, ctx, closedRecord}: {c: Row; comId: 
     fields: [statField(ctx.catalog, vars, {mustChange: true, lead: 'Elige solo lo que sabes. Corregir un valor ya informado pide un motivo.'})],
     note: 'La clasificación no cambia el canal ni el relato originales. Queda en el historial con tu nombre.'});
   const history = vars.flatMap(v => list(list(c, 'variables').find(x => text(x, 'variable') === v.variable) ?? {}, 'history').map(h => ({...h, var: v.label}) as Row));
+  const withoutList = vars.filter(v => !v.catalog_current).map(v => v.label);
+  const noLists = withoutList.length === vars.length && vars.every(v => v.state === 'PENDIENTE' && !v.proposal);
   return <Panel title="Caracterización" icon="layers" description="Tipo de solicitud, requirente y vía de ingreso: datos para las estadísticas institucionales."
     actions={bool(c, 'can_classify') && offered(vars).length > 0 ? <button className="sm" onClick={classify}><Icon name="edit" size={16}/>Clasificar o corregir</button> : undefined}>
     {blocked && <Callout tone="neutral" title={closedRecord ? 'Requiere reapertura formal' : undefined}>{blocked}</Callout>}
+    {noLists ? <p className="stat-off">Pendiente. No hay listados vigentes para el tipo de solicitud, el requirente ni la vía; se clasifican cuando TI active los catálogos estadísticos.</p> : <>
     <dl className="stat-list">
       {vars.map(v => {
         const row = list(c, 'variables').find(x => text(x, 'variable') === v.variable) ?? {};
@@ -52,11 +55,12 @@ export function Characterization({c, comId, ctx, closedRecord}: {c: Row; comId: 
             <span className={'stat-value' + (v.state === 'PENDIENTE' ? ' pending' : '')}>{valueText(v, special)}</span>
             {text(row, 'origin') && v.state !== 'PENDIENTE' && <small className="muted">{ORIGIN_TEXT[text(row, 'origin')] ?? ''}</small>}
             {v.proposal && <small className="stat-proposal-note">Propuesta: {v.proposal.label} · no cuenta como informada hasta que alguien la confirme.</small>}
-            {!v.catalog_current && <small className="muted">Sin listado vigente: no se clasifica por ahora.</small>}
           </dd>
         </div>;
       })}
     </dl>
+    {withoutList.length > 0 && <p className="stat-off">Sin listado vigente, no se clasifican por ahora: {withoutList.join(', ')}.</p>}
+    </>}
     {history.length > 0 && <details className="disclosure compact">
       <summary><Icon name="history" size={16}/>Historial de la clasificación <small className="muted">({history.length})</small></summary>
       <ol className="timeline compact">{history.map(h => <li key={number(h, 'id')}>

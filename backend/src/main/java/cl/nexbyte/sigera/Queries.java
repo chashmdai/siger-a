@@ -206,6 +206,8 @@ public class Queries {
                 out.put("case_scopes",areas.stream().map(x->n(x,"id")).filter(sc->access.canOpenCaseUnder(scope,sc)&&a.head(sc)).toList());
                 if(r.get("solicitation_id")!=null)out.put("requested_area_scope",db.one("SELECT requested_area_scope FROM solicitation WHERE id=?",n(r,"solicitation_id")).get("requested_area_scope"));
                 var com=db.one("SELECT * FROM communication WHERE id=?",n(r,"communication_id"));out.put("can_read_com",access.comRead(a,com));
+                // Asunto del ingreso (0.9.4, F1): la misma regla que la bandeja de REQ y que el motivo de la caracterizacion.
+                if(access.comRead(a,com)||access.reqRecords(a,r))out.put("subject",com.get("subject"));
                 // Caracterizacion de su COM (E05); el motivo, texto libre, solo para quien lee la COM o el registro del REQ.
                 out.put("characterization",stats.view(a,com,access.comRead(a,com)||access.reqRecords(a,r)));
                 out.put("case_rows",db.rows("SELECT * FROM case_record WHERE requirement_id=? ORDER BY id",id).stream().map(c->{

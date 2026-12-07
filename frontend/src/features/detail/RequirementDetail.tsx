@@ -16,7 +16,9 @@ import {ClosureStatus} from './ClosureStatus';
 import {Files} from './Files';
 import {Notes} from './Notes';
 import {noteFields, requestFlow} from './actions';
-import {ActionBar, DetailGrid} from './parts';
+import {DecisionBand, DetailGrid} from './parts';
+import type {Act} from './decisionModel';
+import {availableOf, reqPlan, resolve} from './decisionModel';
 import {RightsPanel} from '../../components/RightsPanel';
 import {Callout} from '../../components/Primitives';
 import {rightsPending} from '../../lib/rightsModel.ts';
@@ -64,25 +66,32 @@ export function RequirementDetail({r, ctx}: {r: Row; ctx: Context}) {
   ], 'La decisión queda auditada. El vínculo no reabre el REQ ni reemplaza una actuación profesional.');
   const returnLink = (l: Row) => choose(ctx, 'Devolver COM rechazada a clasificación', 'LINK_RETURN', l, [reason], 'Conserva la COM, su folio y este rechazo. No abre otro REQ ni elimina el antecedente.');
   const continuity = list(r, 'flows').length + list(r, 'reopenings').length;
+  // Acciones con las mismas condiciones y dialogos de 0.9.3; la banda solo decide donde se muestran (decisionModel).
+  const closeEnabled = bool(r, 'can_close') || closing.enabled;
+  const acts: Record<string, Act | undefined> = {
+    OPEN_CASE: !closed && head ? {label: 'Abrir Caso', icon: 'briefcase', run: openCase} : undefined,
+    CLASSIFY: !closed && head ? {label: r.complexity ? 'Cambiar complejidad' : 'Clasificar complejidad', icon: 'layers', run: classify} : undefined,
+    MATTER: !closed && head && regional ? {label: 'Materia', icon: 'edit', run: setMatter} : undefined,
+    COLLAB: !closed && head ? {label: 'Pedir colaboración', icon: 'people', run: () => requestFlow(ctx, 'REQ', r, 'COLABORACION')} : undefined,
+    TRANSFER: !closed && head ? {label: 'Transferir principal', icon: 'swap', run: () => requestFlow(ctx, 'REQ', r, 'TRANSFERENCIA')} : undefined,
+    CLOSE: !closed && head ? {label: 'Cerrar Requerimiento', icon: 'lock', disabled: !closeEnabled, title: closeEnabled ? undefined : 'Revisa las condiciones de cierre', run: close,
+      hint: closeEnabled ? undefined : 'Disponible cuando no quedan Casos abiertos ni peticiones pendientes.'} : undefined,
+    NOTE_NO_CASE: !closed && bool(r, 'can_attention_without_case') && !hasAttention ? {label: 'Registrar atención sin Caso', icon: 'file', run: () => choice('Registrar atención sin seguimiento', 'REQ_NOTE', noteFields(ctx.catalog, true))} : undefined,
+    REACTIVATE: closed && head ? {label: 'Reactivar Requerimiento', icon: 'refresh', run: () => choice('Reactivar Requerimiento', 'REOPEN_DIRECT', [reason], 'El REQ vuelve a quedar abierto. Sus Casos conservan su estado.')} : undefined,
+    RATIFY: head && r.previous_attention_user != null ? {label: 'Ratificar encargo anterior', icon: 'check', run: () => choice('Ratificar encargo de atención', 'REQ_RATIFY_ATTENTION',
+      [reason], `Se restituye el encargo de atención sin Caso a ${nameOf(ctx.catalog, r.previous_attention_user)} (${scopeOf(ctx.catalog, r.previous_attention_scope)}).`)} : undefined,
+  };
+  const decisionFor = resolve(reqPlan(r, availableOf(acts), {
+    closeEnabled, complexity: r.complexity ? humanize(r.complexity, COMPLEXITY_LABELS).toLocaleLowerCase('es-CL') : undefined,
+    ratifyText: r.previous_attention_user != null ? `Restituye el encargo de atención sin Caso a ${nameOf(ctx.catalog, r.previous_attention_user)} (${scopeOf(ctx.catalog, r.previous_attention_scope)}).` : undefined,
+    closedSummary: closed ? [when(r.closed_ms), nameOf(ctx.catalog, r.closed_by)].filter(Boolean).join(' · ') : undefined,
+  }), acts, 'decision-req-' + number(r, 'id'));
 
   return <>
     {hasAttention && <Attention key={String(r.id) + ':' + String(r.revision)} ctx={ctx} row={r}/>}
     <DetailGrid
       main={<>
-        <ActionBar label={hasAttention ? 'Gestión del REQ' : 'Acciones'}>
-          {!closed && head && <>
-            <button className="primary" onClick={openCase}><Icon name="briefcase" size={18}/>Abrir Caso</button>
-            <button onClick={classify}><Icon name="layers" size={18}/>Complejidad</button>
-            {regional && <button onClick={setMatter}><Icon name="edit" size={18}/>Materia</button>}
-            <button onClick={() => requestFlow(ctx, 'REQ', r, 'COLABORACION')}><Icon name="people" size={18}/>Pedir colaboración</button>
-            <button onClick={() => requestFlow(ctx, 'REQ', r, 'TRANSFERENCIA')}><Icon name="swap" size={18}/>Transferir principal</button>
-            <button disabled={!bool(r, 'can_close') && !closing.enabled} title={bool(r, 'can_close') || closing.enabled ? undefined : 'Revisa las condiciones de cierre'} onClick={close}><Icon name="lock" size={18}/>Cerrar REQ</button>
-          </>}
-          {!closed && bool(r, 'can_attention_without_case') && !hasAttention && <button onClick={() => choice('Registrar atención sin seguimiento', 'REQ_NOTE', noteFields(ctx.catalog, true))}><Icon name="file" size={18}/>Registrar atención sin Caso</button>}
-          {closed && head && <button onClick={() => choice('Reactivar Requerimiento', 'REOPEN_DIRECT', [reason], 'El REQ vuelve a quedar abierto. Sus Casos conservan su estado.')}><Icon name="refresh" size={18}/>Reactivar REQ</button>}
-          {head && r.previous_attention_user != null && <button onClick={() => choice('Ratificar encargo de atención', 'REQ_RATIFY_ATTENTION',
-            [reason], `Se restituye el encargo de atención sin Caso a ${nameOf(ctx.catalog, r.previous_attention_user)} (${scopeOf(ctx.catalog, r.previous_attention_scope)}).`)}>Ratificar encargo anterior</button>}
-        </ActionBar>
+        <DecisionBand d={decisionFor}/>
         <Panel flush title="Casos del Requerimiento" icon="briefcase" count={list(r, 'case_rows').length}>
           {list(r, 'case_rows').length === 0 ? <EmptyState compact icon="briefcase" title={head ? "Este REQ aún no tiene Casos" : "Sin Casos visibles"}>{head && !closed ? 'Si requiere seguimiento, abre un Caso y asigna a un profesional del área.' : 'La jefatura principal abre un Caso cuando se requiere seguimiento.'}</EmptyState>
             : <div className="panel-table"><Table rows={list(r, 'case_rows')} open={c => {if (bool(c, 'readable')) ctx.go('CAS', number(c, 'id'));}} columns={[

@@ -7,7 +7,9 @@ import type {Context} from '../../app/context';
 import type {Field} from '../../components/ActionDialog';
 import {Icon} from '../../components/Icon';
 import {Callout, Facts, Panel} from '../../components/Primitives';
-import {ActionBar, DetailGrid} from './parts';
+import {DecisionBand, DetailGrid} from './parts';
+import type {Act} from './decisionModel';
+import {availableOf, flowPlan, resolve} from './decisionModel';
 
 /** Peticion entre unidades. El destino acepta o rechaza; quien la solicito puede retirarla. */
 export function FlowDetail({r, ctx}: {r: Row; ctx: Context}) {
@@ -21,15 +23,16 @@ export function FlowDetail({r, ctx}: {r: Row; ctx: Context}) {
   ];
   const acceptNote = kind === 'DERIVACION' ? 'Cierra el origen por derivación y crea el sucesor en el mismo REQ. Todas las tareas pendientes deben resolverse antes; no se borran tareas.' : 'La operación conserva los originales y el historial.';
   const pending = text(r, 'state') === 'PENDIENTE';
+  // Acciones con las mismas condiciones y dialogos de 0.9.3; la banda solo decide donde se muestran (decisionModel).
+  const acts: Record<string, Act | undefined> = {
+    ACCEPT: pending && bool(r, 'can_accept') ? {label: 'Aceptar', icon: 'check', run: decide('Aceptar petición', 'ACEPTADA', 'Aceptar', caseFields, acceptNote)} : undefined,
+    REJECT: pending && bool(r, 'can_accept') ? {label: 'Rechazar', icon: 'close', run: decide('Rechazar petición', 'RECHAZADA', 'Rechazar')} : undefined,
+    WITHDRAW: pending && bool(r, 'can_withdraw') ? {label: 'Retirar la petición', icon: 'arrowLeft', run: decide('Retirar solicitud pendiente', 'RETIRADA', 'Retirar')} : undefined,
+  };
+  const decisionFor = resolve(flowPlan(r, availableOf(acts), humanize(kind, FLOW_LABELS), acceptNote), acts, 'decision-flujo-' + number(r, 'id'));
   return <DetailGrid
     main={<>
-      {pending && <ActionBar label="Decisión">
-        {bool(r, 'can_accept') && <>
-          <button className="primary" onClick={decide('Aceptar petición', 'ACEPTADA', 'Aceptar', caseFields, acceptNote)}><Icon name="check" size={18}/>Aceptar</button>
-          <button onClick={decide('Rechazar petición', 'RECHAZADA', 'Rechazar')}><Icon name="close" size={18}/>Rechazar</button>
-        </>}
-        {bool(r, 'can_withdraw') && <button onClick={decide('Retirar solicitud pendiente', 'RETIRADA', 'Retirar')}><Icon name="arrowLeft" size={18}/>Retirar</button>}
-      </ActionBar>}
+      <DecisionBand d={decisionFor}/>
       <Panel title="Paquete de evaluación" icon="file">
         <h3>Motivo</h3>
         <p className="preserve reading">{text(r, 'reason')}</p>

@@ -22,7 +22,7 @@ import static cl.nexbyte.sigera.Db.*;
     "siger.seed-demo=true","siger.data=./target/test-bandeja-f1-${random.uuid}"})
 @ActiveProfiles("test")
 class WorklistF1Test {
-    @Autowired Workflow flow;@Autowired Access access;@Autowired Db db;@Autowired BoardQueries boards;
+    @Autowired Workflow flow;@Autowired Access access;@Autowired Db db;@Autowired BoardQueries boards;@Autowired Queries queries;
 
     long scope(String code){return n(db.one("SELECT id FROM org_scope WHERE code=?",code),"id");}
     long user(String name){return n(db.one("SELECT id FROM staff WHERE username=?",name),"id");}
@@ -56,6 +56,9 @@ class WorklistF1Test {
                 boolean expected=access.comRead(a,c)||access.reqRecords(a,r);
                 assertEquals(expected,row.get("subject")!=null,who+" REQ "+n(row,"id"));
                 if(expected)assertEquals(s(c,"subject"),s(row,"subject"));
+                // La ficha REQ entrega el asunto con la misma regla.
+                var detail=queries.detail(a,"REQ",n(row,"id"));
+                assertEquals(expected,detail.containsKey("subject"),who+" ficha REQ "+n(row,"id"));
             }
         }
         var head=items(page("coordinacion.requerimientos","req",0,100,"reservado f1",null,null));

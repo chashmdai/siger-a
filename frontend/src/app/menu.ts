@@ -28,14 +28,14 @@ export function menuFor(user: User, unread: number): MenuGroup[] {
       [{path: 'atenciones', label: 'Primeras atenciones', icon: 'people', hint: 'Fichas en curso, entregas y seguimiento'}, read],
       [{path: 'nuevo', label: 'Ingreso por clasificar', icon: 'inbox', hint: 'Registrar una comunicación externa (solo COM)'}, operative],
     ]],
-    ['Gestión', [
+    ['Expedientes', [
       [{path: 'com', label: 'Comunicaciones', icon: 'mail'}, read],
       [{path: 'sol', label: 'Solicitudes', icon: 'send', hint: 'Solicitudes enviadas a una jefatura'}, management || institutional || has(user, 'DISTRIBUIDOR')],
       [{path: 'req', label: 'Requerimientos', icon: 'folder'}, read],
       [{path: 'cas', label: 'Casos', icon: 'briefcase'}, institutional || has(user, 'PROFESIONAL', 'JEFATURA', 'DIRECCION', 'LECTURA')],
       [{path: 'flujos', label: 'Colaboraciones y traslados', icon: 'flow'}, management || institutional],
     ]],
-    ['Reportes', [
+    ['Análisis', [
       // REPORTES vigente (can_report lo decide el servidor): cifras agregadas, sin datos de personas.
       [{path: 'reportes', label: 'Reportes de gestión', icon: 'chart', hint: 'Volumen, tiempos y antigüedad en horas y días hábiles'}, user.can_report === true],
       // Explorador estadistico (E12): la misma regla (REPORTES vigente); TI nunca la tiene.

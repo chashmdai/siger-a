@@ -1,8 +1,9 @@
-import {useEffect, useRef, useState} from 'react';
+import {useEffect, useId, useRef, useState} from 'react';
 import type {ReactNode} from 'react';
 import type {User} from '../lib/access';
 import {initials, ROLE_LABELS} from '../lib/labels';
 import {Icon} from '../components/Icon';
+import {ThemePicker} from '../components/ThemePicker';
 import {useExit} from '../components/useExit';
 import {environment} from '../lib/api';
 import type {MenuGroup} from './menu';
@@ -15,23 +16,46 @@ export const activePath = (view: string) => DETAIL_BOARD[view.split('/')[0]] ?? 
 
 export const rolesOf = (user: User) => [...new Set(user.grants.map(g => ROLE_LABELS[g.role] ?? g.role))].join(' · ') || 'Sin funciones vigentes';
 
-export function Brand() {
-  return <a className="brand" href="#inicio" aria-label="SIGER, ir al inicio">
-    <img src={emblem} alt="" width={42} height={41}/>
+/** Marca: el emblema original sobre su placa blanca (en todos los temas) y el nombre del sistema. */
+export function Brand({compact = false}: {compact?: boolean}) {
+  return <a className={'brand' + (compact ? ' compact' : '')} href="#inicio" aria-label="SIGER, ir al inicio">
+    <span className="brand-plate"><img src={emblem} alt="" width={36} height={35}/></span>
     <span className="brand-name"><strong>SIGER</strong><span>Defensoría de la Niñez</span></span>
   </a>;
 }
 
-export const Thread = () => <div className="brand-thread" aria-hidden="true"><span/><span/><span/><span/><span/><span/></div>;
-
 type SidebarProps = {groups: MenuGroup[]; view: string; user: User; refresh: () => void; logout: () => void; palette: () => void; navigate?: () => void; sourceCommit?: string};
 
-function Sidebar({groups, view, user, refresh, logout, palette, navigate, sourceCommit}: SidebarProps) {
+/** Menu de la sesion (popover nativo: Esc y clic fuera lo cierran): apariencia, permisos, acerca de y salida. */
+function SessionMenu({user, refresh, logout, sourceCommit}: Pick<SidebarProps, 'user' | 'refresh' | 'logout' | 'sourceCommit'>) {
+  const id = useId().replace(/:/g, ''), menu = useRef<HTMLDivElement>(null);
+  const close = () => menu.current?.hidePopover?.();
+  return <div className="session">
+    <button className="session-trigger" popoverTarget={'sesion-' + id} aria-haspopup="true">
+      <span className="avatar" aria-hidden="true">{initials(user.name)}</span>
+      <span className="session-name"><strong>{user.name}</strong><span>{rolesOf(user)}</span></span>
+      <Icon name="down" size={16}/>
+    </button>
+    <div ref={menu} id={'sesion-' + id} popover="auto" className="session-menu" aria-label="Sesión y apariencia">
+      <div className="session-menu-head">
+        <strong>{user.name}</strong>
+        <span>{rolesOf(user)}</span>
+      </div>
+      <ThemePicker compact/>
+      <div className="session-menu-actions">
+        <button className="ghost" onClick={() => {close(); refresh();}}><Icon name="refresh" size={16}/>Actualizar mis permisos</button>
+        <button className="ghost" onClick={() => {close(); logout();}}><Icon name="logout" size={16}/>Cerrar sesión</button>
+      </div>
+      <p className="session-meta">SIGER {__SIGER_VERSION__}. Fechas en hora de Chile continental (America/Santiago).
+        {sourceCommit && <> Compilación <code>{sourceCommit.slice(0, 12)}</code><span className="sr-only">, commit {sourceCommit}</span>.</>}</p>
+    </div>
+  </div>;
+}
+
+function Sidebar({groups, view, user, refresh, logout, navigate, sourceCommit}: SidebarProps) {
   const current = activePath(view);
   return <div className="sidebar">
     <Brand/>
-    <Thread/>
-    <button className="palette-trigger" onClick={palette}><Icon name="search" size={18}/>Buscar o ir a…<kbd>Ctrl K</kbd></button>
     <nav className="nav" aria-label="Navegación principal">
       {groups.map(g => <div className="nav-group" key={g.title}>
         <p className="nav-group-title">{g.title}</p>
@@ -42,18 +66,7 @@ function Sidebar({groups, view, user, refresh, logout, palette, navigate, source
         </a>)}
       </div>)}
     </nav>
-    <div className="user-card">
-      <div className="user-card-head">
-        <span className="avatar" aria-hidden="true">{initials(user.name)}</span>
-        <span className="user-card-name"><strong>{user.name}</strong><span title={rolesOf(user)}>{rolesOf(user)}</span></span>
-      </div>
-      <div className="user-card-actions">
-        <button className="sm" onClick={refresh} title="Volver a consultar tus datos y permisos"><Icon name="refresh" size={16}/>Actualizar</button>
-        <button className="sm" onClick={logout}><Icon name="logout" size={16}/>Salir</button>
-      </div>
-      <p className="app-meta">Fechas en hora de Chile continental (America/Santiago). Versión {__SIGER_VERSION__}.</p>
-      {sourceCommit && <p className="app-meta">Commit de compilación <code style={{overflowWrap: 'anywhere'}}>{sourceCommit}</code></p>}
-    </div>
+    <SessionMenu {...{user, refresh, logout, sourceCommit}}/>
   </div>;
 }
 
@@ -107,6 +120,7 @@ export function Shell({groups, view, user, refresh, logout, palette, sourceCommi
   // Cualquier cambio de pantalla (enlace, Atras del navegador, paleta) cierra el cajon movil.
   useEffect(() => {setDrawer(false);}, [view]);
   const unread = groups.flatMap(g => g.items).find(i => i.path === 'avisos')?.badge;
+  const canSearch = groups.some(g => g.items.some(i => i.path === 'buscar'));
   return <>
     <a className="skip-link" href="#contenido" onClick={e => {e.preventDefault(); document.getElementById('contenido')?.focus();}}>Saltar al contenido</a>
     <Progress/>
@@ -115,9 +129,13 @@ export function Shell({groups, view, user, refresh, logout, palette, sourceCommi
       <aside className="sidebar-slot" aria-label="Menú lateral"><Sidebar {...{groups, view, user, refresh, logout, palette, sourceCommit}}/></aside>
       <div className="workspace">
         <header className="topbar">
-          <button className="ghost icon-only" aria-label="Abrir menú" aria-haspopup="dialog" onClick={() => setDrawer(true)}><Icon name="menu"/></button>
-          <Brand/>
-          <button className="ghost icon-only" aria-label="Buscar o ir a" onClick={palette}><Icon name="search"/></button>
+          <button className="ghost icon-only topbar-menu" aria-label="Abrir menú" aria-haspopup="dialog" onClick={() => setDrawer(true)}><Icon name="menu"/></button>
+          <span className="topbar-brand"><Brand compact/></span>
+          <button className="palette-trigger" onClick={palette} aria-keyshortcuts="Control+K">
+            <Icon name="search" size={18}/>
+            <span className="palette-trigger-text">{canSearch ? 'Buscar persona o folio, o ir a una pantalla' : 'Ir a una pantalla'}</span>
+            <kbd>Ctrl K</kbd>
+          </button>
           <a className="button ghost icon-only topbar-badge" href="#avisos" aria-label={unread ? `Mis avisos, ${unread} sin leer` : 'Mis avisos'}>
             <Icon name="bell"/>{unread ? <span className="nav-badge" aria-hidden="true">{unread}</span> : null}
           </a>

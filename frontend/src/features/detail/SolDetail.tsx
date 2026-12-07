@@ -8,7 +8,9 @@ import type {Context} from '../../app/context';
 import type {Field} from '../../components/ActionDialog';
 import {Icon} from '../../components/Icon';
 import {Callout, Facts, Panel} from '../../components/Primitives';
-import {ActionBar, DetailGrid} from './parts';
+import {DecisionBand, DetailGrid} from './parts';
+import type {Act} from './decisionModel';
+import {availableOf, resolve, solPlan} from './decisionModel';
 import {blockersOf} from './ClosureStatus';
 import {characterizationOf} from './Characterization';
 import {fichaVars} from './characterizationModel.ts';
@@ -39,18 +41,21 @@ export function SolDetail({r, ctx}: {r: Row; ctx: Context}) {
         render: () => <Callout tone="warn" title="Para declararla duplicada">{pending.join(' ')}</Callout>}] : []),
     ], 'No elimina el original. No usar para consultas legítimas resueltas.');
   }
+  const redistribute = choice('Redistribuir SOL devuelta', 'SOL_ROUTE', [destinationField(ctx.catalog, 'SOL', text(obj(r, 'communication'), 'suggested_region'))]);
+  // Acciones con las mismas condiciones y dialogos de 0.9.3; la banda solo decide donde se muestran (decisionModel).
+  const decide = bool(r, 'can_decide');
+  const acts: Record<string, Act | undefined> = {
+    ASSUME_CASE: decide ? {label: 'Asumir y abrir Caso', icon: 'briefcase', run: choice('Asumir SOL y abrir el primer Caso', 'SOL_ASSUME', firstCase, 'Se crea el REQ con su complejidad y se asigna el Caso al confirmar.')} : undefined,
+    ASSUME: decide ? {label: 'Asumir sin Caso', icon: 'check', run: choice('Asumir SOL para atención sin Caso', 'SOL_ASSUME', [responsible], 'Se crea el REQ y se asigna la atención. La jefatura puede abrir un Caso si luego se requiere seguimiento.')} : undefined,
+    REDIRECT: decide ? {label: 'Redirigir', icon: 'send', hint: 'La misma SOL a otra jefatura.', run: choice('Redirigir la misma SOL', 'SOL_ROUTE', [destinationField(ctx.catalog, 'SOL', text(obj(r, 'communication'), 'suggested_region'))])} : undefined,
+    RETURN: decide ? {label: 'Devolver a Distribución', icon: 'arrowLeft', run: choice('Devolver a clasificación', 'SOL_RETURN', [optionalObservation], 'La misma SOL vuelve a su distribuidor; no se elimina ni se crea otro ingreso.')} : undefined,
+    DISCARD: decide ? {label: 'Inválida o duplicada', icon: 'close', danger: true, run: discard} : undefined,
+    REDISTRIBUTE: bool(r, 'can_redistribute') ? {label: 'Redistribuir', icon: 'send', run: redistribute} : undefined,
+  };
+  const decisionFor = resolve(solPlan(availableOf(acts)), acts, 'decision-sol-' + number(r, 'id'));
   return <DetailGrid
     main={<>
-      <ActionBar label="Decisión">
-        {bool(r, 'can_decide') && <>
-          <button className="primary" onClick={choice('Asumir SOL y abrir el primer Caso', 'SOL_ASSUME', firstCase, 'Se crea el REQ con su complejidad y se asigna el Caso al confirmar.')}><Icon name="briefcase" size={18}/>Asumir y abrir Caso</button>
-          <button onClick={choice('Asumir SOL para atención sin Caso', 'SOL_ASSUME', [responsible], 'Se crea el REQ y se asigna la atención. La jefatura puede abrir un Caso si luego se requiere seguimiento.')}>Asumir sin Caso</button>
-          <button onClick={choice('Redirigir la misma SOL', 'SOL_ROUTE', [destinationField(ctx.catalog, 'SOL', text(obj(r, 'communication'), 'suggested_region'))])}><Icon name="send" size={18}/>Redirigir</button>
-          <button onClick={choice('Devolver a clasificación', 'SOL_RETURN', [optionalObservation], 'La misma SOL vuelve a su distribuidor; no se elimina ni se crea otro ingreso.')}><Icon name="arrowLeft" size={18}/>Devolver a Distribución</button>
-          <button onClick={discard}>Inválida o duplicada</button>
-        </>}
-        {bool(r, 'can_redistribute') && <button className="primary" onClick={choice('Redistribuir SOL devuelta', 'SOL_ROUTE', [destinationField(ctx.catalog, 'SOL', text(obj(r, 'communication'), 'suggested_region'))])}><Icon name="send" size={18}/>Redistribuir</button>}
-      </ActionBar>
+      <DecisionBand d={decisionFor}/>
       <Panel title="Ingreso que la originó" icon="mail" actions={<button className="sm" onClick={() => ctx.go('COM', number(r, 'communication_id'))}>Ver ingreso y documentos<Icon name="right" size={16}/></button>}>
         <h3>{text(com, 'subject')}</h3>
         <p className="preserve reading">{text(com, 'body')}</p>

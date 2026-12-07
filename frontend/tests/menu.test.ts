@@ -20,7 +20,7 @@ test('lector institucional puro: bandejas de expedientes, sin gestión, tareas n
   const menu = paths(user(READER));
   assert.deepEqual(menu, ['inicio', SEARCH, 'avisos', 'atenciones', 'com', 'sol', 'req', 'cas', 'flujos']);
   for (const hidden of ['tareas', 'atencion', 'nuevo', 'subrogancias', 'administracion', 'calendario', 'auditoria']) assert.ok(!menu.includes(hidden), hidden);
-  assert.deepEqual(menuFor(user(READER), 0).map(g => g.title), ['Mi trabajo', 'Atención ciudadana', 'Gestión']);
+  assert.deepEqual(menuFor(user(READER), 0).map(g => g.title), ['Mi trabajo', 'Atención ciudadana', 'Expedientes']);
 });
 
 test('lector + Profesional: suma las bandejas del lector a su trabajo profesional', () => {
@@ -80,7 +80,7 @@ test('Reportes de gestión: solo con can_report (lo decide el servidor), tambié
   const reporter: User = {...user({role: 'REPORTES', scope: null}), can_report: true};
   // E12 agrega el Explorador estadistico con la misma regla.
   assert.deepEqual(paths(reporter), ['inicio', 'avisos', 'reportes', 'estadisticas']);
-  assert.ok(menuFor(reporter, 0).some(g => g.title === 'Reportes'));
+  assert.ok(menuFor(reporter, 0).some(g => g.title === 'Análisis'));
   // Una concesion que no rige (can_report falso) no muestra la entrada; TI nunca la tiene.
   assert.ok(!paths(user({role: 'REPORTES', scope: null})).includes('reportes'));
   assert.ok(!paths(user({role: 'TI', scope: null})).includes('reportes'));

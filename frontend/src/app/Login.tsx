@@ -4,28 +4,45 @@ import * as api from '../lib/api';
 import type {User} from '../lib/access';
 import {firstName} from '../lib/labels';
 import {Icon} from '../components/Icon';
+import {ThemePicker} from '../components/ThemePicker';
 import {Busy, ErrorMessage} from '../components/Primitives';
-import {Thread} from './Shell';
 import emblem from '../assets/emblema-320.png';
 
-/** Marco de las pantallas sin sesion: identidad institucional sobre blanco y formulario. */
+/** El recorrido de un expediente, la idea central de SIGER: lo que se recibe, a quien se encarga, lo que se asume y su gestion. */
+const CHAIN: [string, string, string][] = [
+  ['COM', 'Comunicación', 'Lo recibido, tal como llegó'],
+  ['SOL', 'Solicitud', 'El encargo a una jefatura'],
+  ['REQ', 'Requerimiento', 'Lo que la Defensoría asume'],
+  ['CAS', 'Caso', 'La gestión y su cierre'],
+];
+
+/** Marco de las pantallas sin sesion: campo institucional con la marca y el recorrido, y el formulario sobre papel. */
 function AuthFrame({children}: {children: ReactNode}) {
   return <div className="auth">
-    {api.environment() && <div className="environment auth-environment" role="note"><span className="environment-dot" aria-hidden="true"/>{api.environment()}</div>}
-    <div className="auth-card">
-      <section className="auth-brand" aria-label="SIGER">
-        <img src={emblem} alt="Emblema de la Defensoría de la Niñez" width={150} height={147}/>
-        <Thread/>
-        <h1>SIGER</h1>
-        <p className="auth-tagline">Gestión de Comunicaciones, Solicitudes, Requerimientos y Casos</p>
-        <p className="auth-institution">Defensoría de la Niñez</p>
-        <ul className="auth-points">
-          <li><Icon name="attention" size={18}/>Un registro desde el primer contacto</li>
-          <li><Icon name="history" size={18}/>Cada decisión conserva su autoría y su fundamento</li>
-          <li><Icon name="shield" size={18}/>Accesos según tus funciones vigentes</li>
-        </ul>
+    {api.environment() && <div className="environment" role="note"><span className="environment-dot" aria-hidden="true"/>{api.environment()}</div>}
+    <div className="auth-stage">
+      <section className="auth-field" aria-labelledby="auth-title">
+        <div className="auth-mark">
+          <span className="brand-plate"><img src={emblem} alt="Emblema de la Defensoría de la Niñez" width={64} height={63}/></span>
+          <span className="auth-institution">Defensoría de la Niñez</span>
+        </div>
+        <div className="auth-statement">
+          <h1 id="auth-title" className="auth-title">SIGER</h1>
+          <p className="auth-tagline">Gestión de Comunicaciones, Solicitudes, Requerimientos y Casos</p>
+        </div>
+        <ol className="auth-chain" aria-label="Recorrido de un expediente en SIGER">
+          {CHAIN.map(([kind, name, help]) => <li key={kind} className={'auth-chain-step step-' + kind}>
+            <span className="auth-chain-code" aria-hidden="true">{kind === 'CAS' ? 'Caso' : kind}</span>
+            {kind !== 'CAS' && <strong>{name}</strong>}
+            <span>{help}</span>
+          </li>)}
+        </ol>
+        <p className="auth-legal">Sistema de uso exclusivo del personal de la Defensoría de la Niñez. Cada acceso y cada decisión quedan registrados con su autor y su fundamento.</p>
       </section>
-      <section className="auth-form">{children}</section>
+      <section className="auth-form">
+        <div className="auth-form-body">{children}</div>
+        <div className="auth-appearance"><ThemePicker compact/></div>
+      </section>
     </div>
   </div>;
 }
@@ -33,7 +50,7 @@ function AuthFrame({children}: {children: ReactNode}) {
 /** Pantalla de conexion inicial. */
 export function Splash({error}: {error: string}) {
   return <div className="splash" role="status">
-    <img src={emblem} alt="" width={84} height={82}/>
+    <span className="brand-plate"><img src={emblem} alt="" width={56} height={55}/></span>
     <p>{error ? 'No fue posible conectar con SIGER.' : 'Conectando con SIGER…'}</p>
     {error && <ErrorMessage>{error}</ErrorMessage>}
   </div>;
@@ -75,16 +92,16 @@ export function Login({error, done}: {error: string; done: () => void}) {
   }
   return <AuthFrame>
     <h2>Ingresar</h2>
-    <p className="muted">Usa tu cuenta individual. Tu sesión determina qué puedes ver y registrar.</p>
+    <p className="auth-lead">Con tu cuenta individual. Lo que ves y lo que puedes registrar depende de tus funciones vigentes.</p>
     <form onSubmit={login} className="login-form">
       <label>Usuario
-        <span className="input-icon"><Icon name="user" size={18}/><input value={user} required autoComplete="username" autoCapitalize="none" spellCheck={false} onChange={e => setUser(e.target.value)}/></span>
+        <input value={user} required autoComplete="username" autoCapitalize="none" spellCheck={false} onChange={e => setUser(e.target.value)}/>
       </label>
       <PasswordInput label="Clave" value={pass} set={setPass} autoComplete="current-password"/>
       {message && <ErrorMessage>{message}</ErrorMessage>}
-      <button className="primary block" disabled={busy}><Busy busy={busy} label="Ingresando…" idle={<>Ingresar<Icon name="arrowRight" size={18}/></>}/></button>
+      <button className="primary block" disabled={busy}><Busy busy={busy} label="Ingresando…" idle="Ingresar"/></button>
     </form>
-    <p className="auth-note"><Icon name="lock" size={16}/><span>Las claves iniciales son aleatorias y están en el archivo privado <code>bootstrap-usuarios.csv</code> del directorio de datos. No existe una clave universal.</span></p>
+    <p className="auth-note"><Icon name="lock" size={16}/><span>La primera clave de cada cuenta es aleatoria y está en el archivo privado <code>bootstrap-usuarios.csv</code> del directorio de datos; al usarla, SIGER pide reemplazarla. No existe una clave universal.</span></p>
   </AuthFrame>;
 }
 
@@ -108,7 +125,7 @@ export function PasswordChange({user, done}: {user: User; done: () => void}) {
   }
   return <AuthFrame>
     <h2>Hola, {firstName(user.name)}</h2>
-    <p className="muted">Antes de continuar, reemplaza tu clave temporal por una personal. Al guardarla volverás a ingresar.</p>
+    <p className="auth-lead">Antes de continuar, reemplaza tu clave temporal por una personal. Al guardarla volverás a ingresar.</p>
     <form onSubmit={submit} className="login-form">
       <PasswordInput label="Clave temporal" value={current} set={setCurrent} autoComplete="current-password"/>
       <PasswordInput label="Clave nueva" value={pass} set={setPass} autoComplete="new-password" minLength={14}/>

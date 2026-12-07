@@ -29,10 +29,15 @@ const sol = {id: 5, revision: 2, communication_id: 1, destination_scope: 2,
   communication: {id: 1, folio: com.folio}, state: 'PENDIENTE'};
 const ctx = {user: {id: 8, name: 'Persona de ensayo', grants: []}, catalog, go() {}, reload() {}, message() {}};
 
+// 0.9.4: las acciones de la ficha viven en la banda de decision (prop d con objetos {label, run}); se recorren como
+// botones con el mismo run, de modo que el clic produce la misma accion que en 0.9.3.
 function* buttons(tree) {
   for (const node of Children.toArray(tree)) {
     if (!isValidElement(node)) continue;
     if (node.type === 'button') yield node;
+    const d = node.props?.d;
+    if (d && typeof d === 'object' && 'secondary' in d)
+      for (const a of [d.primary, ...d.secondary, ...d.more.flatMap(g => g.acts)].filter(Boolean)) yield {props: {children: [a.label], onClick: a.run}};
     yield* buttons(node.props.children);
   }
 }
@@ -51,7 +56,7 @@ async function open(Component, row, buttonLabel) {
 
 test('distribución, asunción, redirección y redistribución abren sin campo de fundamento', async () => {
   for (const [Component, row, label, command] of [
-    [ComDetail, {...com, can_route: true}, 'Distribuir SOL', 'COM_ROUTE'],
+    [ComDetail, {...com, can_route: true}, 'Distribuir', 'COM_ROUTE'],
     [ComDetail, {...com, can_assume: true}, 'Asumir como jefatura', 'COM_ASSUME'],
     [SolDetail, {...sol, can_decide: true}, 'Redirigir', 'SOL_ROUTE'],
     [SolDetail, {...sol, can_redistribute: true, state: 'DEVUELTA'}, 'Redistribuir', 'SOL_ROUTE'],
@@ -66,7 +71,7 @@ test('distribución, asunción, redirección y redistribución abren sin campo d
 
 test('vincular y devolver ofrecen una observación opcional', async () => {
   for (const [Component, row, label, command] of [
-    [ComDetail, {...com, can_route: true, can_link: true}, 'Proponer antecedente', 'COM_LINK'],
+    [ComDetail, {...com, can_route: true, can_link: true}, 'Vincular a un REQ', 'COM_LINK'],
     [SolDetail, {...sol, can_decide: true}, 'Devolver a Distribución', 'SOL_RETURN'],
   ]) {
     const {action, html} = await open(Component, row, label);
