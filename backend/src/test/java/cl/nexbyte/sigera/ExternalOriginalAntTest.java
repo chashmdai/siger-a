@@ -104,13 +104,13 @@ class ExternalOriginalAntTest {
         var root=(ObjectNode)JSON.readTree(FormularioDocs.signAntecedent(base()));
         String firma=root.path("custodia").path("firma").asString();
         ((ObjectNode)root.path("custodia")).put("firma",(firma.charAt(0)=='A'?"B":"A")+firma.substring(1));
-        assertEquals("La firma de custodia del documento original no es valida. No se registro la operacion.",assertThrows(Problem.class,()->parse(root.toString())).getMessage());
+        assertEquals("La firma de custodia del documento original no es válida. No se registró la operación.",assertThrows(Problem.class,()->parse(root.toString())).getMessage());
         var unknown=(ObjectNode)JSON.readTree(FormularioDocs.signAntecedent(base()));
         ((ObjectNode)unknown.path("custodia")).put("keyId","CLAVE_NO_INSTALADA");
         assertEquals(400,assertThrows(Problem.class,()->parse(unknown.toString())).status);
         var future=base();future.put("recibidaEn",Instant.now().plusSeconds(3600).toString());
         ((ObjectNode)future.path("identidad")).put("verificadaEn",Instant.now().toString());
-        assertEquals("La fecha de recepcion del documento original es futura.",assertThrows(Problem.class,()->parse(FormularioDocs.signAntecedent(future))).getMessage());
+        assertEquals("La fecha de recepción del documento original es futura.",assertThrows(Problem.class,()->parse(FormularioDocs.signAntecedent(future))).getMessage());
         // Campo de mas en el sobre (fuera de lo firmado).
         var extra=(ObjectNode)JSON.readTree(FormularioDocs.signAntecedent(base()));extra.put("nota","x");
         assertEquals(400,assertThrows(Problem.class,()->parse(extra.toString())).status);

@@ -48,7 +48,7 @@ record ExternalOriginal(String source,String externalId,String version,String ki
     static ExternalOriginal parse(String document,Map<String,java.security.PublicKey> trusted){
         if(document==null||document.isBlank())throw new Problem(400,"Falta el documento original.");
         byte[] bytes=document.getBytes(StandardCharsets.UTF_8);
-        if(bytes.length>MAX_BYTES)throw new Problem(400,"El documento original supera el tamano admitido.");
+        if(bytes.length>MAX_BYTES)throw new Problem(400,"El documento original supera el tamaño admitido.");
         // Antecedentes complementarios (0.9.1, gate A02): rama propia; 1.0, 1.1 y NNA siguen el camino de siempre.
         if(ANT.equals(declaredVersion(document)))return antecedents(document,bytes,trusted);
         JsonNode root,com,custody;
@@ -86,7 +86,7 @@ record ExternalOriginal(String source,String externalId,String version,String ki
         if(!huella("CONTENIDO",com).equals(content)||!huella("PROCEDENCIA",sources).equals(provenance))
             throw new Problem(400,"Las huellas del documento original no coinciden con su contenido.");
         verifySeal(custody,trusted,id,received,notice,content,provenance);
-        if(received.toEpochMilli()>System.currentTimeMillis())throw new Problem(400,"La fecha de recepcion del documento original es futura.");
+        if(received.toEpochMilli()>System.currentTimeMillis())throw new Problem(400,"La fecha de recepción del documento original es futura.");
         return new ExternalOriginal(SOURCE,id,version,kind,"NNA".equals(kind)?"FORMULARIO_WEB_NNA":"FORMULARIO_WEB_PUBLICO",received.toEpochMilli(),
             content,provenance,keyId,document,sha256(bytes),bytes.length,ExternalProjection.of(com,received),attachments(com));
     }
@@ -186,7 +186,7 @@ record ExternalOriginal(String source,String externalId,String version,String ki
      */
     private static void verifySeal(JsonNode custody,Map<String,java.security.PublicKey> trusted,String id,Instant received,String notice,String content,String provenance){
         var key=trusted==null?null:trusted.get(custody.path("keyId").asString());
-        if(key==null)throw new Problem(400,"El sello de custodia no corresponde a una clave confiable del Formulario. No se registro la operacion.");
+        if(key==null)throw new Problem(400,"El sello de custodia no corresponde a una clave confiable del Formulario. No se registró la operación.");
         byte[] payload;
         try{
             payload=Base64.getUrlDecoder().decode(custody.path("payload").asString());
@@ -195,7 +195,7 @@ record ExternalOriginal(String source,String externalId,String version,String ki
             verifier.update(payload);
             if(!verifier.verify(Base64.getUrlDecoder().decode(custody.path("firma").asString())))throw new IllegalArgumentException();
         }catch(java.security.GeneralSecurityException|IllegalArgumentException e){
-            throw new Problem(400,"La firma de custodia del documento original no es valida. No se registro la operacion.");
+            throw new Problem(400,"La firma de custodia del documento original no es válida. No se registró la operación.");
         }
         boolean matches;
         try{
@@ -213,7 +213,7 @@ record ExternalOriginal(String source,String externalId,String version,String ki
         }catch(RuntimeException e){
             matches=false;
         }
-        if(!matches)throw new Problem(400,"El sello de custodia no corresponde a este documento original. No se registro la operacion.");
+        if(!matches)throw new Problem(400,"El sello de custodia no corresponde a este documento original. No se registró la operación.");
     }
     private static Set<String> names(JsonNode n){
         var out=new HashSet<String>();
@@ -332,7 +332,7 @@ record ExternalOriginal(String source,String externalId,String version,String ki
         if(!huella("ANTECEDENTES_CONTENIDO",com).equals(content)||!huella("ANTECEDENTES_PROCEDENCIA",identity).equals(provenance))
             throw new Problem(400,"Las huellas del documento original no coinciden con su contenido.");
         verifySeal(custody,trusted,id,received,notice,content,provenance);
-        if(received.toEpochMilli()>System.currentTimeMillis())throw new Problem(400,"La fecha de recepcion del documento original es futura.");
+        if(received.toEpochMilli()>System.currentTimeMillis())throw new Problem(400,"La fecha de recepción del documento original es futura.");
         return new ExternalOriginal(SOURCE,id,ANT,ANT_KIND,"FORMULARIO_WEB_PUBLICO",received.toEpochMilli(),
             content,provenance,keyId,document,sha256(bytes),bytes.length,antecedentProjection(com),attachments(com));
     }

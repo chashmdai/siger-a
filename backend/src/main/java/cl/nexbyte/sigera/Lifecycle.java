@@ -37,7 +37,7 @@ public class Lifecycle {
     }
 
     static long now(){return System.currentTimeMillis();}
-    static Workflow.Result done(String kind,long id){return new Workflow.Result(kind,id,"Operacion registrada.");}
+    static Workflow.Result done(String kind,long id){return new Workflow.Result(kind,id,"Operación registrada.");}
 
     // --- Folios ----------------------------------------------------------------------------
     void comFolio(long com){db.update("UPDATE communication SET folio=? WHERE id=?",String.format(Locale.ROOT,"%s-%06d",comPrefix,com),com);}

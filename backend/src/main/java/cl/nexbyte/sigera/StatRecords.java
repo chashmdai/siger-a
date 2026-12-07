@@ -25,7 +25,7 @@ public class StatRecords {
         if(!(StatEngine.allowed(a)))Problem.denied();
         if(!FIELDS.containsAll(b.keySet()))throw new Problem(400,"Expedientes: hay campos no reconocidos.");
         int page=integer(b.get("page"),0,"Página"),size=integer(b.get("size"),25,"Tamaño");
-        Problem.require(page>=0&&page<=100000&&size>0&&size<=100,"Pagina fuera de rango.");
+        Problem.require(page>=0&&page<=100000&&size>0&&size<=100,"Página fuera de rango.");
         @SuppressWarnings("unchecked")
         Map<String,Object> query=b.get("query") instanceof Map<?,?> m?(Map<String,Object>)m:null;
         if(query==null)throw new Problem(400,"Expedientes: indica la consulta.");
@@ -42,7 +42,7 @@ public class StatRecords {
         if(v==null)return absent;
         if(!(v instanceof Integer||v instanceof Long))throw new Problem(400,field+": envía un número entero.");
         long n=((Number)v).longValue();
-        Problem.require(n>=Integer.MIN_VALUE&&n<=Integer.MAX_VALUE,"Pagina fuera de rango.");
+        Problem.require(n>=Integer.MIN_VALUE&&n<=Integer.MAX_VALUE,"Página fuera de rango.");
         return (int)n;
     }
 }

@@ -167,7 +167,7 @@ public class Integrations {
     /** INTEGRATION_PAUSE / INTEGRATION_RESUME: solo TI, con revision y motivo; dentro de la transaccion de Workflow. */
     Workflow.Result control(Actor a,long id,Long revision,boolean pause,String reason){
         if(!a.role("TI"))Problem.denied();
-        String name=IDS.get(id);if(name==null)throw new Problem(404,"Integracion inexistente.");
+        String name=IDS.get(id);if(name==null)throw new Problem(404,"Integración inexistente.");
         var row=db.one("SELECT * FROM integration_control WHERE id=?",id);Db.revision(row,revision);
         require(b(row,"paused")!=pause,pause?"La integracion ya esta pausada.":"La integracion no esta pausada.");
         db.update("UPDATE integration_control SET paused=?,revision=revision+1,updated_ms=?,updated_by=?,reason=? WHERE id=?",pause,System.currentTimeMillis(),a.id(),reason,id);

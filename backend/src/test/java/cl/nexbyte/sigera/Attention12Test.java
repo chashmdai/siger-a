@@ -109,7 +109,7 @@ class Attention12Test {
 
     @Test void escenario11MismasReglasDelFormularioEnLasPersonas(){
         String[][] bad={{"identity_type","RUN","run_number","12345678","run_dv","6","RUN no coinciden"},{"email","a..b@ejemplo.cl","Correo"},
-            {"mobile","912345678","Celular"},{"nationality","chilena","Nacionalidad"},{"identity_type","DOCUMENTO_EXTRANJERO","document_number","A1","Numero de documento"},
+            {"mobile","912345678","Celular"},{"nationality","chilena","Nacionalidad"},{"identity_type","DOCUMENTO_EXTRANJERO","document_number","A1","Número de documento"},
             {"age_years","18","Edad"},{"treatment","usted","Trato"},{"first_name","Juan2","Primer nombre"},{"birth_date","2999-01-01","Fecha de nacimiento"},
             {"identity_type","RUN","document_number","AB123456","documento extranjero corresponde"}};
         for(String[] c:bad){
@@ -157,7 +157,7 @@ class Attention12Test {
         long inst=create(form("1.2","GENERAL","institutions_list",List.of(Map.of("name","Liceo sintetico","type_code","ESCUELA","role","Establecimiento de la nina","region_code","13","commune","Ñuñoa"))));
         @SuppressWarnings("unchecked") var list=(List<Map<String,Object>>)stored(inst).get("institutions_list");
         assertEquals(types,n(list.getFirst(),"type_version"));
-        assertEquals("Datos de institucion no reconocidos.",refused(null,form("1.2","GENERAL","institutions_list",List.of(Map.of("name","X","type_version",1)))));
+        assertEquals("Datos de institución no reconocidos.",refused(null,form("1.2","GENERAL","institutions_list",List.of(Map.of("name","X","type_version",1)))));
     }
 
     @Test void completarNoEsCorregirYAuditoriaSinValores(){

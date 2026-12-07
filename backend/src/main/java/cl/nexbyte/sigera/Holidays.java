@@ -52,7 +52,7 @@ public class Holidays {
                 db.audit(a.id(),REMOVED,KIND,id,null,entryOf(r).label()+". "+reason);
                 yield Workflow.done(KIND,id);
             }
-            default -> throw new Problem(400,"Operacion de calendario desconocida.");
+            default -> throw new Problem(400,"Operación de calendario desconocida.");
         };
     }
 

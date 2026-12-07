@@ -9,7 +9,7 @@ public final class Rules {
         if (head && owner) return "JEFATURA_PROPIA";
         if (owner && "BAJA".equals(level)) return "PROFESIONAL_BAJA";
         if (head && "EN_REVISION".equals(state)) return "JEFATURA";
-        throw new Problem(403, "El responsable solicita termino; la jefatura confirma, salvo BAJA o jefatura propia.");
+        throw new Problem(403, "El responsable solicita término; la jefatura confirma, salvo BAJA o jefatura propia.");
     }
     static void closeErroneous(boolean owner, boolean head, boolean ownSubstitution, String state,
                                int pendingTasks, boolean pendingFlow) {
@@ -17,10 +17,10 @@ public final class Rules {
         closeGuards(owner,ownSubstitution,state,pendingTasks,pendingFlow);
     }
     private static void closeGuards(boolean owner, boolean ownSubstitution, String state, int pendingTasks, boolean pendingFlow) {
-        Problem.require(!"CERRADO".equals(state), "El Caso ya esta cerrado.");
+        Problem.require(!"CERRADO".equals(state), "El Caso ya está cerrado.");
         Problem.require(pendingTasks == 0, "Hay tareas pendientes. Complétalas o cancélalas con fundamento antes de cerrar.");
         Problem.require(!pendingFlow, "Hay decisiones de continuidad pendientes.");
-        Problem.require(!(owner && ownSubstitution), "El subrogante no confirma su propio Caso: requiere revision titular.");
+        Problem.require(!(owner && ownSubstitution), "El subrogante no confirma su propio Caso: requiere revisión titular.");
     }
     static void requireActuation(boolean hasActuation) {
         Problem.require(hasActuation,"Registra una actuación vigente de este Caso antes del cierre ordinario.");
@@ -31,18 +31,18 @@ public final class Rules {
      */
     public static void closeRequest(boolean owner, String state, int pendingTasks, boolean pendingFlow) {
         if (!owner) Problem.denied();
-        Problem.require(!"CERRADO".equals(state), "El Caso esta cerrado.");
-        Problem.require(!"EN_REVISION".equals(state), "Ya esta en revision.");
-        Problem.require(!pendingFlow, "Hay una derivacion pendiente.");
+        Problem.require(!"CERRADO".equals(state), "El Caso está cerrado.");
+        Problem.require(!"EN_REVISION".equals(state), "Ya está en revisión.");
+        Problem.require(!pendingFlow, "Hay una derivación pendiente.");
         Problem.require(pendingTasks == 0, "Completa o cancela las tareas pendientes antes de solicitar el cierre.");
     }
     public static void requirementClosable(int openCases, int pendingDecisions, boolean principalHead) {
         if (!principalHead) Problem.denied();
-        Problem.require(openCases == 0, "Todavia existen Casos abiertos.");
+        Problem.require(openCases == 0, "Todavía existen Casos abiertos.");
         Problem.require(pendingDecisions == 0, "Hay decisiones pendientes de continuidad.");
     }
     public static void derivable(boolean open, int pendingTasks) {
-        Problem.require(open, "El Caso de origen no esta en gestion.");
-        Problem.require(pendingTasks == 0, "Resuelve las tareas pendientes antes de aceptar la derivacion.");
+        Problem.require(open, "El Caso de origen no está en gestión.");
+        Problem.require(pendingTasks == 0, "Resuelve las tareas pendientes antes de aceptar la derivación.");
     }
 }

@@ -56,7 +56,7 @@ public final class Roles {
     /** Rol del catalogo o 409 si no existe o fue suprimido. */
     public static Role require(String code) {
         var role=BY_CODE.get(code);
-        Problem.require(role!=null,"Funcion no disponible.");
+        Problem.require(role!=null,"Función no disponible.");
         return role;
     }
     /**

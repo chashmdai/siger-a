@@ -135,7 +135,7 @@ public class CaseCommands {
                 access.head(a,scope);
                 db.update("UPDATE case_record SET matter=? WHERE id=?",in.choice("matter",Lifecycle.MATTERS),id);
             }
-            default -> throw new Problem(400,"Accion no reconocida.");
+            default -> throw new Problem(400,"Acción no reconocida.");
         }
         life.bumpCase(id);
         long at=life.changed(a,type,"CAS",id,scope,reason);
@@ -162,7 +162,7 @@ public class CaseCommands {
             if(!access.reqMain(a,r))Problem.denied();
         }
         require(db.count("SELECT COUNT(*) FROM management_note WHERE rectifies_id=?",id)==0,"Esta constancia ya tiene una rectificacion; corrige la vigente.");
-        if(b(old,"reserved")&&!in.flag("reserved"))throw new Problem(409,"La rectificacion no puede desclasificar una constancia reservada.");
+        if(b(old,"reserved")&&!in.flag("reserved"))throw new Problem(409,"La rectificación no puede desclasificar una constancia reservada.");
         life.note(a,req,cas,scope,in,id);
         if(cas==null)life.bumpReq(req);else life.bumpCase(cas);
         return done(cas==null?"REQ":"CAS",cas==null?req:cas);

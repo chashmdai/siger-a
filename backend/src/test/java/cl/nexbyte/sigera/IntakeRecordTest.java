@@ -109,7 +109,7 @@ class IntakeRecordTest {
     @Test void escenario11MismasReglasEnElIngreso(){
         String[][] bad={{"email","a@b","Quien presenta: Correo"},{"mobile","912345678","Quien presenta: Celular"},{"run_dv","6","Quien presenta: El numero y el digito"},
             {"nationality","chilena","Quien presenta: Nacionalidad"},{"region_code","07","commune","Ñuñoa","Quien presenta: Comuna"},{"legacy_name","Nombre libre","Quien presenta: los datos historicos"},
-            {"role","NNA","Opcion invalida"}};
+            {"role","NNA","Opción inválida"}};
         long before=db.count("SELECT COUNT(*) FROM communication");
         for(String[] c:bad){
             var p=presenter();for(int i=0;i<c.length-1;i+=2)p.put(c[i],c[i+1]);

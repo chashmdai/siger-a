@@ -189,7 +189,7 @@ public class Personnel {
             case "HOLIDAY_ADD","HOLIDAY_IMPORT","HOLIDAY_REMOVE" -> {return holidays.run(a,type,id,in);}
             // Catalogos estadisticos versionados (0.8.0, D27, E01): importar, activar y correspondencias, con fundamento.
             case "CATALOG_IMPORT","CATALOG_ACTIVATE","CATALOG_MAPPING_IMPORT" -> {return catalogs.run(a,type,id,revision,in);}
-            default -> throw new Problem(400,"Operacion de administracion desconocida.");
+            default -> throw new Problem(400,"Operación de administración desconocida.");
         }
     }
     static final Set<String> HEADS=Set.of("JEFATURA","DIRECCION");

@@ -68,7 +68,7 @@ public class StatCatalogs {
             case "CATALOG_IMPORT" -> importVersion(a,in);
             case "CATALOG_ACTIVATE" -> activate(a,id,revision,in);
             case "CATALOG_MAPPING_IMPORT" -> importMapping(a,in);
-            default -> throw new Problem(400,"Operacion de catalogos desconocida.");
+            default -> throw new Problem(400,"Operación de catálogos desconocida.");
         };
     }
 

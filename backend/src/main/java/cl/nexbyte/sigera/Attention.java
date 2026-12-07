@@ -50,12 +50,12 @@ public class Attention {
         return db.rows("SELECT * FROM case_record WHERE requirement_id=?",n(r,"id")).stream().anyMatch(c->access.caseSourceDocuments(a,c));
     }
     public boolean mayEdit(Actor a,Map<String,Object> r){return access.attentionWritable(a,r);}
-    private void writable(Actor a,Map<String,Object> r){if(!mayEdit(a,r))throw new Problem(403,"La ficha no esta editable para tu funcion actual. Revisa la entrega pendiente o continua en el Caso.");}
+    private void writable(Actor a,Map<String,Object> r){if(!mayEdit(a,r))throw new Problem(403,"La ficha no está editable para tu función actual. Revisa la entrega pendiente o continúa en el Caso.");}
     @SuppressWarnings("unchecked")
     private Map<String,Object> decode(String value){return (Map<String,Object>)json.readValue(value,Map.class);}
     private Map<String,Object> childMap(Input in,String field){
         Object value=in.values().get(field);
-        if(!(value instanceof Map<?,?> raw))throw new Problem(400,"Falta la ficha de atencion.");
+        if(!(value instanceof Map<?,?> raw))throw new Problem(400,"Falta la ficha de atención.");
         var out=new LinkedHashMap<String,Object>();raw.forEach((k,v)->out.put(k.toString(),v));return out;
     }
     private String optionalChoice(Input in,String key,String...values){
@@ -107,18 +107,18 @@ public class Attention {
         String mode=input.choice("modality","GENERAL","NNA");out.put("modality",mode);
         out.put("schema_version",version);out.put("course",input.choice("course","EN_ATENCION","SEGUIMIENTO"));
         Object rawPeople=input.values().getOrDefault("people",List.of());
-        if(!(rawPeople instanceof List<?> people)||people.size()>30)throw new Problem(400,"La ficha admite hasta 30 personas; para grupos usa la descripcion colectiva.");
+        if(!(rawPeople instanceof List<?> people)||people.size()>30)throw new Problem(400,"La ficha admite hasta 30 personas; para grupos usa la descripción colectiva.");
         if(v12){version12(input,out,mode,previous,people);return out;}
         if(version.equals("1.1"))adult(out,mode,previous,false);
         var normalized=new ArrayList<Map<String,Object>>();
         Set<String> personKeys=Set.of("role","name","identity_document","relationship","location","age","birth_date","nationality","schooling","preferred_name");
         for(Object raw:people){
-            if(!(raw instanceof Map<?,?> source))throw new Problem(400,"Persona relacionada invalida.");
+            if(!(raw instanceof Map<?,?> source))throw new Problem(400,"Persona relacionada inválida.");
             var p=new LinkedHashMap<String,Object>();source.forEach((k,v)->p.put(k.toString(),v));
             require(personKeys.containsAll(p.keySet()),"Datos de persona no reconocidos.");var person=new Input(p);var row=new LinkedHashMap<String,Object>();
             row.put("role",person.choice("role","NNA","ACOMPANANTE","REQUIRENTE","OTRA_PERSONA"));
             for(String key:personKeys)if(!key.equals("role"))row.put(key,person.text(key,500,false));
-            String birth=s(row,"birth_date");if(!birth.isBlank())try{require(!LocalDate.parse(birth).isAfter(LocalDate.now(java.time.ZoneId.of("America/Santiago"))),"La fecha de nacimiento no puede ser futura.");}catch(java.time.format.DateTimeParseException e){throw new Problem(400,"Fecha de nacimiento invalida.");}
+            String birth=s(row,"birth_date");if(!birth.isBlank())try{require(!LocalDate.parse(birth).isAfter(LocalDate.now(java.time.ZoneId.of("America/Santiago"))),"La fecha de nacimiento no puede ser futura.");}catch(java.time.format.DateTimeParseException e){throw new Problem(400,"Fecha de nacimiento inválida.");}
             normalized.add(row); // Permite NNA sin nombre ni RUN: no inventar identidad.
         }
         out.put("people",normalized);return out;
@@ -182,7 +182,7 @@ public class Attention {
             case "ATTENTION_SAVE" -> save(a,r,in);
             case "ATTENTION_SEND" -> send(a,r,in);
             case "ATTENTION_RESOLVE" -> resolve(a,r,in,false);
-            default -> throw new Problem(400,"Operacion de atencion desconocida.");
+            default -> throw new Problem(400,"Operación de atención desconocida.");
         };
     }
     private Workflow.Result create(Actor a,Input in){
@@ -208,7 +208,7 @@ public class Attention {
         // Clasificacion estadistica opcional de la COM (E05), antes de resolver en el acto.
         stats.inline(a,com,in.values().get("stat"));
         if(in.flag("resolve_now"))return resolve(a,req(req),in,true);
-        return new Workflow.Result("REQ",req,"Atencion registrada. COM y REQ creados; puedes completar la ficha o entregarla.");
+        return new Workflow.Result("REQ",req,"Atención registrada. COM y REQ creados; puedes completar la ficha o entregarla.");
     }
     /**
      * Version de la ficha con su region derivada de sus propios datos (V16, D21) y el resumen de cambios respecto de la
@@ -252,7 +252,7 @@ public class Attention {
         db.audit(a.id(),"ATENCION_ENTREGADA","REQ",id,n(r,"principal_scope"),"Destino "+target+". "+reason);
         if(user!=null)access.notice(user,"Tienes una primera atencion para recibir y continuar.","REQ",id);
         else access.notifyReceivers(target,"Tienes una primera atencion para recibir.","REQ",id);
-        return new Workflow.Result("REQ",id,"Entrega enviada. Conservas el encargo hasta su recepcion; no se cambia la jefatura principal.");
+        return new Workflow.Result("REQ",id,"Entrega enviada. Conservas el encargo hasta su recepción; no se cambia la jefatura principal.");
     }
     private Workflow.Result decide(Actor a,Map<String,Object> r,Input in){
         long id=n(r,"id");var h=db.one("SELECT * FROM attention_handoff WHERE id=? AND requirement_id=?",in.id("handoff_id"),id);
@@ -291,7 +291,7 @@ public class Attention {
         notices.decide(a,id,notices.lastClosure(id),in);
         db.audit(a.id(),"ATENCION_RESUELTA","REQ",id,n(r,"principal_scope"),result+". Resultado registrado por quien atendio.");
         access.notifyHeads(n(r,"principal_scope"),"Una primera atencion se resolvio sin Caso.","REQ",id);
-        return new Workflow.Result("REQ",id,"Atencion resuelta y REQ cerrado sin SOL ni Caso. Resultado e historial conservados.");
+        return new Workflow.Result("REQ",id,"Atención resuelta y REQ cerrado sin SOL ni Caso. Resultado e historial conservados.");
     }
     public Map<String,Object> view(Actor a,Map<String,Object> r){
         long id=n(r,"id");if(!exists(id))return Map.of();

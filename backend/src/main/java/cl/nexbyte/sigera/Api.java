@@ -28,7 +28,7 @@ public class Api {
         this.sourceCommit=commit!=null&&commit.matches("[0-9a-f]{40}")?commit:null;
         this.statsExport=statsExport;this.statSeries=statSeries;this.tracking=tracking;this.notices=notices;this.statRecords=statRecords;
     }
-    private String name(Authentication auth){if(auth==null||!(auth.getPrincipal() instanceof SecurityConfig.Principal))throw new Problem(401,"Inicia sesion.");return auth.getName();}
+    private String name(Authentication auth){if(auth==null||!(auth.getPrincipal() instanceof SecurityConfig.Principal))throw new Problem(401,"Inicia sesión.");return auth.getName();}
     @GetMapping("/session") public Map<String,Object> session(Authentication auth,CsrfToken csrf){
         Map<String,Object> result=new LinkedHashMap<>();result.put("csrf",Map.of("token",csrf.getToken(),"header",csrf.getHeaderName()));
         boolean logged=auth!=null&&auth.getPrincipal() instanceof SecurityConfig.Principal;result.put("authenticated",logged);result.put("environment",environment);
@@ -71,9 +71,9 @@ public class Api {
     }
     @GetMapping("/dashboard") public Map<String,Object> dashboard(Authentication a){return boards.dashboard(access.actor(name(a)));}
     /** Bandeja paginada (G08c): POST con el texto en el cuerpo, nunca en la URL; CSRF como todo POST. GET responde 405. */
-    record WorklistBody(Integer page,Integer size,String q,String filter,Long scope){}
+    record WorklistBody(Integer page,Integer size,String q,String filter,Long scope,String sort,String direction){}
     @PostMapping("/worklist/{kind}") public Map<String,Object> page(Authentication a,@PathVariable String kind,@RequestBody WorklistBody b){
-        return boards.page(access.actor(name(a)),kind,b.page()==null?0:b.page(),b.size()==null?25:b.size(),b.q()==null?"":b.q(),b.filter()==null||b.filter().isBlank()?"all":b.filter(),b.scope());
+        return boards.page(access.actor(name(a)),kind,b.page()==null?0:b.page(),b.size()==null?25:b.size(),b.q()==null?"":b.q(),b.filter()==null||b.filter().isBlank()?"all":b.filter(),b.scope(),b.sort(),b.direction());
     }
     /**
      * Buscador de personas y folios (G08): filtra por los permisos de lectura de la sesion y audita sin el termino en claro.
@@ -168,7 +168,7 @@ public class Api {
         var rows=new ArrayList<Map<String,Object>>();
         for(int page=0;;page++){
             var chunk=boards.page(a,board,page,100,"","all",null);
-            Problem.require(((Number)chunk.get("total")).longValue()<=10000,"El resumen excede 10000 filas. Utiliza una extraccion acotada; no se entrega un archivo truncado.");
+            Problem.require(((Number)chunk.get("total")).longValue()<=10000,"El resumen excede 10000 filas. Utiliza una extracción acotada; no se entrega un archivo truncado.");
             @SuppressWarnings("unchecked") var items=(List<Map<String,Object>>)chunk.get("items");rows.addAll(items);
             if(items.isEmpty()||rows.size()>=((Number)chunk.get("total")).longValue())break;
         }

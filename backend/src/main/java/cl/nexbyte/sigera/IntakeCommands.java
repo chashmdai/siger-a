@@ -355,7 +355,7 @@ public class IntakeCommands {
         require(s(c,"state").equals("NUEVA"),"La COM ya tiene un encaminamiento.");
         String folio=in.text("folio",48,true).toUpperCase(Locale.ROOT);
         var matches=db.rows("SELECT * FROM requirement WHERE folio=?",folio);
-        if(matches.isEmpty())throw new Problem(404,"No se encontro un REQ con ese folio exacto.");
+        if(matches.isEmpty())throw new Problem(404,"No se encontró un REQ con ese folio exacto.");
         var r=matches.getFirst();
         long req=n(r,"id");
         require(n(r,"communication_id")!=com,"No se vincula el origen a si mismo.");

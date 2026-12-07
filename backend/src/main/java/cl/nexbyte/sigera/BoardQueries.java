@@ -81,12 +81,32 @@ public class BoardQueries {
             if(institutional)return "1=1";
             return "("+solRead(s,c)+" OR EXISTS(SELECT 1 FROM requirement sr WHERE sr.solicitation_id="+s+".id AND "+reqRead("sr")+"))";
         }
+        /**
+         * Asunto del ingreso en la bandeja de REQ (0.9.4, F1): la misma regla con que la ficha REQ entrega el motivo de su
+         * COM (Queries, caracterizacion: Access.comRead o Access.reqRecords = consulta amplia, materia o gestion principal).
+         * Quien lee el REQ solo por un Caso no recibe el asunto; la busqueda tampoco lo usa para esa cuenta.
+         */
+        String reqSubject(String r,String c){if(institutional)return "1=1";return "("+matterReq(r)+" OR "+reqMain(r)+" OR "+comRead(c)+")";}
         String flowRead(String f){return institutional?"1=1":"("+at(f+".origin_scope",heads)+" OR "+at(f+".target_scope",heads)+" OR EXISTS(SELECT 1 FROM requirement fr WHERE fr.id="+f+".requirement_id AND "+matterReq("fr")+"))";}
     }
     /** Predicados de lectura de la cuenta, para otras consultas autorizadas (buscador). */
     Visibility visibility(Actor a){return new Visibility(a);}
     static List<Long> grants(Actor a,String...roles){var wanted=Set.of(roles);return a.grants().stream().filter(g->g.scope()!=null&&wanted.contains(g.role())).map(Access.Grant::scope).distinct().toList();}
-    private record Spec(String select,String from,String permission,String scope,String search,String order){}
+    /**
+     * Bandeja: columnas, origen, lectura, ambito, busqueda y orden por defecto. Desde 0.9.4 (F1): sorts = claves de orden
+     * permitidas (clave -> expresion SQL fija; nunca texto del navegador), ageField = columna de la fila desde la que se
+     * cuenta la antiguedad en dias habiles y regionField = columna del ambito cuya region aporta los feriados regionales.
+     */
+    private record Spec(String select,String from,String permission,String scope,String search,String order,Map<String,String> sorts,String ageField,String regionField){
+        Spec(String select,String from,String permission,String scope,String search,String order){this(select,from,permission,scope,search,order,Map.of(),null,null);}
+        Spec sorted(String ageField,String regionField,String...pairs){
+            var map=new LinkedHashMap<String,String>();for(int i=0;i<pairs.length;i+=2)map.put(pairs[i],pairs[i+1]);
+            return new Spec(select,from,permission,scope,search,order,Collections.unmodifiableMap(map),ageField,regionField);
+        }
+    }
+    /** Codigo del ambito, para ordenar por ambito en el orden legible y no por su identificador. */
+    private static String scopeCode(String column){return "(SELECT so.code FROM org_scope so WHERE so.id="+column+")";}
+    private static final String COMPLEXITY_ORDER="CASE %s WHEN 'BAJA' THEN 1 WHEN 'MEDIANA' THEN 2 WHEN 'ALTA' THEN 3 END";
     /**
      * Marca territorial y de riesgo de la bandeja de comunicaciones (0.7.0, D23; gate T03b), solo presentacion:
      * origin_region = region de origen vigente de la COM con la regla del selector de la COM (Access.suggestedRegion(id,null):
@@ -105,16 +125,25 @@ public class BoardQueries {
     private Spec spec(Visibility v,String kind){
         Actor a=v.a;
         return switch(kind){
-            case "atenciones"->new Spec("r.id,r.folio,r.principal_scope,CASE WHEN "+AttentionAuthority.current("r")+" THEN r.attention_user END AS attention_user,CASE WHEN "+AttentionAuthority.current("r")+" THEN r.attention_scope END AS attention_scope,r.created_by,r.created_ms,r.revision,r.state AS req_state,c.subject,t.modality,t.updated_ms,"+Attention.stateSql("r","t")+" AS state", "requirement r JOIN attention_record t ON t.requirement_id=r.id JOIN communication c ON c.id=r.communication_id",v.reqRead("r"),"r.principal_scope","LOWER(CONCAT(COALESCE(r.folio,''),' ',c.subject))","t.updated_ms DESC,r.id DESC");
+            case "atenciones"->new Spec("r.id,r.folio,r.principal_scope,CASE WHEN "+AttentionAuthority.current("r")+" THEN r.attention_user END AS attention_user,CASE WHEN "+AttentionAuthority.current("r")+" THEN r.attention_scope END AS attention_scope,r.created_by,r.created_ms,r.revision,r.state AS req_state,c.subject,t.modality,t.updated_ms,"+Attention.stateSql("r","t")+" AS state", "requirement r JOIN attention_record t ON t.requirement_id=r.id JOIN communication c ON c.id=r.communication_id",v.reqRead("r"),"r.principal_scope","LOWER(CONCAT(COALESCE(r.folio,''),' ',c.subject))","t.updated_ms DESC,r.id DESC")
+                .sorted("created_ms","principal_scope","folio","r.id","date","r.created_ms","updated","t.updated_ms","subject","LOWER(c.subject)","scope",scopeCode("r.principal_scope"));
             // Marca de la bandeja (D23): solo columnas de lectura; condiciones, filtros, orden y visibilidad no cambian.
             case "com"->new Spec("c.id,c.folio,c.subject,c.channel,c.state,c.origin_scope,c.created_ms,c.received_ms,c.revision,c.created_by,"
-                +OriginRegion.formularioSql("c")+" AS origin_region,"+RISK_SQL+" AS risk_value,CASE WHEN ("+filter(v,"com","pending")+") THEN 1 ELSE 0 END AS to_distribute","communication c",v.comRead("c"),"c.origin_scope","LOWER(CONCAT(COALESCE(c.folio,''),' ',c.subject))","c.id DESC");
-            case "sol"->new Spec("s.id,s.communication_id,s.destination_scope,s.requested_area_scope,s.state,s.created_ms,s.revision,c.folio AS com_folio,c.subject","solicitation s JOIN communication c ON c.id=s.communication_id",v.solRead("s","c"),"s.destination_scope","LOWER(CONCAT(COALESCE(c.folio,''),' ',c.subject))","s.created_ms,s.id");
-            case "req"->new Spec("r.id,r.folio,r.communication_id,r.principal_scope,CASE WHEN "+AttentionAuthority.current("r")+" THEN r.attention_user END AS attention_user,CASE WHEN "+AttentionAuthority.current("r")+" THEN r.attention_scope END AS attention_scope,r.complexity,r.state,r.created_ms,r.revision,(SELECT COUNT(*) FROM case_record rc WHERE rc.requirement_id=r.id AND rc.state<>'CERRADO' AND ("+at("r.principal_scope",v.heads)+" OR "+v.caseRead("rc")+")) AS open_cases,(SELECT COUNT(*) FROM case_record tc WHERE tc.requirement_id=r.id AND ("+at("r.principal_scope",v.heads)+" OR "+v.caseRead("tc")+")) AS total_cases","requirement r",v.reqRead("r"),"r.principal_scope","LOWER(COALESCE(r.folio,''))","r.id DESC");
-            case "cas"->new Spec("c.id,c.folio,c.requirement_id,c.scope_id,c.responsible_id,c.objective,c.state,c.created_ms,c.revision,r.folio AS req_folio,r.complexity AS req_complexity,(SELECT COUNT(*) FROM task_item t WHERE t.case_id=c.id AND t.state IN ('PENDIENTE','EN_CURSO')) AS pending_tasks","case_record c JOIN requirement r ON r.id=c.requirement_id",v.caseRead("c"),"c.scope_id","LOWER(CONCAT(COALESCE(c.folio,''),' ',COALESCE(r.folio,''),' ',c.objective))","c.id DESC");
-            case "flujos"->new Spec("f.id,f.kind,f.requirement_id,f.origin_case_id,f.origin_scope,f.target_scope,f.state,f.created_ms,f.revision,r.folio AS req_folio","flow_request f JOIN requirement r ON r.id=f.requirement_id",v.flowRead("f"),"f.target_scope","LOWER(CONCAT(COALESCE(r.folio,''),' ',f.kind))","f.created_ms,f.id");
-            case "tareas"->new Spec("t.id,t.case_id,t.title,t.executor_id,t.state,t.due_ms,t.next_reminder_ms,t.reminder_interval_hours,t.revision,c.folio AS case_folio,c.scope_id","task_item t JOIN case_record c ON c.id=t.case_id","t.executor_id="+a.id()+" AND "+v.caseRead("c"),"c.scope_id","LOWER(CONCAT(t.title,' ',COALESCE(c.folio,'')))","CASE WHEN t.due_ms IS NULL THEN 1 ELSE 0 END,t.due_ms,t.id");
-            case "avisos"->new Spec("i.id,i.at_ms,i.text_value,i.resource_type,i.resource_id,i.read_ms","inbox_notice i","i.user_id="+a.id(),null,"LOWER(i.text_value)","i.id DESC");
+                +OriginRegion.formularioSql("c")+" AS origin_region,"+RISK_SQL+" AS risk_value,CASE WHEN ("+filter(v,"com","pending")+") THEN 1 ELSE 0 END AS to_distribute","communication c",v.comRead("c"),"c.origin_scope","LOWER(CONCAT(COALESCE(c.folio,''),' ',c.subject))","c.id DESC")
+                .sorted("received_ms","origin_scope","folio","c.id","date","c.received_ms","subject","LOWER(c.subject)","state","c.state","channel","c.channel","scope",scopeCode("c.origin_scope"));
+            case "sol"->new Spec("s.id,s.communication_id,s.destination_scope,s.requested_area_scope,s.state,s.created_ms,s.revision,c.folio AS com_folio,c.subject","solicitation s JOIN communication c ON c.id=s.communication_id",v.solRead("s","c"),"s.destination_scope","LOWER(CONCAT(COALESCE(c.folio,''),' ',c.subject))","s.created_ms,s.id")
+                .sorted("created_ms","destination_scope","folio","s.id","date","s.created_ms","subject","LOWER(c.subject)","state","s.state","scope",scopeCode("s.destination_scope"));
+            case "req"->new Spec("r.id,r.folio,r.communication_id,r.principal_scope,CASE WHEN "+AttentionAuthority.current("r")+" THEN r.attention_user END AS attention_user,CASE WHEN "+AttentionAuthority.current("r")+" THEN r.attention_scope END AS attention_scope,r.complexity,r.state,r.created_ms,r.revision,(SELECT COUNT(*) FROM case_record rc WHERE rc.requirement_id=r.id AND rc.state<>'CERRADO' AND ("+at("r.principal_scope",v.heads)+" OR "+v.caseRead("rc")+")) AS open_cases,(SELECT COUNT(*) FROM case_record tc WHERE tc.requirement_id=r.id AND ("+at("r.principal_scope",v.heads)+" OR "+v.caseRead("tc")+")) AS total_cases,CASE WHEN "+v.reqSubject("r","rcm")+" THEN rcm.subject END AS subject","requirement r JOIN communication rcm ON rcm.id=r.communication_id",v.reqRead("r"),"r.principal_scope",
+                "LOWER(CONCAT(COALESCE(r.folio,''),' ',COALESCE(CASE WHEN "+v.reqSubject("r","rcm")+" THEN rcm.subject END,'')))","r.id DESC")
+                .sorted("created_ms","principal_scope","folio","r.id","date","r.created_ms","subject","LOWER(CASE WHEN "+v.reqSubject("r","rcm")+" THEN rcm.subject END)","state","r.state","complexity",COMPLEXITY_ORDER.formatted("r.complexity"),"scope",scopeCode("r.principal_scope"));
+            case "cas"->new Spec("c.id,c.folio,c.requirement_id,c.scope_id,c.responsible_id,c.objective,c.state,c.created_ms,c.revision,r.folio AS req_folio,r.complexity AS req_complexity,(SELECT COUNT(*) FROM task_item t WHERE t.case_id=c.id AND t.state IN ('PENDIENTE','EN_CURSO')) AS pending_tasks","case_record c JOIN requirement r ON r.id=c.requirement_id",v.caseRead("c"),"c.scope_id","LOWER(CONCAT(COALESCE(c.folio,''),' ',COALESCE(r.folio,''),' ',c.objective))","c.id DESC")
+                .sorted("created_ms","scope_id","folio","c.id","date","c.created_ms","subject","LOWER(c.objective)","state","c.state","complexity",COMPLEXITY_ORDER.formatted("r.complexity"),"scope",scopeCode("c.scope_id"));
+            case "flujos"->new Spec("f.id,f.kind,f.requirement_id,f.origin_case_id,f.origin_scope,f.target_scope,f.state,f.created_ms,f.revision,f.objective,r.folio AS req_folio","flow_request f JOIN requirement r ON r.id=f.requirement_id",v.flowRead("f"),"f.target_scope","LOWER(CONCAT(COALESCE(r.folio,''),' ',f.kind,' ',COALESCE(f.objective,'')))","f.created_ms,f.id")
+                .sorted("created_ms","target_scope","date","f.created_ms","kind","f.kind","state","f.state","subject","LOWER(f.objective)","scope",scopeCode("f.target_scope"));
+            case "tareas"->new Spec("t.id,t.case_id,t.title,t.executor_id,t.state,t.due_ms,t.next_reminder_ms,t.reminder_interval_hours,t.revision,c.folio AS case_folio,c.scope_id","task_item t JOIN case_record c ON c.id=t.case_id","t.executor_id="+a.id()+" AND "+v.caseRead("c"),"c.scope_id","LOWER(CONCAT(t.title,' ',COALESCE(c.folio,'')))","CASE WHEN t.due_ms IS NULL THEN 1 ELSE 0 END,t.due_ms,t.id")
+                .sorted(null,null,"due","t.due_ms","subject","LOWER(t.title)","state","t.state","folio","c.id");
+            case "avisos"->new Spec("i.id,i.at_ms,i.text_value,i.resource_type,i.resource_id,i.read_ms","inbox_notice i","i.user_id="+a.id(),null,"LOWER(i.text_value)","i.id DESC")
+                .sorted(null,null,"date","i.id","read","i.read_ms");
             default->throw new Problem(400,"Bandeja desconocida.");
         };
     }
@@ -177,12 +206,52 @@ public class BoardQueries {
         return c+".state NOT IN ('INVALIDA','VINCULADA') AND ("+String.join(" OR ",pending)+")";
     }
     private String ready(String r,Visibility v){return r+".state='ABIERTO' AND "+at(r+".principal_scope",v.heads)+" AND NOT EXISTS(SELECT 1 FROM case_record cc WHERE cc.requirement_id="+r+".id AND cc.state<>'CERRADO') AND NOT EXISTS(SELECT 1 FROM flow_request ff WHERE ff.requirement_id="+r+".id AND ff.state='PENDIENTE') AND NOT EXISTS(SELECT 1 FROM reopening rr WHERE rr.requirement_id="+r+".id AND rr.state='PENDIENTE') AND NOT EXISTS(SELECT 1 FROM attention_handoff hh WHERE hh.requirement_id="+r+".id AND "+AttentionAuthority.pending("hh")+") AND NOT EXISTS(SELECT 1 FROM attention_record af WHERE af.requirement_id="+r+".id AND af.followup_required=TRUE AND NOT EXISTS(SELECT 1 FROM case_record cf WHERE cf.requirement_id="+r+".id)) AND NOT EXISTS(SELECT 1 FROM task_item tt JOIN case_record tc ON tc.id=tt.case_id WHERE tc.requirement_id="+r+".id AND tt.state IN ('PENDIENTE','EN_CURSO'))";}
-    public Map<String,Object> page(Actor a,String kind,int page,int size,String q,String state,Long scope){return page(new Visibility(a),kind,page,size,q,state,scope);}
-    private Map<String,Object> page(Visibility v,String kind,int page,int size,String q,String state,Long scope){
-        Problem.require(page>=0&&page<=100000&&size>0&&size<=100,"Pagina fuera de rango.");
+    public Map<String,Object> page(Actor a,String kind,int page,int size,String q,String state,Long scope){return page(new Visibility(a),kind,page,size,q,state,scope,null,null);}
+    /** Bandeja con orden por columna (0.9.4, F1): sort es una clave de Spec.sorts y direction asc o desc. */
+    public Map<String,Object> page(Actor a,String kind,int page,int size,String q,String state,Long scope,String sort,String direction){return page(new Visibility(a),kind,page,size,q,state,scope,sort,direction);}
+    private Map<String,Object> page(Visibility v,String kind,int page,int size,String q,String state,Long scope){return page(v,kind,page,size,q,state,scope,null,null);}
+    /**
+     * Orden de la pagina: la clave pedida (si existe en la bandeja), con los valores nulos al final en ambas direcciones
+     * (igual en H2 y MySQL), y despues el orden por defecto, que termina en el id y deja la paginacion estable. El orden
+     * se aplica en SQL antes de LIMIT/OFFSET: ordena todo lo legible, no la pagina.
+     */
+    static String orderBy(Spec s,String sort,String direction){
+        if(sort==null||sort.isBlank())return s.order();
+        String expression=s.sorts().get(sort);
+        if(expression==null)throw new Problem(400,"Orden de bandeja desconocido.");
+        String dir=direction==null||direction.isBlank()?"asc":direction;
+        if(!dir.equals("asc")&&!dir.equals("desc"))throw new Problem(400,"Dirección de orden desconocida.");
+        return "CASE WHEN "+expression+" IS NULL THEN 1 ELSE 0 END,"+expression+" "+dir.toUpperCase(Locale.ROOT)+","+s.order();
+    }
+    /**
+     * Antiguedad en dias habiles (0.9.4, F1) de cada fila, desde la fecha propia de la bandeja (recepcion efectiva de la COM;
+     * envio de la SOL; constitucion del REQ; apertura del Caso; peticion del flujo) hasta ahora, con BusinessCalendar: dias
+     * de lunes a viernes sin feriados nacionales ni los de la region de la sede del ambito de la fila (nivel central: solo
+     * nacionales), la misma regla de Reports. No agrega datos: ambas fechas ya estan en la fila. No es un plazo ni una
+     * prioridad: solo el tiempo transcurrido.
+     */
+    private List<Map<String,Object>> aged(Spec s,List<Map<String,Object>> rows){
+        if(s.ageField()==null||rows.isEmpty())return rows;
+        var calendar=BusinessCalendar.load(db);long now=System.currentTimeMillis();
+        var regions=new HashMap<Long,String>();
+        for(var x:db.rows("SELECT id,regional,region_code FROM org_scope"))if(b(x,"regional")&&x.get("region_code")!=null)regions.put(n(x,"id"),s(x,"region_code"));
+        var out=new ArrayList<Map<String,Object>>(rows.size());
+        for(var row:rows){
+            var copy=new LinkedHashMap<String,Object>(row);
+            Long from=nullableId(row,s.ageField());
+            if(from!=null){
+                Long scope=s.regionField()==null?null:nullableId(row,s.regionField());
+                copy.put("age_business_days",calendar.businessDays(Math.min(from,now),now,scope==null?null:regions.get(scope)));
+            }
+            out.add(copy);
+        }
+        return out;
+    }
+    private Map<String,Object> page(Visibility v,String kind,int page,int size,String q,String state,Long scope,String sort,String direction){
+        Problem.require(page>=0&&page<=100000&&size>0&&size<=100,"Página fuera de rango.");
         Spec s=spec(v,kind);var args=new ArrayList<Object>();String where="("+s.permission()+") AND ("+filter(v,kind,state)+")";
         if(q!=null&&!q.isBlank()){
-            Problem.require(q.length()<=160,"Busqueda demasiado extensa.");
+            Problem.require(q.length()<=160,"Búsqueda demasiado extensa.");
             where+=" AND "+s.search()+" LIKE ? ESCAPE '!'";
             args.add("%"+q.strip().toLowerCase(Locale.ROOT).replace("!","!!").replace("%","!%").replace("_","!_")+"%");
         }
@@ -190,8 +259,10 @@ public class BoardQueries {
         String from=" FROM "+s.from()+" WHERE "+where;
         long total=db.count("SELECT COUNT(*)"+from,args.toArray());
         int actual=(int)Math.min(page,Math.max(0,(total-1)/size));args.add(size);args.add((long)actual*size);
-        var rows=db.rows("SELECT "+s.select()+from+" ORDER BY "+s.order()+" LIMIT ? OFFSET ?",args.toArray());
+        String order=orderBy(s,sort,direction);
+        var rows=db.rows("SELECT "+s.select()+from+" ORDER BY "+order+" LIMIT ? OFFSET ?",args.toArray());
         if(kind.equals("com"))rows=rows.stream().map(BoardQueries::comMark).toList();
+        rows=aged(s,rows);
         return Map.of("items",rows,"total",total,"page",actual,"size",size);
     }
     /**
@@ -202,14 +273,14 @@ public class BoardQueries {
      */
     Map<String,Object> members(Actor a,String kind,StatSource.Sql with,int page,int size){
         if(!kind.equals("req")&&!kind.equals("cas"))throw new IllegalArgumentException(kind);
-        Problem.require(page>=0&&page<=100000&&size>0&&size<=100,"Pagina fuera de rango.");
+        Problem.require(page>=0&&page<=100000&&size>0&&size<=100,"Página fuera de rango.");
         var v=new Visibility(a);Spec s=spec(v,kind);
         String from=" FROM "+s.from()+" WHERE "+(kind.equals("req")?"r":"c")+".id IN (SELECT ix.id+0 FROM ids ix)";
         var counts=db.one(with.text()+"SELECT COUNT(*) AS m,COALESCE(SUM(CASE WHEN ("+s.permission()+") THEN 1 ELSE 0 END),0) AS n"+from,with.args());
         long counted=n(counts,"m"),readable=n(counts,"n");
         int actual=(int)Math.min(page,Math.max(0,(readable-1)/size));
         var args=new ArrayList<>(Arrays.asList(with.args()));args.add(size);args.add((long)actual*size);
-        var rows=db.rows(with.text()+"SELECT "+s.select()+from+" AND ("+s.permission()+") ORDER BY "+s.order()+" LIMIT ? OFFSET ?",args.toArray());
+        var rows=aged(s,db.rows(with.text()+"SELECT "+s.select()+from+" AND ("+s.permission()+") ORDER BY "+s.order()+" LIMIT ? OFFSET ?",args.toArray()));
         var out=new LinkedHashMap<String,Object>();
         out.put("kind",kind);out.put("items",rows);out.put("counted",counted);out.put("readable",readable);out.put("page",actual);out.put("size",size);
         return out;
@@ -222,38 +293,38 @@ public class BoardQueries {
         var v=new Visibility(a);var sections=new ArrayList<Map<String,Object>>();var queues=new ArrayList<Map<String,Object>>();
         boolean head=!v.heads.isEmpty(),professional=a.role("PROFESIONAL")||head,operative=professional||a.role("ADMINISTRATIVO")||a.role("DISTRIBUIDOR");
         if(a.role("DISTRIBUIDOR")||!v.regionalHeads.isEmpty()){
-            sections.add(section("distribution","Clasificacion y distribucion","Encamina cada ingreso a una sola autoridad receptora.",List.of(metric(v,"COM por distribuir","com","pending","Sin destino funcional"),metric(v,"SOL devueltas","sol","returned","Necesitan nueva clasificacion"),metric(v,"Avisos sin leer","avisos","unread","No equivalen a gestion"))));
+            sections.add(section("distribution","Clasificación y distribución","Encamina cada ingreso a una sola autoridad receptora.",List.of(metric(v,"COM por distribuir","com","pending","Sin destino funcional"),metric(v,"SOL devueltas","sol","returned","Necesitan nueva clasificación"),metric(v,"Avisos sin leer","avisos","unread","No equivalen a gestión"))));
             queues.add(queue(v,"Ingresos por distribuir","com","pending"));
         }
         if(head){
             String title=!v.regionalHeads.isEmpty()?"Coordinacion de mi sede":a.role("DIRECCION")?"Direccion de mi unidad":"Coordinacion de Requerimientos";
-            sections.add(section("management",title,"Recibir, asignar, decidir y cerrar dentro de tus ambitos vigentes.",List.of(metric(v,"SOL por asumir","sol","pending","Todavia no son REQ"),metric(v,"Cierres por revisar","cas","review","Leer fundamento y condiciones"),metric(v,"Decisiones entrantes","flujos","incoming","Colaboracion o traslado"),metric(v,"REQ sin bloqueos","req","ready","Cierre expreso; no automatico"))));
+            sections.add(section("management",title,"Recibir, asignar, decidir y cerrar dentro de tus ámbitos vigentes.",List.of(metric(v,"SOL por asumir","sol","pending","Todavía no son REQ"),metric(v,"Cierres por revisar","cas","review","Leer fundamento y condiciones"),metric(v,"Decisiones entrantes","flujos","incoming","Colaboracion o traslado"),metric(v,"REQ sin bloqueos","req","ready","Cierre expreso; no automático"))));
             queues.add(queue(v,"Solicitudes que requieren tu decision","sol","pending"));queues.add(queue(v,"Cierres para revisar","cas","review"));
         }
         if(professional){
             sections.add(section("personal","Mi trabajo profesional","Tu cartera personal permanece separada de las funciones de jefatura.",List.of(metric(v,"Mis Casos abiertos","cas","mine","Responsabilidad principal"),metric(v,"Asignaciones sin acuse","cas","unacknowledged","Puedes gestionar antes de acusar"),metric(v,"Cierres devueltos","cas","returned","Revisar observaciones"),metric(v,"Recordatorios vencidos","tareas","overdue","Fecha personal, no SLA institucional"))));
-            queues.add(queue(v,"Proximos recordatorios (7 dias)","tareas","soon"));
+            queues.add(queue(v,"Próximos recordatorios (7 días)","tareas","soon"));
         }
         if(!v.registrars.isEmpty()){
-            sections.add(section("intake","Atencion ciudadana","Un REQ desde el primer contacto; datos parciales y entregas sin una SOL artificial.",List.of(metric(v,"Atenciones a mi cargo","atenciones","mine","Continuar ficha y registrar resultado"),metric(v,"Entregas por recibir","atenciones","incoming","Recibir o devolver con fundamento"),metric(v,"Entregas enviadas","atenciones","outgoing","Aun bajo encargo de origen"),head?metric(v,"Seguimiento por asignar","atenciones","followup","Jefatura abre Caso en el mismo REQ"):metric(v,"Atenciones iniciadas por mi","atenciones","created","Seguimiento de tus entregas"))));
+            sections.add(section("intake","Atención ciudadana","Un REQ desde el primer contacto; datos parciales y entregas sin una SOL artificial.",List.of(metric(v,"Atenciones a mi cargo","atenciones","mine","Continuar ficha y registrar resultado"),metric(v,"Entregas por recibir","atenciones","incoming","Recibir o devolver con fundamento"),metric(v,"Entregas enviadas","atenciones","outgoing","Aún bajo encargo de origen"),head?metric(v,"Seguimiento por asignar","atenciones","followup","Jefatura abre Caso en el mismo REQ"):metric(v,"Atenciones iniciadas por mi","atenciones","created","Seguimiento de tus entregas"))));
             queues.add(queue(v,"Primeras atenciones por recibir","atenciones","incoming"));queues.add(queue(v,"Atenciones a mi cargo","atenciones","mine"));
         }
-        if(v.institutional)sections.add(section("institutional","Consulta institucional","Lectura de todos los registros, sin facultades de gestion. No incluye constancias ni documentos reservados.",List.of(metric(v,"Comunicaciones","com","all","Todas las COM registradas"),metric(v,"REQ abiertos","req","open","En toda la institucion"),metric(v,"Casos abiertos","cas","open","En toda la institucion"),metric(v,"Peticiones entre unidades pendientes","flujos","pending","Colaboraciones, derivaciones y transferencias"))));
+        if(v.institutional)sections.add(section("institutional","Consulta institucional","Lectura de todos los registros, sin facultades de gestión. No incluye constancias ni documentos reservados.",List.of(metric(v,"Comunicaciones","com","all","Todas las COM registradas"),metric(v,"REQ abiertos","req","open","En toda la institución"),metric(v,"Casos abiertos","cas","open","En toda la institución"),metric(v,"Peticiones entre unidades pendientes","flujos","pending","Colaboraciones, derivaciones y transferencias"))));
         // Con la consulta institucional el resumen "de mi alcance" seria institucional: lo reemplaza la seccion anterior.
-        else if(operative||a.role("LECTURA"))sections.add(section("overview","Resumen de mi alcance","Estas cifras incluyen solo registros que puedes consultar. No son totales institucionales ni indicadores oficiales.",List.of(metric(v,"Comunicaciones visibles","com","all","Incluye antecedentes"),metric(v,"REQ abiertos","req","open","Una atencion, varios Casos posibles"),metric(v,"Casos abiertos","cas","open","Lineas de gestion"),metric(v,"Casos cerrados","cas","closed","Historia conservada"))));
+        else if(operative||a.role("LECTURA"))sections.add(section("overview","Resumen de mi alcance","Estas cifras incluyen solo registros que puedes consultar. No son totales institucionales ni indicadores oficiales.",List.of(metric(v,"Comunicaciones visibles","com","all","Incluye antecedentes"),metric(v,"REQ abiertos","req","open","Una atención, varios Casos posibles"),metric(v,"Casos abiertos","cas","open","Líneas de gestión"),metric(v,"Casos cerrados","cas","closed","Historia conservada"))));
         if(a.role(Roles.TI)){
             // TI administra cuentas, funciones y subrogancias de toda la instancia (D1); no concede lectura de expedientes.
             long now=System.currentTimeMillis();
             long active=db.count("SELECT COUNT(*) FROM substitution x JOIN substitution_designation d ON d.id=x.designation_id WHERE d.enabled=TRUE AND x.ended_ms IS NULL AND x.from_ms<=? AND x.until_ms>?",now,now);
             long future=db.count("SELECT COUNT(*) FROM substitution x JOIN substitution_designation d ON d.id=x.designation_id WHERE d.enabled=TRUE AND x.ended_ms IS NULL AND x.from_ms>?",now);
-            sections.add(section("technical","Administracion","Cuentas, funciones, subrogancias y operacion. Este perfil no concede lectura de expedientes.",List.of(
+            sections.add(section("technical","Administración","Cuentas, funciones, subrogancias y operación. Este perfil no concede lectura de expedientes.",List.of(
                 Map.of("label","Subrogancias activas","count",active,"route","subrogancias","filter","","hint","Periodo vigente; la cartera no se transfiere"),
                 Map.of("label","Subrogancias programadas","count",future,"route","subrogancias","filter","","hint","Inicio futuro"),
                 Map.of("label","Cuentas habilitadas","count",db.count("SELECT COUNT(*) FROM staff WHERE enabled=TRUE AND technical=FALSE"),"route","administracion","filter","","hint","Sin credenciales ni contenido"),
                 Map.of("label","Archivos en cuarentena","count",db.count("SELECT COUNT(*) FROM document_item WHERE quarantined=TRUE"),"route","auditoria","filter","","hint","Solo metadatos tecnicos"))));
         }
-        if(a.role("AUDITORIA"))sections.add(section("audit","Auditoria autorizada","Consulta de trazabilidad limitada a los ambitos concedidos.",List.of(Map.of("label","Eventos en mi alcance","count",db.count("SELECT COUNT(*) FROM audit_event WHERE scope_id IN ("+ids(grants(a,"AUDITORIA"))+")"),"route","auditoria","filter","","hint","No concede acceso al expediente"))));
-        if(sections.isEmpty())sections.add(section("personal","Mi espacio","No hay una funcion operativa asignada. Contacta a TI.",List.of(metric(v,"Avisos sin leer","avisos","unread","Informacion personal"))));
+        if(a.role("AUDITORIA"))sections.add(section("audit","Auditoria autorizada","Consulta de trazabilidad limitada a los ámbitos concedidos.",List.of(Map.of("label","Eventos en mi alcance","count",db.count("SELECT COUNT(*) FROM audit_event WHERE scope_id IN ("+ids(grants(a,"AUDITORIA"))+")"),"route","auditoria","filter","","hint","No concede acceso al expediente"))));
+        if(sections.isEmpty())sections.add(section("personal","Mi espacio","No hay una función operativa asignada. Contacta a TI.",List.of(metric(v,"Avisos sin leer","avisos","unread","Información personal"))));
         return Map.of("sections",sections,"queues",queues,"generated_ms",System.currentTimeMillis(),"substituting",!a.substitutions().isEmpty());
     }
 }

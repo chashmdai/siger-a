@@ -76,7 +76,7 @@ final class FormularioConsumer {
             if(!keys.keys().containsKey(root.path("custodia").path("keyId").asString())){fail(c,"RECEPTOR_NO_DISPONIBLE","CLAVE_CUSTODIA_NO_CONFIABLE",incidents);return null;}
             if(Instant.parse(root.path("comunicacion").path("recibidaEn").asString()).toEpochMilli()>System.currentTimeMillis()){fail(c,"TRANSITORIO","FECHA_FUTURA",incidents);return null;}
             o=ExternalOriginal.parse(c.document(),keys.keys());
-            if(!o.externalId().equals(c.operation()))throw new Problem(400,"Operacion distinta");
+            if(!o.externalId().equals(c.operation()))throw new Problem(400,"Operación distinta");
         }catch(RuntimeException invalid){
             fail(c,"CONTRATO_INVALIDO","CONTRATO_INVALIDO",incidents);
             try{reception.rejected(c.operation(),null,"CONTRATO_INVALIDO");}catch(RuntimeException ignored){incidents.add("ESTADO_NO_PERSISTIDO");}

@@ -64,7 +64,7 @@ public class Workflow {
 
     @Transactional
     public Result run(String username,Command cmd){
-        if(cmd==null||cmd.key()==null||cmd.type()==null)throw new Problem(400,"Falta clave de operacion o comando.");
+        if(cmd==null||cmd.key()==null||cmd.type()==null)throw new Problem(400,"Falta clave de operación o comando.");
         db.lock();
         afterPreviousCommand();
         Actor a=access.actor(username);

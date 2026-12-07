@@ -67,7 +67,7 @@ final class DeclaredPerson {
         if(!kind.isEmpty()||!s(out,k.docNumber()).isEmpty()){
             if(!type.equals(k.docType()))errors.add(prefix+"El documento extranjero corresponde a la identificacion Documento extranjero u otro.");
             if(!kind.isEmpty()&&!AdultIdentity.DOCUMENT_KINDS.contains(kind))errors.add(prefix+"Tipo de documento no permitido.");
-            String doc=AdultIdentity.documentProblem(s(out,k.docNumber()));check(kept,errors,k.docNumber(),doc==null?null:prefix+"Numero de documento: "+doc+".");
+            String doc=AdultIdentity.documentProblem(s(out,k.docNumber()));check(kept,errors,k.docNumber(),doc==null?null:prefix+"Número de documento: "+doc+".");
         }
     }
     /** Celular, correo, region, comuna y nacionalidad con los catalogos y reglas del Formulario. */
@@ -149,7 +149,7 @@ final class DeclaredPerson {
      * valores historicos identicos). requireDatum exige algun dato ademas del rol (ingreso de la COM manual).
      */
     static Map<String,Object> person(Object raw,Set<String> roles,List<Map<String,Object>> previous,Codes codes,String label,boolean requireDatum,List<String> errors){
-        if(!(raw instanceof Map<?,?> source))throw new Problem(400,"Persona relacionada invalida.");
+        if(!(raw instanceof Map<?,?> source))throw new Problem(400,"Persona relacionada inválida.");
         var p=new LinkedHashMap<String,Object>();source.forEach((k,v)->p.put(k.toString(),v));
         if(!FIELDS.containsAll(p.keySet()))throw new Problem(400,"Datos de persona no reconocidos.");
         String prefix=label+": ";
@@ -206,9 +206,9 @@ final class DeclaredPerson {
         var previous=canonicalList(previousRaw);var out=new ArrayList<Map<String,Object>>();int i=0;
         for(Object item:list){
             i++;
-            if(!(item instanceof Map<?,?> source))throw new Problem(400,"Institucion invalida.");
+            if(!(item instanceof Map<?,?> source))throw new Problem(400,"Institución inválida.");
             var p=new LinkedHashMap<String,Object>();source.forEach((k,v)->p.put(k.toString(),v));
-            if(!INSTITUTION_FIELDS.containsAll(p.keySet()))throw new Problem(400,"Datos de institucion no reconocidos.");
+            if(!INSTITUTION_FIELDS.containsAll(p.keySet()))throw new Problem(400,"Datos de institución no reconocidos.");
             var in=new Input(p);var row=new LinkedHashMap<String,Object>();String prefix="Institucion "+i+": ";
             row.put("name",in.text("name",200,false));row.put("type_code",in.text("type_code",40,false));row.put("role",in.text("role",300,false));
             row.put("region_code",in.text("region_code",4,false));row.put("commune",in.text("commune",100,false));

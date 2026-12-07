@@ -25,7 +25,7 @@ public class ApiErrors {
     /** Metodo no admitido (por ejemplo GET a /api/search, que solo acepta POST desde G08c): 405 con Allow, sin registrar la URL. */
     @ExceptionHandler(HttpRequestMethodNotSupportedException.class) ResponseEntity<?> method(HttpRequestMethodNotSupportedException e){
         var r=ResponseEntity.status(405);var allowed=e.getSupportedHttpMethods();if(allowed!=null)r.allow(allowed.toArray(HttpMethod[]::new));
-        return r.body(Map.of("message","Metodo no admitido para esta operacion."));}
+        return r.body(Map.of("message","Método no admitido para esta operación."));}
     @ExceptionHandler(HttpMediaTypeNotSupportedException.class) ResponseEntity<?> media(Exception e){return ResponseEntity.status(415).body(Map.of("message","Formato de solicitud no admitido."));}
     @ExceptionHandler(DataIntegrityViolationException.class) ResponseEntity<?> duplicate(Exception e){return ResponseEntity.status(409).body(Map.of("message","La operacion entra en conflicto con un registro existente. Actualiza la ficha."));}
     @ExceptionHandler(MaxUploadSizeExceededException.class) ResponseEntity<?> upload(Exception e){return ResponseEntity.status(413).body(Map.of("message","El archivo supera 25 MiB."));}
@@ -37,6 +37,6 @@ public class ApiErrors {
         }
         // No registrar SQL, cuerpos HTTP ni datos ciudadanos en el log.
         LoggerFactory.getLogger(ApiErrors.class).error("Incidente {} tipo {}",id,e.getClass().getSimpleName());
-        return ResponseEntity.internalServerError().body(Map.of("message","No se pudo confirmar la operacion. Conserva la accion y reintenta con la misma clave.","incident",id));
+        return ResponseEntity.internalServerError().body(Map.of("message","No se pudo confirmar la operación. Conserva la acción y reintenta con la misma clave.","incident",id));
     }
 }

@@ -193,10 +193,10 @@ public class Documents {
     /** Invocado dentro del comando COM: la misma confirmacion enlaza originales y primera atencion. */
     public void attachIntake(Actor a,long scope,long com,Object values){
         if(values==null)return;
-        if(!(values instanceof List<?> tokens)||tokens.size()>12)throw new Problem(400,"Adjuntos de ingreso invalidos.");
+        if(!(values instanceof List<?> tokens)||tokens.size()>12)throw new Problem(400,"Adjuntos de ingreso inválidos.");
         var unique=new HashSet<String>();
         for(Object raw:tokens){
-            String token;try{token=UUID.fromString(Objects.toString(raw,"")).toString();}catch(Exception e){throw new Problem(400,"Token de adjunto invalido.");}
+            String token;try{token=UUID.fromString(Objects.toString(raw,"")).toString();}catch(Exception e){throw new Problem(400,"Token de adjunto inválido.");}
             require(unique.add(token),"Adjunto repetido.");var r=db.one("SELECT * FROM intake_upload WHERE token=?",token);
             require(n(r,"user_id")==a.id()&&n(r,"scope_id")==scope&&r.get("communication_id")==null,"Adjunto de otra atencion o ya incorporado.");
             require(s(r,"sha256").equals(storedHash(s(r,"storage_key"),n(r,"size_bytes"))),"El adjunto preparado no supera la comprobación de integridad.");
@@ -282,7 +282,7 @@ public class Documents {
         try{Path p=path(key);return Files.isRegularFile(p,LinkOption.NOFOLLOW_LINKS)&&Files.size(p)==size;}catch(IOException e){return false;}
     }
 
-    private static String column(String kind){return switch(kind){case "COM"->"communication_id";case "REQ"->"requirement_id";case "CAS"->"case_id";default->throw new Problem(400,"Contexto invalido.");};}
+    private static String column(String kind){return switch(kind){case "COM"->"communication_id";case "REQ"->"requirement_id";case "CAS"->"case_id";default->throw new Problem(400,"Contexto inválido.");};}
     private Path path(String key){require(key.matches("[a-f0-9-]{36}\\.bin"),"Clave documental invalida.");Path p=directory.resolve(key).normalize();require(p.startsWith(directory)&&!Files.isSymbolicLink(p),"Almacen invalido.");return p;}
     public record Download(Path path,String name,long size) { }
     public Download download(Actor a,long id)throws Exception{
@@ -319,11 +319,11 @@ public class Documents {
         switch(kind){
             case "COM" -> {var c=db.one("SELECT * FROM communication WHERE id=?",target);
                 if(!access.comRead(a,c)&&!(!write&&caseCanReadOriginal(a,target)))Problem.denied();
-                if(reserved)throw new Problem(400,"La reserva de gestion no modifica el original de ingreso.");
+                if(reserved)throw new Problem(400,"La reserva de gestión no modifica el original de ingreso.");
                 if(write){boolean initial=n(c,"created_by")==a.id()&&s(c,"state").equals("NUEVA");boolean duringAttention=db.rows("SELECT * FROM requirement WHERE communication_id=?",target).stream().anyMatch(r->access.attentionEditable(a,r));require(initial||duringAttention,"El ingreso ya fue encaminado; incorpora nuevos antecedentes como otra COM.");}return n(c,"origin_scope");}
             case "REQ" -> {var r=access.reqForRead(a,target);if(!(write?access.reqMain(a,r):access.reqRecords(a,r)))Problem.denied();if(reserved&&!a.head(n(r,"principal_scope")))Problem.denied();if(write)require(s(r,"state").equals("ABIERTO")&&db.count("SELECT COUNT(*) FROM case_record WHERE requirement_id=?",target)==0,"Utiliza el Caso activo o una COM hija.");return n(r,"principal_scope");}
             case "CAS" -> {var c=write?access.caseForWrite(a,target):access.caseForRead(a,target);if(reserved&&!access.reserved(a,c))Problem.denied();if(write)require(!s(c,"state").equals("CERRADO"),"No se carga gestion sobre Casos cerrados.");return n(c,"scope_id");}
-            default -> throw new Problem(400,"Contexto documental invalido.");
+            default -> throw new Problem(400,"Contexto documental inválido.");
         }
     }
 }

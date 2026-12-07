@@ -178,7 +178,7 @@ class StatRecordsTest extends StatFixture {
         rejected.add(body("CASOS",Map.of(),"rows",List.of("CASO_ESTADO")));
         rejected.add(body("REQ_CONSTITUIDOS",Map.of(),"columns",List.of("UNIDAD")));
         for(var q:rejected)assertEquals(400,assertThrows(Problem.class,()->list(GEST,q,0,25),q.toString()).status,q.toString());
-        // Pagina y tamano como en la bandeja (BoardQueries.page): 409 "Pagina fuera de rango.".
+        // Pagina y tamano como en la bandeja (BoardQueries.page): 409 "Página fuera de rango.".
         for(int[] p:new int[][]{{-1,25},{100001,25},{0,0},{0,101}})
             assertEquals(409,assertThrows(Problem.class,()->list(GEST,ok,p[0],p[1])).status,Arrays.toString(p));
         assertEquals(400,assertThrows(Problem.class,()->records.list(access.actor(GEST),map("query",ok,"q","texto"))).status,"campo ajeno");

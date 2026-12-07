@@ -101,7 +101,7 @@ public class Access {
 
     // --- Ambitos y receptores --------------------------------------------------------------
     public Map<String,Object> scope(long id) {
-        var r=db.one("SELECT * FROM org_scope WHERE id=?",id);Problem.require(b(r,"enabled"),"Ambito no habilitado.");return r;
+        var r=db.one("SELECT * FROM org_scope WHERE id=?",id);Problem.require(b(r,"enabled"),"Ámbito no habilitado.");return r;
     }
     /**
      * Ambito donde TI puede adscribir cuentas u otorgar funciones (0.5.0, D7-D8): ACTIVA o PROYECTADA (dotacion
@@ -109,7 +109,7 @@ public class Access {
      */
     public Map<String,Object> staffableScope(long id) {
         var r=db.one("SELECT * FROM org_scope WHERE id=?",id);
-        Problem.require(b(r,"enabled")||s(r,"state").equals(PROJECTED),s(r,"state").equals(CLOSED)?"La sede o ambito esta cerrado: no recibe cuentas ni funciones.":"Ambito no habilitado.");
+        Problem.require(b(r,"enabled")||s(r,"state").equals(PROJECTED),s(r,"state").equals(CLOSED)?"La sede o ámbito está cerrado: no recibe cuentas ni funciones.":"Ámbito no habilitado.");
         return r;
     }
     public static final String PROJECTED="PROYECTADA",ACTIVE="ACTIVA",CLOSED="CERRADA";
@@ -163,10 +163,10 @@ public class Access {
         }
         if(b(selected,"regional"))return new SolDestination(n(selected,"id"),null);
         String unit=s(selected,"unit_code");
-        Problem.require(RECEIVING_UNITS.contains(unit),"La dependencia no tiene recepcion de SOL habilitada.");
+        Problem.require(RECEIVING_UNITS.contains(unit),"La dependencia no tiene recepción de SOL habilitada.");
         if(proposed!=null&&"UPR-REQ".equals(s(scope(proposed),"code")))return new SolDestination(proposed,proposed);
         Long target=receiverOf(selected);
-        Problem.require(target!=null,"Falta habilitar la Direccion destinataria de "+unit+".");
+        Problem.require(target!=null,"Falta habilitar la Dirección destinataria de "+unit+".");
         return new SolDestination(target,proposed);
     }
     /** Profesional elegible de cualquier area de la unidad, sin otorgarle permisos sobre toda ella. */
@@ -175,7 +175,7 @@ public class Access {
         if(b(target,"regional")||"UPR-REQ".equals(s(target,"code"))){assignable(staffId,scope);return scope;}
         var options=db.rows("SELECT * FROM org_scope WHERE unit_code=? AND site_code=? AND enabled=TRUE ORDER BY id",s(target,"unit_code"),s(target,"site_code"))
             .stream().filter(r->receiver.head(n(r,"id"))&&user.professional(n(r,"id"))).toList();
-        Problem.require(!options.isEmpty(),"El funcionario no tiene funcion profesional en esta unidad.");
+        Problem.require(!options.isEmpty(),"El funcionario no tiene función profesional en esta unidad.");
         if(area!=null&&options.stream().anyMatch(r->n(r,"id")==area))return area;
         if(options.stream().anyMatch(r->n(r,"id")==user.homeScope()))return user.homeScope();
         return n(options.getFirst(),"id");
@@ -197,7 +197,7 @@ public class Access {
         var root=scope(reception);var candidate=user(userId);
         boolean eligible=db.rows("SELECT id FROM org_scope WHERE unit_code=? AND site_code=? AND enabled=TRUE",s(root,"unit_code"),s(root,"site_code"))
             .stream().anyMatch(r->(s(root,"area_code").isBlank()&&!b(root,"regional")||n(r,"id")==reception)&&candidate.professional(n(r,"id")));
-        Problem.require(eligible,"El subrogante necesita una funcion profesional vigente en el ambito o en un area de esa unidad.");
+        Problem.require(eligible,"El subrogante necesita una función profesional vigente en el ámbito o en un área de esa unidad.");
     }
     public boolean canOpenCaseUnder(long reqScope,long caseScope){
         var principal=scope(reqScope);var target=scope(caseScope);
@@ -346,7 +346,7 @@ public class Access {
         return db.rows("SELECT * FROM requirement WHERE communication_id=?",id).stream().anyMatch(r->s(r,"state").equals("ABIERTO")&&reqMain(a,r));
     }
     public void head(Actor a,long scope) { scope(scope);if(!a.head(scope))Problem.denied(); }
-    public void assignable(long user,long scope) { if(!this.user(user).professional(scope))throw new Problem(400,"Responsable sin funcion profesional o jefatura en el destino."); }
+    public void assignable(long user,long scope) { if(!this.user(user).professional(scope))throw new Problem(400,"Responsable sin función profesional o jefatura en el destino."); }
     public Map<String,Object> caseForRead(Actor a,long id) { var r=db.one("SELECT * FROM case_record WHERE id=?",id);if(!caseRead(a,r))Problem.denied();return r; }
     public Map<String,Object> caseForWrite(Actor a,long id) { var r=caseForRead(a,id);if(!caseWrite(a,r))Problem.denied();return r; }
     public Map<String,Object> reqForRead(Actor a,long id) { var r=db.one("SELECT * FROM requirement WHERE id=?",id);if(!reqRead(a,r))Problem.denied();return r; }

@@ -139,7 +139,7 @@ public class Reports {
     private static final Pattern CODE=Pattern.compile("[A-Z][A-Z_]{0,31}");
     private static String opt(String v){return v==null||v.isBlank()?null:v.strip();}
     private static String closed(String v,String label,String... allowed){
-        v=opt(v);if(v!=null&&!List.of(allowed).contains(v))throw new Problem(400,label+" no valido.");return v;
+        v=opt(v);if(v!=null&&!List.of(allowed).contains(v))throw new Problem(400,label+" no válido.");return v;
     }
     private static LocalDate day(String v,String label){
         try{return LocalDate.parse(v);}catch(DateTimeParseException e){throw new Problem(400,label+": usa el formato aaaa-mm-dd.");}
@@ -149,14 +149,14 @@ public class Reports {
         LocalDate today=BusinessCalendar.date(System.currentTimeMillis());
         LocalDate to=opt(q.to())==null?today:day(q.to(),"Hasta"),from=opt(q.from())==null?to.minusYears(1).plusDays(1):day(q.from(),"Desde");
         if(opt(q.from())!=null||opt(q.to())!=null)used.add("periodo");
-        if(from.isAfter(to))throw new Problem(400,"El periodo es invalido: Desde es posterior a Hasta.");
+        if(from.isAfter(to))throw new Problem(400,"El periodo es inválido: Desde es posterior a Hasta.");
         if(from.getYear()<2000||to.getYear()>2099)throw new Problem(400,"El periodo debe estar entre 2000 y 2099.");
         closed(q.complexity(),"Complejidad","BAJA","MEDIANA","ALTA","SIN");closed(q.matter(),"Materia","UPR","UPD","UEP","OTRA","SIN");
         closed(q.modality(),"Modalidad","GENERAL","NNA");closed(q.origin(),"Origen","SOL","ATENCION_DIRECTA");closed(q.level(),"Nivel","CENTRAL","REGIONAL");
-        if(opt(q.channel())!=null&&!CODE.matcher(opt(q.channel())).matches())throw new Problem(400,"Canal no valido.");
-        if(opt(q.unit())!=null&&!CODE.matcher(opt(q.unit())).matches())throw new Problem(400,"Unidad no valida.");
-        if(opt(q.region())!=null&&!AdultIdentity.validRegion(opt(q.region())))throw new Problem(400,"Region no valida.");
-        if(opt(q.origin_region())!=null&&!opt(q.origin_region()).equals("SIN")&&!AdultIdentity.validRegion(opt(q.origin_region())))throw new Problem(400,"Region de origen no valida.");
+        if(opt(q.channel())!=null&&!CODE.matcher(opt(q.channel())).matches())throw new Problem(400,"Canal no válido.");
+        if(opt(q.unit())!=null&&!CODE.matcher(opt(q.unit())).matches())throw new Problem(400,"Unidad no válida.");
+        if(opt(q.region())!=null&&!AdultIdentity.validRegion(opt(q.region())))throw new Problem(400,"Región no válida.");
+        if(opt(q.origin_region())!=null&&!opt(q.origin_region()).equals("SIN")&&!AdultIdentity.validRegion(opt(q.origin_region())))throw new Problem(400,"Región de origen no válida.");
         String[][] names={{q.unit(),"unidad"},{q.scope()==null?null:"x","ambito"},{q.region(),"region"},{q.level(),"nivel"},{q.complexity(),"complejidad"},
             {q.channel(),"canal"},{q.matter(),"materia"},{q.modality(),"modalidad"},{q.origin(),"origen"},{q.origin_region(),"region de origen"}};
         for(var nm:names)if(opt(nm[0])!=null)used.add(nm[1]);
@@ -193,9 +193,9 @@ public class Reports {
         var spec=TIMES.stream().filter(t->t.code().equals(code)).findFirst().orElse(null);
         if(!volume&&!age&&spec==null)throw new Problem(400,"Reporte desconocido.");
         String group=opt(q.group())==null?"NINGUNA":opt(q.group());
-        if(!GROUPS.contains(group))throw new Problem(400,"Agrupacion no valida.");
-        if(volume&&!group.equals("NINGUNA"))throw new Problem(400,"El volumen se entrega con su desglose fijo; no admite agrupacion.");
-        if(age&&(group.equals("SALIDA")||group.equals("PERSONA")))throw new Problem(400,"La antiguedad de abiertos no admite esa agrupacion.");
+        if(!GROUPS.contains(group))throw new Problem(400,"Agrupación no válida.");
+        if(volume&&!group.equals("NINGUNA"))throw new Problem(400,"El volumen se entrega con su desglose fijo; no admite agrupación.");
+        if(age&&(group.equals("SALIDA")||group.equals("PERSONA")))throw new Problem(400,"La antigüedad de abiertos no admite esa agrupación.");
         // El desglose por funcionario solo con REPORTES_PERSONAS, y en el alcance de esas concesiones.
         boolean people=group.equals("PERSONA");
         if(people&&!canReportPeople(a))Problem.denied();
@@ -435,7 +435,7 @@ public class Reports {
      */
     public Export export(Actor a,String kind,Request q){
         if(!canExport(a))Problem.denied();
-        if(!"REQ".equals(kind)&&!"CAS".equals(kind))throw new Problem(400,"Exportacion desconocida.");
+        if(!"REQ".equals(kind)&&!"CAS".equals(kind))throw new Problem(400,"Exportación desconocida.");
         var reach=reach(exportGrants(a));var f=filters(q);var cal=BusinessCalendar.load(db);
         var csv=kind.equals("REQ")?new Csv(REQ_COLUMNS):new Csv(CASE_COLUMNS);
         int rows=kind.equals("REQ")?exportReq(csv,reach,f,cal):exportCases(csv,reach,f,cal);

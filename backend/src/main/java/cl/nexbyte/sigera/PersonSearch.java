@@ -139,9 +139,9 @@ public class PersonSearch {
     record Filters(String role,boolean open,Long scope,String region,Long fromMs,Long toMs){
         static Filters of(String role,boolean open,Long scope,String region,String from,String to){
             if(role!=null&&!role.isBlank()&&!PersonIndex.ROLES.contains(role))throw new Problem(400,"Rol de persona desconocido.");
-            if(region!=null&&!region.isBlank()&&!AdultIdentity.validRegion(region))throw new Problem(400,"Region desconocida.");
+            if(region!=null&&!region.isBlank()&&!AdultIdentity.validRegion(region))throw new Problem(400,"Región desconocida.");
             Long f=day(from,false),t=day(to,true);
-            if(f!=null&&t!=null&&f>=t)throw new Problem(400,"El periodo debe terminar despues de su inicio.");
+            if(f!=null&&t!=null&&f>=t)throw new Problem(400,"El periodo debe terminar después de su inicio.");
             return new Filters(blank(role),open,scope,blank(region),f,t);
         }
         private static String blank(String v){return v==null||v.isBlank()?null:v;}
@@ -149,7 +149,7 @@ public class PersonSearch {
         private static Long day(String v,boolean end){
             if(v==null||v.isBlank())return null;
             try{var d=LocalDate.parse(v);return (end?d.plusDays(1):d).atStartOfDay(ZONE).toInstant().toEpochMilli();}
-            catch(DateTimeParseException e){throw new Problem(400,"Fecha invalida: usa aaaa-mm-dd.");}
+            catch(DateTimeParseException e){throw new Problem(400,"Fecha inválida: usa aaaa-mm-dd.");}
         }
         List<String> used(){
             var out=new ArrayList<String>();
@@ -170,7 +170,7 @@ public class PersonSearch {
         if(as==null||as.isBlank())kinds=term.detected();
         else{
             Kind forced;
-            try{forced=Kind.valueOf(as);}catch(IllegalArgumentException e){throw new Problem(400,"Tipo de busqueda desconocido.");}
+            try{forced=Kind.valueOf(as);}catch(IllegalArgumentException e){throw new Problem(400,"Tipo de búsqueda desconocido.");}
             if(!term.available().containsKey(forced))throw new Problem(400,"Ese texto no se puede buscar como "+forced.name().toLowerCase(Locale.ROOT)+".");
             kinds=List.of(forced);
         }

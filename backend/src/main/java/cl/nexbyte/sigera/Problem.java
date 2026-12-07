@@ -6,5 +6,5 @@ public final class Problem extends RuntimeException {
     public static void require(boolean condition, String message) {
         if (!condition) throw new Problem(409, message);
     }
-    public static void denied() { throw new Problem(403, "No tienes permiso vigente para esta operacion o recurso."); }
+    public static void denied() { throw new Problem(403, "No tienes permiso vigente para esta operación o recurso."); }
 }

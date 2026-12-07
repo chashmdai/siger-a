@@ -52,13 +52,13 @@ public class IntakeRecord {
         var previousPresenter=previous.get("presenter") instanceof Map<?,?> p&&!p.isEmpty()?List.of(DeclaredPerson.canonical(p)):List.<Map<String,Object>>of();
         // Presentador opcional (captura progresiva; un ingreso institucional no exige una persona natural).
         if(DeclaredPerson.blank(presenter))out.put("presenter",Map.of());
-        else if(!(presenter instanceof Map<?,?> m))throw new Problem(400,"Persona relacionada invalida.");
+        else if(!(presenter instanceof Map<?,?> m))throw new Problem(400,"Persona relacionada inválida.");
         else{
             var person=new LinkedHashMap<String,Object>();m.forEach((k,v)->person.put(k.toString(),v));person.putIfAbsent("role","REQUIRENTE");
             out.put("presenter",DeclaredPerson.person(person,Set.of("REQUIRENTE"),previousPresenter,codes,"Quien presenta",false,errors));
         }
         Object persons=values.getOrDefault("persons",List.of());
-        if(!(persons instanceof List<?> list)||list.size()>MAX_PERSONS)throw new Problem(400,"Maximo "+MAX_PERSONS+" personas relacionadas por ingreso.");
+        if(!(persons instanceof List<?> list)||list.size()>MAX_PERSONS)throw new Problem(400,"Máximo "+MAX_PERSONS+" personas relacionadas por ingreso.");
         var before=DeclaredPerson.canonicalList(previous.get("persons"));var normalized=new ArrayList<Map<String,Object>>();int i=0;
         for(Object p:list)normalized.add(DeclaredPerson.person(p,PERSON_ROLES,before,codes,"Persona "+(++i),true,errors));
         out.put("persons",normalized);
@@ -163,7 +163,7 @@ public class IntakeRecord {
     public Map<String,Object> version(Actor a,long com,long version){
         var c=access.comForRead(a,com);
         var rows=db.rows("SELECT * FROM intake_revision WHERE communication_id=? AND id=?",com,version);
-        if(rows.isEmpty())throw new Problem(404,"No existe esa version de la ficha de ingreso.");
+        if(rows.isEmpty())throw new Problem(404,"No existe esa versión de la ficha de ingreso.");
         var v=rows.getFirst();
         db.audit(a.id(),"FICHA_INGRESO_VERSION_CONSULTADA","COM",com,n(c,"origin_scope"),"Version "+n(v,"revision"));
         var out=new LinkedHashMap<String,Object>();
