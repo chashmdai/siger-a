@@ -50,7 +50,8 @@ test('marca de riesgo: roja con icono y "Riesgo actual informado"; respira solo 
 
 test('lista de COM: mismas columnas en el mismo orden y la marca junto a la referencia', () => {
   const columns = worklist.columnsFor('com', ctx);
-  assert.deepEqual(columns.map(c => c.name), ['Referencia', 'Asunto', 'Estado', 'Canal', 'Ámbito', 'Registro']);
+  // 0.9.4 (F1): columnas de la bandeja con asunto y antiguedad; la marca sigue junto a la referencia.
+  assert.deepEqual(columns.map(c => c.name), ['Referencia', 'Asunto', 'Recibida', 'Estado', 'Acción']);
   const cell = renderToStaticMarkup(columns[0].render(com(5, '07', true, true)));
   assert.match(cell, /^<span class="ref-cell">.*<button class="link folio">COM-2026-000005<\/button><span class="region-mark region-mark-risk region-mark-breathing" title="Riesgo actual informado\. Maule - atiende Sede O&#x27;Higgins">/);
   // Las demas bandejas no llevan marca.
@@ -63,7 +64,8 @@ test('cola "Ingresos por distribuir": misma lista y orden, con la marca en cada 
   assert.deepEqual([...html.matchAll(/<span class="folio">(COM-[0-9-]+)<\/span>/g)].map(m => m[1]), ['COM-2026-000009', 'COM-2026-000008', 'COM-2026-000007']);
   assert.match(html, new RegExp(esc('COM-2026-000009</span><span class="region-mark region-mark-regional" title="Maule - atiende Sede O\'Higgins">').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
   assert.match(html, /COM-2026-000008<\/span><span class="region-mark region-mark-risk region-mark-breathing"/);
-  assert.match(html, /COM-2026-000007<\/span><\/span>/, 'sin región y sin riesgo, sin marca');
+  // 0.9.4: tras el folio va el nombre de la cola; sin región y sin riesgo no hay marca entre ambos.
+  assert.match(html, /COM-2026-000007<\/span><span class="chip">/, 'sin región y sin riesgo, sin marca');
   // Otra cola no lleva marca.
   const sol = renderToStaticMarkup(createElement(dashboard.Queue, {ctx, queue: {title: 'Solicitudes', route: 'sol', filter: 'pending', page: {items: [com(9, '07', true, true)], total: 1}}}));
   assert.doesNotMatch(sol, /region-mark/);

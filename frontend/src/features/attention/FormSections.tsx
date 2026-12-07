@@ -3,6 +3,7 @@ import {LabeledField} from '../../components/LabeledField';
 import {ChoiceCards} from '../../components/Choice';
 import {Icon} from '../../components/Icon';
 import type {IconName} from '../../components/Icon';
+import {ADULT_KEYS} from './adult/adultForm';
 import {Callout, EmptyState} from '../../components/Primitives';
 import type {AttentionData, Person} from './schema';
 import {LABELS, MAX_PEOPLE, OPTIONS, PERSON_ROLES} from './schema';
@@ -70,19 +71,47 @@ export function ModalitySelect({c}: {c: Controls}) {
 /** Datos de cada persona relacionada a la vista (los mismos de la ficha 1.1); el resto va en "Más datos". */
 export const FICHA_PERSON_MAIN: PersonGroup[] = ['names', 'identity', 'relationship', 'location', 'age', 'birth', 'nationality', 'schooling', 'preferences'];
 
-/** Paso 1: motivo, persona requirente (o NNA que consulta), contacto seguro y personas relacionadas. */
-export function FirstContact({c, intake}: {c: Controls; intake?: ReactNode}) {
+/**
+ * Bloque plegable de la ficha (0.9.4): datos opcionales que no se piden para comenzar. El resumen dice si hay algo
+ * registrado; se abre solo cuando ya tiene datos o un error. El contenido y sus campos son los mismos de 0.9.3.
+ */
+export function Fold({title, icon, hint, open, children}: {title: string; icon: IconName; hint: string; open?: boolean; children: ReactNode}) {
+  return <details className="fold" open={open}>
+    <summary><Icon name={icon}/><span className="fold-title"><strong>{title}</strong><small>{hint}</small></span><Icon name="down" size={18}/></summary>
+    <div className="fold-body">{children}</div>
+  </details>;
+}
+
+const filled = (form: AttentionData, keys: string[]) => keys.filter(k => String(form[k] ?? '').trim() !== '').length;
+const countText = (n: number) => n === 0 ? 'Opcional. Sin datos registrados.' : n === 1 ? '1 dato registrado.' : `${n} datos registrados.`;
+// Campos de la persona que consulta y del contacto seguro (adult/AdultSections.tsx); solo cuentan para el resumen del bloque.
+const PRESENTER_KEYS = [...ADULT_KEYS, 'presenter_name', 'identity_type', 'nationality', 'relationship', 'relationship_code', 'presenter_domicile', 'preferred_name', 'pronouns', 'supports'];
+const CONTACT_KEYS = ['contact_phone', 'contact_email', 'safe_contact', 'region', 'commune', 'safety_note'];
+
+/**
+ * Paso 1 (0.9.4): a quien se atiende, el motivo (lo unico obligatorio) y el contexto del ingreso en una linea; los datos
+ * de la persona, el contacto seguro y las personas relacionadas en bloques plegables. Mismos campos y reglas que 0.9.3.
+ */
+export function FirstContact({c, intake, errorKeys = []}: {c: Controls; intake?: ReactNode; errorKeys?: string[]}) {
   const {form} = c;
   const nna = form.modality === 'NNA';
   const updatePerson = (i: number, key: keyof Person, value: string) => c.setPeople(people => people.map((p, n) => n === i ? {...p, [key]: value} : p));
+  const presenter = filled(form, PRESENTER_KEYS), contact = filled(form, CONTACT_KEYS);
+  const hasError = (prefix: string[]) => errorKeys.some(k => prefix.some(p => k === p || k.startsWith(p + '.')));
   return <>
-    {intake}
-    {!intake && <section className="panel form-section"><ModalitySelect c={c}/></section>}
+    <section className="panel form-section modality-section"><ModalitySelect c={c}/></section>
     <FormSection title="Motivo inicial" icon="message" lead="Es lo único necesario para comenzar. Un resumen preliminar basta; no se exige un relato completo.">
       <div className="motive-field">{c.area('motive', undefined, true)}</div>
     </FormSection>
-    <AdultPresenter c={c} nna={nna}/>
-    <AdultContact c={c} nna={nna}/>
+    {intake}
+    <Fold title={nna ? 'Datos del NNA que consulta' : 'Persona que consulta'} icon="user" hint={countText(presenter)} open={presenter > 0 || hasError(PRESENTER_KEYS)}>
+      <AdultPresenter c={c} nna={nna}/>
+    </Fold>
+    <Fold title="Contacto seguro" icon="lock" hint={String(form.safety_note ?? '').trim() ? 'Hay indicaciones de contacto seguro.' : countText(contact)} open={contact > 0 || hasError(CONTACT_KEYS)}>
+      <AdultContact c={c} nna={nna}/>
+    </Fold>
+    <Fold title="NNA y personas relacionadas" icon="people" hint={form.people.length ? `${form.people.length} ${form.people.length === 1 ? 'persona agregada' : 'personas agregadas'}.` : 'Opcional. Sin personas agregadas.'}
+      open={form.people.length > 0 || String(form.children_scope ?? '') !== '' || hasError(['people', 'approximate_count'])}>
     <FormSection title="NNA y personas relacionadas" icon="people" lead="No es un registro maestro de personas ni requiere RUN. Un acompañante no es automáticamente representante.">
       {c.select('children_scope')}
       {form.children_scope === 'GRUPO' && <div className="form-grid">{c.input('group_description')}
@@ -99,6 +128,7 @@ export function FirstContact({c, intake}: {c: Controls; intake?: ReactNode}) {
       </ul>
       <button type="button" disabled={form.people.length >= MAX_PEOPLE} onClick={() => c.setPeople(people => [...people, emptyPerson('NNA')])}><Icon name="plus" size={18}/>Agregar persona relacionada</button>
     </FormSection>
+    </Fold>
   </>;
 }
 

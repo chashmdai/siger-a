@@ -41,7 +41,10 @@ const TEXT: Record<string, string> = {
   'Peticiones entre unidades pendientes': 'Peticiones entre unidades pendientes',
 };
 
-export const say = (value: string) => TEXT[value] ?? value;
+/** Clave sin diacriticos: el servidor entrega estos textos con ortografia completa desde 0.9.4 (F3) y antes sin tildes. */
+const plain = (value: string) => value.normalize('NFD').replace(/[̀-ͯ]/g, '');
+const BY_PLAIN = new Map(Object.entries(TEXT).map(([k, v]) => [plain(k), v]));
+export const say = (value: string) => BY_PLAIN.get(plain(value)) ?? value;
 
 /** Metricas que piden una accion de quien las ve cuando son mayores que cero. */
 export const ACTIONABLE = new Set(['com/pending', 'sol/returned', 'sol/pending', 'cas/review', 'flujos/incoming', 'cas/unacknowledged', 'cas/returned', 'tareas/overdue', 'atenciones/incoming', 'atenciones/followup', 'avisos/unread']);

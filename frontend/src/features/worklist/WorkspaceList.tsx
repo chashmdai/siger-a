@@ -1,5 +1,5 @@
 import {useEffect, useRef, useState} from 'react';
-import {postJson} from '../../lib/api';
+import {postJson, request} from '../../lib/api';
 import {sessionStore} from '../../lib/tabStore';
 import {BOARD_SEARCH_EVENT, readBoardQuery, saveBoardQuery} from './boardSearch';
 import type {Row} from '../../lib/rows';
@@ -9,23 +9,26 @@ import {CHANNEL_LABELS, FLOW_LABELS, humanize} from '../../lib/labels';
 import type {Context} from '../../app/context';
 import {BOARD_DETAIL, DETAIL_KINDS} from '../../app/routes';
 import {Table} from '../../components/Table';
-import type {Column} from '../../components/Table';
+import type {Column, Sort} from '../../components/Table';
 import {Kind, Status} from '../../components/Status';
 import {Icon} from '../../components/Icon';
 import {RegionMark} from '../../components/RegionMark';
 import {DistributeButton} from '../detail/comActions';
 import type {IconName} from '../../components/Icon';
-import {Callout, ErrorMessage, PageHeader} from '../../components/Primitives';
+import {Callout, ErrorMessage, PageHeader, Skeleton} from '../../components/Primitives';
+import Detail from '../detail/Detail';
+import {ageLabel, isTerminal, nextSort, worklistBody} from './boardModel';
+import {noticeText} from './noticeModel';
 
 type Board = {title: string; lead: string; icon: IconName; empty: string};
 const BOARDS: Record<string, Board> = {
-  atenciones: {title: 'Primeras atenciones', icon: 'people', lead: 'Atenciones registradas como REQ desde el primer contacto. Abre una para completar la ficha, entregarla o resolverla.', empty: 'No hay atenciones para este filtro.'},
-  com: {title: 'Comunicaciones', icon: 'mail', lead: 'Todo lo recibido, tal como se registró. Las COM por distribuir esperan su clasificación.', empty: 'No hay comunicaciones para este filtro.'},
-  sol: {title: 'Solicitudes', icon: 'send', lead: 'Solicitudes enviadas a una jefatura. Al asumir una SOL nace su Requerimiento.', empty: 'No hay solicitudes para este filtro.'},
-  req: {title: 'Requerimientos', icon: 'folder', lead: 'Un REQ puede contener varios Casos y se cierra de forma expresa por su jefatura principal.', empty: 'No hay requerimientos para este filtro.'},
-  cas: {title: 'Casos', icon: 'briefcase', lead: 'Líneas de gestión profesional dentro de un REQ. Las tareas pendientes impiden el cierre.', empty: 'No hay Casos para este filtro.'},
-  flujos: {title: 'Colaboraciones y traslados', icon: 'flow', lead: 'Colaboraciones, derivaciones y transferencias entre unidades y su decisión.', empty: 'No hay peticiones entre unidades para este filtro.'},
-  tareas: {title: 'Mis tareas', icon: 'tasks', lead: 'Recordatorios personales del equipo de cada Caso.', empty: 'No tienes tareas para este filtro.'},
+  atenciones: {title: 'Primeras atenciones', icon: 'people', lead: 'Atenciones registradas como REQ desde el primer contacto: completa la ficha, entrégala o resuélvela.', empty: 'No hay atenciones para este filtro.'},
+  com: {title: 'Comunicaciones', icon: 'mail', lead: 'Todo lo recibido, tal como se registró. Las que están por distribuir esperan su clasificación.', empty: 'No hay comunicaciones para este filtro.'},
+  sol: {title: 'Solicitudes', icon: 'send', lead: 'Encargos a una jefatura. Al asumir una Solicitud nace su Requerimiento.', empty: 'No hay solicitudes para este filtro.'},
+  req: {title: 'Requerimientos', icon: 'folder', lead: 'Lo que la Defensoría asumió. Un Requerimiento puede tener varios Casos y su jefatura principal lo cierra de forma expresa.', empty: 'No hay requerimientos para este filtro.'},
+  cas: {title: 'Casos', icon: 'briefcase', lead: 'Líneas de gestión profesional dentro de un Requerimiento. Las tareas pendientes impiden el cierre.', empty: 'No hay Casos para este filtro.'},
+  flujos: {title: 'Colaboraciones y traslados', icon: 'flow', lead: 'Colaboraciones, derivaciones y transferencias entre unidades, y su decisión.', empty: 'No hay peticiones entre unidades para este filtro.'},
+  tareas: {title: 'Mis tareas', icon: 'tasks', lead: 'Recordatorios de los Casos en que participas. Una tarea pendiente impide cerrar su Caso.', empty: 'No tienes tareas para este filtro.'},
   avisos: {title: 'Mis avisos', icon: 'bell', lead: 'Avisos internos de SIGER. Un aviso no equivale a acuse ni a actuación.', empty: 'No tienes avisos para este filtro.'},
 };
 /** Filtros que reconoce /api/worklist/{kind}; el primero es el predeterminado salvo en tareas. */
@@ -41,47 +44,78 @@ const FILTERS: Record<string, [string, string][]> = {
 };
 export const PAGE_SIZE = 25;
 const defaultFilter = (kind: string, initial: string) => initial || (kind === 'tareas' ? 'pending' : 'all');
+/** Bandejas con vista previa a la derecha en pantallas anchas (fichas con banda de decision). */
+const PREVIEW = ['com', 'sol', 'req', 'cas', 'flujos', 'atenciones'];
+
+/** Antiguedad de la fila (F1, dias habiles calculados por el servidor) con su fecha. */
+function Age({r, at}: {r: Row; at: unknown}) {
+  const label = isTerminal(r.state) || isTerminal(r.req_state) ? '' : ageLabel(r.age_business_days);
+  return <span className="age-cell">{label && <strong className="age">{label}</strong>}<small className="nowrap">{when(at)}</small></span>;
+}
+
+/** Asunto de la fila; sin asunto visible lo dice (la regla de lectura la aplica el servidor). */
+const Subject = ({value, fallback = 'Asunto no visible con tus funciones'}: {value: string; fallback?: string}) =>
+  value ? <span className="cell-subject">{value}</span> : <span className="muted">{fallback}</span>;
 
 /** Columnas de cada bandeja (exportada para las pruebas de presentacion). */
 export function columnsFor(kind: string, ctx: Context): Column[] {
   const open = (k: string, id: number) => () => ctx.go(k, id);
   const target = BOARD_DETAIL[kind] ?? 'FLUJO';
-  // En COM, la marca territorial y de riesgo (D23, gate T03b) va junto a la referencia: no agrega ni reordena columnas.
-  const reference: Column = {name: 'Referencia', render: r => <span className="ref-cell"><Kind kind={target}/><button className="link folio" onClick={open(target, number(r, 'id'))}>{text(r, 'folio') || (target === 'SOL' ? 'SOL ' : 'Petición ') + number(r, 'id')}</button>{kind === 'com' && <RegionMark catalog={ctx.catalog} row={r}/>}</span>};
-  const state: Column = {name: 'Estado', render: r => <Status value={r.state}/>};
-  const scope: Column = {name: 'Ámbito', render: r => scopeOf(ctx.catalog, r.principal_scope ?? r.scope_id ?? r.destination_scope ?? r.origin_scope)};
-  const created: Column = {name: 'Registro', render: r => <span className="nowrap">{when(r.created_ms)}</span>};
+  // En COM, la marca territorial y de riesgo (D23, gate T03b) va junto a la referencia.
+  const reference: Column = {name: 'Referencia', sort: kind === 'flujos' ? undefined : 'folio', className: 'col-ref',
+    render: r => <span className="ref-cell"><Kind kind={target}/><button className="link folio" onClick={open(target, number(r, 'id'))}>{text(r, 'folio') || (target === 'SOL' ? 'SOL ' : 'Petición ') + number(r, 'id')}</button>{kind === 'com' && <RegionMark catalog={ctx.catalog} row={r}/>}</span>};
+  const state: Column = {name: 'Estado', sort: 'state', render: r => <Status value={r.state}/>};
+  const scope = (field: string, name = 'Ámbito'): Column => ({name, sort: 'scope', render: r => <span className="cell-scope">{scopeOf(ctx.catalog, r[field])}</span>});
   switch (kind) {
-    // D77 (B02): "Distribuir" junto al estado de las filas por distribuir abre el dialogo de la ficha (COM_ROUTE) sin
-    // entrar a ella; las columnas y su orden no cambian (D23).
-    case 'com': return [reference, {name: 'Asunto', render: r => <span className="cell-strong">{text(r, 'subject')}</span>},
-      {name: 'Estado', render: r => r.to_distribute === true ? <span className="state-cell"><Status value={r.state}/><DistributeButton ctx={ctx} row={r}/></span> : <Status value={r.state}/>},
-      {name: 'Canal', render: r => humanize(r.channel, CHANNEL_LABELS)}, scope, created];
-    case 'sol': return [reference, {name: 'COM y asunto', render: r => <><span className="folio">{text(r, 'com_folio')}</span><small>{text(r, 'subject')}</small></>}, state, scope, created];
-    case 'req': return [reference, state, scope, created, {name: 'Complejidad', render: r => <Status value={r.complexity}/>}, {name: 'Casos abiertos', render: r => <span className="tabular">{text(r, 'open_cases')} de {text(r, 'total_cases')}</span>}];
-    case 'cas': return [reference, {name: 'Objetivo', render: r => <span className="cell-strong">{text(r, 'objective')}</span>}, state, {name: 'REQ', render: r => <span className="folio">{text(r, 'req_folio')}</span>}, {name: 'Responsable', render: r => nameOf(ctx.catalog, r.responsible_id)}, scope];
-    case 'flujos': return [reference, {name: 'Tipo', render: r => humanize(r.kind, FLOW_LABELS)}, {name: 'REQ', render: r => <span className="folio">{text(r, 'req_folio')}</span>}, {name: 'Origen', render: r => scopeOf(ctx.catalog, r.origin_scope)}, {name: 'Destino', render: r => scopeOf(ctx.catalog, r.target_scope)}, state];
+    // D77 (B02): "Distribuir" en las filas por distribuir abre el dialogo de la ficha (COM_ROUTE) sin entrar a ella. Desde
+    // 0.9.4 va en su propia columna (antes, junto al estado) para no duplicar el alto de la fila.
+    case 'com': return [reference,
+      {name: 'Asunto', sort: 'subject', render: r => <><Subject value={text(r, 'subject')}/><small className="cell-meta">{humanize(r.channel, CHANNEL_LABELS)} · {scopeOf(ctx.catalog, r.origin_scope)}</small></>},
+      {name: 'Recibida', sort: 'date', render: r => <Age r={r} at={r.received_ms}/>},
+      state,
+      {name: 'Acción', className: 'col-action', render: r => r.to_distribute === true ? <DistributeButton ctx={ctx} row={r}/> : null}];
+    case 'sol': return [reference,
+      {name: 'Asunto', sort: 'subject', render: r => <><Subject value={text(r, 'subject')}/><small className="cell-meta folio">{text(r, 'com_folio')}</small></>},
+      {name: 'Enviada', sort: 'date', render: r => <Age r={r} at={r.created_ms}/>}, state, {...scope('destination_scope', 'Destino'), className: 'col-optional'}];
+    case 'req': return [reference,
+      {name: 'Asunto', sort: 'subject', render: r => <Subject value={text(r, 'subject')}/>},
+      {name: 'Constituido', sort: 'date', render: r => <Age r={r} at={r.created_ms}/>},
+      {name: 'Complejidad', sort: 'complexity', render: r => r.complexity ? <Status value={r.complexity}/> : <span className="muted">Sin clasificar</span>},
+      {name: 'Casos abiertos', className: 'col-optional', render: r => <span className="tabular">{text(r, 'open_cases') || 0} de {text(r, 'total_cases') || 0}</span>},
+      state, {...scope('principal_scope', 'Jefatura'), className: 'col-optional'}];
+    case 'cas': return [reference,
+      {name: 'Objetivo', sort: 'subject', render: r => <><Subject value={text(r, 'objective')}/><small className="cell-meta folio">{text(r, 'req_folio')}</small></>},
+      {name: 'Abierto', sort: 'date', render: r => <Age r={r} at={r.created_ms}/>},
+      {name: 'Responsable', className: 'col-optional', render: r => nameOf(ctx.catalog, r.responsible_id)},
+      {name: 'Tareas', className: 'col-optional', render: r => number(r, 'pending_tasks') ? <span className="chip chip-warn">{number(r, 'pending_tasks')} pendiente{number(r, 'pending_tasks') === 1 ? '' : 's'}</span> : <span className="muted">Ninguna</span>},
+      state];
+    case 'flujos': return [reference,
+      {name: 'Petición', sort: 'subject', render: r => <><strong className="cell-subject">{humanize(r.kind, FLOW_LABELS)}</strong>{text(r, 'objective') && <small className="cell-meta">{text(r, 'objective')}</small>}</>},
+      {name: 'REQ', className: 'col-optional', render: r => <span className="folio">{text(r, 'req_folio')}</span>},
+      {name: 'De → a', className: 'col-optional', render: r => <span className="cell-scope">{scopeOf(ctx.catalog, r.origin_scope)} → {scopeOf(ctx.catalog, r.target_scope)}</span>},
+      {name: 'Solicitada', sort: 'date', render: r => <Age r={r} at={r.created_ms}/>}, state];
     case 'atenciones': return [
-      {name: 'Requerimiento', render: r => <span className="ref-cell"><Kind kind="REQ"/><button className="link folio" onClick={open('REQ', number(r, 'id'))}>{text(r, 'folio')}</button></span>},
-      {name: 'Motivo inicial', render: r => <span className="cell-strong clamp">{text(r, 'subject')}</span>},
+      {name: 'Requerimiento', sort: 'folio', className: 'col-ref', render: r => <span className="ref-cell"><Kind kind="REQ"/><button className="link folio" onClick={open('REQ', number(r, 'id'))}>{text(r, 'folio')}</button></span>},
+      {name: 'Motivo inicial', sort: 'subject', render: r => <span className="cell-subject clamp">{text(r, 'subject')}</span>},
+      {name: 'Iniciada', sort: 'date', render: r => <Age r={r} at={r.created_ms}/>},
       {name: 'Continuidad', render: r => <Status value={r.state}/>},
-      {name: 'A cargo de', render: r => nameOf(ctx.catalog, r.attention_user)},
-      {name: 'Última complementación', render: r => <span className="nowrap">{when(r.updated_ms)}</span>},
+      {name: 'A cargo de', className: 'col-optional', render: r => nameOf(ctx.catalog, r.attention_user)},
+      {name: 'Última complementación', sort: 'updated', className: 'col-optional', render: r => <span className="nowrap">{when(r.updated_ms)}</span>},
     ];
     case 'tareas': return [
-      {name: 'Caso', render: r => <span className="ref-cell"><Kind kind="CAS"/><button className="link folio" onClick={open('CAS', number(r, 'case_id'))}>{text(r, 'case_folio')}</button></span>},
-      {name: 'Recordatorio', render: r => <span className="cell-strong">{text(r, 'title')}</span>},
+      {name: 'Caso', sort: 'folio', className: 'col-ref', render: r => <span className="ref-cell"><Kind kind="CAS"/><button className="link folio" onClick={open('CAS', number(r, 'case_id'))}>{text(r, 'case_folio')}</button></span>},
+      {name: 'Recordatorio', sort: 'subject', render: r => <span className="cell-subject">{text(r, 'title')}</span>},
       state,
-      {name: 'Fecha prevista', render: r => <span className="nowrap">{when(r.due_ms)}</span>},
+      {name: 'Fecha prevista', sort: 'due', render: r => <span className="nowrap">{when(r.due_ms)}</span>},
       {name: 'Próximo aviso', render: r => <span className="nowrap">{when(r.next_reminder_ms)}</span>},
     ];
     case 'avisos': return [
-      {name: 'Fecha', render: r => <span className="nowrap">{when(r.at_ms)}</span>},
-      {name: 'Aviso', render: r => <span className={r.read_ms ? '' : 'cell-strong'}>{text(r, 'text_value')}</span>},
-      {name: 'Lectura', render: r => r.read_ms ? <span className="chip"><Icon name="check" size={14}/>Leído</span> : <button className="sm" onClick={() => ctx.act({title: 'Marcar aviso leído', type: 'NOTICE_READ', id: number(r, 'id'), revision: null, fields: [], after: ctx.reload})}>Marcar leído</button>},
-      {name: 'Referencia', render: r => DETAIL_KINDS.includes(text(r, 'resource_type')) ? <button className="sm" onClick={open(text(r, 'resource_type'), number(r, 'resource_id'))}>Abrir con permisos actuales</button> : text(r, 'resource_type')},
+      {name: 'Fecha', sort: 'date', render: r => <span className="nowrap">{when(r.at_ms)}</span>},
+      {name: 'Aviso', render: r => <span className={r.read_ms ? '' : 'cell-subject'}>{!r.read_ms && <span className="unread-dot" aria-hidden="true"/>}{noticeText(text(r, 'text_value'))}{!r.read_ms && <span className="sr-only"> (sin leer)</span>}</span>},
+      {name: 'Lectura', sort: 'read', render: r => r.read_ms ? <span className="chip"><Icon name="check" size={14}/>Leído</span> : <button className="sm" onClick={() => ctx.act({title: 'Marcar aviso leído', type: 'NOTICE_READ', id: number(r, 'id'), revision: null, fields: [], after: ctx.reload})}>Marcar leído</button>},
+      {name: 'Registro', render: r => DETAIL_KINDS.includes(text(r, 'resource_type')) ? <button className="sm" title="Se abre con tus permisos actuales" onClick={open(text(r, 'resource_type'), number(r, 'resource_id'))}>Abrir registro</button> : <span className="muted">{text(r, 'resource_type')}</span>},
     ];
-    default: return [reference, state, scope, created];
+    default: return [reference, state];
   }
 }
 
@@ -106,16 +140,53 @@ export function Pager({total, page, size, busy, go}: {total: number; page: numbe
   </div>;
 }
 
+/** Ancho suficiente para la lista y la vista previa lado a lado. */
+function useWide(query = '(min-width: 1280px)') {
+  const [wide, setWide] = useState(() => typeof window !== 'undefined' && window.matchMedia?.(query).matches === true);
+  useEffect(() => {
+    const m = window.matchMedia?.(query);
+    if (!m) return;
+    const changed = () => setWide(m.matches);
+    m.addEventListener('change', changed);
+    return () => m.removeEventListener('change', changed);
+  }, [query]);
+  return wide;
+}
+
 /**
- * Bandeja paginada en el servidor: busqueda, filtro y ambito se aplican sobre el alcance autorizado. El texto de busqueda
- * (G08c) va en el cuerpo de POST /api/worklist/{kind}, nunca en la ruta ni en la URL, y se recuerda solo en la pestana.
+ * Vista previa de un registro elegido en la bandeja: la misma ficha autorizada (con su banda de decision), sin el margen.
+ * Se consulta solo al elegir una fila, como abrir la ficha; nunca por adelantado.
+ */
+function Preview({kind, id, ctx, version, close}: {kind: string; id: number; ctx: Context; version: number; close: () => void}) {
+  const [row, setRow] = useState<Row | null>(null), [error, setError] = useState('');
+  useEffect(() => {
+    let live = true;
+    setError('');
+    void request(`/detail/${kind}/${id}`).then(r => {if (live) setRow(r);}).catch(e => {if (live) {setRow(null); setError((e as Error).message);}});
+    return () => {live = false;};
+  }, [kind, id, version]);
+  return <aside className="board-preview" aria-label="Vista previa del registro">
+    <div className="board-preview-bar">
+      <a className="button sm" href={`#${kind}/${id}`}><Icon name="arrowRight" size={16}/>Abrir ficha completa</a>
+      <button className="ghost sm" onClick={close}><Icon name="close" size={16}/>Cerrar vista previa</button>
+    </div>
+    {error ? <ErrorMessage>{error}</ErrorMessage> : row && number(row, 'id') === id ? <Detail kind={kind} row={row} ctx={ctx} preview/> : <div role="status" aria-label="Cargando registro"><Skeleton title lines={4}/></div>}
+  </aside>;
+}
+
+/**
+ * Bandeja paginada en el servidor: busqueda, filtro, ambito y orden (F1) se aplican sobre el alcance autorizado. El texto
+ * de busqueda (G08c) va en el cuerpo de POST /api/worklist/{kind}, nunca en la ruta ni en la URL, y se recuerda solo en la
+ * pestana.
  */
 export default function WorkspaceList({kind, initialFilter, ctx, version}: {kind: string; initialFilter: string; ctx: Context; version: number}) {
   const initialQuery = readBoardQuery(sessionStore(), kind);
   const [state, setState] = useState(defaultFilter(kind, initialFilter)), [q, setQ] = useState(initialQuery), [query, setQuery] = useState(initialQuery), [scope, setScope] = useState('');
   const [page, setPage] = useState(0), [data, setData] = useState<Row | null>(null), [busy, setBusy] = useState(true), [error, setError] = useState('');
+  const [sort, setSort] = useState<Sort | null>(null), [selected, setSelected] = useState<number | null>(null);
+  const wide = useWide(), previewable = PREVIEW.includes(kind) && wide;
   const board = BOARDS[kind];
-  useEffect(() => {setState(defaultFilter(kind, initialFilter)); setPage(0);}, [kind, initialFilter]);
+  useEffect(() => {setState(defaultFilter(kind, initialFilter)); setPage(0); setSelected(null);}, [kind, initialFilter]);
   // La paleta puede dejar otro texto para esta misma bandeja abierta.
   useEffect(() => {
     const reread = () => {const next = readBoardQuery(sessionStore(), kind); setQ(next); setQuery(next); setPage(0);};
@@ -135,50 +206,58 @@ export default function WorkspaceList({kind, initialFilter, ctx, version}: {kind
   useEffect(() => {
     let active = true;
     setBusy(true);
-    void postJson('/worklist/' + kind, {page, size: PAGE_SIZE, q: query, filter: state, scope: scope ? Number(scope) : undefined})
+    void postJson('/worklist/' + kind, worklistBody(page, PAGE_SIZE, query, state, scope, sort))
       .then(r => {if (active) {setData(r); setError('');}})
       .catch(e => {if (active) setError((e as Error).message);})
       .finally(() => {if (active) setBusy(false);});
     return () => {active = false;};
-  }, [kind, page, query, state, scope, ctx.user.id, version]);
+  }, [kind, page, query, state, scope, sort, ctx.user.id, version]);
 
   const total = number(data ?? {}, 'total'), actual = number(data ?? {}, 'page');
   const filtered = Boolean(query || scope);
   const clear = () => {setQ(''); setQuery(''); setScope(''); setPage(0);};
-  return <>
-    <PageHeader eyebrow={<><Icon name={board?.icon ?? 'inbox'} size={14}/>Bandeja</>} title={board?.title ?? kind} lead={board?.lead}
-      aside={<>
-        {data && <span className="result-count" aria-live="polite"><strong className="tabular">{total.toLocaleString('es-CL')}</strong> {total === 1 ? 'registro' : 'registros'}</span>}
-        {/* G12: el resumen exige EXPORTACION (el servidor responde 403 sin ella) y sigue acotado a lo que la cuenta lee. */}
-        {ctx.user.can_export === true && ['req', 'cas', 'com'].includes(kind) && <a className="button sm" href={'/api/export?kind=' + kind.toUpperCase()}><Icon name="download" size={16}/>Exportar CSV</a>}
-      </>}/>
-    {kind === 'tareas' && <Callout tone="warn">Toda tarea pendiente bloquea el cierre del Caso. Los avisos internos requieren que SIGER esté encendido.</Callout>}
-    <div className="board-tools">
-      <div className="segmented" role="group" aria-label="Filtrar bandeja">
-        {(FILTERS[kind] ?? []).map(([v, l]) => <button key={v} aria-pressed={state === v} onClick={() => {setState(v); setPage(0);}}>{l}</button>)}
+  const detailKind = BOARD_DETAIL[kind] ?? 'FLUJO';
+  const navigate = opener(kind, ctx);
+  const open = previewable ? (r: Row) => setSelected(number(r, 'id')) : navigate;
+  return <div className={'board' + (previewable && selected != null ? ' with-preview' : '')}>
+    <div className="board-list">
+      <PageHeader title={board?.title ?? kind} lead={board?.lead}
+        aside={<>
+          {data && <span className="result-count" aria-live="polite"><strong className="tabular">{total.toLocaleString('es-CL')}</strong> {total === 1 ? 'registro' : 'registros'}</span>}
+          {/* G12: el resumen exige EXPORTACION (el servidor responde 403 sin ella) y sigue acotado a lo que la cuenta lee. */}
+          {ctx.user.can_export === true && ['req', 'cas', 'com'].includes(kind) && <a className="button sm" href={'/api/export?kind=' + kind.toUpperCase()}><Icon name="download" size={16}/>Exportar CSV</a>}
+        </>}/>
+      {kind === 'tareas' && <Callout tone="warn">Toda tarea pendiente bloquea el cierre del Caso. Los avisos internos requieren que SIGER esté encendido.</Callout>}
+      <div className="board-tools">
+        <div className="segmented" role="group" aria-label="Filtrar bandeja">
+          {(FILTERS[kind] ?? []).map(([v, l]) => <button key={v} aria-pressed={state === v} onClick={() => {setState(v); setPage(0);}}>{l}</button>)}
+        </div>
+        <form className="board-search" role="search" onSubmit={e => {e.preventDefault(); window.clearTimeout(typing.current); setQuery(q.trim()); setPage(0);}}>
+          <label className="input-icon">
+            <span className="sr-only">Buscar por folio o asunto visible</span>
+            <Icon name="search" size={18}/>
+            <input type="search" maxLength={160} placeholder="Buscar por folio o asunto" value={q} onChange={e => setQ(e.target.value)}/>
+          </label>
+          {kind !== 'avisos' && <label className="board-scope">
+            <span className="sr-only">Ámbito</span>
+            <select value={scope} onChange={e => {setScope(e.target.value); setPage(0);}}>
+              <option value="">Todos mis ámbitos</option>
+              {scopes(ctx.catalog).map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+            </select>
+          </label>}
+        </form>
       </div>
-      <form className="board-search" role="search" onSubmit={e => {e.preventDefault(); window.clearTimeout(typing.current); setQuery(q.trim()); setPage(0);}}>
-        <label className="input-icon">
-          <span className="sr-only">Buscar por referencia o texto visible</span>
-          <Icon name="search" size={18}/>
-          <input type="search" maxLength={160} placeholder="Buscar por folio o texto" value={q} onChange={e => setQ(e.target.value)}/>
-        </label>
-        {kind !== 'avisos' && <label className="board-scope">
-          <span className="sr-only">Ámbito</span>
-          <select value={scope} onChange={e => {setScope(e.target.value); setPage(0);}}>
-            <option value="">Todos mis ámbitos</option>
-            {scopes(ctx.catalog).map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
-          </select>
-        </label>}
-      </form>
+      {error && <ErrorMessage>{error}</ErrorMessage>}
+      {previewable && <p className="board-hint"><Icon name="info" size={16}/>Elige una fila para verla junto a la lista; el folio abre la ficha completa.</p>}
+      <div className="table-busy" aria-busy={busy}>
+        {!data ? <div className="table-skeleton" aria-label="Consultando bandeja" role="status">{Array.from({length: 6}, (_, i) => <span key={i} className="skeleton line"/>)}</div>
+          : <Table rows={list(data, 'items')} columns={columnsFor(kind, ctx)} local={false} open={open} emptyIcon={board?.icon}
+            sort={sort} onSort={key => {setSort(nextSort(sort, key)); setPage(0);}} selected={previewable ? selected : null}
+            empty={filtered ? 'Sin resultados con esta búsqueda' : board?.empty ?? 'No hay registros para este filtro.'}
+            emptyHint={filtered ? <>Revisa el texto o el ámbito elegido. <button className="link" onClick={clear}>Limpiar búsqueda</button></> : 'Solo se muestran registros de tu alcance autorizado.'}/>}
+      </div>
+      {total > 0 && <Pager total={total} page={actual} size={PAGE_SIZE} busy={busy} go={setPage}/>}
     </div>
-    {error && <ErrorMessage>{error}</ErrorMessage>}
-    <div className="table-busy" aria-busy={busy}>
-      {!data ? <div className="table-skeleton" aria-label="Consultando bandeja" role="status">{Array.from({length: 6}, (_, i) => <span key={i} className="skeleton line"/>)}</div>
-        : <Table rows={list(data, 'items')} columns={columnsFor(kind, ctx)} local={false} open={opener(kind, ctx)} emptyIcon={board?.icon}
-          empty={filtered ? 'Sin resultados con esta búsqueda' : board?.empty ?? 'No hay registros para este filtro.'}
-          emptyHint={filtered ? <>Revisa el texto o el ámbito elegido. <button className="link" onClick={clear}>Limpiar búsqueda</button></> : 'Solo se muestran registros de tu alcance autorizado.'}/>}
-    </div>
-    {total > 0 && <Pager total={total} page={actual} size={PAGE_SIZE} busy={busy} go={setPage}/>}
-  </>;
+    {previewable && selected != null && <Preview kind={detailKind} id={selected} ctx={ctx} version={version} close={() => setSelected(null)}/>}
+  </div>;
 }

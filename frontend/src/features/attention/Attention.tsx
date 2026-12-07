@@ -17,7 +17,7 @@ import {Busy, Callout, ErrorMessage, PageHeader, Panel} from '../../components/P
 import {reducedMotion} from '../../components/useExit';
 import type {AttentionData, Person} from './schema';
 import {STEPS} from './schema';
-import {controls, FirstContact, FormSection, Listening, ModalitySelect, Outcome} from './FormSections';
+import {controls, FirstContact, Fold, FormSection, Listening, Outcome} from './FormSections';
 import {AttentionSummary} from './AttentionSummary';
 import {AttentionActions} from './AttentionActions';
 import {Handoffs} from './Handoffs';
@@ -62,7 +62,7 @@ export default function Attention({ctx, row, completed}: {ctx: Context; row?: Ro
   const [touched, setTouched] = useState<Set<string>>(() => new Set()), [attempted, setAttempted] = useState(false);
   const [editing, setEditing] = useState(isNew), [scope, setScope] = useState(String(ctx.user.home_scope)), [channel, setChannel] = useState('PRESENCIAL'), [received, setReceived] = useState(localTime());
   const [step, setStep] = useState(1), [dirty, setDirty] = useState(false), [reason, setReason] = useState(''), [error, setError] = useState(''), [busy, setBusy] = useState(false), [uncertain, setUncertain] = useState(false), [preview, setPreview] = useState<Row | null>(null);
-  const [attachments, setAttachments] = useState<string[]>([]), [unprepared, setUnprepared] = useState(false);
+  const [attachments, setAttachments] = useState<string[]>([]), [unprepared, setUnprepared] = useState(false), [contextOpen, setContextOpen] = useState(false);
   // Caracterizacion del ingreso (E09): opcional; solo variables con listado vigente; la atencion urgente no la exige.
   const [stat, setStat] = useState<StatBlock | undefined>(undefined);
   // Resolucion en el acto (0.9.2, B05): solo en una nueva atencion y apagada por defecto (ATTENTION_CREATE como hoy).
@@ -146,10 +146,10 @@ export default function Attention({ctx, row, completed}: {ctx: Context; row?: Ro
       const where = Math.min(...marked.map(problemStep));
       setAttempted(true); setError(`Revisa los datos marcados en ${STEPS[where - 1].title}. Puedes dejarlos en blanco si aún no se conocen.`); goStep(where); return;
     }
-    if (isNew && (!scope || !received || Number.isNaN(new Date(received).getTime()))) {setError('Selecciona el ámbito y una fecha de recepción válida.'); goStep(1); return;}
+    if (isNew && (!scope || !received || Number.isNaN(new Date(received).getTime()))) {setContextOpen(true); setError('Selecciona el ámbito y una fecha de recepción válida.'); goStep(1); return;}
     const resolving = isNew && resolution.on;
     const statVars = newRecordVars(ctx.catalog, channel), statIssue = isNew ? statProblems(statVars, stat, resolving ? completeness(ctx.catalog).intake : [])[0] : undefined, statBlock = isNew ? statPayload(statVars, stat) : undefined;
-    if (statIssue) {setError('Caracterización del ingreso: ' + statIssue); goStep(1); return;}
+    if (statIssue) {setContextOpen(true); setError('Caracterización del ingreso: ' + statIssue); goStep(1); return;}
     const resolutionIssue = isNew ? resolutionProblems(ctx.catalog, resolution, received, {vulnerability: isVulnerability(ctx.catalog, statVars, stat), followup: form.course === 'SEGUIMIENTO'})[0] : undefined;
     if (resolutionIssue) {setError('Resolución: ' + resolutionIssue); goStep(3); return;}
     const noticing = resolving && offeredForNew(ctx.catalog, form.contact_email), restriction = attentionRestriction(form);
@@ -189,16 +189,18 @@ export default function Attention({ctx, row, completed}: {ctx: Context; row?: Ro
     <Handoffs info={info} row={row!} ctx={ctx}/>
   </Panel>;
 
-  const intakeContext = isNew ? <FormSection title="Contexto del ingreso" icon="inbox" lead="La identidad y las facultades de quien registra provienen de su sesión; no se elige un rol para obtener permisos.">
+  // Contexto del ingreso (0.9.4): sus valores por omision (tu ambito, ahora, presencial) se ven en una linea y se cambian al abrirla.
+  const contextSummary = [CHANNEL_LABELS[channel] ?? channel, scopeOf(ctx.catalog, Number(scope)), received ? when(new Date(received).getTime()) : 'sin fecha'].join(' · ');
+  const intakeContext = isNew ? <Fold title="Contexto del ingreso" icon="inbox" hint={contextSummary + '. Cámbialo si no corresponde.'} open={contextOpen || resolution.on}>
+    <FormSection title="Contexto del ingreso" icon="inbox" lead="La identidad y las facultades de quien registra provienen de su sesión; no se elige un rol para obtener permisos.">
     <div className="form-grid">
       <LabeledField label="Ámbito donde se atiende" required><select required value={scope} onChange={e => {setScope(e.target.value); setAttachments([]); setDirty(true);}}>{scopes(ctx.catalog, s => registersAt(ctx.user, number(s, 'id'))).map(o => <option key={o.value} value={o.value}>{o.label}</option>)}</select></LabeledField>
       <LabeledField label="Recepción efectiva" required><input type="datetime-local" required value={received} onChange={e => {setReceived(e.target.value); setDirty(true);}}/></LabeledField>
     </div>
     <ChipRadios legend="Canal" value={channel} options={labeled(CHANNELS, CHANNEL_LABELS)} onChange={v => {setChannel(v); setDirty(true);}}/>
-    <ModalitySelect c={c}/>
     <StatFields vars={newRecordVars(ctx.catalog, channel)} lists={statLists(ctx.catalog)} special={specials(ctx.catalog)} value={stat} onChange={v => {setStat(v); setDirty(true);}}
       {...(resolution.on ? {required: completeness(ctx.catalog).intake, lead: 'Para resolver ahora, completa la caracterización pendiente (puede ser «Sin información»).'} : {})}/>
-  </FormSection> : undefined;
+  </FormSection></Fold> : undefined;
   const locked = busy || uncertain;
   const motiveReady = String(form.motive).trim() !== '';
   const next = NEXT_STEP[text(info, 'state')];
@@ -206,7 +208,7 @@ export default function Attention({ctx, row, completed}: {ctx: Context; row?: Ro
   const originFix = correctedOrigin(obj(info, 'origin_region'), list(ctx.catalog, 'regions').map(r => ({code: text(r, 'code'), name: text(r, 'name')})));
 
   return <section className={'attention' + (isNew ? ' attention-new' : '')}>
-    {isNew && <PageHeader eyebrow={<><Icon name="heart" size={14}/>Atención ciudadana</>} title="Nueva atención"
+    {isNew && <PageHeader title="Nueva atención"
       lead="Registra lo esencial ahora y completa el resto cuando esté disponible. Al guardar se crean la COM y el REQ, sin SOL ni Caso automático."/>}
     {!editing ? <section className="panel attention-record">
       <div className="attention-record-head">
@@ -250,7 +252,7 @@ export default function Attention({ctx, row, completed}: {ctx: Context; row?: Ro
           {!isNew && <Callout tone="info" title="Editando la ficha">Al guardar se crea una nueva versión con tu nombre y el motivo que indiques. La versión anterior se conserva.</Callout>}
           <fieldset disabled={locked} className="attention-fields">
             <legend className="sr-only">Registro de {ctx.user.name}</legend>
-            <div className="step-pane" hidden={step !== 1}><FirstContact c={c} intake={intakeContext}/></div>
+            <div className="step-pane" hidden={step !== 1}><FirstContact c={c} intake={intakeContext} errorKeys={attempted ? Object.keys(problems) : [...touched].filter(k => problems[k])}/></div>
             <div className="step-pane" hidden={step !== 2}><Listening c={c}/></div>
             <div className="step-pane" hidden={step !== 3}><Outcome c={c} resolution={isNew ? <ImmediateFields catalog={ctx.catalog} value={resolution} onChange={v => {setResolution(v); setDirty(true);}}
               vulnerability={isVulnerability(ctx.catalog, newRecordVars(ctx.catalog, channel), stat)} legend="Resolución en el acto" offLabel="Guardar y continuar después" onLabel="Resolver ahora"

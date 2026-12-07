@@ -23,14 +23,15 @@ const catalog = {regions: [], people: [], scopes: [], destinations: {}};
 const row = (id, to_distribute) => ({id, folio: 'COM-00000' + id, subject: 'Asunto ' + id, state: 'NUEVA', channel: 'TELEFONO', origin_scope: 2, created_ms: 1, to_distribute});
 const ctx = {user: {id: 8, name: 'Persona de ensayo', grants: [], can_search: true}, catalog, go() {}, reload() {}, message() {}, act() {}};
 
-test('la bandeja de COM muestra Distribuir junto al estado solo en las filas por distribuir', () => {
+test('la bandeja de COM muestra Distribuir solo en las filas por distribuir', () => {
   const columns = list.columnsFor('com', ctx);
-  // Mismas columnas y orden (D23): el boton va en la celda del estado.
-  assert.deepEqual(columns.map(c => c.name), ['Referencia', 'Asunto', 'Estado', 'Canal', 'Ámbito', 'Registro']);
-  const state = columns[2], cell = r => renderToStaticMarkup(createElement('div', null, state.render(r)));
-  assert.match(cell(row(1, true)), /<span class="state-cell"><span class="status[^"]*">Nueva<\/span><button type="button" class="sm" aria-label="Distribuir COM-000001">[^]*Distribuir<\/button><\/span>/);
+  // 0.9.4 (F1): asunto, recibida (antiguedad) y estado; "Distribuir" en su propia columna (antes, junto al estado).
+  assert.deepEqual(columns.map(c => c.name), ['Referencia', 'Asunto', 'Recibida', 'Estado', 'Acción']);
+  const action = columns[4], cell = r => renderToStaticMarkup(createElement('div', null, action.render(r)));
+  assert.match(cell(row(1, true)), /^<div><button type="button" class="sm" aria-label="Distribuir COM-000001">[^]*Distribuir<\/button><\/div>$/);
   assert.doesNotMatch(cell(row(2, false)), /Distribuir|<button/);
   assert.doesNotMatch(cell({...row(3), to_distribute: undefined}), /Distribuir/);
+  assert.doesNotMatch(renderToStaticMarkup(createElement('div', null, columns[3].render(row(1, true)))), /Distribuir|<button/, 'el estado ya no lleva el botón');
   // Las demas bandejas no cambian.
   for (const kind of ['sol', 'req', 'cas']) assert.doesNotMatch(renderToStaticMarkup(createElement('div', null, list.columnsFor(kind, ctx).map((c, i) => createElement('div', {key: i}, c.render(row(1, true)))))), /Distribuir/, kind);
 });

@@ -18,10 +18,10 @@ const BODIES: Record<string, ComponentType<{r: Row; ctx: Context}>> = {COM: ComD
 const HISTORY_LABELS = {...ACTION_LABELS, COM_INVALIDA: 'Ingreso desestimado como inválido', COM_DUPLICADA: 'Ingreso desestimado como duplicado'};
 
 /** Ficha autorizada: encabezado, cuerpo segun el tipo, cierres conservados e historia de decisiones. */
-export default function Detail({kind, row: r, ctx}: {kind: string; row: Row; ctx: Context}) {
+export default function Detail({kind, row: r, ctx, preview = false}: {kind: string; row: Row; ctx: Context; preview?: boolean}) {
   const Body = BODIES[kind];
   const history = list(r, 'history');
-  return <article className="detail fade-in">
+  return <article className={'detail fade-in' + (preview ? ' preview' : '')}>
     <DetailHeader kind={kind} r={r} ctx={ctx}/>
     {/* El servidor indica cuando la ficha se lee solo por la consulta institucional (sin ella, la cuenta no la veria). */}
     {bool(r, 'institutional_read') && <Callout tone="neutral" title="Consulta institucional">Lectura sin facultades de gestión. No se muestran las constancias ni los documentos reservados.</Callout>}
