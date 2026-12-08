@@ -262,7 +262,7 @@ export default function WorkspaceList({kind, initialFilter, ctx, version}: {kind
       <div className="table-busy" aria-busy={busy}>
         {!data ? <div className="table-skeleton" aria-label="Consultando bandeja" role="status">{Array.from({length: 6}, (_, i) => <span key={i} className="skeleton line"/>)}</div>
           : <Table rows={list(data, 'items')} columns={columnsFor(kind, ctx)} local={false} open={open} emptyIcon={board?.icon}
-            sort={sort} onSort={key => {setSort(nextSort(sort, key)); setPage(0);}} selected={previewable ? selected : null}
+            sort={sort} onSort={key => {setSort(nextSort(sort, key)); setPage(0);}} selected={previewable ? selected : null} rowFocus={previewable}
             empty={filtered ? 'Sin resultados con esta búsqueda' : board?.empty ?? 'No hay registros para este filtro.'}
             emptyHint={filtered ? <>Revisa el texto o el ámbito elegido. <button className="link" onClick={clear}>Limpiar búsqueda</button></> : 'Solo se muestran registros de tu alcance autorizado.'}/>}
       </div>

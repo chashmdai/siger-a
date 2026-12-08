@@ -117,3 +117,14 @@ test('las reglas de la banda de decision no alcanzan los botones de sus menus em
     assert.ok(/\.more-menu button \{[^}]*--btn-ink: var\(--ink-800\)/.test(read('components.css')), 'el menu fija su propia tinta');
   }
 });
+
+// 0.9.4 (critica final): el vidrio de la barra superior anulaba en movil el fondo del carril y dejaba invisibles el
+// boton del menu y la campana (iconos claros sobre vidrio claro). El vidrio solo rige desde 1081 px.
+test('la barra superior solo usa vidrio en escritorio; bajo 1080 px lleva el color del carril', () => {
+  const css = read('expression.css');
+  const glass = css.indexOf('var(--topbar-glass)'), media = css.lastIndexOf('@media (min-width: 1081px)', glass);
+  assert.ok(glass > 0 && media >= 0, 'regla de vidrio dentro de @media (min-width: 1081px)');
+  assert.ok(!/\n\}\n/.test(css.slice(media, glass)), 'la media query no se cierra antes del vidrio');
+  assert.ok(/@media \(max-width: 1080px\) \{ \.topbar \{ background-color: var\(--rail-bg\)/.test(css), 'barra movil con el color del carril');
+  assert.ok(/\.topbar \{[^}]*background: var\(--rail-bg\)/.test(read('layout.css')), 'layout.css conserva la barra movil del carril');
+});

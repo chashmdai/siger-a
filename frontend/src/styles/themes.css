@@ -125,6 +125,7 @@
   --primary-glow: 0 6px 18px -8px rgba(91, 184, 220, .6);
   --kind-com-dot: #6ec1e6; --kind-sol-dot: #f0b25e; --kind-req-dot: #a5d36e; --kind-cas-dot: #ee8fbd; --kind-flujo-dot: #f59a78;
 
+  --wash-strength: 38%;
   color-scheme: dark;
 }
 

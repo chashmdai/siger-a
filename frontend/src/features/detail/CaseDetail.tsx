@@ -14,7 +14,7 @@ import {Notes} from './Notes';
 import {noteFields, requestFlow, requestReopening, taskEditFields, taskFields} from './actions';
 import {DecisionBand, DetailGrid} from './parts';
 import type {Act} from './decisionModel';
-import {availableOf, casePlan, resolve} from './decisionModel';
+import {availableOf, casePlan, lastNote, resolve} from './decisionModel';
 import {RightsPanel} from '../../components/RightsPanel';
 import {CaseInvitations} from './CaseCitizen';
 
@@ -61,7 +61,9 @@ export function CaseDetail({r, ctx}: {r: Row; ctx: Context}) {
     DERIVE: !closed && head && state === 'EN_GESTION' ? {label: 'Derivar Caso', icon: 'send', run: () => requestFlow(ctx, 'CAS', r, 'DERIVACION')} : undefined,
     WAIT: !closed && head && state === 'EN_GESTION' ? {label: 'Poner en espera', icon: 'clock', run: () => choice('Confirmar espera de antecedentes', 'CASE_WAIT', [reason], 'El Caso sigue abierto. La espera no suspende automáticamente los plazos.')} : undefined,
     RESUME: !closed && head && state === 'EN_ESPERA' ? {label: 'Salir de espera', icon: 'refresh', run: () => choice('Continuar gestión', 'CASE_RESUME', [reason])} : undefined,
-    RETURN: !closed && head && inReview ? {label: 'Devolver con observaciones', icon: 'arrowLeft', run: () => choice('Devolver término con observaciones', 'CASE_RETURN', [reason])} : undefined,
+    RETURN: !closed && head && inReview ? {label: 'Devolver con observaciones', icon: 'arrowLeft', run: () => ctx.act({title: 'Devolver término con observaciones', type: 'CASE_RETURN', id: number(r, 'id'), revision: number(r, 'revision'),
+      fields: [{...reason, label: 'Observaciones para el responsable'}], submit: 'Devolver al responsable',
+      note: 'El Caso vuelve a «En gestión» con su responsable, que verá tus observaciones.' + (lastNote(r, 'CASE_REQUEST_CLOSE') ? ` Fundamento de su solicitud: «${lastNote(r, 'CASE_REQUEST_CLOSE')}».` : '')})} : undefined,
   };
   const closedSummary = closed ? [humanize(r.closure_mode), when(r.closed_ms), nameOf(ctx.catalog, r.closed_by)].filter(Boolean).join(' · ') : undefined;
   const decisionFor = resolve(casePlan(r, availableOf(acts), {closedSummary, requestBlockers: acts.REQUEST_CLOSE?.disabled ? requestBlockers : []}), acts, 'decision-cas-' + id);
@@ -71,7 +73,6 @@ export function CaseDetail({r, ctx}: {r: Row; ctx: Context}) {
       {!write && !bool(r, 'institutional_read') && !bool(r, 'matter_read') && <Callout tone="neutral">Consulta autorizada. Poder leer no concede facultad de gestionar, reasignar ni cerrar.</Callout>}
       {bool(r, 'own_substitution') && !closed && <Callout tone="warn">Ejerces subrogancia sobre tu propio Caso: puedes solicitar el término, pero no autoconfirmarlo. La revisión excepcional por un tercero aún no está disponible.</Callout>}
       <DecisionBand d={decisionFor}/>
-      <CaseInvitations row={r} ctx={ctx}/>
       <Notes row={r} ctx={ctx} editable={!closed && write} rightsKind={Object.keys(obj(r, 'rights')).length ? 'CAS' : undefined}/>
       <Panel title="Agenda del Caso" icon="tasks" count={tasks.length}
         description="Recordatorios para quien debe realizar cada gestión. Una tarea no es una actuación, y ninguna tarea pendiente permite cerrar el Caso.">
@@ -79,6 +80,8 @@ export function CaseDetail({r, ctx}: {r: Row; ctx: Context}) {
         {tasks.length === 0 ? <EmptyState compact icon="tasks" title="Sin tareas registradas">{!closed && write ? 'Usa «Nueva tarea» para agendar un recordatorio del equipo.' : undefined}</EmptyState>
           : <ul className="stack-list">{tasks.map(t => <Task key={number(t, 'id')} t={t} r={r} ctx={ctx}/>)}</ul>}
       </Panel>
+      {/* 0.9.4: los antecedentes al requiriente van despues de la gestion; no disponibles, en una linea con su motivo. */}
+      <CaseInvitations row={r} ctx={ctx}/>
       <Files row={r} kind="CAS" ctx={ctx} editable={!closed && write}/>
     </>}
     side={<>

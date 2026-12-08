@@ -527,3 +527,4 @@ summary { min-height: 24px; }
   .form-grid > * { grid-column: auto; }
 }
 select { max-width: 100%; text-overflow: ellipsis; }
+tbody tr[tabindex]:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }

@@ -50,7 +50,9 @@ export type Action = {title: string; type: string; id: number | null; revision: 
    */
   review?: (payload: Row) => Promise<Review | null>;
   /** Dialogo ancho (por ejemplo, la clasificacion de derechos con su arbol). */
-  wide?: boolean};
+  wide?: boolean;
+  /** Texto del boton de envio cuando el titulo no sirve como accion (0.9.4). */
+  submit?: string};
 
 function initialData(fields: Field[]): Row {
   return Object.fromEntries(fields.map(f => [f.key, f.type === 'custom' ? f.initial : f.destination ? initialChoice(f.destination.destinations, f.destination.region)
@@ -66,11 +68,11 @@ function fieldLabel(el: HTMLElement) {
 /** Motivo de la restriccion incumplida en lenguaje llano (la regla es la del control; el texto, el de SIGER). */
 function validityText(el: HTMLInputElement) {
   const v = el.validity;
-  if (v.valueMissing) return el.type === 'checkbox' ? 'marca la casilla para confirmar' : el.tagName === 'SELECT' ? 'elige una opción' : 'completa este campo';
-  if (v.tooLong) return 'el texto es demasiado largo';
-  if (v.typeMismatch || v.badInput || v.patternMismatch) return 'revisa el formato';
-  if (v.rangeUnderflow || v.rangeOverflow) return 'el valor está fuera del rango permitido';
-  return 'revisa este dato';
+  if (v.valueMissing) return el.type === 'checkbox' ? 'Marca la casilla para confirmar.' : el.tagName === 'SELECT' ? 'Elige una opción.' : 'Es obligatorio; escríbelo para continuar.';
+  if (v.tooLong) return 'El texto es demasiado largo.';
+  if (v.typeMismatch || v.badInput || v.patternMismatch) return 'Revisa el formato.';
+  if (v.rangeUnderflow || v.rangeOverflow) return 'El valor está fuera del rango permitido.';
+  return 'Revisa este dato.';
 }
 
 /** Contador visible en textos largos; se destaca al acercarse al limite. */
@@ -169,7 +171,7 @@ export function ActionDialog({action, close, completed}: {action: Action; close:
   const anyRequired = action.fields.some(f => f.required);
   const has = (k: string) => invalid.some(x => x.key === k);
   const fieldError = (k: string) => {const x = invalid.find(p => p.key === k); return x ? <small className="field-error" id={fieldId(k) + '-error'}>{x.message}</small> : null;};
-  const submitLabel = action.title.length <= 30 ? action.title : 'Registrar';
+  const submitLabel = action.submit ?? (action.title.length <= 30 ? action.title : 'Registrar');
 
   return <dialog ref={dialog} className={'modal' + (action.wide ? ' wide' : '') + (leaving ? ' closing' : '')} aria-labelledby="action-title" onCancel={e => {e.preventDefault(); if (!busy) exit();}}>
     <form onSubmit={submit} noValidate>
@@ -182,7 +184,7 @@ export function ActionDialog({action, close, completed}: {action: Action; close:
       <div className="modal-body">
         {invalid.length > 0 && <div className="error-summary" role="alert" tabIndex={-1} ref={summary}>
           <h3>{invalid.length === 1 ? 'Falta un dato para registrar' : `Faltan ${invalid.length} datos para registrar`}</h3>
-          <ul>{invalid.map(x => <li key={x.key + x.label}><a href={'#' + fieldId(x.key)} onClick={ev => {ev.preventDefault(); document.getElementById(fieldId(x.key))?.focus();}}>{x.label}: {x.message}</a></li>)}</ul>
+          <ul>{invalid.map(x => <li key={x.key + x.label}><a href={'#' + fieldId(x.key)} onClick={ev => {ev.preventDefault(); document.getElementById(fieldId(x.key))?.focus();}}>{x.label}: {x.message.charAt(0).toLocaleLowerCase('es-CL') + x.message.slice(1)}</a></li>)}</ul>
         </div>}
         {action.note && <Callout>{action.note}</Callout>}
         {action.fields.length === 0 && <p>Esta acción no requiere datos adicionales. Confirma para registrarla.</p>}

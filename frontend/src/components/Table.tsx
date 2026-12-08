@@ -18,9 +18,11 @@ const PAGE = 30;
  * fila se presenta como tarjeta con la etiqueta de cada columna. "open" hace clicable la fila
  * completa; el enlace de referencia sigue siendo el control accesible por teclado.
  */
-export function Table({rows, columns, empty = 'No hay registros en tu alcance.', emptyHint, emptyIcon = 'inbox', local = true, open, sort, onSort, selected}: {
+export function Table({rows, columns, empty = 'No hay registros en tu alcance.', emptyHint, emptyIcon = 'inbox', local = true, open, sort, onSort, selected, rowFocus = false}: {
   rows: Row[]; columns: Column[]; empty?: string; emptyHint?: ReactNode; emptyIcon?: IconName; local?: boolean; open?: (row: Row) => void;
   sort?: Sort | null; onSort?: (key: string) => void; selected?: number | null;
+  /** Fila enfocable que se abre con Intro o Espacio (bandejas con vista previa). */
+  rowFocus?: boolean;
 }) {
   const [query, setQuery] = useState(''), [page, setPage] = useState(0);
   const filtered = local ? rows.filter(r => Object.values(r).some(v => typeof v !== 'object' && String(v ?? '').toLocaleLowerCase().includes(query.toLocaleLowerCase()))) : rows;
@@ -49,6 +51,8 @@ export function Table({rows, columns, empty = 'No hay registros en tu alcance.',
           })}</tr></thead>
           <tbody>{visible.map((r, i) => <tr key={text(r, 'id') || i} className={(open ? 'clickable' : '') + (selected != null && Number(r.id) === selected ? ' selected' : '') || undefined}
             aria-selected={selected != null ? Number(r.id) === selected : undefined}
+            tabIndex={open && rowFocus ? 0 : undefined}
+            onKeyDown={open && rowFocus ? e => {if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {e.preventDefault(); open(r);}} : undefined}
             onClick={open ? e => {if (!(e.target as Element).closest('a,button,input,select,textarea,label')) open(r);} : undefined}>
             {columns.map(c => <td key={c.name} data-label={c.name} className={c.className}>{c.render(r)}</td>)}
           </tr>)}</tbody>
