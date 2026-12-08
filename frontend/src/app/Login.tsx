@@ -8,13 +8,14 @@ import {ThemePicker} from '../components/ThemePicker';
 import {Busy, ErrorMessage} from '../components/Primitives';
 import emblem from '../assets/emblema-320.png';
 import logo from '../assets/logo-defensoria.svg';
+import nexbyteLogo from '../assets/nexbyte-logo.png';
 
 /**
  * Marco de las pantallas sin sesion (0.9.4, segunda direccion): portada de expediente. Una hoja con membrete blanco
  * lleva el logotipo oficial completo de la Defensoria (manual: multicolor sobre blanco, sin deformar ni superponer) y el
  * formulario; detras, hojas translucidas en los colores del emblema se abren como un legajo. Las hojas son decorativas.
  */
-function AuthFrame({children}: {children: ReactNode}) {
+function AuthFrame({children, showDeveloperCredit = false}: {children: ReactNode; showDeveloperCredit?: boolean}) {
   return <div className="auth">
     {api.environment() && <div className="environment" role="note"><span className="environment-dot" aria-hidden="true"/>{api.environment()}</div>}
     <main className="auth-stage">
@@ -35,6 +36,10 @@ function AuthFrame({children}: {children: ReactNode}) {
     </main>
     <footer className="auth-foot">
       <ThemePicker variant="swatches"/>
+      {showDeveloperCredit && <div className="auth-credit">
+        <span lang="en">Developed by</span>
+        <img src={nexbyteLogo} alt="Nexbyte" width={1254} height={1254}/>
+      </div>}
     </footer>
   </div>;
 }
@@ -90,7 +95,7 @@ export function Login({error, done}: {error: string; done: () => void}) {
       setBusy(false);
     }
   }
-  return <AuthFrame>
+  return <AuthFrame showDeveloperCredit>
     <h2 className="auth-heading">Ingresar con tu cuenta</h2>
     <form onSubmit={login} className="login-form" noValidate>
       <label>Usuario

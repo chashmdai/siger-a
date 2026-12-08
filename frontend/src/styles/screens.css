@@ -74,6 +74,25 @@ blockquote { margin: 0 0 1rem; padding: .75rem 1rem; font-size: var(--fs-4); lin
 .login-form button.primary { min-height: 46px; font-size: var(--fs-4); margin-top: .35rem; }
 .login-form input { min-height: 44px; font-size: var(--fs-4); }
 .auth-foot { display: flex; justify-content: center; padding: 0 1rem 1.4rem; }
+.auth-foot:has(> .auth-credit) {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center; gap: .65rem 1rem; padding-inline: var(--gutter);
+}
+.auth-foot:has(> .auth-credit) > .theme-picker { grid-column: 2; justify-self: center; }
+.auth-credit {
+  display: flex; grid-column: 3; align-items: center; justify-self: end; gap: .4rem;
+  font-size: var(--fs-1); font-weight: 500; color: var(--rail-ink);
+}
+.auth-credit img {
+  display: block; width: 1.625rem; height: auto; padding: .1875rem;
+  background: var(--plate); border-radius: var(--radius-sm);
+}
+:root[data-theme="contraste"] .auth-credit { font-weight: 700; }
+@media (max-width: 40rem) {
+  .auth:has(.auth-credit) .auth-stage { padding-bottom: 2.25rem; }
+  .auth-foot:has(> .auth-credit) { grid-template-columns: minmax(0, 1fr); }
+  .auth-foot:has(> .auth-credit) > .theme-picker, .auth-credit { grid-column: 1; }
+}
 .input-with-action { position: relative; display: block; }
 .input-with-action input { padding-right: 3rem; }
 .input-with-action button { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); }
@@ -108,6 +127,9 @@ blockquote { margin: 0 0 1rem; padding: .75rem 1rem; font-size: var(--fs-4); lin
 .theme-picker.swatches .theme-option:has(input:checked) { background: transparent; box-shadow: inset 0 0 0 2px var(--rail-ink); }
 .theme-picker.swatches .theme-option:has(input:focus-visible) { outline: 2px solid var(--rail-ink); outline-offset: 2px; box-shadow: inset 0 0 0 2px var(--rail-ink); }
 .theme-picker.swatches .theme-swatch { width: 24px; height: 24px; }
+@media (max-width: 23rem) {
+  .auth-foot:has(> .auth-credit) .theme-picker-current { display: none; }
+}
 /* Inicio (0.9.4): cifras de cada bandeja como accesos y una sola lista de lo pendiente */
 .quick-actions { display: flex; gap: .5rem; flex-wrap: wrap; }
 .workspace-tabs { margin: 0 0 1rem; }

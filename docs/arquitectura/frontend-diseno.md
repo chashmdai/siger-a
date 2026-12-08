@@ -53,6 +53,9 @@ publicada en `https://www.defensorianinez.cl/wp-content/themes/defensoria_theme/
 2026-12-08, SHA-256 `c3408cb2b578ae41767e06f308e97d461f2b83ae911dd3f52cdc50791380977f`, sin modificar; sin scripts ni
 referencias externas) y el formulario. El selector de apariencia del ingreso son cuatro muestras (`ThemePicker
 variant="swatches"`).
+La pantalla de ingreso muestra «Developed by» y el PNG oficial de Nexbyte en el pie, fuera de la hoja de acceso.
+La imagen conserva sus colores y proporciones sobre una placa clara. En anchos reducidos, la firma queda debajo del
+selector de apariencia, alineada a la derecha.
 
 `app/Toasts.tsx`: la confirmación transitoria dura tres segundos y tiene un indicador de tiempo restante. Con el
 puntero o el foco encima, el tiempo se detiene. Se muestra una confirmación a la vez y se conservan hasta dos en espera.
