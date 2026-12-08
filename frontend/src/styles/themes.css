@@ -241,6 +241,7 @@
   --overlay-blur: 0px;
   --wash-strength: 0%;
   --selected-outline: 2px;
+  --disabled-border-style: dashed;
   --metric-action-wash: none;
   --sheet-strength: 0%;
   --auth-light: none;
@@ -353,6 +354,7 @@
 
   --auth-light: radial-gradient(720px 540px at 16% 18%, rgba(247, 165, 65, .26), transparent 70%), radial-gradient(680px 540px at 88% 84%, rgba(228, 77, 127, .38), transparent 70%), radial-gradient(520px 420px at 84% 8%, rgba(245, 215, 15, .12), transparent 70%), radial-gradient(600px 480px at 8% 96%, rgba(52, 170, 215, .18), transparent 70%);
   --decision-evidence-bg: rgba(64, 10, 36, .24);
+  --sheet-strength: 80%;
   color-scheme: light;
 }
 

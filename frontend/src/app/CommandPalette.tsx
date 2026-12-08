@@ -21,7 +21,12 @@ export function CommandPalette({groups, canSearch, close}: {groups: MenuGroup[];
   const ref = useRef<HTMLDialogElement>(null);
   const [query, setQuery] = useState(''), [selected, setSelected] = useState(0);
   const [leaving, exit] = useExit(close, 120);
-  useEffect(() => {ref.current?.showModal();}, []);
+  useEffect(() => {
+    // Al cerrarse, el foco vuelve a quien abrio la paleta (boton de la barra o el elemento donde se pulso Ctrl+K).
+    const opener = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null;
+    ref.current?.showModal();
+    return () => {window.setTimeout(() => {if (opener?.isConnected) opener.focus(); else document.querySelector<HTMLElement>('.palette-trigger')?.focus();}, 0);};
+  }, []);
 
   const entries = useMemo(() => {
     const available = new Set(groups.flatMap(g => g.items.map(i => i.path)));

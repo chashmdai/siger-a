@@ -30,10 +30,16 @@ export function Notes({row, ctx, editable, action, rightsKind}: {row: Row; ctx: 
       reason,
     ]);
   };
-  const toRights = () => document.getElementById(rightsAnchor(rightsKind ?? ''))?.scrollIntoView({behavior: reducedMotion() ? 'auto' : 'smooth', block: 'start'});
+  // Salto al panel: desplaza y lleva el foco a su titulo, para que el lector y el teclado sigan desde alli.
+  const toRights = () => {
+    const panel = document.getElementById(rightsAnchor(rightsKind ?? ''));
+    panel?.scrollIntoView({behavior: reducedMotion() ? 'auto' : 'smooth', block: 'start'});
+    const title = panel?.querySelector<HTMLElement>('h2, h3');
+    if (title) {title.tabIndex = -1; title.focus({preventScroll: true});}
+  };
   const notes = list(row, 'notes');
   return <Panel title="Actuaciones" icon="file" count={notes.length} description="Gestiones efectivamente realizadas. Rectificar agrega una constancia nueva; la original se conserva."
-    actions={<>{action}{rightsKind && <button className="sm" onClick={toRights}><Icon name="shield" size={16}/>Derechos y contexto</button>}</>}>
+    actions={<>{action}{rightsKind && <button className="sm" onClick={toRights}><Icon name="down" size={16}/>Ir a Derechos y contexto</button>}</>}>
     {notes.length === 0 ? <EmptyState compact icon="file" title="Sin actuaciones visibles">Las actuaciones registradas aparecerán aquí en orden.</EmptyState> : <ol className="timeline">
       {notes.map(n => <li key={number(n, 'id')} className={bool(n, 'reserved') ? 'reserved' : undefined}>
         <div className="timeline-head">

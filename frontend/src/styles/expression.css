@@ -251,3 +251,15 @@ dialog.modal, dialog.palette, .more-menu, .session-menu {
 .board.with-preview .board-tools .segmented > button { flex: none; }
 /* Tarjetas moviles: cada dato extra de una celda va en la columna del valor */
 @media (max-width: 720px) { .responsive td > :not(:first-child) { grid-column: 2; } }
+
+/* Filtros desplazables con la vista previa abierta: el borde se desvanece para indicar que hay mas */
+.board.with-preview .board-tools .segmented { -webkit-mask-image: linear-gradient(90deg, black 85%, transparent); mask-image: linear-gradient(90deg, black 85%, transparent); }
+/* Inicio en movil: acciones en una fila y espacios de trabajo en una fila desplazable */
+@media (max-width: 560px) {
+  .dashboard .page-header-aside .quick-actions, .dashboard .quick-actions { flex-wrap: nowrap; width: 100%; }
+  .dashboard .quick-actions > * { flex: 1 1 0; min-width: 0; padding-inline: .5rem; font-size: var(--fs-2); }
+  .workspace-tabs.segmented { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; -webkit-mask-image: linear-gradient(90deg, black 88%, transparent); mask-image: linear-gradient(90deg, black 88%, transparent); }
+  .workspace-tabs.segmented > button { flex: none; }
+}
+/* Alto contraste: un control deshabilitado se distingue por su borde discontinuo, no solo por la opacidad */
+button:disabled { border-style: var(--disabled-border-style); }
