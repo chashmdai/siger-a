@@ -185,6 +185,10 @@ export const INSTITUTION_FIELDS = ['name', 'type_code', 'role', 'region_code', '
 export type Institution = Record<(typeof INSTITUTION_FIELDS)[number], string>;
 export const MAX_INSTITUTIONS = 20;
 export const emptyInstitution = (): Institution => ({name: '', type_code: '', role: '', region_code: '', commune: ''});
+
+export function institutionRegion(items: Institution[], index: number, region: string): Institution[] {
+  return items.map((item, i) => i === index && item.region_code !== region ? {...item, region_code: region, commune: ''} : item);
+}
 /** Institucion guardada sin su type_version (lo deriva el servidor). */
 export const canonicalInstitutions = (raw: unknown): Institution[] => Array.isArray(raw)
   ? raw.filter(x => x && typeof x === 'object').map(x => Object.fromEntries(INSTITUTION_FIELDS.map(k => [k, str((x as Record<string, unknown>)[k])])) as Institution) : [];

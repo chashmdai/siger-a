@@ -7,7 +7,8 @@ import {list, number, text, when} from '../../lib/rows';
 import {nameOf, scopeOf, scopes} from '../../lib/catalog';
 import {CHANNEL_LABELS, FLOW_LABELS, humanize, KIND_LABELS} from '../../lib/labels';
 import type {Context} from '../../app/context';
-import {BOARD_DETAIL, DETAIL_KINDS} from '../../app/routes';
+import {BOARD_DETAIL, DETAIL_KINDS, reopeningRoute} from '../../app/routes';
+import {has} from '../../lib/access';
 import {Table} from '../../components/Table';
 import type {Column, Sort} from '../../components/Table';
 import {Kind, Status} from '../../components/Status';
@@ -36,7 +37,7 @@ const FILTERS: Record<string, [string, string][]> = {
   atenciones: [['all', 'Todas'], ['mine', 'A mi cargo'], ['incoming', 'Por recibir'], ['outgoing', 'Entregas enviadas'], ['created', 'Iniciadas por mí'], ['followup', 'Seguimiento por asignar'], ['closed', 'Resueltas']],
   com: [['all', 'Todas'], ['pending', 'Por distribuir'], ['mine', 'Mis ingresos'], ['stat_pending', 'Con datos estadísticos pendientes']],
   sol: [['all', 'Todas'], ['pending', 'Por asumir'], ['returned', 'Devueltas a Distribución'], ['stat_pending', 'Con datos estadísticos pendientes']],
-  req: [['all', 'Todos'], ['open', 'Abiertos'], ['closed', 'Cerrados'], ['without_case', 'Abiertos sin Caso'], ['ready', 'Sin bloqueos para cierre'], ['stat_pending', 'Con datos estadísticos pendientes']],
+  req: [['all', 'Todos'], ['open', 'Abiertos'], ['closed', 'Cerrados'], ['without_case', 'Abiertos sin Caso'], ['ready', 'Sin bloqueos para cierre'], ['reopenings', 'Solicitudes de continuidad'], ['stat_pending', 'Con datos estadísticos pendientes']],
   cas: [['all', 'Todos'], ['mine', 'Mis Casos abiertos'], ['open', 'Abiertos'], ['closed', 'Cerrados'], ['review', 'Cierres por revisar'], ['unacknowledged', 'Asignaciones sin acuse'], ['returned', 'Mis cierres devueltos']],
   flujos: [['all', 'Todos'], ['pending', 'Pendientes'], ['incoming', 'Para mi decisión'], ['outgoing', 'Solicitados por mi ámbito']],
   tareas: [['pending', 'Pendientes'], ['overdue', 'Vencidas'], ['soon', 'Próximos 7 días'], ['all', 'Incluye terminadas']],
@@ -58,7 +59,7 @@ const Subject = ({value, fallback = 'Asunto no visible con tus funciones'}: {val
   value ? <span className="cell-subject">{value}</span> : <span className="muted">{fallback}</span>;
 
 /** Columnas de cada bandeja (exportada para las pruebas de presentacion). */
-export function columnsFor(kind: string, ctx: Context): Column[] {
+export function columnsFor(kind: string, ctx: Context, filter = ''): Column[] {
   const open = (k: string, id: number) => () => ctx.go(k, id);
   const target = BOARD_DETAIL[kind] ?? 'FLUJO';
   // En COM, la marca territorial y de riesgo (D23, gate T03b) va junto a la referencia.
@@ -77,7 +78,12 @@ export function columnsFor(kind: string, ctx: Context): Column[] {
     case 'sol': return [reference,
       {name: 'Asunto', sort: 'subject', render: r => <><Subject value={text(r, 'subject')}/><small className="cell-meta folio">{text(r, 'com_folio')}</small></>},
       {name: 'Enviada', sort: 'date', render: r => <Age r={r} at={r.created_ms}/>}, state, {...scope('destination_scope', 'Destino'), className: 'col-optional'}];
-    case 'req': return [reference,
+    case 'req': return filter === 'reopenings' ? [
+      {...reference, render: r => <span className="ref-cell"><Kind kind="REQ"/><a className="folio" href={'#' + reopeningRoute(number(r, 'id'), number(r, 'reopening_id'))}>{text(r, 'folio')}</a></span>},
+      {name: 'Solicitud', render: r => <span className="cell-subject">{r.reopening_case_folio ? 'Reapertura de ' + text(r, 'reopening_case_folio') : 'Nueva gestión del Requerimiento'}</span>},
+      {name: 'Solicitada', sort: 'date', render: r => <Age r={{...r, state: 'PENDIENTE'}} at={r.requested_ms}/>},
+      {...scope('principal_scope', 'Jefatura principal'), className: 'col-optional'},
+    ] : [reference,
       {name: 'Asunto', sort: 'subject', render: r => <Subject value={text(r, 'subject')}/>},
       {name: 'Constituido', sort: 'date', render: r => <Age r={r} at={r.created_ms}/>},
       {name: 'Complejidad', sort: 'complexity', className: 'col-preview-hide', render: r => r.complexity ? <Status value={r.complexity}/> : <span className="muted">Sin clasificar</span>},
@@ -197,7 +203,7 @@ export default function WorkspaceList({kind, initialFilter, ctx, version}: {kind
   const [state, setState] = useState(defaultFilter(kind, initialFilter)), [q, setQ] = useState(initialQuery), [query, setQuery] = useState(initialQuery), [scope, setScope] = useState('');
   const [page, setPage] = useState(0), [data, setData] = useState<Row | null>(null), [busy, setBusy] = useState(true), [error, setError] = useState('');
   const [sort, setSort] = useState<Sort | null>(null), [selected, setSelected] = useState<number | null>(null);
-  const wide = useWide(), previewable = PREVIEW.includes(kind) && wide;
+  const wide = useWide(), forReopening = kind === 'req' && state === 'reopenings', previewable = PREVIEW.includes(kind) && wide && !forReopening;
   const board = BOARDS[kind];
   useEffect(() => {setState(defaultFilter(kind, initialFilter)); setPage(0); setSelected(null);}, [kind, initialFilter]);
   // La paleta puede dejar otro texto para esta misma bandeja abierta.
@@ -230,7 +236,7 @@ export default function WorkspaceList({kind, initialFilter, ctx, version}: {kind
   const filtered = Boolean(query || scope);
   const clear = () => {setQ(''); setQuery(''); setScope(''); setPage(0);};
   const detailKind = BOARD_DETAIL[kind] ?? 'FLUJO';
-  const navigate = opener(kind, ctx);
+  const navigate = forReopening ? (r: Row) => {location.hash = reopeningRoute(number(r, 'id'), number(r, 'reopening_id'));} : opener(kind, ctx);
   const open = previewable ? (r: Row) => setSelected(number(r, 'id')) : navigate;
   return <div className={'board' + (previewable && selected != null ? ' with-preview' : '')}>
     <div className="board-list">
@@ -243,7 +249,8 @@ export default function WorkspaceList({kind, initialFilter, ctx, version}: {kind
       {kind === 'tareas' && <Callout tone="warn">Toda tarea pendiente bloquea el cierre del Caso. Los avisos internos requieren que SIGER esté encendido.</Callout>}
       <div className="board-tools">
         <div className="segmented" role="group" aria-label="Filtrar bandeja">
-          {(FILTERS[kind] ?? []).map(([v, l]) => <button key={v} aria-pressed={state === v} onClick={() => {setState(v); setPage(0);}}>{l}</button>)}
+          {(FILTERS[kind] ?? []).filter(([v]) => v !== 'reopenings' || has(ctx.user, 'JEFATURA', 'DIRECCION')).map(([v, l]) => <button key={v} aria-pressed={state === v}
+            onClick={() => {setState(v); setPage(0); setSelected(null); if (v === 'reopenings' || forReopening) setSort(null);}}>{l}</button>)}
         </div>
         <form className="board-search" role="search" onSubmit={e => {e.preventDefault(); window.clearTimeout(typing.current); setQuery(q.trim()); setPage(0);}}>
           <label className="input-icon">
@@ -263,7 +270,7 @@ export default function WorkspaceList({kind, initialFilter, ctx, version}: {kind
             <span className="sr-only">Ordenar por</span>
             <select value={sort ? sort.key + ':' + sort.dir : ''} onChange={e => {const [key, dir] = e.target.value.split(':'); setSort(key ? {key, dir: dir as 'asc' | 'desc'} : null); setPage(0);}}>
               <option value="">Orden de la bandeja</option>
-              {columnsFor(kind, ctx).filter(c => c.sort).flatMap(c => [<option key={c.sort + 'a'} value={c.sort + ':asc'}>{c.name} (ascendente)</option>, <option key={c.sort + 'd'} value={c.sort + ':desc'}>{c.name} (descendente)</option>])}
+              {columnsFor(kind, ctx, state).filter(c => c.sort).flatMap(c => [<option key={c.sort + 'a'} value={c.sort + ':asc'}>{c.name} (ascendente)</option>, <option key={c.sort + 'd'} value={c.sort + ':desc'}>{c.name} (descendente)</option>])}
             </select>
           </label>
         </form>
@@ -272,7 +279,7 @@ export default function WorkspaceList({kind, initialFilter, ctx, version}: {kind
       {previewable && <p className="board-hint"><Icon name="info" size={16}/>Elige una fila para verla junto a la lista (con el teclado: flechas, Intro y Escape); el folio abre la ficha completa.</p>}
       <div className="table-busy" aria-busy={busy}>
         {!data ? <div className="table-skeleton" aria-label="Consultando bandeja" role="status">{Array.from({length: 6}, (_, i) => <span key={i} className="skeleton line"/>)}</div>
-          : <Table rows={list(data, 'items')} columns={columnsFor(kind, ctx)} local={false} open={open} emptyIcon={board?.icon}
+          : <Table rows={list(data, 'items').filter(r => (r.reopening_id != null) === forReopening)} columns={columnsFor(kind, ctx, state)} local={false} open={open} emptyIcon={board?.icon}
             sort={sort} onSort={key => {setSort(nextSort(sort, key)); setPage(0);}} selected={previewable ? selected : null} rowFocus={previewable}
             empty={filtered ? 'Sin resultados con esta búsqueda' : board?.empty ?? 'No hay registros para este filtro.'}
             emptyHint={filtered ? <>Revisa el texto o el ámbito elegido. <button className="link" onClick={clear}>Limpiar búsqueda</button></> : 'Solo se muestran registros de tu alcance autorizado.'}/>}

@@ -96,7 +96,8 @@ export function AdultContact({c, nna = false}: {c: Controls; nna?: boolean}) {
       <EmailField label="Correo de contacto" value={v('contact_email')} onChange={x => c.change('contact_email', x)} error={c.error('contact_email')} onBlur={() => c.touch('contact_email')}/>
       {c.select('safe_contact')}
       <span/>
-      <RegionCommuneFields region={v('region')} commune={v('commune')} order={c.regions} onRegion={x => {c.change('region', x);c.touch('region');}} onCommune={x => {c.change('commune', x);c.touch('commune');}}
+      <RegionCommuneFields region={v('region')} commune={v('commune')} order={c.regions}
+        onRegion={x => {c.change('region', x);c.change('commune', '');c.touch('region');c.touch('commune');}} onCommune={x => {c.change('commune', x);c.touch('commune');}}
         legacyRegion={legacyOf(c, 'region')} legacyCommune={legacyOf(c, 'commune')} errors={{region: c.error('region') ?? '', commune: c.error('commune') ?? ''}}/>
     </div>
     {c.area('safety_note', nna ? 'Por ejemplo: no llamar al teléfono del hogar; solo contactar en horario escolar.' : 'Por ejemplo: no llamar al teléfono del hogar; solo contactar en horario laboral.')}

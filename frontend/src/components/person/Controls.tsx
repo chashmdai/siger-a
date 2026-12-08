@@ -75,7 +75,8 @@ export function NationalityField({value, onChange, error, onBlur, legend = 'Naci
 }
 
 /**
- * Region y comuna dependientes (catalogo del Formulario). Cambiar la region limpia la comuna. `order`: codigos en el
+ * Region y comuna dependientes (catalogo del Formulario). onRegion cambia la región y limpia la comuna en el borrador.
+ * `order`: codigos en el
  * orden publicado por el servidor (orderedRegions), no el de Object.keys. `legend` nombra el par: "Region y comuna del
  * requirente" (DI-08; la regla de D21 no cambia), de los hechos, de la persona o de la institucion.
  */
@@ -85,7 +86,7 @@ export function RegionCommuneFields({region, commune, order, onRegion, onCommune
     <legend>{legend}</legend>
     <div className="form-grid">
       <LabeledField label="Región" error={errors.region || undefined}>
-        <select value={region} onChange={e => {onRegion(e.target.value);onCommune('');}} onBlur={onBlur}>
+        <select value={region} onChange={e => onRegion(e.target.value)} onBlur={onBlur}>
           <option value="">No registrada</option>
           {legacyRegion && <option value={legacyRegion}>Registrada anteriormente: {legacyRegion}</option>}
           {order.map(code => <option key={code} value={code}>{REGIONS[code]}</option>)}

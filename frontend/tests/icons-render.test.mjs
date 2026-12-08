@@ -25,7 +25,7 @@ test('cada IconName se dibuja como <svg aria-hidden="true" focusable="false">, c
     assert.match(html, /^<svg\b[^>]*>[\s\S]*<\/svg>$/, name);
     assert.match(html, /\saria-hidden="true"/, name + ': decorativo');
     assert.match(html, /\sfocusable="false"/, name + ': sin foco');
-    assert.match(html, /\swidth="18"[^>]*\sheight="18"/, name + ': tamaño');
+    assert.match(html, /\swidth="1\.2375rem"[^>]*\sheight="1\.2375rem"/, name + ': tamaño');
     assert.match(html, /\sstroke-width="1.8"/, name + ': trazo uniforme');
     assert.match(html, /class="[^"]*\bx\b/, name + ': clase');
     assert.match(html, /<(path|circle|rect|line|polyline|polygon|ellipse)\b/, name + ': con trazo');

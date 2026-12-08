@@ -71,7 +71,9 @@ export function DecisionBand({d}: {d: Decision | null}) {
     <div className="decision-text">
       <h2 id={d.id}>{d.title}</h2>
       {d.text && <p>{d.text}</p>}
-      {d.evidence && <div className="decision-evidence"><strong>{d.evidence.label}</strong><span className="preserve">{d.evidence.body}</span></div>}
+      {[d.evidence, d.previousReview].filter(e => e != null).map(e => <div className="decision-evidence" key={e.label}>
+        <strong>{e.label}</strong>{e.context && <span>{e.context}</span>}<span className="preserve">{e.body}</span>
+      </div>)}
       {d.blockers && d.blockers.length > 0 && <ul className="decision-blockers">{d.blockers.map(b => <li key={b}>{b}</li>)}</ul>}
     </div>
     {(d.primary || d.secondary.length > 0 || d.more.some(g => g.acts.length)) && <div className="decision-buttons">
@@ -91,7 +93,7 @@ export function ActionBar({label = 'Acciones', children}: {label?: string; child
 }
 
 /** Ficha en curso, para que el margen dibuje su recorrido sin que cada ficha lo repita. */
-export const DetailContext = createContext<{kind: string; r: Row; ctx: Context; preview?: boolean} | null>(null);
+export const DetailContext = createContext<{kind: string; r: Row; ctx: Context; preview?: boolean; reopeningId?: number} | null>(null);
 
 /** Hijos de un nodo, abriendo el fragmento con que cada ficha arma su pliego y su margen. */
 function childrenOf(node: ReactNode) {
@@ -99,7 +101,7 @@ function childrenOf(node: ReactNode) {
 }
 
 /** Disposicion de ficha: el pliego (contenido) y el margen (recorrido y datos clave). */
-export function DetailGrid({main, side}: {main: ReactNode; side: ReactNode}) {
+export function DetailGrid({main, side, full}: {main: ReactNode; side: ReactNode; full?: ReactNode}) {
   const current = useContext(DetailContext);
   // Vista previa de bandeja: contexto y decision rapida. Solo los avisos y la banda del pliego, y la primera ficha de
   // datos del margen; el resto queda en la ficha completa. Las acciones son las mismas de la ficha (mismo plan y actos).
@@ -114,6 +116,7 @@ export function DetailGrid({main, side}: {main: ReactNode; side: ReactNode}) {
       {current && <Chain kind={current.kind} r={current.r} ctx={current.ctx} variant="spine"/>}
       {side}
     </aside>
+    {full && <div className="detail-full">{full}</div>}
   </div>;
 }
 

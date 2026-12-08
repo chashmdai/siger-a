@@ -14,29 +14,18 @@ import {ProfileDialog} from './ProfileDialog';
 import {Structure} from './Structure';
 import {CloseNoticeTemplate} from './CloseNoticeTemplate';
 import {grantOf, grantState} from './profile';
+import {countsText, INTEGRATIONS, integrationStatus, invitationIncident} from './integrationModel';
 
-const INTEGRATIONS: [string, string][] = [
-  ['FORMULARIO_PULL', 'Consumidor del Formulario Público'],
-  ['FORMULARIO_INVITACIONES', 'Publicación de solicitudes de antecedentes'],
-  ['CORREO_GRAPH', 'Envío de correo (Microsoft Graph)'],
-];
 const QUEUES = {INTERNA: 'Correo interno', CIUDADANA: 'Correo al ciudadano'};
 const REJECTION_LABELS: Record<string, string> = {
   ANTECEDENTE_SIN_INVITACION: 'Sin solicitud registrada',
   ANTECEDENTE_RUN_DISTINTO: 'Identidad distinta de la esperada',
   ANTECEDENTE_YA_ENTREGADO: 'Solicitud con entrega previa',
 };
-const countsText = (counts: Row) => Object.entries(counts).map(([key, value]) => humanize(key) + ': ' + String(value)).join(' · ');
-function invitationIncident(code: string) {
-  if (code.startsWith('RECHAZADA_')) return 'El Formulario rechazó la publicación o revocación';
-  if (code.startsWith('REINTENTABLE_')) return 'Se reintentará la comunicación con el Formulario';
-  return 'El ciclo se interrumpió';
-}
 const WARNING_TITLES: Record<string, string> = {SIN_TI_PERMANENTE: 'Sin cuenta TI permanente', TI_INCOMPATIBLE: 'Cuentas con TI incompatible', HITOS_OMITIDOS: 'Hitos reconstruidos con omisiones',
   LIBERACION_ORIGEN_ACTIVA: 'Rige el modo de emergencia D17 (liberación por análisis en origen)', LIBERACION_ORIGEN_INVALIDA: 'Liberación por análisis en origen sin efecto',
   LIBERACION_ORIGEN_CON_MOTOR: 'Liberación por análisis en origen con motor configurado',
   REGION_SIN_SEDE: 'Regiones sin una sede activa ni el nivel central que las atienda'};
-const MODE_LABELS: Record<string, string> = {DESACTIVADO: 'Desactivado', MANUAL: 'Ciclo manual', AUTOMATICO: 'Automático', GRAPH: 'Graph'};
 const GRANT_STATES: Record<string, string> = {VIGENTE: 'Vigente', PROGRAMADA: 'Programada', VENCIDA: 'Vencida', REVOCADA: 'Revocada'};
 
 /**
@@ -177,8 +166,8 @@ export default function Administration({ctx, auditOnly}: {ctx: Context; auditOnl
     {auditOnly && ti && Object.keys(integrations).length > 0 && <Panel title='Integraciones permanentes' icon='activity' description='Estado técnico sin datos de expedientes. Un ciclo con incidentes reintenta con espera creciente; un correo ambiguo nunca se reenvía sin tu decisión.'>
       <Table rows={INTEGRATIONS.filter(([key]) => key in integrations).map(([key, label]) => ({...obj(integrations, key), key, label}))} columns={[
         {name: 'Integración', render: r => <span className='cell-strong'>{text(r, 'label')}</span>},
-        {name: 'Modo', render: r => <span className='chip'>{MODE_LABELS[text(r, 'mode')] ?? text(r, 'mode')}</span>},
-        {name: 'Estado', render: r => bool(r, 'paused') ? <span className='chip'>Pausada</span> : bool(r, 'stale') ? <span className='chip'>Sin latido: revisar el servicio</span> : humanize(text(obj(r, 'status'), 'state'))},
+        {name: 'Modo', render: r => <span className='chip'>{integrationStatus(r).mode}</span>},
+        {name: 'Estado', render: r => integrationStatus(r).state},
         {name: 'Último ciclo', render: r => <span className='nowrap'>{when(obj(r, 'status').last_cycle_ms)}</span>},
         {name: 'Último éxito', render: r => <span className='nowrap'>{when(obj(r, 'status').last_success_ms)}</span>},
         {name: 'Incidente', render: r => {

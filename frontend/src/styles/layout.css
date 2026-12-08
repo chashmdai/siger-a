@@ -38,7 +38,7 @@
 .nav-group-title { margin: 0 0 .25rem; padding: 0 .7rem; font-size: var(--fs-1); font-weight: 700; color: var(--rail-muted); }
 .nav a {
   display: flex; align-items: center; gap: .65rem;
-  min-height: 36px; padding: .4rem .7rem; margin-bottom: 1px;
+  min-height: var(--control-height); padding: .4rem .7rem; margin-bottom: 1px;
   font-size: var(--fs-3); font-weight: 600; line-height: 1.25;
   color: var(--rail-ink); text-decoration: none; border-radius: var(--radius);
   transition: background-color var(--fast) var(--ease), color var(--fast) var(--ease);
@@ -109,11 +109,12 @@
 .topbar-badge { position: relative; margin-left: auto; }
 .topbar-badge .nav-badge { position: absolute; top: -2px; right: -4px; margin: 0; min-width: 18px; line-height: 18px; color: var(--on-primary); background: var(--primary); }
 main#contenido {
+  --main-top: 1.6rem;
   flex: 1;
   width: 100%;
   max-width: var(--content-max);
   margin: 0 auto;
-  padding: 1.6rem var(--gutter) 4rem;
+  padding: var(--main-top) var(--gutter) 4rem;
 }
 
 /* Barra superior de progreso: aparece si una consulta tarda */
@@ -135,20 +136,26 @@ main#contenido {
 @keyframes fade-in { from { opacity: 0; } }
 
 /* Avisos emergentes */
-.toasts { position: fixed; right: 1.25rem; bottom: 1.25rem; z-index: 80; display: grid; gap: .6rem; width: min(420px, calc(100vw - 2rem)); }
+.toasts { position: fixed; inset: auto 1.25rem max(1rem, env(safe-area-inset-bottom)) auto; z-index: 80; display: grid; gap: .45rem; width: min(25rem, calc(100% - 2rem)); pointer-events: none; }
+.app:has(.save-bar) ~ .toasts { bottom: 6.5rem; }
 .toast {
-  display: flex; align-items: flex-start; gap: .7rem;
-  padding: .8rem .8rem .8rem 1rem;
+  position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: .6rem;
+  padding: .5rem .65rem .55rem .8rem; pointer-events: auto;
   color: var(--ink-900); background: var(--surface);
   border: 1px solid var(--ok-line); border-radius: var(--radius-lg);
   box-shadow: var(--shadow-3);
   animation: toast-in var(--slow) var(--ease) both;
 }
-.toast > svg { color: var(--ok-mark); margin-top: .1rem; }
-.toast p { flex: 1; margin: 0; font-weight: 600; }
-.toast.leaving { animation: toast-out var(--base) var(--ease) forwards; }
+.toast > svg { color: var(--ok-mark); }
+.toast p { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+.toast.is-error { border-color: var(--danger-line); }
+.toast.is-error > svg { color: var(--danger-ink); }
+.toast progress { position: absolute; width: auto; inset: auto .8rem .2rem; height: 2px; border: 0; background: transparent; color: var(--ok-mark); }
+.toast progress::-webkit-progress-bar { background: transparent; }
+.toast progress::-webkit-progress-value { background: var(--ok-mark); }
+.toast progress::-moz-progress-bar { background: var(--ok-mark); }
 @keyframes toast-in { from { opacity: 0; transform: translateY(10px); } }
-@keyframes toast-out { to { opacity: 0; transform: translateY(6px); } }
+@media (prefers-reduced-motion: reduce) { .toast { animation: none; } .toast progress { display: none; } }
 
 /* Cajon de navegacion movil */
 .drawer {
@@ -183,14 +190,14 @@ main#contenido {
   .palette-trigger:hover:not(:disabled) { --btn-bg: var(--rail-hover); --btn-line: var(--rail-muted); color: var(--rail-ink); }
   .topbar-badge { margin-left: 0; }
   .session-menu { inset: auto 12px 72px 12px; width: auto; }
-  .toasts { left: 1rem; right: 1rem; bottom: 1rem; width: auto; }
+  .toasts { left: 1rem; right: 1rem; width: auto; }
 }
 @media (max-width: 560px) {
   .palette-trigger-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
   .palette-trigger-short { display: block; }
   .palette-trigger kbd { display: none; }
   .topbar-brand .brand-name { display: none; }
-  main#contenido { padding-top: 1.1rem; }
+  main#contenido { --main-top: 1.1rem; }
 }
 /* Foco sobre el carril y la barra oscura (movil): anillo en la tinta del carril, >= 3:1 en los cuatro temas */
 .sidebar :focus-visible, .drawer :focus-visible { outline-color: var(--rail-ink); box-shadow: none; }

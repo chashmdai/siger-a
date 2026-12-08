@@ -15,7 +15,7 @@ export function FactsFields({values, previous, change, error, touch, regions}: {
   const region = v('facts_region_code'), commune = v('facts_commune');
   return <div className="facts-fields">
     <RegionCommuneFields legend="Región y comuna de los hechos" region={region} commune={commune} order={regions}
-      onRegion={x => {change('facts_region_code', x);touch('facts_region_code');}} onCommune={x => {change('facts_commune', x);touch('facts_commune');}}
+      onRegion={x => {change('facts_region_code', x);change('facts_commune', '');touch('facts_region_code');touch('facts_commune');}} onCommune={x => {change('facts_commune', x);touch('facts_commune');}}
       legacyRegion={kept('facts_region_code') && !validRegion(region) ? region : ''} legacyCommune={kept('facts_commune') && !(validRegion(region) && validCommune(region, commune)) ? commune : ''}
       errors={{region: error('facts_region_code') ?? '', commune: error('facts_commune') ?? ''}}/>
     <LabeledField label="Lugar de los hechos" help="Por ejemplo: establecimiento educacional, domicilio, vía pública. Sin datos que identifiquen a terceros.">

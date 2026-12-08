@@ -75,7 +75,7 @@ export function PersonFields({person: p, previous, change, error, touch, codes, 
       {text('relationship_text', 500, 'Por ejemplo: tía materna, vecina, profesora jefe.')}
     </div>,
     territory: () => <RegionCommuneFields key="territory" legend={territoryLegend} region={p.region_code} commune={p.commune} order={regions}
-      onRegion={x => {change('region_code', x);touch('region_code');}} onCommune={x => {change('commune', x);touch('commune');}}
+      onRegion={x => {change('region_code', x);change('commune', '');touch('region_code');touch('commune');}} onCommune={x => {change('commune', x);touch('commune');}}
       legacyRegion={legacy('region_code')} legacyCommune={legacy('commune')} errors={{region: error('region_code') ?? '', commune: error('commune') ?? ''}}/>,
     address: () => <div className="form-grid" key="address">{text('address', 500)}</div>,
     contact: () => <div className="form-grid" key="contact">

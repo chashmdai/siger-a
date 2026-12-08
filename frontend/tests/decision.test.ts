@@ -3,7 +3,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import type {Act, Decision, Plan} from '../src/features/detail/decisionModel.ts';
-import {availableOf, casePlan, comPlan, flowPlan, lastNote, reqPlan, resolve, solPlan} from '../src/features/detail/decisionModel.ts';
+import {availableOf, casePlan, closeCycle, comPlan, flowPlan, reqPlan, resolve, solPlan} from '../src/features/detail/decisionModel.ts';
 
 const act = (label: string): Act => ({label, run: () => {}});
 const acts = (ids: string[]) => Object.fromEntries(ids.map(id => [id, act(id)])) as Record<string, Act | undefined>;
@@ -41,7 +41,25 @@ test('Caso en revisión: la jefatura ve primero confirmar y devolver, con el fun
   assert.equal(d.primary?.label, 'CLOSE');
   assert.deepEqual(d.secondary.map(a => a.label), ['RETURN']);
   assert.equal(d.evidence?.body, 'Gestiones concluidas', 'el último fundamento');
-  assert.equal(lastNote({history: []}, 'CASE_REQUEST_CLOSE'), '');
+  assert.deepEqual(closeCycle({state: 'EN_REVISION', history: []}), {});
+});
+
+test('Cierre devuelto: observaciones del ciclo vigente, con autor y fecha, y contexto al volver a solicitar', () => {
+  const returned = {id: 12, at_ms: 1760000000000, action: 'CASE_RETURN', actor: 'Jefatura de prueba', note: 'Completar antecedentes.'};
+  const request = {id: 13, at_ms: 1760000000001, action: 'CASE_REQUEST_CLOSE', actor: 'Profesional de prueba', note: 'Antecedentes completados.'};
+  const r = {state: 'EN_GESTION', is_owner: true, can_write: true, history: [], close_review_history: [returned]};
+  const plan = casePlan(r, new Set(['NOTE', 'TASK', 'REQUEST_CLOSE']), {})!;
+  assert.equal(plan.title, 'Solicitud de término devuelta');
+  assert.equal(plan.evidence?.body, returned.note);
+  assert.match(plan.evidence?.context ?? '', /Jefatura de prueba · .+/);
+  assert.equal(plan.primary, 'NOTE');
+  assert.ok(plan.secondary.includes('REQUEST_CLOSE'));
+  assert.equal(casePlan({...r, can_write: false}, new Set(), {}), null);
+  const review = casePlan({...r, state: 'EN_REVISION', close_review_history: [request, returned]}, new Set(['CLOSE', 'RETURN']), {})!;
+  assert.equal(review.evidence?.body, request.note);
+  assert.equal(review.previousReview?.body, returned.note);
+  assert.deepEqual(closeCycle({...r, close_review_history: [{...request, action: 'CASE_WITHDRAW_CLOSE'}, returned]}), {});
+  assert.deepEqual(closeCycle({...r, close_review_history: [{...request, action: 'CASO_REABIERTO'}, returned]}), {});
 });
 
 test('Caso: el responsable en revisión solo puede retirar; con asignación sin acuse, acusar va primero', () => {
@@ -73,7 +91,7 @@ test('REQ sin Casos: definir el seguimiento; con Casos cerrados y cierre posible
   assert.equal(ready.primary?.label, 'CLOSE');
   const busy = resolve(reqPlan({state: 'ABIERTO', total_cases: 2, open_cases: 1}, availableOf(map), {closeEnabled: false}), map, 'x')!;
   assert.equal(busy.tone, 'work');
-  assert.match(busy.text ?? '', /1 de 2 Casos abiertos/);
+  assert.match(busy.text ?? '', /1 Caso abierto de 2/);
 });
 
 test('COM por distribuir y SOL pendiente: la decisión va al frente; un flujo decidido no tiene banda', () => {

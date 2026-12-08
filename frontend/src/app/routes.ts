@@ -38,3 +38,11 @@ export function trackTarget(route: string): {kind: string; id: number} | null {
 export function boardRoute(kind: string, filter = '') {
   return kind + (filter ? '?' + new URLSearchParams({filter}).toString() : '');
 }
+
+/** Ruta de una ficha REQ con foco en una solicitud visible de Continuidad. */
+export const reopeningRoute = (reqId: number, reopeningId: number) => `REQ/${reqId}?reapertura=${reopeningId}`;
+export function reopeningTarget(route: string): number | undefined {
+  const [path, search] = route.split('?');
+  const id = new URLSearchParams(search).get('reapertura');
+  return path.startsWith('REQ/') && id && /^[1-9][0-9]{0,15}$/.test(id) && Number.isSafeInteger(Number(id)) ? Number(id) : undefined;
+}

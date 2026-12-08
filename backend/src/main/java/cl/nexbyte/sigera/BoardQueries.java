@@ -88,6 +88,13 @@ public class BoardQueries {
          */
         String reqSubject(String r,String c){if(institutional)return "1=1";return "("+matterReq(r)+" OR "+reqMain(r)+" OR "+comRead(c)+")";}
         String flowRead(String f){return institutional?"1=1":"("+at(f+".origin_scope",heads)+" OR "+at(f+".target_scope",heads)+" OR EXISTS(SELECT 1 FROM requirement fr WHERE fr.id="+f+".requirement_id AND "+matterReq("fr")+"))";}
+        // REOPEN_DECIDE corresponde al ámbito del Caso (o al principal sin Caso). REOPEN_AUTHORIZE corresponde
+        // a la jefatura principal de un REQ cerrado. Una subrogancia no permite decidir la reapertura del propio Caso.
+        String reopeningDecision(){
+            return "rp.state='PENDIENTE' AND ("+at("COALESCE(pc.scope_id,r.principal_scope)",heads)
+                +" AND (pc.id IS NULL OR pc.responsible_id IS NULL OR pc.responsible_id<>"+a.id()+" OR NOT COALESCE("
+                +at("pc.scope_id",a.substitutions())+",FALSE)) OR (r.state='CERRADO' AND "+at("r.principal_scope",heads)+"))";
+        }
     }
     /** Predicados de lectura de la cuenta, para otras consultas autorizadas (buscador). */
     Visibility visibility(Actor a){return new Visibility(a);}
@@ -169,6 +176,7 @@ public class BoardQueries {
             case "req:closed"->"r.state='CERRADO'";
             case "req:without_case"->"r.state='ABIERTO' AND NOT EXISTS(SELECT 1 FROM case_record wc WHERE wc.requirement_id=r.id)";
             case "req:ready"->ready("r",v);
+            case "req:reopenings"->v.reopeningDecision();
             case "cas:open"->"c.state<>'CERRADO'";
             case "cas:closed"->"c.state='CERRADO'";
             case "cas:mine"->"c.responsible_id="+v.a.id()+" AND c.state<>'CERRADO'";
@@ -206,6 +214,16 @@ public class BoardQueries {
         return c+".state NOT IN ('INVALIDA','VINCULADA') AND ("+String.join(" OR ",pending)+")";
     }
     private String ready(String r,Visibility v){return r+".state='ABIERTO' AND "+at(r+".principal_scope",v.heads)+" AND NOT EXISTS(SELECT 1 FROM case_record cc WHERE cc.requirement_id="+r+".id AND cc.state<>'CERRADO') AND NOT EXISTS(SELECT 1 FROM flow_request ff WHERE ff.requirement_id="+r+".id AND ff.state='PENDIENTE') AND NOT EXISTS(SELECT 1 FROM reopening rr WHERE rr.requirement_id="+r+".id AND rr.state='PENDIENTE') AND NOT EXISTS(SELECT 1 FROM attention_handoff hh WHERE hh.requirement_id="+r+".id AND "+AttentionAuthority.pending("hh")+") AND NOT EXISTS(SELECT 1 FROM attention_record af WHERE af.requirement_id="+r+".id AND af.followup_required=TRUE AND NOT EXISTS(SELECT 1 FROM case_record cf WHERE cf.requirement_id="+r+".id)) AND NOT EXISTS(SELECT 1 FROM task_item tt JOIN case_record tc ON tc.id=tt.case_id WHERE tc.requirement_id="+r+".id AND tt.state IN ('PENDIENTE','EN_CURSO'))";}
+    /** Con la misma lectura de la bandeja de REQ y la fecha de la petición para el orden de la cola. */
+    private Spec filteredSpec(Visibility v,String kind,String filter){
+        var s=spec(v,kind);
+        if(!kind.equals("req")||!"reopenings".equals(filter))return s;
+        var sorts=new LinkedHashMap<>(s.sorts());sorts.put("date","rp.requested_ms");
+        return new Spec(s.select()+",rp.id AS reopening_id,rp.requested_ms,pc.folio AS reopening_case_folio,"
+            +"COALESCE(pc.scope_id,r.principal_scope) AS reopening_scope",
+            s.from()+" JOIN reopening rp ON rp.requirement_id=r.id LEFT JOIN case_record pc ON pc.id=rp.case_id",
+            s.permission(),s.scope(),s.search(),"rp.requested_ms,rp.id",sorts,"requested_ms","reopening_scope");
+    }
     public Map<String,Object> page(Actor a,String kind,int page,int size,String q,String state,Long scope){return page(new Visibility(a),kind,page,size,q,state,scope,null,null);}
     /** Bandeja con orden por columna (0.9.4, F1): sort es una clave de Spec.sorts y direction asc o desc. */
     public Map<String,Object> page(Actor a,String kind,int page,int size,String q,String state,Long scope,String sort,String direction){return page(new Visibility(a),kind,page,size,q,state,scope,sort,direction);}
@@ -249,7 +267,7 @@ public class BoardQueries {
     }
     private Map<String,Object> page(Visibility v,String kind,int page,int size,String q,String state,Long scope,String sort,String direction){
         Problem.require(page>=0&&page<=100000&&size>0&&size<=100,"Página fuera de rango.");
-        Spec s=spec(v,kind);var args=new ArrayList<Object>();String where="("+s.permission()+") AND ("+filter(v,kind,state)+")";
+        Spec s=filteredSpec(v,kind,state);var args=new ArrayList<Object>();String where="("+s.permission()+") AND ("+filter(v,kind,state)+")";
         if(q!=null&&!q.isBlank()){
             Problem.require(q.length()<=160,"Búsqueda demasiado extensa.");
             where+=" AND "+s.search()+" LIKE ? ESCAPE '!'";
@@ -307,6 +325,7 @@ public class BoardQueries {
             String title=!v.regionalHeads.isEmpty()?"Coordinacion de mi sede":a.role("DIRECCION")?"Direccion de mi unidad":"Coordinacion de Requerimientos";
             sections.add(section("management",title,"Recibir, asignar, decidir y cerrar dentro de tus ámbitos vigentes.",List.of(metric(v,"SOL por asumir","sol","pending","Todavía no son REQ"),metric(v,"Cierres por revisar","cas","review","Leer fundamento y condiciones"),metric(v,"Decisiones entrantes","flujos","incoming","Colaboracion o traslado"),metric(v,"REQ sin bloqueos","req","ready","Cierre expreso; no automático"))));
             queues.add(queue(v,"Solicitudes que requieren tu decision","sol","pending"));queues.add(queue(v,"Cierres para revisar","cas","review"));
+            queues.add(queue(v,"Solicitudes de continuidad","req","reopenings"));
         }
         if(professional){
             sections.add(section("personal","Mi trabajo profesional","Tu cartera personal permanece separada de las funciones de jefatura.",List.of(metric(v,"Mis Casos abiertos","cas","mine","Responsabilidad principal"),metric(v,"Asignaciones sin acuse","cas","unacknowledged","Puedes gestionar antes de acusar"),metric(v,"Cierres devueltos","cas","returned","Revisar observaciones"),metric(v,"Recordatorios vencidos","tareas","overdue","Fecha personal, no SLA institucional"))));

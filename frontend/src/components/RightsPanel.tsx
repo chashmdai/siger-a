@@ -1,4 +1,4 @@
-import {useState} from 'react';
+import {useRef, useState} from 'react';
 import type {ReactNode} from 'react';
 import type {Row} from '../lib/rows';
 import {bool, list, number, text, when} from '../lib/rows';
@@ -30,13 +30,13 @@ function Tree({items, parent, visible, selected, onToggle, disabled}: {items: Ma
       const sub = <Tree items={items} parent={i.code} visible={visible} selected={selected} onToggle={onToggle} disabled={disabled}/>;
       const node: ReactNode = i.selectable
         ? <label className="check rights-item"><input type="checkbox" disabled={disabled} checked={selected.has(i.code)} onChange={e => onToggle(i.code, e.target.checked)}/>
-          <span>{i.label}{i.description && <small className="field-help">{i.description}</small>}</span></label>
-        : <span className="rights-group">{i.label}{i.description && <small className="field-help">{i.description}</small>}</span>;
+          <span className="rights-copy"><span>{i.label}</span>{i.description && <small className="field-help">{i.description}</small>}</span></label>
+        : <span className="rights-copy rights-group"><span>{i.label}</span>{i.description && <small className="field-help">{i.description}</small>}</span>;
       const hasChildren = (items.get(i.code) ?? []).length > 0;
       // Sin busqueda, cada rama de primer nivel se abre al pedirla (o si ya tiene algo marcado); con busqueda, todo abierto.
       if (hasChildren && !visible && !i.parent) {
         const marked = [...selected].some(c => within(items, i.code, c));
-        return <li key={i.code}><details open={marked}><summary>{node}</summary>{sub}</details></li>;
+        return <li key={i.code}><details open={marked}><summary><Icon name="down" size={16}/>{node}</summary>{sub}</details></li>;
       }
       return <li key={i.code}>{node}{sub}</li>;
     })}
@@ -57,6 +57,7 @@ export function RightsEditor({vars, lists, special, value, onChange, disabled, i
   const editable = vars.filter(v => v.catalog_current);
   const [variable, setVariable] = useState(initialVariable ?? editable[0]?.variable ?? '');
   const [query, setQuery] = useState(initialQuery);
+  const results = useRef<HTMLDivElement>(null);
   const v = editable.find(x => x.variable === variable);
   if (!v) return <Callout tone="neutral">No hay listados vigentes para clasificar.</Callout>;
   const items = lists[v.variable]?.items ?? [];
@@ -66,16 +67,19 @@ export function RightsEditor({vars, lists, special, value, onChange, disabled, i
   const set = (next: Changes) => onChange(rightsPayload(vars, next));
   const status = change?.status ?? (selected.size === 0 && v.state !== PENDING && v.state !== 'INFORMADO' ? v.state : '');
   const visible = searchCodes(items, query);
+  const search = (value: string) => {setQuery(value); if (results.current) results.current.scrollTop = 0;};
   return <div className="rights-editor">
-    <ChipRadios legend="Qué clasificas" value={v.variable} disabled={disabled} onChange={x => {setVariable(x);setQuery('');}}
+    <ChipRadios legend="Qué clasificas" value={v.variable} disabled={disabled} onChange={x => {setVariable(x);search('');}}
       options={editable.map(x => ({value: x.variable, label: x.label + (selection(x.values.map(y => y.code), value?.[x.variable]).size ? ` (${selection(x.values.map(y => y.code), value?.[x.variable]).size})` : '')}))}/>
     {v.variable === PRIORITY && <Callout tone="info">{PRIORITY_HELP}</Callout>}
     <label className="rights-search"><span>Buscar en {v.label.toLocaleLowerCase('es-CL')}</span>
-      <input type="search" value={query} disabled={disabled} autoComplete="off" placeholder="Escribe una palabra, por ejemplo: educación" onChange={e => setQuery(e.target.value)}/>
+      <input type="search" value={query} disabled={disabled} autoComplete="off" placeholder="Escribe una palabra, por ejemplo: educación" onChange={e => search(e.target.value)}/>
     </label>
-    {visible && visible.size === 0 && <p className="muted">Sin coincidencias. Prueba con otra palabra.</p>}
-    <Tree items={children(items)} parent="" visible={visible} selected={selected} disabled={disabled}
-      onToggle={(code, on) => set({...value, [v.variable]: toggle(items, current, change, code, on)})}/>
+    <div ref={results} className="rights-results" role="region" tabIndex={0} aria-label={v.label + ' disponibles'}>
+      {visible && visible.size === 0 && <p className="muted">Sin coincidencias. Prueba con otra palabra.</p>}
+      <Tree items={children(items)} parent="" visible={visible} selected={selected} disabled={disabled}
+        onToggle={(code, on) => set({...value, [v.variable]: toggle(items, current, change, code, on)})}/>
+    </div>
     <label><span>Sin un valor del listado</span>
       <select value={status} disabled={disabled} onChange={e => set({...value, [v.variable]: withStatus(current, e.target.value)})}>
         <option value="">{selected.size ? 'No aplica: hay valores marcados' : 'Elegir si no hay un valor que marcar'}</option>

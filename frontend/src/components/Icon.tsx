@@ -32,5 +32,5 @@ export const ICON_NAMES = Object.keys(ICONS) as IconName[];
 
 export function Icon({name, size = 20, className}: {name: IconName; size?: number; className?: string}) {
   const Glyph = ICONS[name];
-  return <Glyph className={className} size={size} strokeWidth={1.8} absoluteStrokeWidth={false} aria-hidden="true" focusable="false"/>;
+  return <Glyph className={className} size={`${size * 11 / 160}rem`} strokeWidth={1.8} absoluteStrokeWidth={false} aria-hidden="true" focusable="false"/>;
 }

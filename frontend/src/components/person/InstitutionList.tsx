@@ -4,7 +4,7 @@ import {EmptyState} from '../Primitives';
 import {CodeSelect} from './CodeSelect';
 import {RegionCommuneFields} from './Controls';
 import type {Institution, StatCodes} from '../../lib/person/personModel.ts';
-import {MAX_INSTITUTIONS, emptyInstitution} from '../../lib/person/personModel.ts';
+import {MAX_INSTITUTIONS, emptyInstitution, institutionRegion} from '../../lib/person/personModel.ts';
 import {validCommune, validRegion} from '../../lib/person/catalog.ts';
 
 /**
@@ -42,7 +42,10 @@ export function InstitutionList({items, previous, update, error, touch, codes, r
           </LabeledField>
         </div>
         <RegionCommuneFields legend="Región y comuna de la institución" region={item.region_code} commune={item.commune} order={regions}
-          onRegion={x => {set(i, 'region_code', x);touch(`${i}.region_code`);}} onCommune={x => {set(i, 'commune', x);touch(`${i}.commune`);}}
+          onRegion={region => {
+            update(list => institutionRegion(list, i, region));
+            touch(`${i}.region_code`);
+          }} onCommune={x => {set(i, 'commune', x);touch(`${i}.commune`);}}
           legacyRegion={legacy(item, 'region_code')} legacyCommune={legacy(item, 'commune')} errors={{region: error(`${i}.region_code`) ?? '', commune: error(`${i}.commune`) ?? ''}}/>
       </li>)}
     </ul>

@@ -6,7 +6,7 @@ import {ActionDialog} from './components/ActionDialog';
 import type {Action} from './components/ActionDialog';
 import {ErrorMessage, Skeleton} from './components/Primitives';
 import type {Context} from './app/context';
-import {BOARDS, DETAIL_KINDS, parseRoute, trackTarget} from './app/routes';
+import {BOARDS, DETAIL_KINDS, parseRoute, reopeningTarget, trackTarget} from './app/routes';
 import {menuFor} from './app/menu';
 import {Login, PasswordChange, Splash} from './app/Login';
 import {Shell} from './app/Shell';
@@ -28,6 +28,8 @@ import Stats from './features/stats/Stats';
 import {clearSearch} from './features/search/searchModel';
 import {clearBoardSearch, legacyRoute} from './features/worklist/boardSearch';
 import {sessionStore} from './lib/tabStore';
+import {commandMessage, enqueueToast} from './app/toastModel';
+import type {ToastItem, ToastTone} from './app/toastModel';
 
 /**
  * Ruta actual. Una ruta antigua con texto (#req?q=..., G08c) se reemplaza por la misma sin el texto, que pasa a la
@@ -47,18 +49,21 @@ function clearTabSearches() {
   clearBoardSearch(store);
 }
 
-/** Mensajes propios para comandos de distribucion; el resto usa el mensaje del servidor. */
-const SOL_MESSAGES: Record<string, string> = {
-  SOL_ROUTE: 'SOL redirigida al nuevo destino.',
-  SOL_RETURN: 'SOL devuelta a Clasificación y Distribución.',
-  SOL_DISCARD: 'SOL resuelta y registrada.',
-};
+const RETURN_TO_SOL = new Set(['SOL_ROUTE', 'SOL_RETURN', 'SOL_DISCARD']);
 
 export default function App() {
   const [s, setS] = useState<Session | null>(null), [catalog, setCatalog] = useState<Row>({}), [workspace, setWorkspace] = useState<Row>({});
   const [route, setRoute] = useState(currentRoute()), [detail, setDetail] = useState<Row | null>(null), [loading, setLoading] = useState(true);
-  const [message, setMessage] = useState(''), [error, setError] = useState(''), [action, setAction] = useState<Action | null>(null), [tick, setTick] = useState(0), [unread, setUnread] = useState(0);
+  const [error, setError] = useState(''), [action, setAction] = useState<Action | null>(null), [tick, setTick] = useState(0), [unread, setUnread] = useState(0);
   const [palette, setPalette] = useState(false);
+  const [toasts, setToasts] = useState<ToastItem[]>([]), toastId = useRef(0);
+  const message = useCallback((content: string, tone: ToastTone = 'success') => {
+    if (content) {
+      const item = {id: ++toastId.current, message: content, tone};
+      setToasts(items => enqueueToast(items, item));
+    }
+  }, []);
+  const closeToast = useCallback((id: number) => setToasts(items => items.filter(item => item.id !== id)), []);
 
   // Sesion y contexto comun. Se recarga tras cada comando, al recuperar el foco y ante 401/428.
   const load = useCallback(async () => {
@@ -77,6 +82,7 @@ export default function App() {
         setWorkspace({});
         setDetail(null);
         setUnread(0);
+        setToasts([]);
       }
     } catch (e) {
       setError((e as Error).message);
@@ -138,10 +144,10 @@ export default function App() {
   function go(kind: string, id: number) {location.hash = `${kind}/${id}`;}
   function completed(r: Result, source?: Action) {
     const type = source?.type;
-    if (type === 'COM_ROUTE') {setMessage('Distribución completada. La SOL fue enviada a la jefatura destinataria.'); reload(); return;}
-    if (type && SOL_MESSAGES[type]) {setMessage(SOL_MESSAGES[type]); location.hash = 'sol'; reload(); return;}
-    setMessage(r.message);
+    message(commandMessage(type, r.message, r.kind));
     reload();
+    if (type === 'COM_ROUTE') return;
+    if (type && RETURN_TO_SOL.has(type)) {location.hash = 'sol'; return;}
     if (DETAIL_KINDS.includes(r.kind)) go(r.kind, r.id);
   }
   async function logout() {
@@ -152,6 +158,7 @@ export default function App() {
       setS(null);
       setAction(null);
       setDetail(null);
+      setToasts([]);
       location.hash = 'inicio';
       reload();
     } catch (e) {
@@ -165,10 +172,10 @@ export default function App() {
   if (user.must_change) return <PasswordChange user={user} done={() => {setS(null); reload();}}/>;
 
   const {view, filter, isDetail, kind} = parseRoute(route);
-  const ctx: Context = {user, catalog, act: setAction, go, reload, message: setMessage};
+  const ctx: Context = {user, catalog, act: setAction, go, reload, message};
   const groups = menuFor(user, unread);
   let content;
-  if (isDetail) content = detail ? <Detail kind={kind} row={detail} ctx={ctx}/> : error ? null : <div className="detail-loading" role="status" aria-label="Cargando ficha"><Skeleton title lines={2}/><span className="skeleton block"/><Skeleton lines={4}/></div>;
+  if (isDetail) content = detail ? <Detail kind={kind} row={detail} ctx={ctx} reopeningId={reopeningTarget(route)}/> : error ? null : <div className="detail-loading" role="status" aria-label="Cargando ficha"><Skeleton title lines={2}/><span className="skeleton block"/><Skeleton lines={4}/></div>;
   else if (BOARDS.includes(view)) content = <WorkspaceList key={view} kind={view} initialFilter={filter} ctx={ctx} version={tick}/>;
   else switch (view) {
     case 'atencion': content = <Attention ctx={ctx} completed={r => completed(r)}/>; break;
@@ -186,7 +193,7 @@ export default function App() {
     default: content = <Dashboard ctx={ctx} version={tick}/>;
   }
 
-  return <Shell sourceCommit={s?.source_commit} groups={groups} view={view} user={user} message={message} clearMessage={() => setMessage('')}
+  return <Shell sourceCommit={s?.source_commit} groups={groups} view={view} user={user} toasts={toasts} closeToast={closeToast}
     refresh={() => {if (allowLeave()) {setError(''); reload();}}} logout={() => void logout()} palette={() => setPalette(true)}>
     {error && <ErrorMessage>{isDetail ? 'No fue posible abrir la ficha. ' + error : error}</ErrorMessage>}
     <div className="page" key={isDetail ? route : view}>{content}</div>

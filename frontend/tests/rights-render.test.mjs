@@ -69,10 +69,20 @@ test('U10: buscar «educación» deja la subcategoría a la vista para marcarla 
   const at = html.indexOf(sub.label);
   assert.ok(at > 0, 'la subcategoría aparece');
   const before = html.slice(0, at);
-  assert.ok(/<input type="checkbox"[^>]*>\s*<span>$/.test(before.slice(before.lastIndexOf('<label'))), 'se marca con un solo clic');
+  assert.ok(/<input type="checkbox"[^>]*>\s*<span class="rights-copy"><span>$/.test(before.slice(before.lastIndexOf('<label'))), 'se marca con un solo clic');
   assert.ok(!html.includes('<details'), 'con búsqueda, nada queda dentro de una rama cerrada');
   assert.ok(!visible(html).includes('Vida y supervivencia'), 'solo lo pertinente a la búsqueda');
   const tree = editor('');
   assert.ok(tree.includes('<details') && visible(tree).includes('Vida y supervivencia'), 'sin búsqueda, el árbol por eje');
   assert.ok(!CODES.test(visible(html)));
+});
+
+test('La caracterización presenta el nombre y la descripción como elementos separados', () => {
+  const variable = 'CARACTERIZACION';
+  const items = published('caracterizacion-v1.json', variable, 3).items.map(i => ({...i, parent: i.parent_code ?? ''}));
+  const vars = model.rightsVars({variables: [{variable, label: 'Caracterización', catalog_current: true, values: []}]});
+  const html = renderToStaticMarkup(createElement(panel.RightsEditor, {vars, lists: {[variable]: {items}}, special: [], value: undefined,
+    onChange: () => {}, initialVariable: variable, initialQuery: 'Agresiones físicas'}));
+  assert.match(html, /<span class="rights-copy"><span>Violencia física<\/span><small class="field-help">Agresiones físicas\.<\/small>/);
+  assert.match(html, /class="rights-results" role="region" tabindex="0"/);
 });

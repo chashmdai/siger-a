@@ -222,7 +222,7 @@ public class Queries {
                 boolean wide=access.reqWideRead(a,r);
                 out.put("links",db.rows("SELECT l.*,c.folio AS com_folio FROM communication_link l JOIN communication c ON c.id=l.communication_id WHERE l.requirement_id=? ORDER BY l.id",id).stream().filter(l->wide||a.head(scope)||s(l,"state").equals("ADMITIDA")&&(l.get("target_case_id")==null?access.reqMain(a,r):access.caseRead(a,db.one("SELECT * FROM case_record WHERE id=?",n(l,"target_case_id"))))).toList());
                 out.put("flows",db.rows("SELECT * FROM flow_request WHERE requirement_id=? ORDER BY id",id).stream().filter(f->flowVisible(a,f)).toList());
-                out.put("reopenings",db.rows("SELECT * FROM reopening WHERE requirement_id=? ORDER BY id",id).stream().filter(p->wide||a.head(scope)||a.id()==n(p,"requested_by")||p.get("case_id")!=null&&a.head(n(db.one("SELECT scope_id FROM case_record WHERE id=?",n(p,"case_id")),"scope_id"))).toList());
+                out.put("reopenings",reopenings(a,r,wide));
             }
             case "CAS" -> {
                 var c=access.caseForRead(a,id);scope=n(c,"scope_id");out=caseSummary(a,c);
@@ -234,6 +234,13 @@ public class Queries {
                 completeCitizenView(a,c,out);
                 out.put("members",db.rows("SELECT m.*,u.name FROM case_member m JOIN staff u ON u.id=m.user_id WHERE m.case_id=?",id));
                 out.put("assignments",db.rows("SELECT x.*,u.name FROM case_assignment x JOIN staff u ON u.id=x.user_id WHERE x.case_id=? ORDER BY x.id",id));
+                if((b(out,"is_owner")&&b(out,"can_write")||b(out,"can_head"))&&List.of("EN_GESTION","EN_REVISION").contains(s(c,"state")))
+                    out.put("close_review_history",db.rows("""
+                        SELECT e.id,e.at_ms,e.action,e.note,u.name AS actor FROM audit_event e JOIN staff u ON u.id=e.actor_id
+                        WHERE e.resource_type='CAS' AND e.resource_id=? AND (e.action IN
+                          ('CASE_REQUEST_CLOSE','CASE_WITHDRAW_CLOSE','CASE_RETURN','CASO_REABIERTO') OR e.action LIKE 'CASO!_CERRADO!_%' ESCAPE '!')
+                        ORDER BY e.id DESC LIMIT 2
+                        """,id));
                 out.put("documents",documents(a,"CAS",id));out.put("citizen_documents",access.caseSourceDocuments(a,c)?incomingDocuments(id):List.of());out.put("closures",db.rows("SELECT * FROM closure_record WHERE case_id=? ORDER BY id",id));
                 out.put("flows",db.rows("SELECT id,kind,target_scope,state,successor_case_id,revision FROM flow_request WHERE origin_case_id=? ORDER BY id",id));
                 var r=db.one("SELECT revision,principal_scope FROM requirement WHERE id=?",n(c,"requirement_id"));out.put("req_revision",r.get("revision"));
@@ -254,6 +261,27 @@ public class Queries {
         // Lectura nacional por materia (D9): la Direccion la lee solo por su materia en la sede.
         out.put("matter_read",!institutional&&!a.matters().isEmpty()&&!readable(a.withoutInstitutionalReader().withoutMatters(),kind,id));
         db.audit(a.id(),"CONSULTA",""+kind,id,scope,"");return out;
+    }
+
+    /** Conserva la lectura previa. Las facultades de la petición coinciden con REOPEN_AUTHORIZE y REOPEN_DECIDE. */
+    private List<Map<String,Object>> reopenings(Actor a,Map<String,Object> req,boolean wide){
+        long principal=n(req,"principal_scope");
+        var out=new ArrayList<Map<String,Object>>();
+        for(var p:db.rows("""
+            SELECT p.*, c.scope_id AS case_scope, c.responsible_id AS case_responsible
+            FROM reopening p LEFT JOIN case_record c ON c.id=p.case_id WHERE p.requirement_id=? ORDER BY p.id
+            """,n(req,"id"))){
+            Long cas=nullableId(p,"case_id");
+            long scope=cas==null?principal:n(p,"case_scope");
+            if(!(wide||a.head(principal)||a.id()==n(p,"requested_by")||cas!=null&&a.head(scope)))continue;
+            boolean pending=s(p,"state").equals("PENDIENTE");
+            var row=new LinkedHashMap<>(p);
+            row.remove("case_scope");row.remove("case_responsible");
+            row.put("can_authorize",pending&&a.head(principal)&&s(req,"state").equals("CERRADO"));
+            row.put("can_decide",pending&&a.head(scope)&&!(cas!=null&&a.id()==n(p,"case_responsible")&&a.substitutions().contains(scope)));
+            out.add(row);
+        }
+        return out;
     }
     /**
      * Actuaciones visibles del REQ (sin las de sus Casos): solo para quien lee su registro (reqRecords); las reservadas,

@@ -41,7 +41,7 @@ export type Field = {
  */
 export type Review = {content: ReactNode; extra?: Row; confirm?: string};
 /** Comando que se confirma en un dialogo: tipo, registro, revision esperada y campos. */
-export type Action = {title: string; type: string; id: number | null; revision: number | null; fields: Field[]; note?: string; after?: (r: Result) => void;
+export type Action = {title: string; type: string; id: number | null; revision: number | null; fields: Field[]; note?: ReactNode; after?: (r: Result) => void;
   /** Rechazo del servidor: el dialogo sigue abierto con su mensaje (por ejemplo, para recargar la pantalla de fondo). */
   failed?: (e: Error & {status?: number}) => void;
   /**

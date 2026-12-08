@@ -1,6 +1,7 @@
 import type {Row} from '../lib/rows';
 import type {User} from '../lib/access';
 import type {Action} from '../components/ActionDialog';
+import type {ToastTone} from './toastModel';
 
 /** Contexto que la aplicacion entrega a cada pantalla. */
 export type Context = {
@@ -12,5 +13,5 @@ export type Context = {
   go: (kind: string, id: number) => void;
   /** Recarga sesion, catalogo y la ficha visible. */
   reload: () => void;
-  message: (s: string) => void;
+  message: (s: string, tone?: ToastTone) => void;
 };

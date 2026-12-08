@@ -5,16 +5,17 @@
  * en el mapa no aparece, y todo lo que esta en el mapa aparece en algun lugar (tests/decision.test.ts).
  */
 import type {Row} from '../../lib/rows';
-import {bool, list, number, text} from '../../lib/rows.ts';
+import {bool, list, number, text, when} from '../../lib/rows.ts';
 
 export type Act = {label: string; icon?: string; run: () => void; disabled?: boolean; title?: string; danger?: boolean; hint?: string};
+export type Evidence = {label: string; body: string; context?: string};
 export type Decision = {
   id: string; tone: 'decision' | 'work'; title: string; text?: string;
-  evidence?: {label: string; body: string}; blockers?: string[];
+  evidence?: Evidence; previousReview?: Evidence; blockers?: string[];
   primary?: Act; secondary: Act[]; more: {title?: string; acts: Act[]}[];
 };
 export type Plan = {
-  tone: 'decision' | 'work'; title: string; text?: string; evidence?: {label: string; body: string}; blockers?: string[];
+  tone: 'decision' | 'work'; title: string; text?: string; evidence?: Evidence; previousReview?: Evidence; blockers?: string[];
   primary?: string; secondary: string[]; more: {title?: string; ids: string[]}[];
 };
 
@@ -30,13 +31,23 @@ export function resolve(plan: Plan | null, acts: Record<string, Act | undefined>
   const rest = Object.keys(acts).filter(k => acts[k] && !placed.has(k));
   if (rest.length) more.push({title: undefined, acts: rest.map(take)});
   if (!primary && !secondary.length && !more.length && plan.tone === 'work' && !plan.evidence && !plan.text) return null;
-  return {id, tone: plan.tone, title: plan.title, text: plan.text, evidence: plan.evidence, blockers: plan.blockers, primary, secondary, more};
+  return {id, tone: plan.tone, title: plan.title, text: plan.text, evidence: plan.evidence, previousReview: plan.previousReview, blockers: plan.blockers, primary, secondary, more};
 }
 
-/** Ultimo fundamento de una accion en la historia visible (por ejemplo, la solicitud de termino). */
-export function lastNote(r: Row, action: string) {
-  const event = [...list(r, 'history')].filter(e => text(e, 'action') === action).sort((a, b) => number(b, 'at_ms') - number(a, 'at_ms'))[0];
-  return event ? text(event, 'note').trim() : '';
+/** Últimas transiciones de revisión, con el historial general como respaldo para respuestas de 0.9.4. */
+export function closeCycle(r: Row): {request?: Evidence; returned?: Evidence} {
+  const [last, previous] = list(r, Array.isArray(r.close_review_history) ? 'close_review_history' : 'history')
+    .filter(e => /^(CASE_(REQUEST_CLOSE|RETURN|WITHDRAW_CLOSE)|CASO_(REABIERTO|CERRADO_.+))$/.test(text(e, 'action')))
+    .sort((a, b) => number(b, 'id') - number(a, 'id') || number(b, 'at_ms') - number(a, 'at_ms'));
+  const evidence = (e: Row, label: string): Evidence => ({
+    label, body: text(e, 'note').trim(), context: [text(e, 'actor'), e.at_ms ? when(e.at_ms) : ''].filter(Boolean).join(' · '),
+  });
+  if (text(r, 'state') === 'EN_GESTION' && text(last ?? {}, 'action') === 'CASE_RETURN')
+    return {returned: evidence(last, 'Observaciones de la jefatura')};
+  if (text(r, 'state') === 'EN_REVISION' && text(last ?? {}, 'action') === 'CASE_REQUEST_CLOSE')
+    return {request: evidence(last, 'Fundamento del responsable'),
+      returned: text(previous ?? {}, 'action') === 'CASE_RETURN' ? evidence(previous, 'Observaciones de la devolución anterior') : undefined};
+  return {};
 }
 
 /** Caso. ids: ACK, NOTE, TASK, MEMBER, REQUEST_CLOSE, WITHDRAW, CLOSE, REOPEN, ASSIGN, ERRONEOUS, MATTER, DERIVE, WAIT, RESUME, RETURN. */
@@ -48,17 +59,24 @@ export function casePlan(r: Row, available: Set<string>, info: {closedSummary?: 
     return {tone: 'work', title: 'Caso cerrado', text: info.closedSummary, evidence: reason ? {label: 'Fundamento del cierre', body: reason} : undefined,
       primary: 'REOPEN', secondary: [], more: []};
   }
+  const cycle = closeCycle(r);
   if (state === 'EN_REVISION' && available.has('CLOSE')) {
-    const basis = lastNote(r, 'CASE_REQUEST_CLOSE');
     return {tone: 'decision', title: 'Decide el término de este Caso',
       text: 'El responsable solicitó terminarlo. ' + (pending === 0 ? 'No quedan tareas pendientes. ' : pending === 1 ? 'Queda 1 tarea pendiente: impide el cierre. ' : `Quedan ${pending} tareas pendientes: impiden el cierre. `)
         + 'Confirma el cierre o devuélvelo con observaciones.',
-      evidence: basis ? {label: 'Fundamento del responsable', body: basis} : undefined,
+      evidence: cycle.request, previousReview: cycle.returned,
       primary: 'CLOSE', secondary: ['RETURN'], more: [{title: 'Gestión', ids: ['NOTE', 'TASK', 'MEMBER']}, jefatura]};
   }
   if (available.has('WITHDRAW')) return {tone: 'work', title: 'Esperando la decisión de la jefatura',
     text: 'Solicitaste terminar este Caso. Mientras la jefatura no decida, puedes retirar la solicitud y volver a gestión.',
+    evidence: cycle.request, previousReview: cycle.returned,
     secondary: ['WITHDRAW'], more: [{title: 'Gestión', ids: ['NOTE', 'TASK', 'MEMBER']}, jefatura]};
+  if (cycle.returned && bool(r, 'is_owner') && bool(r, 'can_write')) return {
+    tone: 'decision', title: 'Solicitud de término devuelta', text: 'Revisa las observaciones antes de volver a solicitar el término.',
+    evidence: cycle.returned, blockers: info.requestBlockers,
+    primary: available.has('ACK') ? 'ACK' : 'NOTE', secondary: ['TASK', 'REQUEST_CLOSE', 'CLOSE'],
+    more: [{ids: ['NOTE', 'MEMBER']}, jefatura],
+  };
   if (available.has('ACK')) return {tone: 'decision', title: 'Te asignaron este Caso',
     text: 'La responsabilidad ya es efectiva. Acusa recibo para dejar constancia; el acuse no registra una actuación.',
     primary: 'ACK', secondary: ['NOTE', 'TASK'], more: [{ids: ['REQUEST_CLOSE', 'CLOSE', 'MEMBER']}, jefatura]};
@@ -89,7 +107,7 @@ export function reqPlan(r: Row, available: Set<string>, info: {closeEnabled: boo
     primary: 'CLOSE', secondary: ['OPEN_CASE'], more: [{ids: ['CLASSIFY']}, others]};
   if (!available.size) return null;
   return {tone: 'work', title: 'Gestión del Requerimiento',
-    text: total === 0 ? 'Sin Casos.' : `${open} de ${total} ${total === 1 ? 'Caso abierto' : 'Casos abiertos'}. El Requerimiento se cierra de forma expresa cuando no quedan Casos abiertos.`,
+    text: total === 0 ? 'Sin Casos.' : `${open === 1 ? '1 Caso abierto' : `${open} Casos abiertos`} de ${total}. El Requerimiento se cierra de forma expresa cuando no quedan Casos abiertos.`,
     primary: available.has('OPEN_CASE') ? 'OPEN_CASE' : 'NOTE_NO_CASE', secondary: ['CLASSIFY'], more: [others, {ids: ['CLOSE']}]};
 }
 

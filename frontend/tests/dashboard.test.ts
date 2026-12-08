@@ -1,9 +1,33 @@
 // Inicio (0.9.4): una lista unica de pendientes, sin duplicados y de lo mas antiguo a lo mas reciente.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {pendingRows} from '../src/features/dashboard/dashboardModel.ts';
+import {dashboardSection, pendingRows} from '../src/features/dashboard/dashboardModel.ts';
+import {reopeningRoute, reopeningTarget} from '../src/app/routes.ts';
+import {pendingReopenings, reopeningCase} from '../src/features/detail/reopeningModel.ts';
 
 const queue = (route: string, items: object[]) => ({route, title: route, page: {items, total: items.length}});
+
+test('Inicio prioriza las funciones de coordinación y conserva la elección explícita', () => {
+  const distribution = {id: 'distribution'}, management = {id: 'management'}, personal = {id: 'personal'};
+  assert.equal(dashboardSection([distribution, management, personal], ''), management);
+  assert.equal(dashboardSection([distribution, management, personal], 'distribution'), distribution);
+  assert.equal(dashboardSection([personal], 'distribution'), personal);
+  assert.equal(dashboardSection([{id: 'technical'}], '')?.id, 'technical');
+  assert.equal(dashboardSection([{id: 'institutional'}], '')?.id, 'institutional');
+});
+
+test('Continuidad: la solicitud es una decisión distinta de la atención y abre la ficha con su destino', () => {
+  const row = {id: 5, reopening_id: 18, age_business_days: 2, requested_ms: 10};
+  assert.deepEqual(pendingRows([queue('atenciones', [{id: 5, age_business_days: 2, created_ms: 18}]), queue('req', [row, row])]).map(p => p.row.reopening_id),
+    [18, undefined]);
+  assert.equal(reopeningTarget(reopeningRoute(5, 18)), 18);
+  assert.equal(reopeningTarget('CAS/5?reapertura=18'), undefined);
+  assert.equal(reopeningTarget('REQ/5?reapertura=0'), undefined);
+  const p = {id: 18, case_id: 9, state: 'PENDIENTE'}, c = {id: 9, folio: 'CAS-A-000009'};
+  const r = {reopenings: [p, {id: 17, state: 'ACEPTADA'}, {id: 16, state: 'RECHAZADA'}], case_rows: [c]};
+  assert.deepEqual(pendingReopenings(r), [p]);
+  assert.equal(reopeningCase(r, p), c);
+});
 
 test('ordena por antigüedad y no repite un registro presente en dos colas', () => {
   const rows = pendingRows([

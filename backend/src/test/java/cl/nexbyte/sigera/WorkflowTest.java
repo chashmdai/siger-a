@@ -12,7 +12,7 @@ import static cl.nexbyte.sigera.Db.*;
 @SpringBootTest(webEnvironment=SpringBootTest.WebEnvironment.NONE)
 @ActiveProfiles("test")
 class WorkflowTest {
-    @Autowired Workflow flow;@Autowired Db db;@Autowired Access access;@Autowired Queries queries;
+    @Autowired Workflow flow;@Autowired Db db;@Autowired Access access;@Autowired Queries queries;@Autowired BoardQueries boards;
     long scope1,scope2,dist,head1,head2,prof;
     long rev(String table,long id){return n(db.one("SELECT revision FROM "+table+" WHERE id=?",id),"revision");}
     long user(String name,long scope,String role){
@@ -31,6 +31,7 @@ class WorkflowTest {
         head1=user("jefe1",scope1,"DIRECCION");head2=user("jefe2",scope2,"DIRECCION");
         grant(head1,"DIRECCION",uprRoot);grant(head2,"DIRECCION",updRoot);
         prof=user("prof",scope1,"PROFESIONAL");
+        long reader=user("lector-095",scope2,"LECTURA");grant(reader,Roles.CONSULTA_INSTITUCIONAL,null);
         long com=run("distribuidor","COM_CREATE",0,null,Map.of("intake",Map.of(),"scope_id",scope1,"channel","TELEFONO","received_at",Instant.now().minusSeconds(60).toString(),"subject","Prueba sintetica","body","Relato sintetico")).id();
         long sol=run("distribuidor","COM_ROUTE",com,rev("communication",com),Map.of("scope_id",scope1,"reason","Competencia sintetica")).id();
         long req=run("jefe1","SOL_ASSUME",sol,rev("solicitation",sol),Map.of("responsible_id",prof,"reason","Asuncion de prueba")).id();
@@ -48,6 +49,19 @@ class WorkflowTest {
         assertThrows(Problem.class,()->run("prof","CASE_CLOSE",cas,rev("case_record",cas),Map.of("reason","Sin actuación")));
         run("prof","CASE_NOTE",cas,rev("case_record",cas),Map.of("body","Orientación dada","effective_at",Instant.now().minusSeconds(1).toString()));
         run("prof","CASE_REQUEST_CLOSE",cas,rev("case_record",cas),Map.of("reason","Listo para cerrar"));
+        run("jefe1","CASE_RETURN",cas,rev("case_record",cas),Map.of("reason","Completar antecedentes"));
+        for(int i=0;i<100;i++)db.audit(prof,"CASE_NOTE","CAS",cas,scope1,"Actuación posterior de prueba");
+        var returned=queries.detail(access.actor("prof"),"CAS",cas);
+        assertEquals("EN_GESTION",s(returned,"state"));
+        assertFalse(rows(returned,"history").stream().anyMatch(e->s(e,"action").equals("CASE_RETURN")));
+        var review=rows(returned,"close_review_history").getFirst();
+        assertEquals("CASE_RETURN",s(review,"action"));
+        assertEquals("Completar antecedentes",s(review,"note"));
+        assertEquals("jefe1",s(review,"actor"));assertTrue(n(review,"at_ms")>0);
+        assertFalse(queries.detail(access.actor("lector-095"),"CAS",cas).containsKey("close_review_history"));
+        run("prof","CASE_REQUEST_CLOSE",cas,rev("case_record",cas),Map.of("reason","Antecedentes completados"));
+        assertEquals(List.of("CASE_REQUEST_CLOSE","CASE_RETURN"),rows(queries.detail(access.actor("jefe1"),"CAS",cas),"close_review_history")
+            .stream().map(e->s(e,"action")).toList());
         run("prof","CASE_WITHDRAW_CLOSE",cas,rev("case_record",cas),Map.of("reason","Necesito registrar otra gestion"));
         assertEquals("EN_GESTION",s(db.one("SELECT state FROM case_record WHERE id=?",cas),"state"));
         run("prof","CASE_CLOSE",cas,rev("case_record",cas),Map.of("reason","Resultado sintetico concluido"));
@@ -152,6 +166,18 @@ class WorkflowTest {
         assertEquals("APERTURA_ERRONEA",s(db.one("SELECT mode FROM closure_record WHERE case_id=?",opened),"mode"));
         run("jefe1","REQ_CLOSE",req5,rev("requirement",req5),Map.of("reason","Cierre expreso"));
         run("prof","REOPEN_REQUEST",req5,rev("requirement",req5),Map.of("case_id",opened,"reason","Nueva información"));
+        var pending=rows(queries.detail(access.actor("jefe1"),"REQ",req5),"reopenings").getFirst();
+        assertTrue(b(pending,"can_decide"));assertTrue(b(pending,"can_authorize"));
+        long petition=n(pending,"id");
+        var petitionBoard=boards.page(access.actor("jefe1"),"req",0,5,"","reopenings",null,"date","asc");
+        var listed=rows(petitionBoard,"items").getFirst();
+        assertEquals(1,n(petitionBoard,"total"));assertEquals(petition,n(listed,"reopening_id"));
+        assertEquals(req5,n(listed,"id"));assertEquals(s(openedCase,"folio"),s(listed,"reopening_case_folio"));
+        assertEquals(0,n(boards.page(access.actor("jefe2"),"req",0,5,"","reopenings",null),"total"));
+        var viewOnly=access.actor("lector-095");
+        assertEquals(0,n(boards.page(viewOnly,"req",0,5,"","reopenings",null),"total"));
+        var visible=rows(queries.detail(viewOnly,"REQ",req5),"reopenings").getFirst();
+        assertFalse(b(visible,"can_decide"));assertFalse(b(visible,"can_authorize"));
         var direct=new Workflow.Command(UUID.randomUUID(),"REOPEN_DIRECT",req5,rev("requirement",req5),Map.of("reason","Nueva gestión"));
         assertEquals(403,assertThrows(Problem.class,()->flow.run("prof",direct)).status);
         flow.run("jefe1",direct);
@@ -160,5 +186,19 @@ class WorkflowTest {
         assertEquals(1,db.count("SELECT COUNT(*) FROM reopening WHERE requirement_id=? AND case_id=? AND state='PENDIENTE'",req5,opened));
         assertEquals("CERRADO",s(db.one("SELECT state FROM case_record WHERE id=?",opened),"state"));
         assertEquals("ABIERTO",s(db.one("SELECT state FROM requirement WHERE id=?",req5),"state"));
+        var substitute=new Access.Actor(prof,"prof","prof",scope1,false,0,
+            List.of(new Access.Grant("JEFATURA",scope1)),Set.of(scope1),Set.of());
+        assertFalse(b(rows(queries.detail(substitute,"REQ",req5),"reopenings").getFirst(),"can_decide"));
+        assertEquals(0,n(boards.page(substitute,"req",0,5,"","reopenings",null),"total"));
+        run("jefe1","REOPEN_DECIDE",petition,rev("reopening",petition),Map.of("decision","RECHAZADA","reason","No procede"));
+        assertEquals(0,n(boards.page(access.actor("jefe1"),"req",0,5,"","reopenings",null),"total"));
+        run("prof","REOPEN_REQUEST",req5,rev("requirement",req5),Map.of("case_id",opened,"reason","Nueva prueba"));
+        long accepted=n(db.one("SELECT id FROM reopening WHERE requirement_id=? AND state='PENDIENTE'",req5),"id");
+        run("jefe1","REOPEN_DECIDE",accepted,rev("reopening",accepted),Map.of("decision","ACEPTADA","reason","Procede"));
+        assertEquals(0,n(boards.page(access.actor("jefe1"),"req",0,5,"","reopenings",null),"total"));
+        assertEquals("CASO_REABIERTO",s(rows(queries.detail(access.actor("prof"),"CAS",opened),"close_review_history").getFirst(),"action"));
     }
+
+    @SuppressWarnings("unchecked")
+    private static List<Map<String,Object>> rows(Map<String,Object> data,String key){return (List<Map<String,Object>>)data.get(key);}
 }

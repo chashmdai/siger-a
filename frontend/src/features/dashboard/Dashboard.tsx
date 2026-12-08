@@ -5,7 +5,7 @@ import {list, number, obj, text, when} from '../../lib/rows';
 import {has, REGISTRAR_ROLES} from '../../lib/access';
 import {scopeOf} from '../../lib/catalog';
 import type {Context} from '../../app/context';
-import {BOARD_DETAIL, boardRoute} from '../../app/routes';
+import {BOARD_DETAIL, boardRoute, reopeningRoute} from '../../app/routes';
 import {Kind, Status} from '../../components/Status';
 import {Icon} from '../../components/Icon';
 import {RegionMark} from '../../components/RegionMark';
@@ -13,10 +13,11 @@ import {Callout, EmptyState, ErrorMessage, PageHeader, Panel} from '../../compon
 import {ACTIONABLE, say, today} from './texts';
 import {DistributeButton} from '../detail/comActions';
 import {ageLabel, isTerminal} from '../worklist/boardModel';
-import {hidden, pendingRows, totalOf} from './dashboardModel';
+import {dashboardSection, hidden, pendingRows, totalOf} from './dashboardModel';
+import {OperationalHealth} from './OperationalHealth';
 
 /** Colas resumidas que se muestran en cada espacio de trabajo. */
-const QUEUES_BY_SECTION: Record<string, string[]> = {distribution: ['com'], management: ['sol', 'cas', 'atenciones'], personal: ['tareas', 'atenciones'], overview: [], intake: ['atenciones'], technical: [], audit: [], institutional: []};
+const QUEUES_BY_SECTION: Record<string, string[]> = {distribution: ['com'], management: ['sol', 'cas', 'atenciones', 'req'], personal: ['tareas', 'atenciones'], overview: [], intake: ['atenciones'], technical: [], audit: [], institutional: []};
 
 const goto = (r: Row) => {location.hash = boardRoute(text(r, 'route'), text(r, 'filter'));};
 
@@ -44,7 +45,7 @@ export default function Dashboard({ctx, version}: {ctx: Context; version: number
     return () => {active = false; clearInterval(timer);};
   }, [version, ctx.user.id]);
 
-  const sections = list(data, 'sections'), section = sections.find(s => text(s, 'id') === selected) ?? sections[0], role = section ? text(section, 'id') : '';
+  const sections = list(data, 'sections'), section = dashboardSection(sections, selected), role = section ? text(section, 'id') : '';
   const queues = list(data, 'queues').filter(q => (QUEUES_BY_SECTION[role] ?? []).includes(text(q, 'route')));
   const registrar = has(ctx.user, ...REGISTRAR_ROLES), operative = has(ctx.user, 'ADMINISTRATIVO', 'PROFESIONAL', 'JEFATURA', 'DIRECCION', 'DISTRIBUIDOR');
   // La primera atencion es la accion principal solo de quien atiende publico; para las demas funciones es un acceso mas.
@@ -52,7 +53,7 @@ export default function Dashboard({ctx, version}: {ctx: Context; version: number
   const rows = pendingRows(queues);
 
   return <section className="dashboard">
-    <PageHeader title={today()} lead={section ? say(text(section, 'help')) : 'Consultando tus funciones vigentes…'}
+    <PageHeader title={role === 'technical' ? 'Salud operativa' : today()} lead={section ? say(text(section, 'help')) : 'Consultando tus funciones vigentes…'}
       aside={(registrar || operative) && <div className="quick-actions">
         {registrar && <a className={'button' + (attends ? ' primary' : '')} href="#atencion"><Icon name="attention" size={18}/>Nueva atención</a>}
         {operative && <a className="button" href="#nuevo"><Icon name="inbox" size={18}/>Ingreso por clasificar</a>}
@@ -64,6 +65,7 @@ export default function Dashboard({ctx, version}: {ctx: Context; version: number
     {error && <ErrorMessage>{error}</ErrorMessage>}
     {loading && !section ? <div className="metrics" aria-busy="true" aria-label="Preparando tu inicio">{[0, 1, 2, 3].map(i => <span key={i} className="skeleton block"/>)}</div> : section && <div key={role} className="fade-in dashboard-body">
       <h2 className="sr-only">{say(text(section, 'title'))}</h2>
+      {role === 'technical' && has(ctx.user, 'TI') && <OperationalHealth version={version}/>}
       <div className="metrics">
         {list(section, 'metrics').map(m => {
           const count = number(m, 'count'), actionable = ACTIONABLE.has(text(m, 'route') + '/' + text(m, 'filter')) && count > 0;
@@ -86,11 +88,6 @@ export default function Dashboard({ctx, version}: {ctx: Context; version: number
         <a className="button" href="#com?filter=mine"><Icon name="mail" size={18}/>Mis registros</a>
       </div>}
       {role === 'overview' && <Callout tone="neutral">COM, SOL, REQ y Caso no son equivalentes: un REQ puede contener varios Casos. Los conteos se calculan sobre tu alcance autorizado, no sobre una página de resultados.</Callout>}
-      {role === 'technical' && <Panel title="Estado del sistema" icon="info">
-        <p>Versión {__SIGER_VERSION__}. El estado del consumidor del Formulario y del correo institucional está en Auditoría y operación.</p>
-        <p>Utiliza el diagnóstico y los respaldos de la instancia antes de una actualización.</p>
-        <a className="button sm" href="#auditoria">Ver operación autorizada<Icon name="arrowRight" size={16}/></a>
-      </Panel>}
       {role === 'personal' && <p className="dashboard-footnote"><Icon name="info" size={16}/>Los recordatorios vencidos son tu agenda personal, no un incumplimiento normativo. Un aviso no equivale a acuse ni a actuación.</p>}
     </div>}
   </section>;
@@ -99,16 +96,21 @@ export default function Dashboard({ctx, version}: {ctx: Context; version: number
 /** Fila de la lista de pendientes: tipo, folio, asunto, cola, antiguedad y estado; "Distribuir" junto a la fila (D77). */
 function PendingRow({r, queue, ctx}: {r: Row; queue: Row; ctx: Context}) {
   const kind = text(queue, 'route'), route = BOARD_DETAIL[kind] ?? 'CAS';
-  const age = isTerminal(r.state) ? '' : ageLabel(r.age_business_days);
-  const subject = text(r, 'subject') || text(r, 'title') || text(r, 'objective');
+  const reopening = number(r, 'reopening_id');
+  const age = !reopening && isTerminal(r.state) ? '' : ageLabel(r.age_business_days);
+  const caseFolio = text(r, 'reopening_case_folio');
+  const subject = reopening ? (caseFolio ? 'Reapertura de ' + caseFolio : 'Nueva gestión del Requerimiento') : text(r, 'subject') || text(r, 'title') || text(r, 'objective');
   return <li className={kind === 'com' && r.to_distribute === true ? 'work-row' : undefined}>
-    <button className="work-item" onClick={() => ctx.go(route, kind === 'tareas' ? number(r, 'case_id') : number(r, 'id'))}>
+    <button className="work-item" onClick={() => {
+      if (reopening) location.hash = reopeningRoute(number(r, 'id'), reopening);
+      else ctx.go(route, kind === 'tareas' ? number(r, 'case_id') : number(r, 'id'));
+    }}>
       <span className="work-item-ref"><Kind kind={route}/><span className="folio">{text(r, 'folio') || text(r, 'case_folio') || 'SOL ' + number(r, 'id')}</span>{kind === 'com' && <RegionMark catalog={ctx.catalog} row={r}/>}<span className="chip">{say(text(queue, 'title'))}</span></span>
       <span className="work-item-main">
         <strong>{subject || 'Sin asunto visible'}</strong>
-        <span>{kind === 'tareas' ? 'Fecha prevista: ' + when(r.due_ms) : scopeOf(ctx.catalog, r.destination_scope ?? r.principal_scope ?? r.scope_id ?? r.origin_scope)}</span>
+        <span>{kind === 'tareas' ? 'Fecha prevista: ' + when(r.due_ms) : scopeOf(ctx.catalog, r.reopening_scope ?? r.destination_scope ?? r.principal_scope ?? r.scope_id ?? r.origin_scope)}</span>
       </span>
-      <span className="work-item-end">{age && <span className="age"><strong>{age}</strong></span>}<Status value={r.state}/><Icon name="right" size={18}/></span>
+      <span className="work-item-end">{age && <span className="age"><strong>{age}</strong></span>}<Status value={reopening ? 'PENDIENTE' : r.state}/><Icon name="right" size={18}/></span>
     </button>
     {/* D77 (B02): boton hermano del enlace a la ficha, nunca anidado; abre el dialogo de distribucion de la ficha. */}
     {kind === 'com' && r.to_distribute === true && <DistributeButton ctx={ctx} row={r} className="sm work-item-action"/>}

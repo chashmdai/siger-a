@@ -14,7 +14,7 @@ import {Notes} from './Notes';
 import {noteFields, requestFlow, requestReopening, taskEditFields, taskFields} from './actions';
 import {DecisionBand, DetailGrid} from './parts';
 import type {Act} from './decisionModel';
-import {availableOf, casePlan, lastNote, resolve} from './decisionModel';
+import {availableOf, casePlan, closeCycle, resolve} from './decisionModel';
 import {RightsPanel} from '../../components/RightsPanel';
 import {CaseInvitations} from './CaseCitizen';
 
@@ -29,7 +29,7 @@ const ASSIGN_NOTE = 'Todas las tareas pendientes del Caso pasan al nuevo profesi
  */
 export function CaseDetail({r, ctx}: {r: Row; ctx: Context}) {
   const id = number(r, 'id'), state = text(r, 'state'), closed = state === 'CERRADO';
-  const head = bool(r, 'can_head'), write = bool(r, 'can_write'), owner = bool(r, 'is_owner');
+  const head = bool(r, 'can_head'), write = bool(r, 'can_write'), owner = write && bool(r, 'is_owner');
   const choice = (title: string, type: string, fields: Field[], note?: string) => choose(ctx, title, type, r, fields, note);
   const pendingTasks = number(r, 'pending_tasks');
   const pendingTasksTitle = (fallback: string) => pendingTasks > 0 ? 'Resuelve primero las tareas pendientes' : fallback;
@@ -40,6 +40,7 @@ export function CaseDetail({r, ctx}: {r: Row; ctx: Context}) {
   const mayConfirmClose = !closed && !bool(r, 'own_substitution') && (head && owner || owner && text(r, 'req_complexity') === 'BAJA' || head && state === 'EN_REVISION');
   const tasks = list(r, 'tasks');
   const inReview = state === 'EN_REVISION';
+  const cycle = closeCycle(r);
   // Acciones con las mismas condiciones y dialogos de 0.9.3; la banda solo decide donde se muestran (decisionModel).
   const acts: Record<string, Act | undefined> = {
     ACK: owner && unacknowledged ? {label: 'Acusar asignación', icon: 'check', run: () => choice('Acusar asignación', 'CASE_ACK', [], 'La responsabilidad ya es efectiva. Este acuse es manual y no registra una actuación.')} : undefined,
@@ -47,7 +48,14 @@ export function CaseDetail({r, ctx}: {r: Row; ctx: Context}) {
     TASK: !closed && write ? {label: 'Nueva tarea', icon: 'tasks', run: () => choice('Crear tarea del Caso', 'TASK_CREATE', taskFields(ctx, r))} : undefined,
     MEMBER: !closed && (head || owner) ? {label: 'Agregar integrante', icon: 'people', run: () => choice('Incorporar colaborador al equipo', 'CASE_MEMBER_ADD', [person(ctx.catalog, 'user_id', 'Colaborador del mismo ámbito', number(r, 'scope_id')), reason])} : undefined,
     REQUEST_CLOSE: !closed && owner && !inReview ? {label: 'Solicitar término', icon: 'send', disabled: !bool(r, 'can_request_close'), title: requestBlockers[0] ?? 'Solicitar término',
-      run: () => choice('Solicitar término', 'CASE_REQUEST_CLOSE', [reason], REQUEST_NOTE)} : undefined,
+      run: () => {
+        const returned = cycle.returned;
+        ctx.act({title: returned ? 'Volver a solicitar término' : 'Solicitar término', type: 'CASE_REQUEST_CLOSE',
+          id, revision: number(r, 'revision'), fields: [reason], note: returned ? <>
+            <p>{REQUEST_NOTE}</p>
+            <p><strong>{returned.label}</strong>{returned.context && <><br/><small>{returned.context}</small></>}<br/><span className="preserve">{returned.body}</span></p>
+          </> : REQUEST_NOTE});
+      }} : undefined,
     WITHDRAW: !closed && owner && inReview ? {label: 'Retirar mi solicitud de cierre', icon: 'arrowLeft', run: () => choice('Retirar solicitud de cierre', 'CASE_WITHDRAW_CLOSE', [reason], 'El Caso volverá a En gestión. Se conserva la solicitud original y se avisa a la jefatura.')} : undefined,
     CLOSE: mayConfirmClose ? {label: inReview ? 'Confirmar cierre' : 'Cerrar Caso', icon: 'lock', disabled: !bool(r, 'can_close'), title: pendingTasksTitle('Cerrar Caso'),
       run: () => choice('Cerrar este Caso', 'CASE_CLOSE', [reason], CLOSE_NOTE)} : undefined,
@@ -63,7 +71,7 @@ export function CaseDetail({r, ctx}: {r: Row; ctx: Context}) {
     RESUME: !closed && head && state === 'EN_ESPERA' ? {label: 'Salir de espera', icon: 'refresh', run: () => choice('Continuar gestión', 'CASE_RESUME', [reason])} : undefined,
     RETURN: !closed && head && inReview ? {label: 'Devolver con observaciones', icon: 'arrowLeft', run: () => ctx.act({title: 'Devolver término con observaciones', type: 'CASE_RETURN', id: number(r, 'id'), revision: number(r, 'revision'),
       fields: [{...reason, label: 'Observaciones para el responsable'}], submit: 'Devolver al responsable',
-      note: 'El Caso vuelve a «En gestión» con su responsable, que verá tus observaciones.' + (lastNote(r, 'CASE_REQUEST_CLOSE') ? ` Fundamento de su solicitud: «${lastNote(r, 'CASE_REQUEST_CLOSE')}».` : '')})} : undefined,
+      note: 'El Caso vuelve a «En gestión» con su responsable, que verá tus observaciones.' + (cycle.request?.body ? ` Fundamento de su solicitud: «${cycle.request.body}».` : '')})} : undefined,
   };
   const closedSummary = closed ? [humanize(r.closure_mode), when(r.closed_ms), nameOf(ctx.catalog, r.closed_by)].filter(Boolean).join(' · ') : undefined;
   const decisionFor = resolve(casePlan(r, availableOf(acts), {closedSummary, requestBlockers: acts.REQUEST_CLOSE?.disabled ? requestBlockers : []}), acts, 'decision-cas-' + id);
@@ -80,9 +88,6 @@ export function CaseDetail({r, ctx}: {r: Row; ctx: Context}) {
         {tasks.length === 0 ? <EmptyState compact icon="tasks" title="Sin tareas registradas">{!closed && write ? 'Usa «Nueva tarea» para agendar un recordatorio del equipo.' : undefined}</EmptyState>
           : <ul className="stack-list">{tasks.map(t => <Task key={number(t, 'id')} t={t} r={r} ctx={ctx}/>)}</ul>}
       </Panel>
-      {/* 0.9.4: los antecedentes al requiriente van despues de la gestion; no disponibles, en una linea con su motivo. */}
-      <CaseInvitations row={r} ctx={ctx}/>
-      <Files row={r} kind="CAS" ctx={ctx} editable={!closed && write}/>
     </>}
     side={<>
       <Panel title="Datos del Caso" icon="briefcase">
@@ -94,8 +99,10 @@ export function CaseDetail({r, ctx}: {r: Row; ctx: Context}) {
           ['Materia', humanize(r.matter, MATTER_LABELS)],
         ]}/>
       </Panel>
-      <RightsPanel rights={obj(r, 'rights')} kind="CAS" id={number(r, 'id')} ctx={ctx}/>
       {!closed && (head || owner) && <ClosureStatus row={r} action={owner && !mayConfirmClose && state !== 'EN_REVISION' ? 'request' : 'close'}/>}
+    </>}
+    full={<>
+      <RightsPanel rights={obj(r, 'rights')} kind="CAS" id={number(r, 'id')} ctx={ctx}/>
       <Panel title="Equipo" icon="people">
         <ul className="team">
           <li><span className="avatar sm" aria-hidden="true">{initials(nameOf(ctx.catalog, r.responsible_id))}</span><span><strong>{nameOf(ctx.catalog, r.responsible_id)}</strong><small>Responsable principal</small></span></li>
@@ -119,6 +126,8 @@ export function CaseDetail({r, ctx}: {r: Row; ctx: Context}) {
           {Boolean(f.successor_case_id) && <button className="sm" onClick={() => ctx.go('CAS', number(f, 'successor_case_id'))}>Sucesor (requiere permiso)</button>}
         </li>)}</ul>
       </Panel>}
+      <CaseInvitations row={r} ctx={ctx}/>
+      <Files row={r} kind="CAS" ctx={ctx} editable={!closed && write}/>
     </>}/>;
 }
 

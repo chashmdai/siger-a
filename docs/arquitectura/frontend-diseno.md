@@ -8,7 +8,9 @@ Decisiones: D91-D96 (`docs/DECISIONES_FUNCIONALES.md`). Registro del diseño: `d
 - `styles/tokens.css` define en `:root` la capa semántica del tema claro (tinta `--ink-*`, superficies `--bg`,
   `--surface*`, acción `--primary*` y `--on-primary`, carril `--rail-*`, banda `--decision-*`, estados `--warn/ok/
   danger/info-*`, tipos de registro `--kind-*`, marca D23, gráficos `--chart-*`, explorador `--stat-*`) y la escala
-  tipográfica de siete pasos `--fs-1` a `--fs-7` (12, 13, 14, 16, 20, 25 y 32 px).
+  tipográfica de siete pasos `--fs-1` a `--fs-7` (13,2; 14,3; 15,4; 17,6; 22; 27,5 y 35,2 px con raíz de 16 px).
+  La escala aumenta un 10 % en texto e iconos, y se aplica a la altura mínima de los controles sin multiplicar todos
+  los márgenes. Las luces de las cabeceras toman el ancho del área de trabajo y se difuminan dentro de sus bordes.
 - `styles/themes.css` redefine esa misma capa para `oscuro`, `contraste` y `rosado` (`<html data-theme>`), las muestras
   del selector (`--swatch-*`) y, solo en pantalla, los colores de los gráficos.
 - `styles/expression.css` (D96) es la capa expresiva, también solo con tokens: `--bg-gradient`, `--rail-gradient`,
@@ -52,6 +54,11 @@ publicada en `https://www.defensorianinez.cl/wp-content/themes/defensoria_theme/
 referencias externas) y el formulario. El selector de apariencia del ingreso son cuatro muestras (`ThemePicker
 variant="swatches"`).
 
+`app/Toasts.tsx`: la confirmación transitoria dura tres segundos y tiene un indicador de tiempo restante. Con el
+puntero o el foco encima, el tiempo se detiene. Se muestra una confirmación a la vez y se conservan hasta dos en espera.
+Los errores de esta capa tienen cierre manual y conservan su anuncio accesible. En movimiento reducido se omite la
+animación y el indicador de tiempo. Los avisos internos conservan su propia bandeja.
+
 ## Fichas
 
 - `features/detail/parts.tsx`: encabezado (tipo, folio y estado; el asunto como título si el servidor lo entrega),
@@ -60,7 +67,12 @@ variant="swatches"`).
 - `features/detail/decisionModel.ts`: cada ficha arma un mapa de acciones con las condiciones de 0.9.3 (`can_*`,
   estado, función) y el plan de su tipo (`casePlan`, `reqPlan`, `comPlan`, `solPlan`, `flowPlan`) decide qué va en
   la banda, qué como salida habitual y qué en «Más acciones». `resolve` nunca agrega ni pierde una acción
-  (`tests/decision.test.ts`, exhaustivo). El Caso en revisión muestra el último fundamento de `CASE_REQUEST_CLOSE`.
+  (`tests/decision.test.ts`, exhaustivo). Cuando corresponde al ciclo vigente, la banda de cierre muestra el fundamento,
+  la devolución con su autor, fecha y observaciones, y las acciones disponibles. La nueva solicitud presenta la devolución
+  también dentro del diálogo y durante la revisión.
+- Los paneles extensibles de derechos, caracterización y equipo quedan a todo el ancho bajo el pliego y el margen.
+  Decisiones, actuaciones y agenda conservan su lugar de lectura. En un REQ, la indicación de continuidad pendiente
+  conduce a la petición visible, con el foco en su tarjeta.
 - `RightsPanel` y `Characterization` resumen en una línea las variables sin listado vigente; `Files` reúne los
   documentos del requiriente y de la gestión en un panel. `historyModel.ts` presenta las notas de la historia sin
   códigos y `labels.humanize` acentúa los códigos sin etiqueta; lo guardado no cambia.
@@ -78,7 +90,12 @@ variant="swatches"`).
 - `features/dashboard/Dashboard.tsx`: cifras de cada bandeja como accesos (desde 1240 px, en una columna lateral
   de mosaicos junto a la cola) y una lista única de pendientes
   (`dashboardModel.pendingRows`, sin duplicados, de lo más antiguo a lo más reciente). `texts.say` compara sin
-  diacríticos (el servidor entrega los textos con tildes desde D94).
+  diacríticos (el servidor entrega los textos con tildes desde D94). Con funciones de jefatura vigentes se prioriza
+  Coordinación, salvo elección explícita de otra vista durante la visita a Inicio. La cola de continuidad lleva a la
+  solicitud en la ficha REQ y ofrece la bandeja de Requerimientos filtrada si hay más filas.
+- `OperationalHealth` se muestra en Inicio de TI y usa la versión de `/api/health` y el resumen técnico de
+  `/api/administration`. El correo al ciudadano tiene su propio modo de habilitación y contadores. Comparte con Graph
+  el ciclo, el último éxito y el incidente del trabajador. Auditoría y operación contiene los controles y el diagnóstico.
 
 ## Primera atención y diálogos
 
@@ -88,6 +105,10 @@ variant="swatches"`).
 - `components/ActionDialog.tsx`: formulario `noValidate` que informa las mismas restricciones de los controles junto
   a cada campo y en un resumen enfocable; el botón nombra la acción si el título es breve; la nota de reintento con la
   misma clave aparece solo si el resultado quedó incierto.
+- `RightsEditor` separa la descripción de cada rótulo y presenta las ramas en una región desplazable por teclado de
+  altura estable. El encabezado y las acciones del diálogo quedan fuera de esa región. El selector de instituciones
+  actualiza región y comuna juntas al cambiar de región y conserva las otras instituciones y los valores vigentes al
+  abrir una rectificación.
 
 ## Explorador y seguimiento
 

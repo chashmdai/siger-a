@@ -45,9 +45,9 @@ export const NOT_ROUTABLE = 'Esta comunicación ya no está por distribuir; abre
 export async function distributeFromRow(ctx: Context, id: number) {
   try {
     const r = await request(`/detail/COM/${id}`);
-    if (!bool(r, 'can_route')) {ctx.message(NOT_ROUTABLE); return;}
+    if (!bool(r, 'can_route')) {ctx.message(NOT_ROUTABLE, 'error'); return;}
     routeDialog(ctx, r);
-  } catch (e) {ctx.message((e as Error).message);}
+  } catch (e) {ctx.message((e as Error).message, 'error');}
 }
 
 /** Boton "Distribuir" de una fila por distribuir (bandeja y cola de Inicio): hermano del enlace a la ficha, nunca dentro. */

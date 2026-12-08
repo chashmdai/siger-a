@@ -1,4 +1,4 @@
-import {useContext} from 'react';
+import {useContext, useEffect} from 'react';
 import type {ReactNode} from 'react';
 import type {Row} from '../../lib/rows';
 import {bool, list, number, obj, text, when} from '../../lib/rows';
@@ -28,6 +28,13 @@ import {closeState, completeness, fichaVars} from './characterizationModel.ts';
 import {blockersOf} from './ClosureStatus';
 import {closeNoticeAction} from './CloseNotice';
 import {offerOf} from '../../lib/closeNoticeModel';
+import {pendingReopenings, reopeningAnchor, reopeningCase} from './reopeningModel';
+
+function focusReopening(id: number) {
+  const item = document.getElementById(reopeningAnchor(id));
+  item?.focus({preventScroll: true});
+  item?.scrollIntoView({block: 'start'});
+}
 
 /**
  * Requerimiento: puede contener varios Casos. La jefatura principal clasifica, abre Casos,
@@ -37,7 +44,13 @@ export function RequirementDetail({r, ctx}: {r: Row; ctx: Context}) {
   const head = bool(r, 'can_head'), closed = text(r, 'state') === 'CERRADO';
   const hasAttention = Object.keys(obj(r, 'attention')).length > 0;
   // En la vista previa de bandeja la ficha de primera atencion queda en la ficha completa (contexto y decision rapida).
-  const preview = useContext(DetailContext)?.preview === true;
+  const detail = useContext(DetailContext);
+  const preview = detail?.preview === true;
+  const target = detail?.reopeningId;
+  const hasTarget = target != null && list(r, 'reopenings').some(p => number(p, 'id') === target);
+  useEffect(() => {
+    if (!preview && hasTarget && target != null) focusReopening(target);
+  }, [preview, hasTarget, target, r.id]);
   const caseScopes = (r.case_scopes as number[]) ?? [];
   // REQ de una sede: la Coordinacion registra su materia (D9); el Caso nuevo parte con ella.
   const regional = scopeRow(ctx.catalog, r.principal_scope)?.regional === true;
@@ -69,6 +82,7 @@ export function RequirementDetail({r, ctx}: {r: Row; ctx: Context}) {
   ], 'La decisión queda auditada. El vínculo no reabre el REQ ni reemplaza una actuación profesional.');
   const returnLink = (l: Row) => choose(ctx, 'Devolver COM rechazada a clasificación', 'LINK_RETURN', l, [reason], 'Conserva la COM, su folio y este rechazo. No abre otro REQ ni elimina el antecedente.');
   const continuity = list(r, 'flows').length + list(r, 'reopenings').length;
+  const pending = pendingReopenings(r);
   // Acciones con las mismas condiciones y dialogos de 0.9.3; la banda solo decide donde se muestran (decisionModel).
   const closeEnabled = bool(r, 'can_close') || closing.enabled;
   const acts: Record<string, Act | undefined> = {
@@ -91,6 +105,14 @@ export function RequirementDetail({r, ctx}: {r: Row; ctx: Context}) {
   }), acts, 'decision-req-' + number(r, 'id'));
 
   return <>
+    {!preview && pending.length > 0 && <Callout tone="warn" title={pending.length === 1 ? 'Solicitud de continuidad pendiente' : 'Solicitudes de continuidad pendientes'}>
+      <div className="actions compact">{pending.map(p => {
+        const folio = text(reopeningCase(r, p) ?? {}, 'folio');
+        return <button key={number(p, 'id')} className="sm" onClick={() => focusReopening(number(p, 'id'))}>
+          {p.case_id == null ? 'Ver solicitud de nueva gestión' : 'Ver solicitud de reapertura' + (folio ? ' de ' + folio : '')}<Icon name="arrowRight" size={16}/>
+        </button>;
+      })}</div>
+    </Callout>}
     {hasAttention && !preview && <Attention key={String(r.id) + ':' + String(r.revision)} ctx={ctx} row={r}/>}
     <DetailGrid
       main={<>
@@ -126,7 +148,6 @@ export function RequirementDetail({r, ctx}: {r: Row; ctx: Context}) {
           </ul>
           {list(r, 'reopenings').map(p => <Reopening key={number(p, 'id')} p={p} r={r} ctx={ctx}/>)}
         </Panel>}
-        <Files row={r} kind="REQ" ctx={ctx} editable={!closed && bool(r, 'can_attention_without_case')}/>
       </>}
       side={<>
         <Panel title="Datos del REQ" icon="folder">
@@ -140,9 +161,12 @@ export function RequirementDetail({r, ctx}: {r: Row; ctx: Context}) {
           ]}/>
           {bool(r, 'can_read_com') && <button className="block" onClick={() => ctx.go('COM', number(r, 'communication_id'))}><Icon name="mail" size={18}/>Consultar COM de origen</button>}
         </Panel>
+        {!closed && head && <ClosureStatus row={r}/>}
+      </>}
+      full={<>
         <RightsPanel rights={obj(r, 'rights')} kind="REQ" id={number(r, 'id')} ctx={ctx}/>
         <Characterization c={characterization} comId={number(r, 'communication_id')} ctx={ctx} closedRecord/>
-        {!closed && head && <ClosureStatus row={r}/>}
+        <Files row={r} kind="REQ" ctx={ctx} editable={!closed && bool(r, 'can_attention_without_case')}/>
       </>}/>
   </>;
 }
@@ -150,14 +174,20 @@ export function RequirementDetail({r, ctx}: {r: Row; ctx: Context}) {
 /** Peticion de nueva gestion: la jefatura del Caso decide; un REQ cerrado requiere autorizar su reactivacion. */
 function Reopening({p, r, ctx}: {p: Row; r: Row; ctx: Context}) {
   const head = bool(r, 'can_head'), closed = text(r, 'state') === 'CERRADO';
-  const caseRow = list(r, 'case_rows').find(c => number(c, 'id') === number(p, 'case_id'));
-  const canDecide = caseRow ? headAt(ctx.user, number(caseRow, 'scope_id')) : head;
-  return <div className="card">
-    <div className="row-between"><strong>Solicitud de nueva gestión #{number(p, 'id')}</strong><Status value={p.state}/></div>
+  const caseRow = reopeningCase(r, p);
+  const canDecide = p.can_decide ?? (p.case_id == null ? head : !!caseRow && headAt(ctx.user, number(caseRow, 'scope_id')) && !bool(caseRow, 'own_substitution'));
+  const canAuthorize = p.can_authorize ?? (head && closed);
+  const id = reopeningAnchor(number(p, 'id'));
+  return <section className="card reopening" id={id} tabIndex={-1} aria-labelledby={id + '-title'}>
+    <div className="row-between"><h3 id={id + '-title'}>{p.case_id == null ? 'Solicitud de nueva gestión' : 'Solicitud de reapertura de Caso'} #{number(p, 'id')}</h3><Status value={p.state}/></div>
+    <p className="timeline-meta">{nameOf(ctx.catalog, p.requested_by)} · {when(p.requested_ms)}</p>
+    {caseRow && <p>Caso {bool(caseRow, 'readable')
+      ? <a className="folio" href={`#CAS/${number(caseRow, 'id')}`}>{text(caseRow, 'folio')}</a>
+      : <span className="folio">{text(caseRow, 'folio')}</span>}</p>}
     <p className="preserve">{text(p, 'reason')}</p>
     {text(p, 'state') === 'PENDIENTE' && <div className="actions">
-      {head && closed && <button className="sm" onClick={() => choose(ctx, 'Autorizar reactivación del REQ', 'REOPEN_AUTHORIZE', p, [reason], 'La autorización sola no reabre. Se aplica al aceptar la petición.')}>Autorizar reactivación del REQ</button>}
+      {canAuthorize && <button className="sm" onClick={() => choose(ctx, 'Autorizar reactivación del REQ', 'REOPEN_AUTHORIZE', p, [reason], 'La autorización sola no reabre. Se aplica al aceptar la petición.')}>Autorizar reactivación del REQ</button>}
       {canDecide && <button className="sm primary" onClick={() => choose(ctx, 'Decidir nueva gestión', 'REOPEN_DECIDE', p, [decision([['ACEPTADA', 'Aceptar'], ['RECHAZADA', 'Rechazar']]), reason])}>Decidir</button>}
     </div>}
-  </div>;
+  </section>;
 }

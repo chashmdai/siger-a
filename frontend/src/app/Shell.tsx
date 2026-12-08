@@ -7,6 +7,8 @@ import {ThemePicker} from '../components/ThemePicker';
 import {useExit} from '../components/useExit';
 import {environment} from '../lib/api';
 import type {MenuGroup} from './menu';
+import type {ToastItem} from './toastModel';
+import {Toasts} from './Toasts';
 import emblem from '../assets/emblema-320.png';
 
 /** Bandeja que corresponde a cada ficha, para mantener la orientacion en la navegacion. */
@@ -103,23 +105,7 @@ function Progress() {
   return <div className={'progress' + (active ? ' active' : '')} aria-hidden="true"/>;
 }
 
-/** Aviso de resultado: se anuncia a lectores de pantalla y se retira solo, salvo con el puntero o el foco encima. */
-export function Toast({message, close}: {message: string; close: () => void}) {
-  const [leaving, exit] = useExit(close, 200);
-  const hold = useRef(false);
-  useEffect(() => {
-    const timer = window.setInterval(() => {if (!hold.current) exit();}, 9000);
-    return () => window.clearInterval(timer);
-  }, [exit]);
-  return <div className={'toast' + (leaving ? ' leaving' : '')} onMouseEnter={() => {hold.current = true;}} onMouseLeave={() => {hold.current = false;}}
-    onFocus={() => {hold.current = true;}} onBlur={() => {hold.current = false;}}>
-    <Icon name="checkCircle"/>
-    <p>{message}</p>
-    <button className="ghost icon-only sm" aria-label="Cerrar aviso" onClick={exit}><Icon name="close" size={18}/></button>
-  </div>;
-}
-
-export function Shell({groups, view, user, refresh, logout, palette, sourceCommit, message, clearMessage, children}: SidebarProps & {message: string; clearMessage: () => void; children: ReactNode}) {
+export function Shell({groups, view, user, refresh, logout, palette, sourceCommit, toasts, closeToast, children}: SidebarProps & {toasts: ToastItem[]; closeToast: (id: number) => void; children: ReactNode}) {
   const [drawer, setDrawer] = useState(false);
   const main = useRef<HTMLElement>(null);
   // Transicion entre pantallas: la nueva llega con un desplazamiento breve (sin remontar el contenido); nada con movimiento reducido.
@@ -156,6 +142,6 @@ export function Shell({groups, view, user, refresh, logout, palette, sourceCommi
       </div>
     </div>
     {drawer && <Drawer {...{groups, view, user, refresh, logout, palette, sourceCommit}} close={() => setDrawer(false)}/>}
-    <div className="toasts" aria-live="polite" role="status">{message && <Toast key={message} message={message} close={clearMessage}/>}</div>
+    <Toasts items={toasts} close={closeToast}/>
   </>;
 }
