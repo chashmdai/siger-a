@@ -103,6 +103,7 @@ decision no cambia; una decision nueva agrega su fila.
 | D93 | Bandejas con asunto, antigüedad y orden | Precisión 0.9.4 | vigente |
 | D94 | Ortografía de los mensajes del servidor | Precisión 0.9.4 | vigente |
 | D95 | Compilación atribuida solo con árbol limpio | Precisión 0.9.4 | vigente |
+| D96 | Segunda dirección «Pliego y luz», acceso y vista previa | Continuación 0.9.4 | vigente; complementa D91 |
 
 Corte de decisiones: conversacion del 7 de noviembre de 2026 con el responsable del proyecto. Los documentos de octubre son referencias, no mandatos para reproducir todas sus decisiones tecnicas. Esta lista no acredita designaciones personales, produccion o cumplimiento completo.
 
@@ -824,4 +825,14 @@ estadística de 0.9.3.
 - **D95. Compilación atribuida (F5).** `Build.ps1` solo compila y empaqueta con el árbol de trabajo idéntico al
   commit declarado (sin cambios ni archivos sin seguimiento, y con el mismo `HEAD` al empaquetar). Para iterar
   se usa Maven directamente, sin atribución de commit.
+- **D96. Segunda dirección «Pliego y luz» (continuación de 0.9.4, 2026-12-08).** Conserva la organización de D91
+  (pliego, margen, banda de decisión, bandejas, navegación y temas) y le agrega una capa expresiva por tokens: luz de
+  los colores del emblema sobre la mesa, superficies translúcidas y sombras del tema, degradados en el carril y en la
+  banda, color por tipo de registro (COM, SOL, REQ, Caso y flujos) en cabeceras, cifras, recorrido y seguimiento, y
+  movimiento con propósito (transición entre pantallas, revelado del cambio de tema, entrada de banda, filas y
+  legajo), siempre con alternativa para movimiento reducido. El alto contraste anula todos los efectos. El acceso es
+  una portada de expediente con el logotipo oficial completo de la Defensoría sobre un membrete blanco, sin la nota
+  técnica de `bootstrap-usuarios.csv` y con un selector de apariencia compacto. La vista previa de bandejas muestra
+  contexto y decisión rápida (banda, datos clave y últimas decisiones) con las mismas acciones de la ficha. No cambian
+  permisos, comandos, cifras, consultas ni exportaciones.
 

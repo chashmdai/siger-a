@@ -349,6 +349,7 @@
   --kind-com-dot: #1a86b5; --kind-sol-dot: #c87814; --kind-req-dot: #5c9426; --kind-cas-dot: #b0336f; --kind-flujo-dot: #d0562b;
 
   --auth-light: radial-gradient(720px 540px at 16% 18%, rgba(247, 165, 65, .26), transparent 70%), radial-gradient(680px 540px at 88% 84%, rgba(228, 77, 127, .38), transparent 70%), radial-gradient(520px 420px at 84% 8%, rgba(245, 215, 15, .12), transparent 70%), radial-gradient(600px 480px at 8% 96%, rgba(52, 170, 215, .18), transparent 70%);
+  --decision-evidence-bg: rgba(64, 10, 36, .24);
   color-scheme: light;
 }
 

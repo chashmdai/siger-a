@@ -102,3 +102,18 @@ test('cada color de chartModel tiene su equivalente del tema en pantalla; la des
     assert.equal(light.get('--chart-' + (i + 1)), color, 'el tema claro usa la misma paleta que se descarga');
   });
 });
+
+// BUG-UX-01 (0.9.4): el menu "Mas acciones" vive dentro de la banda de decision en el DOM; una regla descendiente de la
+// banda (".decision-band ... button") le heredaba la tinta blanca y en el tema claro el menu quedaba ilegible.
+test('las reglas de la banda de decision no alcanzan los botones de sus menus emergentes', () => {
+  for (const name of ['components.css', 'screens.css', 'expression.css']) {
+    const css = read(name);
+    for (const m of css.matchAll(/([^{}]*\.decision-band[^{}]*)\{/g)) {
+      for (const selector of m[1].split(',')) {
+        assert.ok(!/\.decision-buttons\s+(button|a)\b/.test(selector), `${name}: selector descendiente ${selector.trim()}`);
+        assert.ok(!/\.decision-band(:not\(\.idle\))?\s+(button|a)\b/.test(selector), `${name}: selector descendiente ${selector.trim()}`);
+      }
+    }
+    assert.ok(/\.more-menu button \{[^}]*--btn-ink: var\(--ink-800\)/.test(read('components.css')), 'el menu fija su propia tinta');
+  }
+});

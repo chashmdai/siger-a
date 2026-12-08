@@ -196,3 +196,19 @@ dialog.modal, dialog.palette, .more-menu, .session-menu {
 .tracking-timeline > li { animation: row-in var(--slow) var(--ease-out) both; }
 .tracking-timeline > li:nth-child(2) { animation-delay: 50ms; } .tracking-timeline > li:nth-child(3) { animation-delay: 100ms; } .tracking-timeline > li:nth-child(n+4) { animation-delay: 150ms; }
 @media (prefers-reduced-motion: reduce) { .tracking-timeline > li { animation: none; } }
+
+/* ---- Inicio en pantallas anchas: la cola manda en la columna principal; las cifras, en una columna de mosaicos ---- */
+@media (min-width: 1240px) {
+  .dashboard-body:has(> .panel) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(250px, 300px); column-gap: 1.25rem; align-items: start; }
+  .dashboard-body:has(> .panel) > * { grid-column: 1; }
+  .dashboard-body:has(> .panel) > .metrics {
+    grid-column: 2; grid-row: 1 / span 6; position: sticky; top: 76px;
+    grid-template-columns: minmax(0, 1fr); gap: .6rem; margin: 0;
+  }
+  .dashboard-body:has(> .panel) .metric {
+    grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "label value" "hint value";
+    min-height: 88px; padding: .85rem 1rem .85rem 1.15rem;
+  }
+  .dashboard-body:has(> .panel) .metric-value { font-size: var(--fs-7); align-self: center; }
+  .dashboard-body:has(> .panel) .metric-label { align-self: end; }
+}
