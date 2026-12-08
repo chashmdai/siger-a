@@ -192,3 +192,6 @@ main#contenido {
   .topbar-brand .brand-name { display: none; }
   main#contenido { padding-top: 1.1rem; }
 }
+/* Foco sobre el carril y la barra oscura (movil): anillo en la tinta del carril, >= 3:1 en los cuatro temas */
+.sidebar :focus-visible, .drawer :focus-visible { outline-color: var(--rail-ink); box-shadow: none; }
+@media (max-width: 1080px) { .topbar :focus-visible { outline-color: var(--rail-ink); box-shadow: none; } }

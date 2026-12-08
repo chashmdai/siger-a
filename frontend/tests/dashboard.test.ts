@@ -22,3 +22,10 @@ test('sin antigüedad (tareas) se ordenan al final por fecha; atenciones y REQ s
   assert.deepEqual(rows.map(p => p.row.id), [3, 8, 9]);
   assert.deepEqual(pendingRows([]), []);
 });
+
+test('el contador usa los totales del servidor y ofrece ver las colas que no caben', async () => {
+  const {totalOf, hidden} = await import('../src/features/dashboard/dashboardModel.ts');
+  const queues = [{route: 'com', page: {items: [{id: 1}, {id: 2}], total: 10}}, {route: 'sol', page: {items: [{id: 3}], total: 1}}];
+  assert.equal(totalOf(queues), 11);
+  assert.deepEqual(hidden(queues).map(q => q.route), ['com']);
+});

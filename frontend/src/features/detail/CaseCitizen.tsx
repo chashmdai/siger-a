@@ -1,6 +1,7 @@
 import type {Context} from '../../app/context';
 import type {Field} from '../../components/ActionDialog';
 import {Callout, EmptyState, Panel} from '../../components/Primitives';
+import {Icon} from '../../components/Icon';
 import {choose} from '../../lib/fields';
 import type {Row} from '../../lib/rows';
 import {bool, list, number, text, when} from '../../lib/rows';
@@ -37,6 +38,11 @@ export function CaseInvitations({row, ctx}: {row: Row; ctx: Context}) {
     }
     choose(ctx, 'Solicitar antecedentes', 'CASE_INVITE', row, fields, 'Se enviará un correo a la dirección declarada.');
   };
+  // 0.9.4: sin invitaciones y sin poder solicitarlas, el estado (D67) queda en una linea con sus motivos al abrirla.
+  if (!eligible && !invitations.length) return <details className="detail-note">
+    <summary>Solicitar antecedentes al requiriente no está disponible para este Caso<Icon name="down" size={16}/></summary>
+    {blockers.length > 0 && <p>{blockers.join(' ')}</p>}
+  </details>;
   return <Panel title="Antecedentes solicitados" icon="inbox">
     {eligible ? <button onClick={request}>Solicitar antecedentes</button> : mayWrite && blockers.length > 0 && <p className="muted">{blockers.join(' ')}</p>}
     {invitations.length === 0 && eligible && <EmptyState compact icon="inbox" title="Sin solicitudes de antecedentes"/>}

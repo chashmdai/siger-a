@@ -121,12 +121,14 @@ class ComBoardMarkTest {
         assertEquals(true,byId(all).get(routed).get("risk"));assertEquals(false,byId(all).get(routed).get("to_distribute"));
         assertFalse(all.toString().contains("verdadero"),"el valor del campo no viaja");
 
-        // Cola "Ingresos por distribuir" de Inicio: las primeras 5 de Por distribuir, con la misma marca y el mismo total.
+        // Cola "Ingresos por distribuir" de Inicio: desde 0.9.4 (D93), las 5 mas antiguas de Por distribuir (la bandeja
+        // ordenada por fecha de recepcion ascendente), con la misma marca y el mismo total.
+        var oldest=boards.page(access.actor("distribucion"),"com",0,100,"","pending",null,"date","asc");
         @SuppressWarnings("unchecked")
         var queues=(List<Map<String,Object>>)boards.dashboard(access.actor("distribucion")).get("queues");
         var queue=queues.stream().filter(q->"Ingresos por distribuir".equals(q.get("title"))).findFirst().orElseThrow();
         @SuppressWarnings("unchecked") var qpage=(Map<String,Object>)queue.get("page");
-        assertEquals(ids(pending).subList(0,5),ids(qpage));
+        assertEquals(ids(oldest).subList(0,5),ids(qpage));
         assertEquals(pending.get("total"),qpage.get("total"));
         for(var r:items(qpage)){
             assertEquals(byId(pending).get(n(r,"id")),r);

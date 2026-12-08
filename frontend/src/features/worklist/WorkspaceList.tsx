@@ -5,7 +5,7 @@ import {BOARD_SEARCH_EVENT, readBoardQuery, saveBoardQuery} from './boardSearch'
 import type {Row} from '../../lib/rows';
 import {list, number, text, when} from '../../lib/rows';
 import {nameOf, scopeOf, scopes} from '../../lib/catalog';
-import {CHANNEL_LABELS, FLOW_LABELS, humanize} from '../../lib/labels';
+import {CHANNEL_LABELS, FLOW_LABELS, humanize, KIND_LABELS} from '../../lib/labels';
 import type {Context} from '../../app/context';
 import {BOARD_DETAIL, DETAIL_KINDS} from '../../app/routes';
 import {Table} from '../../components/Table';
@@ -111,9 +111,10 @@ export function columnsFor(kind: string, ctx: Context): Column[] {
     ];
     case 'avisos': return [
       {name: 'Fecha', sort: 'date', render: r => <span className="nowrap">{when(r.at_ms)}</span>},
-      {name: 'Aviso', render: r => <span className={r.read_ms ? '' : 'cell-subject'}>{!r.read_ms && <span className="unread-dot" aria-hidden="true"/>}{noticeText(text(r, 'text_value'))}{!r.read_ms && <span className="sr-only"> (sin leer)</span>}</span>},
+      {name: 'Aviso', render: r => <><span className={r.read_ms ? '' : 'cell-subject'}>{!r.read_ms && <span className="unread-dot" aria-hidden="true"/>}{noticeText(text(r, 'text_value'))}{!r.read_ms && <span className="sr-only"> (sin leer)</span>}</span>
+        {KIND_LABELS[text(r, 'resource_type')] && <small className="cell-meta">Sobre: {KIND_LABELS[text(r, 'resource_type')]}</small>}</>},
       {name: 'Lectura', sort: 'read', render: r => r.read_ms ? <span className="chip"><Icon name="check" size={14}/>Leído</span> : <button className="sm" onClick={() => ctx.act({title: 'Marcar aviso leído', type: 'NOTICE_READ', id: number(r, 'id'), revision: null, fields: [], after: ctx.reload})}>Marcar leído</button>},
-      {name: 'Registro', render: r => DETAIL_KINDS.includes(text(r, 'resource_type')) ? <button className="sm" title="Se abre con tus permisos actuales" onClick={open(text(r, 'resource_type'), number(r, 'resource_id'))}>Abrir registro</button> : <span className="muted">{text(r, 'resource_type')}</span>},
+      {name: 'Registro', render: r => DETAIL_KINDS.includes(text(r, 'resource_type')) ? <button className="ghost sm" title="Se abre con tus permisos actuales" onClick={open(text(r, 'resource_type'), number(r, 'resource_id'))}>Abrir registro</button> : <span className="muted">{text(r, 'resource_type')}</span>},
     ];
     default: return [reference, state];
   }
@@ -121,7 +122,8 @@ export function columnsFor(kind: string, ctx: Context): Column[] {
 
 /** Fila que abre su ficha al hacer clic en cualquier parte (el enlace de referencia sigue disponible por teclado). */
 export function opener(kind: string, ctx: Context): ((r: Row) => void) | undefined {
-  if (kind === 'avisos') return undefined;
+  // Avisos (0.9.4): la fila abre su registro con los permisos actuales; no lo marca como leido (eso es un comando aparte).
+  if (kind === 'avisos') return r => {if (DETAIL_KINDS.includes(text(r, 'resource_type'))) ctx.go(text(r, 'resource_type'), number(r, 'resource_id'));};
   if (kind === 'tareas') return r => ctx.go('CAS', number(r, 'case_id'));
   return r => ctx.go(BOARD_DETAIL[kind] ?? 'FLUJO', number(r, 'id'));
 }
@@ -236,7 +238,7 @@ export default function WorkspaceList({kind, initialFilter, ctx, version}: {kind
           <label className="input-icon">
             <span className="sr-only">Buscar por folio o asunto visible</span>
             <Icon name="search" size={18}/>
-            <input type="search" maxLength={160} placeholder="Buscar por folio o asunto" value={q} onChange={e => setQ(e.target.value)}/>
+            <input type="search" maxLength={160} placeholder={kind === 'avisos' ? 'Buscar en el texto del aviso' : 'Buscar por folio o asunto'} value={q} onChange={e => setQ(e.target.value)}/>
           </label>
           {kind !== 'avisos' && <label className="board-scope">
             <span className="sr-only">Ámbito</span>

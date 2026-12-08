@@ -20,3 +20,8 @@ export function pendingRows(queues: Row[]): Pending[] {
   const at = (p: Pending) => number(p.row, 'due_ms') || number(p.row, 'received_ms') || number(p.row, 'created_ms') || number(p.row, 'updated_ms');
   return out.sort((a, b) => age(b) - age(a) || at(a) - at(b));
 }
+
+/** Total pendiente de las colas (los totales del servidor, no las filas mostradas). */
+export const totalOf = (queues: Row[]) => queues.reduce((sum, q) => sum + number(obj(q, 'page'), 'total'), 0);
+/** Colas con mas filas que las mostradas en Inicio: se ofrece abrir la bandeja completa. */
+export const hidden = (queues: Row[]) => queues.filter(q => number(obj(q, 'page'), 'total') > list(obj(q, 'page'), 'items').length);

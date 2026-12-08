@@ -13,7 +13,7 @@ import {Callout, EmptyState, ErrorMessage, PageHeader, Panel} from '../../compon
 import {ACTIONABLE, say, today} from './texts';
 import {DistributeButton} from '../detail/comActions';
 import {ageLabel, isTerminal} from '../worklist/boardModel';
-import {pendingRows} from './dashboardModel';
+import {hidden, pendingRows, totalOf} from './dashboardModel';
 
 /** Colas resumidas que se muestran en cada espacio de trabajo. */
 const QUEUES_BY_SECTION: Record<string, string[]> = {distribution: ['com'], management: ['sol', 'cas', 'atenciones'], personal: ['tareas', 'atenciones'], overview: [], intake: ['atenciones'], technical: [], audit: [], institutional: []};
@@ -74,11 +74,12 @@ export default function Dashboard({ctx, version}: {ctx: Context; version: number
           </button>;
         })}
       </div>
-      {queues.length > 0 && <Panel flush title="Lo que espera tu decisión" icon="inbox" count={rows.length}
-        description="De lo más antiguo a lo más reciente, según tus colas. La antigüedad en días hábiles no es un plazo."
-        actions={<div className="queue-links">{queues.map(q => <button key={text(q, 'title')} className="ghost sm" onClick={() => goto(q)}>{say(text(q, 'title'))} <span className="panel-count">{number(obj(q, 'page'), 'total')}</span></button>)}</div>}>
+      {queues.length > 0 && <Panel flush title="Lo que espera tu decisión" icon="inbox" count={totalOf(queues)}
+        description="Las más antiguas de cada cola, de lo más antiguo a lo más reciente. La antigüedad en días hábiles no es un plazo.">
         {rows.length === 0 ? <EmptyState compact icon="checkCircle" title="Nada pendiente en tus colas">Los registros aparecerán aquí cuando te corresponda intervenir.</EmptyState>
           : <ul className="work-list">{rows.map(({row: r, queue}) => <PendingRow key={text(queue, 'route') + ':' + number(r, 'id')} r={r} queue={queue} ctx={ctx}/>)}</ul>}
+        {hidden(queues).length > 0 && <p className="queue-more">{hidden(queues).map(q => <button key={text(q, 'title')} className="link" onClick={() => goto(q)}>
+          {say(text(q, 'title'))}: ver las {number(obj(q, 'page'), 'total')}</button>)}</p>}
       </Panel>}
       {role === 'intake' && <div className="actions">
         <a className="button" href="#atenciones?filter=incoming"><Icon name="handoff" size={18}/>Entregas por recibir</a>

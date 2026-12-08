@@ -132,7 +132,7 @@ export function RequirementDetail({r, ctx}: {r: Row; ctx: Context}) {
             ['Área sugerida', r.requested_area_scope ? scopeOf(ctx.catalog, r.requested_area_scope) : 'Sin área específica'],
             ['Complejidad', r.complexity ? <Status value={r.complexity}/> : <span className="muted">Sin clasificar (no equivale a baja)</span>],
             ...(regional ? [['Materia', r.matter ? humanize(r.matter, MATTER_LABELS) : <span className="muted">Sin materia registrada</span>] as [string, ReactNode]] : []),
-            ['Casos abiertos', `${text(r, 'open_cases') || 0} de ${text(r, 'total_cases') || 0}`],
+            ['Casos abiertos', <span className="count">{`${text(r, 'open_cases') || 0} de ${text(r, 'total_cases') || 0}`}</span>],
             ['Atención sin Caso', r.attention_user ? nameOf(ctx.catalog, r.attention_user) : ''],
           ]}/>
           {bool(r, 'can_read_com') && <button className="block" onClick={() => ctx.go('COM', number(r, 'communication_id'))}><Icon name="mail" size={18}/>Consultar COM de origen</button>}

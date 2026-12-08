@@ -82,7 +82,7 @@ test('nueva atención: el modo por defecto conserva sus obligatorios y su comand
   for (const catalog of [CATALOG, EMPTY]) {
     const html = renderToStaticMarkup(createElement(attention.default, {ctx: ctx(catalog), completed() {}}));
     assert.equal(required(html), 3, 'los mismos 3 obligatorios de 0.9.1');
-    assert.ok(visible(html).includes('Registrar atención y crear REQ'));
+    assert.ok(visible(html).includes('Registrar atención'), 'boton de registro (0.9.4: sin la sigla REQ)');
     assert.ok(visible(html).includes('Guardar y continuar después') && visible(html).includes('Resolver ahora'));
     assert.ok(!visible(html).includes('Qué se resolvió'));
   }

@@ -276,7 +276,7 @@ export default function Attention({ctx, row, completed}: {ctx: Context; row?: Ro
           <button type="button" disabled={step === 3 || locked} onClick={() => goStep(step + 1)} aria-label="Sección siguiente"><span className="hide-sm">Siguiente</span><Icon name="right" size={18}/></button>
           {uncertain
             ? <button type="button" className="primary" disabled={busy} onClick={() => void execute()}><Busy busy={busy} label="Reintentando…" idle={<><Icon name="refresh" size={18}/>Reintentar la misma operación</>}/></button>
-            : <button className="primary" disabled={busy}><Busy busy={busy} label="Guardando…" idle={<><Icon name="check" size={18}/>{isNew ? (resolution.on ? 'Registrar y resolver atención' : 'Registrar atención y crear REQ') : 'Guardar complementación'}</>}/></button>}
+            : <button className="primary" disabled={busy}><Busy busy={busy} label="Guardando…" idle={<><Icon name="check" size={18}/>{isNew ? (resolution.on ? 'Registrar y resolver atención' : 'Registrar atención') : 'Guardar complementación'}</>}/></button>}
         </div>
       </div>
     </form>}

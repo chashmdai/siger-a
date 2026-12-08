@@ -51,7 +51,8 @@ export function casePlan(r: Row, available: Set<string>, info: {closedSummary?: 
   if (state === 'EN_REVISION' && available.has('CLOSE')) {
     const basis = lastNote(r, 'CASE_REQUEST_CLOSE');
     return {tone: 'decision', title: 'Decide el término de este Caso',
-      text: 'El responsable solicitó terminarlo. Confirma el cierre o devuélvelo con observaciones.',
+      text: 'El responsable solicitó terminarlo. ' + (pending === 0 ? 'No quedan tareas pendientes. ' : pending === 1 ? 'Queda 1 tarea pendiente: impide el cierre. ' : `Quedan ${pending} tareas pendientes: impiden el cierre. `)
+        + 'Confirma el cierre o devuélvelo con observaciones.',
       evidence: basis ? {label: 'Fundamento del responsable', body: basis} : undefined,
       primary: 'CLOSE', secondary: ['RETURN'], more: [{title: 'Gestión', ids: ['NOTE', 'TASK', 'MEMBER']}, jefatura]};
   }

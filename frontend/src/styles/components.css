@@ -513,3 +513,8 @@ details.disclosure.compact > :not(summary) { padding: 0 .75rem .65rem; }
 .sort-icon.on { opacity: 1; }
 .sort-icon.on.asc { transform: rotate(180deg); }
 tbody tr.selected { background: var(--primary-soft); }
+/* Cantidades en Cabin (0.9.4): el 0 con barra de Atkinson distingue 0 de O en folios, RUN y fechas, pero en un conteo
+   («0 de 0») se lee como conjunto vacio. Folios (.folio) y fechas siguen en Atkinson. */
+.panel-count, .age strong, .tabular, .result-count strong, .chip, .count { font-family: var(--font-brand); }
+th .sort { min-height: 24px; }
+summary { min-height: 24px; }

@@ -288,7 +288,14 @@ public class BoardQueries {
     private long count(Visibility v,String kind,String filter){var s=spec(v,kind);return db.count("SELECT COUNT(*) FROM "+s.from()+" WHERE ("+s.permission()+") AND ("+filter(v,kind,filter)+")");}
     private Map<String,Object> metric(Visibility v,String label,String kind,String filter,String hint){return Map.of("label",label,"count",count(v,kind,filter),"route",kind,"filter",filter,"hint",hint);}
     private Map<String,Object> section(String id,String title,String help,List<Map<String,Object>> metrics){return Map.of("id",id,"title",title,"help",help,"metrics",metrics);}
-    private Map<String,Object> queue(Visibility v,String title,String kind,String f){return Map.of("title",title,"route",kind,"filter",f,"page",page(v,kind,0,5,"",f,null));}
+    /**
+     * Cola resumida de Inicio: las 5 filas mas antiguas de la bandeja con su filtro (0.9.4, D93: orden "date" ascendente
+     * cuando la bandeja lo tiene; tareas, por fecha prevista como su bandeja) y el total de la bandeja. Misma lectura.
+     */
+    private Map<String,Object> queue(Visibility v,String title,String kind,String f){
+        boolean dated=spec(v,kind).sorts().containsKey("date");
+        return Map.of("title",title,"route",kind,"filter",f,"page",page(v,kind,0,5,"",f,null,dated?"date":null,dated?"asc":null));
+    }
     public Map<String,Object> dashboard(Actor a){
         var v=new Visibility(a);var sections=new ArrayList<Map<String,Object>>();var queues=new ArrayList<Map<String,Object>>();
         boolean head=!v.heads.isEmpty(),professional=a.role("PROFESIONAL")||head,operative=professional||a.role("ADMINISTRATIVO")||a.role("DISTRIBUIDOR");
