@@ -232,3 +232,12 @@ dialog.modal, dialog.palette, .more-menu, .session-menu {
   .board-tools .segmented > button { flex: none; }
 }
 .theme-picker-current { margin-left: .35rem; font-size: var(--fs-2); color: var(--rail-ink); }
+
+/* Fila elegida para la vista previa: marca visible aunque el foco salga de ella (tinte, marca superior e inferior y, en
+   alto contraste, contorno) */
+.board.with-preview tbody tr.selected { box-shadow: inset 0 3px 0 -1px var(--primary), inset 0 -3px 0 -1px var(--primary); }
+.board.with-preview tbody tr.selected { outline: var(--selected-outline) solid var(--ink-900); outline-offset: -2px; }
+.stat-cards .stat-card.main { align-self: start; }
+/* Ingreso: reserva espacio para la apariencia bajo el legajo */
+.auth-stage { padding-bottom: clamp(3rem, 8vh, 5rem); }
+@media (max-width: 560px) { .board-tools .segmented > button { min-height: 40px; } }

@@ -1,5 +1,5 @@
 import {Children, Fragment, createContext, isValidElement, useContext, useId, useRef} from 'react';
-import type {ReactNode, ToggleEvent} from 'react';
+import type {KeyboardEvent, ReactNode, ToggleEvent} from 'react';
 import type {Row} from '../../lib/rows';
 import {list, number, obj, text} from '../../lib/rows';
 import {FLOW_LABELS, humanize, KIND_LABELS} from '../../lib/labels';
@@ -35,9 +35,18 @@ export function MoreActions({groups, label = 'Más acciones'}: {groups: {title?:
     const below = b.bottom + 6, height = m.offsetHeight || 280;
     m.style.top = (below + height > window.innerHeight - 12 ? Math.max(12, b.top - height - 6) : below) + 'px';
   }
+  // Flechas, Inicio y Fin recorren las acciones habilitadas del menu (Tab sigue funcionando).
+  function move(e: KeyboardEvent<HTMLDivElement>) {
+    const items = [...(menu.current?.querySelectorAll<HTMLButtonElement>('button:not(:disabled)') ?? [])];
+    if (!items.length || !['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return;
+    e.preventDefault();
+    const at = items.indexOf(document.activeElement as HTMLButtonElement);
+    const next = e.key === 'Home' ? 0 : e.key === 'End' ? items.length - 1 : e.key === 'ArrowDown' ? (at + 1) % items.length : (at - 1 + items.length) % items.length;
+    items[next].focus();
+  }
   return <span className="more-actions">
     <button ref={trigger} popoverTarget={id} aria-haspopup="true"><Icon name="menu" size={18}/>{label}</button>
-    <div ref={menu} id={id} popover="auto" className="more-menu" aria-label={label} onBeforeToggle={place}>
+    <div ref={menu} id={id} popover="auto" className="more-menu" aria-label={label} onBeforeToggle={place} onKeyDown={move}>
       {shown.map((g, i) => <div key={i} className="more-menu-group" role="group" aria-label={g.title}>
         {g.title && <p className="more-menu-title">{g.title}</p>}
         {g.acts.map(a => <div key={a.label}>
@@ -107,7 +116,7 @@ export function DetailGrid({main, side}: {main: ReactNode; side: ReactNode}) {
   </div>;
 }
 
-type Step = {kind: string; label: string; target?: [string, number]; note?: string; skipped?: boolean};
+type Step = {kind: string; label: string; target?: [string, number]; note?: string; skipped?: boolean; exists?: boolean};
 
 /** REQ sin Solicitud: el servidor lo informa con el dato real (solicitation_id nulo o req_origin). */
 const DIRECT: Partial<Step> = {note: 'No aplica: atención directa', skipped: true};
@@ -133,7 +142,7 @@ function chainFor(kind: string, r: Row): Step[] | null {
       if (r.can_read_com) set('COM', {target: ['COM', number(r, 'communication_id')]});
       if (r.solicitation_id == null) set('SOL', DIRECT);
       set('REQ', {note: text(r, 'folio') || undefined});
-      set('CAS', {note: number(r, 'total_cases') ? `${number(r, 'total_cases')} en este REQ` : 'Sin Casos'});
+      set('CAS', {note: number(r, 'total_cases') ? `${number(r, 'total_cases')} en este REQ` : 'Sin Casos', exists: number(r, 'total_cases') > 0});
       return steps;
     case 'CAS':
       if (text(r, 'req_origin') === 'ATENCION_DIRECTA') set('SOL', DIRECT);
@@ -155,7 +164,7 @@ export function Chain({kind, r, ctx, variant}: {kind: string; r: Row; ctx: Conte
     <ol>
       {steps.map((s, i) => {
         const content = <><span className="chain-dot" aria-hidden="true"/><span className="chain-label">{s.label}</span>{s.note && <span className="chain-note">{s.note}</span>}</>;
-        return <li key={s.kind} data-kind={s.kind} className={(i === at ? 'current' : i < at ? 'before' : 'after') + (s.skipped ? ' skipped' : '')} aria-current={i === at ? 'step' : undefined}>
+        return <li key={s.kind} data-kind={s.kind} className={(i === at ? 'current' : i < at || s.exists ? 'before' : 'after') + (s.skipped ? ' skipped' : '')} aria-current={i === at ? 'step' : undefined}>
           {s.target && i !== at ? <button className="chain-link" onClick={() => ctx.go(s.target![0], s.target![1])}>{content}</button> : <span className="chain-static">{content}</span>}
         </li>;
       })}

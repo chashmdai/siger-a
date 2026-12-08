@@ -100,9 +100,16 @@ export function ActionDialog({action, close, completed}: {action: Action; close:
   const dialog = useRef<HTMLDialogElement>(null);
   const [leaving, exit] = useExit(close);
   useEffect(() => {
+    // Al cerrar, el foco vuelve a quien abrio el dialogo; si era un boton de un menu emergente ya cerrado, a su disparador.
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const trigger = opener?.closest('[popover]')?.parentElement?.querySelector<HTMLElement>(':scope > button') ?? null;
     dialog.current?.showModal();
     // El foco empieza en el primer dato del formulario (no en «Cerrar»); sin campos, en el boton de envio.
     dialog.current?.querySelector<HTMLElement>('.modal-body :is(input:not([type=hidden]), textarea, select):not(:disabled), .modal-foot button.primary')?.focus();
+    return () => {
+      const target = trigger ?? opener;
+      if (target?.isConnected && !target.closest('[popover]:not(:popover-open)')) window.setTimeout(() => target.focus(), 0);
+    };
   }, []);
 
   async function submit(e: FormEvent) {

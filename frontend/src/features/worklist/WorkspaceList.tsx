@@ -167,6 +167,17 @@ function Preview({kind, id, ctx, version, close}: {kind: string; id: number; ctx
     void request(`/detail/${kind}/${id}`).then(r => {if (live) setRow(r);}).catch(e => {if (live) {setRow(null); setError((e as Error).message);}});
     return () => {live = false;};
   }, [kind, id, version]);
+  // Escape cierra la vista previa (si no hay un dialogo ni un menu abierto) y devuelve el foco a la fila elegida.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented || document.querySelector('dialog[open], [popover]:popover-open')) return;
+      const row = document.querySelector<HTMLElement>('.board tbody tr.selected');
+      close();
+      row?.focus();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [close]);
   return <aside className="board-preview" aria-label="Vista previa del registro">
     <div className="board-preview-bar">
       <a className="button sm" href={`#${kind}/${id}`}><Icon name="arrowRight" size={16}/>Ficha completa</a>

@@ -15,6 +15,8 @@ export const TRACKING_LEAD = 'La gestión completa que tus funciones permiten le
 export type CurrentState = {text: string; tone: 'open' | 'closed' | 'neutral'};
 
 const open = (state: string) => state !== 'CERRADO';
+/** Estado de un Caso abierto en la frase del estado actual (EN_GESTION y desconocidos: «En gestión»). */
+const CASE_STATE_TEXT: Record<string, string> = {EN_ESPERA: 'En espera de antecedentes', EN_REVISION: 'En revisión de cierre'};
 /** Lista en palabras: "A", "A y B", "A, B y C". */
 export function joinWords(items: string[]) {
   if (items.length <= 1) return items.join('');
@@ -29,7 +31,7 @@ export function currentState(data: Row): CurrentState {
   const cases = list(data, 'cases'), reqs = list(data, 'requirements'), sols = list(data, 'solicitations');
   const com = data.communication ? obj(data, 'communication') : null;
   const active = cases.filter(c => open(text(c, 'state')));
-  if (active.length === 1) return {text: `En gestión en el Caso ${text(active[0], 'folio')} (${scopeLabel(active[0].scope)}).`, tone: 'open'};
+  if (active.length === 1) return {text: `${CASE_STATE_TEXT[text(active[0], 'state')] ?? 'En gestión'} en el Caso ${text(active[0], 'folio')} (${scopeLabel(active[0].scope)}).`, tone: 'open'};
   if (active.length > 1) return {text: `En gestión en los Casos ${joinWords(active.map(c => text(c, 'folio')))}.`, tone: 'open'};
   const origin = reqs.filter(r => text(r, 'relation') !== 'ANTECEDENTE'), antecedent = reqs.filter(r => text(r, 'relation') === 'ANTECEDENTE');
   const openReq = origin.find(r => text(r, 'state') === 'ABIERTO');

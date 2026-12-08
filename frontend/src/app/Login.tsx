@@ -49,13 +49,13 @@ export function Splash({error}: {error: string}) {
 }
 
 /** Campo de clave con opcion de mostrarla y aviso de mayusculas activadas. */
-function PasswordInput({label, value, set, autoComplete, minLength}: {label: string; value: string; set: (v: string) => void; autoComplete: string; minLength?: number}) {
+function PasswordInput({id, label, value, set, autoComplete, minLength}: {id?: string; label: string; value: string; set: (v: string) => void; autoComplete: string; minLength?: number}) {
   const [visible, setVisible] = useState(false), [caps, setCaps] = useState(false);
   const capsCheck = (e: KeyboardEvent<HTMLInputElement>) => setCaps(e.getModifierState?.('CapsLock') ?? false);
   return <label>
     {label}
     <span className="input-with-action">
-      <input type={visible ? 'text' : 'password'} required value={value} minLength={minLength} autoComplete={autoComplete}
+      <input id={id} type={visible ? 'text' : 'password'} required value={value} minLength={minLength} autoComplete={autoComplete}
         onChange={e => set(e.target.value)} onKeyUp={capsCheck} onKeyDown={capsCheck} onBlur={() => setCaps(false)}/>
       <button type="button" className="ghost icon-only sm" aria-label={visible ? 'Ocultar clave' : 'Mostrar clave'} aria-pressed={visible} onClick={() => setVisible(v => !v)}>
         <Icon name={visible ? 'eyeOff' : 'eye'} size={18}/>
@@ -69,6 +69,12 @@ export function Login({error, done}: {error: string; done: () => void}) {
   const [user, setUser] = useState(''), [pass, setPass] = useState(''), [message, setMessage] = useState(error), [busy, setBusy] = useState(false);
   async function login(e: FormEvent) {
     e.preventDefault();
+    // Validacion propia (como en los dialogos): un mensaje claro y el foco en el dato que falta.
+    if (!user.trim() || !pass) {
+      setMessage(!user.trim() ? 'Escribe tu usuario para ingresar.' : 'Escribe tu clave para ingresar.');
+      document.getElementById(!user.trim() ? 'login-usuario' : 'login-clave')?.focus();
+      return;
+    }
     setBusy(true);
     setMessage('');
     try {
@@ -85,11 +91,11 @@ export function Login({error, done}: {error: string; done: () => void}) {
   }
   return <AuthFrame>
     <h2 className="auth-heading">Ingresar con tu cuenta</h2>
-    <form onSubmit={login} className="login-form">
+    <form onSubmit={login} className="login-form" noValidate>
       <label>Usuario
-        <input value={user} required autoComplete="username" autoCapitalize="none" spellCheck={false} onChange={e => setUser(e.target.value)}/>
+        <input id="login-usuario" autoFocus value={user} required autoComplete="username" autoCapitalize="none" spellCheck={false} onChange={e => setUser(e.target.value)}/>
       </label>
-      <PasswordInput label="Clave" value={pass} set={setPass} autoComplete="current-password"/>
+      <PasswordInput id="login-clave" label="Clave" value={pass} set={setPass} autoComplete="current-password"/>
       {message && <ErrorMessage>{message}</ErrorMessage>}
       <button className="primary block" disabled={busy}><Busy busy={busy} label="Ingresando…" idle="Ingresar"/></button>
     </form>
