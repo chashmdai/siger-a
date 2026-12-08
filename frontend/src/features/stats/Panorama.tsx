@@ -183,7 +183,7 @@ export default function Panorama({ctx, cat, scope, params}: {ctx: Context; cat: 
   return <section aria-label="Panorama" className="stat-panorama">
     <div className="stat-section-head">
       <div className="stat-section-lead">
-        <p className="stat-period"><Icon name="calendarRange" size={18}/>{label}</p>
+        <h2 className="stat-period"><Icon name="calendarRange" size={18}/>{label}</h2>
         <p className="stat-marks">
           <span className="stat-mark"><Icon name="mapPin" size={14}/>{scope}</span>
           <span className="stat-mark"><Icon name="swap" size={14}/>Comparado con {COMPARE_LABELS[compare].toLocaleLowerCase('es-CL')}</span>

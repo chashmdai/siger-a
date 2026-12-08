@@ -175,7 +175,7 @@ export function subjectOf(kind: string, r: Row) {
   }
 }
 
-export function DetailHeader({kind, r, ctx}: {kind: string; r: Row; ctx: Context}) {
+export function DetailHeader({kind, r, ctx, preview = false}: {kind: string; r: Row; ctx: Context; preview?: boolean}) {
   const folio = text(r, 'folio') || (KIND_LABELS[kind] ?? kind) + ' ' + number(r, 'id');
   const subject = subjectOf(kind, r);
   return <header className="detail-head" data-kind={kind}>
@@ -185,7 +185,9 @@ export function DetailHeader({kind, r, ctx}: {kind: string; r: Row; ctx: Context
       <span className="folio detail-folio">{folio}</span>
       <Status value={r.state}/>
     </div>
-    <h1 className={'detail-title' + (subject ? '' : ' folio')}>{subject ? <span className="preserve">{subject}</span> : folio}</h1>
+    {/* En la vista previa la pagina ya tiene su h1 (la bandeja): el titulo del registro baja a h2. */}
+    {preview ? <h2 className={'detail-title' + (subject ? '' : ' folio')}>{subject ? <span className="preserve">{subject}</span> : folio}</h2>
+      : <h1 className={'detail-title' + (subject ? '' : ' folio')}>{subject ? <span className="preserve">{subject}</span> : folio}</h1>}
     <Chain kind={kind} r={r} ctx={ctx} variant="inline"/>
   </header>;
 }

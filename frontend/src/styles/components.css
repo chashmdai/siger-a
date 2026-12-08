@@ -125,7 +125,7 @@
 .decision-buttons { flex: 0 1 auto; display: flex; flex-wrap: wrap; gap: .5rem; justify-content: flex-end; margin-left: auto; }
 /* Solo los botones de la banda (hijos directos); el menu "Mas acciones" es descendiente en el DOM y conserva sus colores (BUG-UX-01). */
 .decision-band:not(.idle) .decision-buttons > button, .decision-band:not(.idle) .decision-buttons > .more-actions > button { --btn-bg: transparent; --btn-ink: var(--decision-ink); --btn-line: var(--decision-line); }
-.decision-band:not(.idle) .decision-buttons > button:hover:not(:disabled), .decision-band:not(.idle) .decision-buttons > .more-actions > button:hover:not(:disabled) { --btn-bg: color-mix(in srgb, var(--decision-ink) 14%, transparent); --btn-line: var(--decision-ink); color: var(--decision-ink); }
+.decision-band:not(.idle) .decision-buttons > button:hover:not(:disabled), .decision-band:not(.idle) .decision-buttons > .more-actions > button:hover:not(:disabled) { --btn-bg: var(--decision-evidence-bg); --btn-line: var(--decision-ink); color: var(--decision-ink); }
 .decision-band:not(.idle) .decision-buttons > button.primary { --btn-bg: var(--decision-btn-bg); --btn-ink: var(--decision-btn-ink); --btn-line: var(--decision-btn-bg); }
 .decision-band:not(.idle) .decision-buttons > button.primary:hover:not(:disabled) { --btn-bg: var(--decision-btn-bg); --btn-ink: var(--decision-btn-ink); color: var(--decision-btn-ink); box-shadow: 0 0 0 3px color-mix(in srgb, var(--decision-btn-bg) 40%, transparent); }
 .decision-band:not(.idle) .decision-text a:focus-visible, .decision-band:not(.idle) .decision-buttons > button:focus-visible, .decision-band:not(.idle) .decision-buttons > .more-actions > button:focus-visible { outline-color: var(--decision-ink); }

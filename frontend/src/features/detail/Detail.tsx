@@ -22,7 +22,7 @@ export default function Detail({kind, row: r, ctx, preview = false}: {kind: stri
   const Body = BODIES[kind];
   const history = list(r, 'history');
   return <article className={'detail fade-in' + (preview ? ' preview' : '')}>
-    <DetailHeader kind={kind} r={r} ctx={ctx}/>
+    <DetailHeader kind={kind} r={r} ctx={ctx} preview={preview}/>
     {/* El servidor indica cuando la ficha se lee solo por la consulta institucional (sin ella, la cuenta no la veria). */}
     {bool(r, 'institutional_read') && <Callout tone="neutral" title="Consulta institucional">Lectura sin facultades de gestión. No se muestran las constancias ni los documentos reservados.</Callout>}
     {/* Lectura nacional por materia (D9): la Direccion lee lo de su materia en una sede, sin gestionarlo. */}
