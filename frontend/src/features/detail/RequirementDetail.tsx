@@ -1,3 +1,4 @@
+import {useContext} from 'react';
 import type {ReactNode} from 'react';
 import type {Row} from '../../lib/rows';
 import {bool, list, number, obj, text, when} from '../../lib/rows';
@@ -16,7 +17,7 @@ import {ClosureStatus} from './ClosureStatus';
 import {Files} from './Files';
 import {Notes} from './Notes';
 import {noteFields, requestFlow} from './actions';
-import {DecisionBand, DetailGrid} from './parts';
+import {DecisionBand, DetailGrid, DetailContext} from './parts';
 import type {Act} from './decisionModel';
 import {availableOf, reqPlan, resolve} from './decisionModel';
 import {RightsPanel} from '../../components/RightsPanel';
@@ -35,6 +36,8 @@ import {offerOf} from '../../lib/closeNoticeModel';
 export function RequirementDetail({r, ctx}: {r: Row; ctx: Context}) {
   const head = bool(r, 'can_head'), closed = text(r, 'state') === 'CERRADO';
   const hasAttention = Object.keys(obj(r, 'attention')).length > 0;
+  // En la vista previa de bandeja la ficha de primera atencion queda en la ficha completa (contexto y decision rapida).
+  const preview = useContext(DetailContext)?.preview === true;
   const caseScopes = (r.case_scopes as number[]) ?? [];
   // REQ de una sede: la Coordinacion registra su materia (D9); el Caso nuevo parte con ella.
   const regional = scopeRow(ctx.catalog, r.principal_scope)?.regional === true;
@@ -88,7 +91,7 @@ export function RequirementDetail({r, ctx}: {r: Row; ctx: Context}) {
   }), acts, 'decision-req-' + number(r, 'id'));
 
   return <>
-    {hasAttention && <Attention key={String(r.id) + ':' + String(r.revision)} ctx={ctx} row={r}/>}
+    {hasAttention && !preview && <Attention key={String(r.id) + ':' + String(r.revision)} ctx={ctx} row={r}/>}
     <DetailGrid
       main={<>
         <DecisionBand d={decisionFor}/>

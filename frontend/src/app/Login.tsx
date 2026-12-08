@@ -7,43 +7,35 @@ import {Icon} from '../components/Icon';
 import {ThemePicker} from '../components/ThemePicker';
 import {Busy, ErrorMessage} from '../components/Primitives';
 import emblem from '../assets/emblema-320.png';
+import logo from '../assets/logo-defensoria.svg';
 
-/** El recorrido de un expediente, la idea central de SIGER: lo que se recibe, a quien se encarga, lo que se asume y su gestion. */
-const CHAIN: [string, string, string][] = [
-  ['COM', 'Comunicación', 'Lo recibido, tal como llegó'],
-  ['SOL', 'Solicitud', 'El encargo a una jefatura'],
-  ['REQ', 'Requerimiento', 'Lo que la Defensoría asume'],
-  ['CAS', 'Caso', 'La gestión y su cierre'],
-];
-
-/** Marco de las pantallas sin sesion: campo institucional con la marca y el recorrido, y el formulario sobre papel. */
+/**
+ * Marco de las pantallas sin sesion (0.9.4, segunda direccion): portada de expediente. Una hoja con membrete blanco
+ * lleva el logotipo oficial completo de la Defensoria (manual: multicolor sobre blanco, sin deformar ni superponer) y el
+ * formulario; detras, hojas translucidas en los colores del emblema se abren como un legajo. Las hojas son decorativas.
+ */
 function AuthFrame({children}: {children: ReactNode}) {
   return <div className="auth">
     {api.environment() && <div className="environment" role="note"><span className="environment-dot" aria-hidden="true"/>{api.environment()}</div>}
-    <div className="auth-stage">
-      <section className="auth-field" aria-labelledby="auth-title">
-        <div className="auth-mark">
-          <span className="brand-plate"><img src={emblem} alt="Emblema de la Defensoría de la Niñez" width={64} height={63}/></span>
-          <span className="auth-institution">Defensoría de la Niñez</span>
-        </div>
-        <div className="auth-statement">
-          <h1 id="auth-title" className="auth-title">SIGER</h1>
-          <p className="auth-tagline">Gestión de Comunicaciones, Solicitudes, Requerimientos y Casos</p>
-        </div>
-        <ol className="auth-chain" aria-label="Recorrido de un expediente en SIGER">
-          {CHAIN.map(([kind, name, help]) => <li key={kind} className={'auth-chain-step step-' + kind}>
-            <span className="auth-chain-code" aria-hidden="true">{kind === 'CAS' ? 'Caso' : kind}</span>
-            {kind !== 'CAS' && <strong>{name}</strong>}
-            <span>{help}</span>
-          </li>)}
-        </ol>
-        <p className="auth-legal">Sistema de uso exclusivo del personal de la Defensoría de la Niñez. Cada acceso y cada decisión quedan registrados con su autor y su fundamento.</p>
-      </section>
-      <section className="auth-form">
-        <div className="auth-form-body">{children}</div>
-        <div className="auth-appearance"><ThemePicker compact/></div>
-      </section>
-    </div>
+    <main className="auth-stage">
+      <div className="auth-dossier">
+        <div className="auth-sheets" aria-hidden="true"><span/><span/><span/><span/><span/></div>
+        <section className="auth-sheet" aria-labelledby="auth-title">
+          <header className="auth-letterhead">
+            <img src={logo} alt="Defensoría de la Niñez" width={196} height={70}/>
+          </header>
+          <div className="auth-sheet-body">
+            <h1 id="auth-title" className="auth-title">SIGER</h1>
+            <p className="auth-tagline">Gestión de comunicaciones, solicitudes, requerimientos y casos</p>
+            {children}
+          </div>
+          <footer className="auth-legal"><Icon name="lock" size={14}/><span>Uso exclusivo del personal de la Defensoría de la Niñez. Cada acceso queda registrado.</span></footer>
+        </section>
+      </div>
+    </main>
+    <footer className="auth-foot">
+      <ThemePicker variant="swatches"/>
+    </footer>
   </div>;
 }
 
@@ -91,8 +83,7 @@ export function Login({error, done}: {error: string; done: () => void}) {
     }
   }
   return <AuthFrame>
-    <h2>Ingresar</h2>
-    <p className="auth-lead">Con tu cuenta individual. Lo que ves y lo que puedes registrar depende de tus funciones vigentes.</p>
+    <h2 className="auth-heading">Ingresar con tu cuenta</h2>
     <form onSubmit={login} className="login-form">
       <label>Usuario
         <input value={user} required autoComplete="username" autoCapitalize="none" spellCheck={false} onChange={e => setUser(e.target.value)}/>
@@ -101,7 +92,6 @@ export function Login({error, done}: {error: string; done: () => void}) {
       {message && <ErrorMessage>{message}</ErrorMessage>}
       <button className="primary block" disabled={busy}><Busy busy={busy} label="Ingresando…" idle="Ingresar"/></button>
     </form>
-    <p className="auth-note"><Icon name="lock" size={16}/><span>La primera clave de cada cuenta es aleatoria y está en el archivo privado <code>bootstrap-usuarios.csv</code> del directorio de datos; al usarla, SIGER pide reemplazarla. No existe una clave universal.</span></p>
   </AuthFrame>;
 }
 
@@ -124,7 +114,7 @@ export function PasswordChange({user, done}: {user: User; done: () => void}) {
     }
   }
   return <AuthFrame>
-    <h2>Hola, {firstName(user.name)}</h2>
+    <h2 className="auth-heading">Hola, {firstName(user.name)}</h2>
     <p className="auth-lead">Antes de continuar, reemplaza tu clave temporal por una personal. Al guardarla volverás a ingresar.</p>
     <form onSubmit={submit} className="login-form">
       <PasswordInput label="Clave temporal" value={current} set={setCurrent} autoComplete="current-password"/>

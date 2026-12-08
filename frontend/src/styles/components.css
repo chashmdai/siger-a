@@ -123,12 +123,13 @@
 .decision-evidence { margin: .55rem 0 0; padding: .55rem .75rem; font-size: var(--fs-3); color: var(--decision-ink); border: 1px solid var(--decision-line); border-radius: var(--radius); }
 .decision-evidence strong { display: block; font-size: var(--fs-2); color: var(--decision-muted); }
 .decision-buttons { flex: 0 1 auto; display: flex; flex-wrap: wrap; gap: .5rem; justify-content: flex-end; margin-left: auto; }
-.decision-band:not(.idle) .decision-buttons button { --btn-bg: transparent; --btn-ink: var(--decision-ink); --btn-line: var(--decision-line); }
-.decision-band:not(.idle) .decision-buttons button:hover:not(:disabled) { --btn-bg: color-mix(in srgb, var(--decision-ink) 14%, transparent); --btn-line: var(--decision-ink); color: var(--decision-ink); }
-.decision-band:not(.idle) .decision-buttons button.primary { --btn-bg: var(--decision-btn-bg); --btn-ink: var(--decision-btn-ink); --btn-line: var(--decision-btn-bg); }
-.decision-band:not(.idle) .decision-buttons button.primary:hover:not(:disabled) { --btn-bg: var(--decision-btn-bg); --btn-ink: var(--decision-btn-ink); color: var(--decision-btn-ink); box-shadow: 0 0 0 3px color-mix(in srgb, var(--decision-btn-bg) 40%, transparent); }
-.decision-band:not(.idle) button:focus-visible, .decision-band:not(.idle) a:focus-visible { outline-color: var(--decision-ink); }
-.decision-band:not(.idle) a { color: var(--decision-ink); }
+/* Solo los botones de la banda (hijos directos); el menu "Mas acciones" es descendiente en el DOM y conserva sus colores (BUG-UX-01). */
+.decision-band:not(.idle) .decision-buttons > button, .decision-band:not(.idle) .decision-buttons > .more-actions > button { --btn-bg: transparent; --btn-ink: var(--decision-ink); --btn-line: var(--decision-line); }
+.decision-band:not(.idle) .decision-buttons > button:hover:not(:disabled), .decision-band:not(.idle) .decision-buttons > .more-actions > button:hover:not(:disabled) { --btn-bg: color-mix(in srgb, var(--decision-ink) 14%, transparent); --btn-line: var(--decision-ink); color: var(--decision-ink); }
+.decision-band:not(.idle) .decision-buttons > button.primary { --btn-bg: var(--decision-btn-bg); --btn-ink: var(--decision-btn-ink); --btn-line: var(--decision-btn-bg); }
+.decision-band:not(.idle) .decision-buttons > button.primary:hover:not(:disabled) { --btn-bg: var(--decision-btn-bg); --btn-ink: var(--decision-btn-ink); color: var(--decision-btn-ink); box-shadow: 0 0 0 3px color-mix(in srgb, var(--decision-btn-bg) 40%, transparent); }
+.decision-band:not(.idle) .decision-text a:focus-visible, .decision-band:not(.idle) .decision-buttons > button:focus-visible, .decision-band:not(.idle) .decision-buttons > .more-actions > button:focus-visible { outline-color: var(--decision-ink); }
+.decision-band:not(.idle) .decision-text a { color: var(--decision-ink); }
 @media (max-width: 760px) {
   .decision-buttons { flex-basis: 100%; justify-content: stretch; margin-left: 0; }
   .decision-buttons > * { flex: 1 1 auto; }
@@ -144,7 +145,8 @@
 .more-menu:popover-open { animation: menu-in var(--base) var(--ease); }
 .more-menu-group + .more-menu-group { margin-top: .3rem; padding-top: .3rem; border-top: 1px solid var(--line); }
 .more-menu-title { margin: 0; padding: .35rem .6rem .2rem; font-size: var(--fs-1); font-weight: 700; color: var(--ink-500); }
-.more-menu button { width: 100%; justify-content: flex-start; --btn-bg: transparent; --btn-line: transparent; min-height: 36px; font-weight: 600; }
+.more-menu button { width: 100%; justify-content: flex-start; --btn-bg: transparent; --btn-line: transparent; --btn-ink: var(--ink-800); min-height: 36px; font-weight: 600; }
+.more-menu, .session-menu, dialog.palette, dialog.modal { color: var(--ink-800); }
 .more-menu button:hover:not(:disabled) { --btn-bg: var(--primary-tint); --btn-line: transparent; }
 .more-menu button.danger { --btn-ink: var(--danger-ink); }
 .more-menu button.danger:hover:not(:disabled) { --btn-bg: var(--danger-bg); }
@@ -518,3 +520,10 @@ tbody tr.selected { background: var(--primary-soft); }
 .panel-count, .age strong, .tabular, .result-count strong, .chip, .count { font-family: var(--font-brand); }
 th .sort { min-height: 24px; }
 summary { min-height: 24px; }
+/* Formularios que se adaptan a su contenedor (dialogo, vista previa o pliego), no a la ventana */
+.modal-body, .panel, .board-preview, .destination-picker { container-type: inline-size; }
+@container (max-width: 520px) {
+  .form-grid { grid-template-columns: minmax(0, 1fr); }
+  .form-grid > * { grid-column: auto; }
+}
+select { max-width: 100%; text-overflow: ellipsis; }

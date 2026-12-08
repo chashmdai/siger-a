@@ -67,7 +67,7 @@ export default function Dashboard({ctx, version}: {ctx: Context; version: number
       <div className="metrics">
         {list(section, 'metrics').map(m => {
           const count = number(m, 'count'), actionable = ACTIONABLE.has(text(m, 'route') + '/' + text(m, 'filter')) && count > 0;
-          return <button className={'metric' + (actionable ? ' needs-action' : '') + (count === 0 ? ' is-zero' : '')} key={text(m, 'label')} onClick={() => goto(m)}>
+          return <button className={'metric' + (actionable ? ' needs-action' : '') + (count === 0 ? ' is-zero' : '')} key={text(m, 'label')} data-route={text(m, 'route')} onClick={() => goto(m)}>
             <span className="metric-value">{count.toLocaleString('es-CL')}</span>
             <span className="metric-label">{say(text(m, 'label'))}{actionable && <span className="sr-only"> (requiere atención)</span>}</span>
             <span className="metric-hint">{say(text(m, 'hint'))}</span>

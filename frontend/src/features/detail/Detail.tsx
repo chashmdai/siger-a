@@ -27,8 +27,8 @@ export default function Detail({kind, row: r, ctx, preview = false}: {kind: stri
     {bool(r, 'institutional_read') && <Callout tone="neutral" title="Consulta institucional">Lectura sin facultades de gestión. No se muestran las constancias ni los documentos reservados.</Callout>}
     {/* Lectura nacional por materia (D9): la Direccion lee lo de su materia en una sede, sin gestionarlo. */}
     {bool(r, 'matter_read') && <Callout tone="neutral" title="Lectura nacional por materia">Tu Dirección lee este registro de una sede por su materia, sin facultades de gestión. La gestión corresponde a la Coordinación regional. No se muestran las constancias ni los documentos reservados.</Callout>}
-    {Body && <DetailContext.Provider value={{kind, r, ctx}}><Body r={r} ctx={ctx}/></DetailContext.Provider>}
-    {list(r, 'closures').length > 0 && <Panel title="Cierres anteriores" icon="history" description="Se conservan aunque el registro se haya reabierto.">
+    {Body && <DetailContext.Provider value={{kind, r, ctx, preview}}><Body r={r} ctx={ctx}/></DetailContext.Provider>}
+    {!preview && list(r, 'closures').length > 0 && <Panel title="Cierres anteriores" icon="history" description="Se conservan aunque el registro se haya reabierto.">
       <Table rows={list(r, 'closures')} columns={[
         {name: 'Fecha', render: c => when(c.closed_ms)},
         {name: 'Modalidad', render: c => humanize(c.mode)},
@@ -36,12 +36,13 @@ export default function Detail({kind, row: r, ctx, preview = false}: {kind: stri
         {name: 'Fundamento', render: c => <span className="preserve">{text(c, 'reason')}</span>},
       ]}/>
     </Panel>}
-    <Panel title="Historia de decisiones" icon="history" count={history.length} description="Quién decidió qué y cuándo. La historia no se edita.">
+    <Panel title={preview ? 'Últimas decisiones' : 'Historia de decisiones'} icon="history" count={history.length} description={preview ? undefined : 'Quién decidió qué y cuándo. La historia no se edita.'}>
       {history.length === 0 ? <EmptyState compact icon="history" title="Sin decisiones visibles">La historia se muestra según tus permisos sobre este registro.</EmptyState>
-        : <ol className="timeline">{history.map((e, i) => <li key={i}>
+        : <ol className="timeline">{(preview ? history.slice(0, 3) : history).map((e, i) => <li key={i}>
           <div className="timeline-head"><strong>{humanize(e.action, HISTORY_LABELS)}</strong><span className="timeline-meta">{text(e, 'actor')} · {when(e.at_ms)}</span></div>
           {text(e, 'note').trim() && <p className="timeline-body preserve">{historyNote(text(e, 'note'), id => scopeOf(ctx.catalog, id))}</p>}
         </li>)}</ol>}
+      {preview && history.length > 3 && <p className="preview-more">{history.length - 3} decisiones anteriores en la ficha completa.</p>}
     </Panel>
   </article>;
 }

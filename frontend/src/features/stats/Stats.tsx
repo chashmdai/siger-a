@@ -54,12 +54,14 @@ export default function Stats({ctx, route}: {ctx: Context; route: string}) {
   else if (section === 'calidad') content = <Quality ctx={ctx} cat={cat} scope={scope} params={params}/>;
   else content = <Explore ctx={ctx} cat={cat} scope={scope} query={query}/>;
   return <>
+    <header className="stat-hero">
     <PageHeader eyebrow={<><Icon name="chart" size={14}/>Reportes</>} title="Explorador estadístico"
       lead="Cifras exactas de los requerimientos de tu alcance, sin datos de personas. Cada cifra trae cómo leerla."/>
     <nav ref={nav} className="stat-tabs" aria-label="Secciones del explorador">
       {TABS.map(t => <button key={t.key} type="button" className={'stat-tab' + (t.key === section ? ' on' : '')} aria-current={t.key === section ? 'page' : undefined}
         title={t.hint} onClick={() => go(t.key)}><Icon name={t.icon} size={18}/>{t.label}</button>)}
     </nav>
+    </header>
     {content}
   </>;
 }

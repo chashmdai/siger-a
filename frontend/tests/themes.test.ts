@@ -85,7 +85,7 @@ test('el alto contraste exige 7:1 en el texto principal y el emblema va sobre pl
 });
 
 test('los componentes no usan colores fijos: solo tokens (salvo la placa del emblema en tokens/themes)', () => {
-  for (const name of ['base.css', 'layout.css', 'components.css', 'screens.css']) {
+  for (const name of ['base.css', 'layout.css', 'components.css', 'screens.css', 'expression.css']) {
     const css = read(name);
     const hits = [...css.matchAll(/#[0-9a-fA-F]{3,8}\b|rgba?\(/g)].map(m => m[0]);
     assert.deepEqual(hits, [], name + ' tiene colores fijos');

@@ -42,7 +42,7 @@ export function TrackingView({data, error}: {data: Row | null; error: string}) {
     </div>
     <ol className="tracking-timeline" aria-label="Registros de la gestión">
       {com ? <Item kind="COM" row={com} title={text(com, 'folio')} facts={comFacts(com)}/>
-        : <li className="tracking-item muted"><Kind kind="COM"/><span>La comunicación de origen no está a tu alcance.</span></li>}
+        : <li className="tracking-item muted" data-kind="COM"><Kind kind="COM"/><span>La comunicación de origen no está a tu alcance.</span></li>}
       {sols.map(s => <Item key={'s' + number(s, 'id')} kind="SOL" row={s} title={'SOL ' + number(s, 'id')} facts={solFacts(s)}/>)}
       {reqs.map(r => <Item key={'r' + number(r, 'id')} kind="REQ" row={r} title={text(r, 'folio')} facts={reqFacts(r)}
         tag={text(r, 'relation') === 'ANTECEDENTE' ? 'Recibida como antecedente' : undefined}>
@@ -66,7 +66,7 @@ function CaseItem({row}: {row: Row}) {
 
 function Item({kind, row, title, facts, tag, children}: {kind: string; row: Row; title: string; facts: [string, string][]; tag?: string; children?: ReactNode}) {
   const href = recordHref(kind, row);
-  return <li className="tracking-item">
+  return <li className="tracking-item" data-kind={kind}>
     <div className="tracking-item-head">
       <Kind kind={kind}/><strong className="folio">{title}</strong><Status value={row.state}/>{tag && <span className="chip">{tag}</span>}
       {href && <a className="button ghost sm tracking-open" href={href} aria-label={`Abrir ficha de ${KIND_LABELS[kind] ?? kind} ${title}`}>Abrir ficha<Icon name="arrowRight" size={16}/></a>}

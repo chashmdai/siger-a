@@ -1,4 +1,4 @@
-import {createContext, useContext, useId, useRef} from 'react';
+import {Children, Fragment, createContext, isValidElement, useContext, useId, useRef} from 'react';
 import type {ReactNode, ToggleEvent} from 'react';
 import type {Row} from '../../lib/rows';
 import {list, number, obj, text} from '../../lib/rows';
@@ -8,6 +8,7 @@ import {Kind, Status} from '../../components/Status';
 import {Icon} from '../../components/Icon';
 import type {IconName} from '../../components/Icon';
 import type {Act, Decision} from './decisionModel';
+import {Callout, Panel} from '../../components/Primitives';
 
 export type {Act, Decision} from './decisionModel';
 
@@ -80,11 +81,23 @@ export function ActionBar({label = 'Acciones', children}: {label?: string; child
 }
 
 /** Ficha en curso, para que el margen dibuje su recorrido sin que cada ficha lo repita. */
-export const DetailContext = createContext<{kind: string; r: Row; ctx: Context} | null>(null);
+export const DetailContext = createContext<{kind: string; r: Row; ctx: Context; preview?: boolean} | null>(null);
+
+/** Hijos de un nodo, abriendo el fragmento con que cada ficha arma su pliego y su margen. */
+function childrenOf(node: ReactNode) {
+  return Children.toArray(isValidElement<{children?: ReactNode}>(node) && node.type === Fragment ? node.props.children : node);
+}
 
 /** Disposicion de ficha: el pliego (contenido) y el margen (recorrido y datos clave). */
 export function DetailGrid({main, side}: {main: ReactNode; side: ReactNode}) {
   const current = useContext(DetailContext);
+  // Vista previa de bandeja: contexto y decision rapida. Solo los avisos y la banda del pliego, y la primera ficha de
+  // datos del margen; el resto queda en la ficha completa. Las acciones son las mismas de la ficha (mismo plan y actos).
+  if (current?.preview) {
+    const quick = childrenOf(main).filter(c => isValidElement(c) && (c.type === DecisionBand || c.type === Callout));
+    const facts = childrenOf(side).find(c => isValidElement(c) && c.type === Panel);
+    return <div className="preview-body">{quick}{facts}</div>;
+  }
   return <div className="detail-grid">
     <div className="detail-main">{main}</div>
     <aside className="detail-side" aria-label="Recorrido y datos clave">
@@ -142,7 +155,7 @@ export function Chain({kind, r, ctx, variant}: {kind: string; r: Row; ctx: Conte
     <ol>
       {steps.map((s, i) => {
         const content = <><span className="chain-dot" aria-hidden="true"/><span className="chain-label">{s.label}</span>{s.note && <span className="chain-note">{s.note}</span>}</>;
-        return <li key={s.kind} className={(i === at ? 'current' : i < at ? 'before' : 'after') + (s.skipped ? ' skipped' : '')} aria-current={i === at ? 'step' : undefined}>
+        return <li key={s.kind} data-kind={s.kind} className={(i === at ? 'current' : i < at ? 'before' : 'after') + (s.skipped ? ' skipped' : '')} aria-current={i === at ? 'step' : undefined}>
           {s.target && i !== at ? <button className="chain-link" onClick={() => ctx.go(s.target![0], s.target![1])}>{content}</button> : <span className="chain-static">{content}</span>}
         </li>;
       })}
@@ -165,7 +178,7 @@ export function subjectOf(kind: string, r: Row) {
 export function DetailHeader({kind, r, ctx}: {kind: string; r: Row; ctx: Context}) {
   const folio = text(r, 'folio') || (KIND_LABELS[kind] ?? kind) + ' ' + number(r, 'id');
   const subject = subjectOf(kind, r);
-  return <header className="detail-head">
+  return <header className="detail-head" data-kind={kind}>
     <div className="detail-ident">
       <button className="ghost sm back" onClick={() => history.back()}><Icon name="arrowLeft" size={16}/>Volver</button>
       <Kind kind={kind}/>

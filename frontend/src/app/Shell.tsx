@@ -117,6 +117,13 @@ export function Toast({message, close}: {message: string; close: () => void}) {
 
 export function Shell({groups, view, user, refresh, logout, palette, sourceCommit, message, clearMessage, children}: SidebarProps & {message: string; clearMessage: () => void; children: ReactNode}) {
   const [drawer, setDrawer] = useState(false);
+  const main = useRef<HTMLElement>(null);
+  // Transicion entre pantallas: la nueva llega con un desplazamiento breve (sin remontar el contenido); nada con movimiento reducido.
+  useEffect(() => {
+    const el = main.current;
+    if (!el || typeof el.animate !== 'function' || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    el.animate([{opacity: .2, transform: 'translateY(6px)'}, {opacity: 1, transform: 'none'}], {duration: 280, easing: 'cubic-bezier(.16, 1, .3, 1)'});
+  }, [view]);
   // Cualquier cambio de pantalla (enlace, Atras del navegador, paleta) cierra el cajon movil.
   useEffect(() => {setDrawer(false);}, [view]);
   const unread = groups.flatMap(g => g.items).find(i => i.path === 'avisos')?.badge;
@@ -141,7 +148,7 @@ export function Shell({groups, view, user, refresh, logout, palette, sourceCommi
             <Icon name="bell"/>{unread ? <span className="nav-badge" aria-hidden="true">{unread}</span> : null}
           </a>
         </header>
-        <main id="contenido" tabIndex={-1}>{children}</main>
+        <main id="contenido" tabIndex={-1} ref={main}>{children}</main>
       </div>
     </div>
     {drawer && <Drawer {...{groups, view, user, refresh, logout, palette, sourceCommit}} close={() => setDrawer(false)}/>}

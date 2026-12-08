@@ -1,0 +1,198 @@
+/* Expresion (0.9.4, segunda direccion "Pliego y luz"): la organizacion de "Pliego y margen" con atmosfera de color,
+   superficies translucidas, profundidad controlada y movimiento con proposito. Solo tokens: alto contraste anula cada
+   efecto desde themes.css (superficies solidas, sin desenfoques ni sombras). Con movimiento reducido, base.css acorta
+   toda animacion y aqui se retiran los desplazamientos. */
+
+/* ---- Atmosfera: la mesa recibe luz de los colores del emblema ---- */
+body { background-color: var(--bg); background-image: var(--bg-gradient); background-attachment: fixed; }
+
+/* ---- Carril: profundidad de color y placa del emblema con relieve ---- */
+.sidebar, .drawer { background-color: var(--rail-bg); background-image: var(--rail-gradient); }
+.brand-plate { box-shadow: var(--panel-shadow); }
+.nav a[aria-current=page] { box-shadow: var(--panel-shadow); }
+.nav a { position: relative; }
+.nav a::before {
+  content: ''; position: absolute; left: -.6rem; top: 8px; bottom: 8px; width: 3px; border-radius: 0 3px 3px 0;
+  background: var(--rail-ink); opacity: 0; transform: scaleY(.3); transition: opacity var(--base) var(--ease), transform var(--base) var(--ease-out);
+}
+.nav a[aria-current=page]::before { opacity: 1; transform: none; }
+
+/* ---- Barra de contexto: vidrio sobre la mesa ---- */
+.topbar {
+  background: var(--topbar-glass); border-bottom-color: var(--glass-line);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(1.5); backdrop-filter: blur(var(--glass-blur)) saturate(1.5);
+}
+
+/* ---- Superficies: papel translucido con sombra de color del tema ---- */
+.panel, .tracking-item, .chain-spine, .table-scroll, .metric, .work-surface {
+  border-color: var(--glass-line); box-shadow: var(--panel-shadow);
+}
+.panel, .tracking-item, .chain-spine { background-color: var(--surface-glass); }
+.panel.subtle { background-color: var(--surface-2); box-shadow: none; }
+.panel > .panel-head:first-child { position: relative; }
+
+/* ---- Banda de decision: la firma, ahora con luz y profundidad ---- */
+.decision-band:not(.idle) {
+  position: relative; isolation: isolate;
+  background-color: var(--decision-bg); background-image: var(--decision-gradient);
+  box-shadow: var(--decision-glow);
+  animation: band-in var(--slow) var(--ease-out) both;
+}
+.decision-band:not(.idle) .decision-evidence { background: var(--decision-evidence-bg); border-color: var(--decision-line); }
+.decision-band:not(.idle) .decision-buttons > button.primary { box-shadow: var(--panel-shadow); }
+.decision-band.idle { background-color: var(--surface-glass); border-color: var(--glass-line); box-shadow: var(--panel-shadow); }
+@keyframes band-in { from { opacity: 0; transform: translateY(8px) scale(.99); } }
+
+/* ---- Accion principal: cuerpo con luz ---- */
+button.primary, .button.primary { background-image: var(--primary-gradient); box-shadow: var(--primary-glow); }
+button.primary:hover:not(:disabled), .button.primary:hover, .decision-band .decision-buttons > button.primary { background-image: none; }
+
+/* ---- Cifras de Inicio ---- */
+.metric { background-color: var(--surface-glass); transition: box-shadow var(--base) var(--ease), border-color var(--base) var(--ease), transform var(--base) var(--ease-out); }
+.metric:hover:not(:disabled) { box-shadow: var(--panel-shadow-hover); transform: translateY(-1px); }
+.metric.needs-action { background-image: linear-gradient(180deg, var(--warn-bg), var(--surface-glass) 130%); }
+
+/* ---- Filas de trabajo: el marcador de color acompana al puntero y al foco ---- */
+.work-item { position: relative; }
+.work-item::before {
+  content: ''; position: absolute; left: 0; top: 12px; bottom: 12px; width: 3px; border-radius: 0 3px 3px 0;
+  background: var(--primary); opacity: 0; transition: opacity var(--fast) var(--ease);
+}
+.work-item:hover::before, .work-item:focus-visible::before { opacity: 1; }
+.work-list > li { animation: row-in var(--slow) var(--ease-out) both; }
+.work-list > li:nth-child(2) { animation-delay: 30ms; }
+.work-list > li:nth-child(3) { animation-delay: 60ms; }
+.work-list > li:nth-child(4) { animation-delay: 90ms; }
+.work-list > li:nth-child(n+5) { animation-delay: 120ms; }
+@keyframes row-in { from { opacity: 0; transform: translateY(4px); } }
+
+
+/* ---- Color de cada tipo de registro: el mismo mundo cromatico en fichas, cifras y filas (el texto del tipo siempre visible) ---- */
+[data-kind=COM], .metric[data-route=com] { --accent: var(--kind-com-dot); --accent-wash: var(--kind-com-bg); }
+[data-kind=SOL], .metric[data-route=sol] { --accent: var(--kind-sol-dot); --accent-wash: var(--kind-sol-bg); }
+[data-kind=REQ], .metric[data-route=req], .metric[data-route=atenciones] { --accent: var(--kind-req-dot); --accent-wash: var(--kind-req-bg); }
+[data-kind=CAS], .metric[data-route=cas] { --accent: var(--kind-cas-dot); --accent-wash: var(--kind-cas-bg); }
+[data-kind=FLUJO], .metric[data-route=flujos] { --accent: var(--kind-flujo-dot); --accent-wash: var(--kind-flujo-bg); }
+
+/* Portada del expediente: la cabecera se tine con el color de su tipo y se funde con la mesa */
+.detail-head {
+  position: relative;
+  margin: -1.6rem calc(var(--gutter) * -1) 1.25rem; padding: 1.5rem var(--gutter) 1.35rem;
+  background-image: linear-gradient(180deg, color-mix(in srgb, var(--accent-wash, var(--primary-soft)) var(--wash-strength), transparent) 0%, transparent 100%);
+}
+.detail-head::after {
+  content: ''; position: absolute; left: var(--gutter); bottom: 0; width: 72px; height: 3px; border-radius: 3px;
+  background: var(--accent, var(--primary));
+}
+.board-preview .detail-head { margin: 0 0 1rem; padding: 0 0 1rem; background-image: none; }
+@media (max-width: 1080px) { .detail-head { margin-top: -1.1rem; padding-top: 1.1rem; } }
+
+/* Cifras: marca lateral y halo con el color de la cola */
+.metric { position: relative; overflow: hidden; isolation: isolate; }
+.metric::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--accent, var(--primary)); }
+.metric::after {
+  content: ''; position: absolute; z-index: -1; right: -40px; top: -50px; width: 150px; height: 150px; border-radius: 50%;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--accent, var(--primary)) var(--glow-strength), transparent), transparent);
+  pointer-events: none;
+}
+.metric.needs-action::before { background: var(--warn-mark); }
+
+/* ---- Recorrido de la cadena: nodos con el color de cada tipo de registro ---- */
+.chain-spine li.before .chain-dot, .chain-spine li.current .chain-dot { border-color: var(--primary); }
+.chain-spine li.current .chain-dot { background: var(--primary); box-shadow: 0 0 0 4px var(--primary-soft); }
+
+/* ---- Historia: nodos con halo y linea que se desvanece ---- */
+.timeline > li::before { background: linear-gradient(180deg, var(--line-strong), var(--line)); }
+.timeline > li:first-child::after { background: var(--primary); box-shadow: 0 0 0 4px var(--primary-soft); }
+
+/* ---- Capas: dialogos, menus y cajon con vidrio y fondo desenfocado ---- */
+dialog.modal::backdrop, dialog.palette::backdrop, .drawer::backdrop {
+  -webkit-backdrop-filter: blur(var(--overlay-blur)) saturate(1.2); backdrop-filter: blur(var(--overlay-blur)) saturate(1.2);
+}
+dialog.modal, dialog.palette, .more-menu, .session-menu {
+  background: var(--surface-glass-strong); border-color: var(--glass-line); box-shadow: var(--shadow-3);
+  -webkit-backdrop-filter: blur(20px) saturate(1.4); backdrop-filter: blur(20px) saturate(1.4);
+}
+.modal-head { background-image: var(--panel-head-tint); }
+.modal-foot { background: var(--surface-2); }
+
+/* ---- Cambio de tema: el nuevo tema se revela en un circulo desde el control elegido (theme.ts) ---- */
+::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+::view-transition-new(root) { animation: theme-reveal 560ms var(--ease-out); }
+@keyframes theme-reveal {
+  from { clip-path: circle(0 at var(--reveal-x, 50%) var(--reveal-y, 50%)); }
+  to { clip-path: circle(150vmax at var(--reveal-x, 50%) var(--reveal-y, 50%)); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .decision-band:not(.idle), .work-list > li { animation: none; }
+  .metric:hover:not(:disabled) { transform: none; }
+  ::view-transition-new(root) { animation: none; }
+}
+
+/* ---- Explorador estadistico (segunda direccion): observatorio con luz, indicadores con su color y relieve en las series.
+   Solo presentacion: cifras, consultas, semantica y exportaciones no cambian (chartModel/chartExport intactos). ---- */
+.stat-hero {
+  position: relative; margin: -1.6rem calc(var(--gutter) * -1) 1.5rem; padding: 1.5rem var(--gutter) 1.1rem;
+  background-image:
+    radial-gradient(520px 220px at 88% 0%, color-mix(in srgb, var(--chart-2) var(--glow-strength), transparent), transparent 70%),
+    linear-gradient(180deg, color-mix(in srgb, var(--primary-soft) var(--wash-strength), transparent), transparent);
+}
+.stat-hero .page-header { margin-bottom: 1rem; }
+.stat-hero .stat-tabs { margin: 0; background: var(--surface-glass); border: 1px solid var(--glass-line); box-shadow: var(--panel-shadow); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+.stat-tab.on, .stat-tab.on:hover:not(:disabled) { box-shadow: var(--panel-shadow); }
+@media (max-width: 1080px) { .stat-hero { margin-top: -1.1rem; padding-top: 1.1rem; } }
+
+.stat-section-head { padding: .9rem 1.1rem; background: var(--surface-glass); border: 1px solid var(--glass-line); border-radius: var(--radius-xl); box-shadow: var(--panel-shadow); }
+.stat-period { font-family: var(--font-brand); }
+
+.stat-card { --card-accent: var(--kind-com-dot); overflow: hidden; isolation: isolate; background-color: var(--surface-glass); border-color: var(--glass-line); box-shadow: var(--panel-shadow); transition: box-shadow var(--base) var(--ease), border-color var(--base) var(--ease); }
+.stat-card[data-accent=req] { --card-accent: var(--kind-req-dot); }
+.stat-card[data-accent=cas] { --card-accent: var(--kind-cas-dot); }
+.stat-card[data-accent=act] { --card-accent: var(--stat-accent-act-ink); }
+.stat-card[data-accent=ok] { --card-accent: var(--ok-mark); }
+.stat-card[data-accent=warn] { --card-accent: var(--warn-mark); }
+.stat-card::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 3px; background: var(--card-accent); }
+.stat-card::after {
+  content: ''; position: absolute; z-index: -1; right: -60px; top: -70px; width: 220px; height: 220px; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--card-accent) var(--glow-strength), transparent), transparent);
+}
+.stat-card-link:hover { box-shadow: var(--panel-shadow-hover); border-color: color-mix(in srgb, var(--card-accent) 45%, var(--glass-line)); }
+.stat-card-value { font-family: var(--font-brand); }
+.stat-card.main { background-image: linear-gradient(160deg, color-mix(in srgb, var(--primary-soft) var(--wash-strength), transparent), transparent 60%); }
+.stat-card.main .stat-card-value { font-size: clamp(3rem, 2.2rem + 2.6vw, 4.4rem); letter-spacing: -.03em; }
+.stat-month-bar > span { background: linear-gradient(180deg, var(--chart-1), color-mix(in srgb, var(--chart-1) 62%, transparent)); border-radius: 8px 8px 2px 2px; }
+.stat-month.last .stat-month-bar > span { background: var(--chart-1); box-shadow: 0 -6px 18px -6px color-mix(in srgb, var(--chart-1) var(--glow-strength), transparent); }
+
+.stat-howto { background: var(--surface-glass); border-color: var(--glass-line); box-shadow: var(--panel-shadow); }
+.stat-guided-item { background-color: var(--surface-glass); border-color: var(--glass-line); box-shadow: var(--panel-shadow); transition: box-shadow var(--base) var(--ease), border-color var(--base) var(--ease); }
+.stat-guided-item:hover { box-shadow: var(--panel-shadow-hover); border-color: var(--primary); }
+
+/* Consulta rapida: los filtros llenan el ancho disponible (antes, dos columnas fijas) */
+.stat-quick-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); }
+.stat-quick-grid > .span-all:first-child { grid-column: 1 / -1; max-width: 640px; }
+.stat-quick-figure strong { font-family: var(--font-brand); }
+
+/* ---- Recorrido lateral: cada paso lleva el color de su tipo; el actual, con halo ---- */
+.chain-spine li.before .chain-dot, .chain-spine li.current .chain-dot { border-color: var(--accent, var(--primary)); }
+.chain-spine li.current .chain-dot { background: var(--accent, var(--primary)); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent, var(--primary)) 22%, transparent); }
+.chain-spine li.before + li::before, .chain-spine li.current::before { background: linear-gradient(180deg, var(--primary), var(--accent, var(--primary))); }
+.chain-spine li.current .chain-label { color: var(--ink-900); }
+
+/* ---- Seguimiento de la gestion: linea de tiempo con nodos del color de cada registro y estado con luz ---- */
+.tracking-state { position: relative; overflow: hidden; box-shadow: var(--panel-shadow); }
+.tracking-state-open { background-image: linear-gradient(110deg, var(--info-bg), color-mix(in srgb, var(--info-bg) 40%, var(--surface-glass))); }
+.tracking-timeline { position: relative; padding-left: 1.75rem; }
+.tracking-timeline::before { content: ''; position: absolute; left: .55rem; top: .9rem; bottom: .9rem; width: 2px; border-radius: 2px; background: linear-gradient(180deg, var(--kind-com-dot), var(--kind-sol-dot), var(--kind-req-dot), var(--kind-cas-dot)); opacity: .55; }
+.tracking-timeline.nested { padding-left: 1.5rem; border-left: 0; }
+.tracking-timeline.nested::before { left: .45rem; }
+.tracking-item { position: relative; overflow: visible; background-color: var(--surface-glass); border-color: var(--glass-line); }
+.tracking-item::before {
+  content: ''; position: absolute; left: -1.75rem; top: 1.05rem; width: 14px; height: 14px; margin-left: .3rem; border-radius: 50%;
+  background: var(--surface); border: 3px solid var(--accent, var(--primary)); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent, var(--primary)) var(--glow-strength), transparent);
+}
+.tracking-timeline.nested > .tracking-item::before { left: -1.5rem; margin-left: .2rem; }
+.tracking-item { border-left: 3px solid var(--accent, var(--line)); }
+.tracking-timeline > li { animation: row-in var(--slow) var(--ease-out) both; }
+.tracking-timeline > li:nth-child(2) { animation-delay: 50ms; } .tracking-timeline > li:nth-child(3) { animation-delay: 100ms; } .tracking-timeline > li:nth-child(n+4) { animation-delay: 150ms; }
+@media (prefers-reduced-motion: reduce) { .tracking-timeline > li { animation: none; } }

@@ -169,8 +169,8 @@ function Preview({kind, id, ctx, version, close}: {kind: string; id: number; ctx
   }, [kind, id, version]);
   return <aside className="board-preview" aria-label="Vista previa del registro">
     <div className="board-preview-bar">
-      <a className="button sm" href={`#${kind}/${id}`}><Icon name="arrowRight" size={16}/>Abrir ficha completa</a>
-      <button className="ghost sm" onClick={close}><Icon name="close" size={16}/>Cerrar vista previa</button>
+      <a className="button sm" href={`#${kind}/${id}`}><Icon name="arrowRight" size={16}/>Ficha completa</a>
+      <button className="ghost sm icon-only" aria-label="Cerrar vista previa" title="Cerrar vista previa" onClick={close}><Icon name="close" size={18}/></button>
     </div>
     {error ? <ErrorMessage>{error}</ErrorMessage> : row && number(row, 'id') === id ? <Detail kind={kind} row={row} ctx={ctx} preview/> : <div role="status" aria-label="Cargando registro"><Skeleton title lines={4}/></div>}
   </aside>;

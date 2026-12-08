@@ -108,6 +108,23 @@
   --shadow-2: 0 10px 28px -12px rgba(0, 0, 0, .7), 0 2px 6px rgba(0, 0, 0, .4);
   --shadow-3: 0 30px 64px -20px rgba(0, 0, 0, .85), 0 10px 22px -10px rgba(0, 0, 0, .5);
 
+
+  --bg-gradient: radial-gradient(1100px 640px at -5% -12%, rgba(91, 184, 220, .16), transparent 62%), radial-gradient(900px 560px at 105% -6%, rgba(228, 77, 127, .10), transparent 58%), radial-gradient(1000px 720px at 85% 112%, rgba(100, 192, 136, .08), transparent 62%);
+  --surface-glass: rgba(20, 32, 36, .86);
+  --surface-glass-strong: rgba(24, 38, 43, .94);
+  --glass-line: rgba(255, 255, 255, .08);
+  --panel-shadow: 0 1px 0 rgba(255, 255, 255, .03) inset, 0 14px 30px -18px rgba(0, 0, 0, .8);
+  --panel-shadow-hover: 0 1px 0 rgba(255, 255, 255, .05) inset, 0 18px 36px -18px rgba(0, 0, 0, .9);
+  --panel-head-tint: linear-gradient(180deg, rgba(91, 184, 220, .07), rgba(20, 32, 36, 0) 70%);
+  --rail-gradient: radial-gradient(420px 320px at -10% -5%, rgba(91, 184, 220, .22), transparent 70%), radial-gradient(380px 300px at 110% 105%, rgba(228, 77, 127, .16), transparent 70%), linear-gradient(180deg, #0a1418 0%, #0b1a1f 60%, #081013 100%);
+  --topbar-glass: rgba(13, 22, 25, .78);
+  --decision-gradient: radial-gradient(560px 240px at 100% -30%, rgba(91, 184, 220, .2), transparent 70%), radial-gradient(460px 220px at -5% 130%, rgba(228, 77, 127, .16), transparent 70%), linear-gradient(118deg, #0f4459 0%, #0d3c4f 55%, #0a3141 100%);
+  --decision-glow: 0 18px 40px -18px rgba(0, 0, 0, .9), 0 0 0 1px rgba(125, 202, 232, .18) inset;
+  --decision-evidence-bg: rgba(0, 0, 0, .18);
+  --primary-gradient: linear-gradient(180deg, #74c4e3 0%, #5bb8dc 100%);
+  --primary-glow: 0 6px 18px -8px rgba(91, 184, 220, .6);
+  --kind-com-dot: #6ec1e6; --kind-sol-dot: #f0b25e; --kind-req-dot: #a5d36e; --kind-cas-dot: #ee8fbd; --kind-flujo-dot: #f59a78;
+
   color-scheme: dark;
 }
 
@@ -204,6 +221,29 @@
   --shadow-2: 0 0 0 2px #000000;
   --shadow-3: 0 0 0 3px #000000;
 
+
+  --bg-gradient: none;
+  --surface-glass: #ffffff;
+  --surface-glass-strong: #ffffff;
+  --glass-line: #4d4d4d;
+  --glass-blur: 0px;
+  --panel-shadow: none;
+  --panel-shadow-hover: none;
+  --panel-head-tint: none;
+  --rail-gradient: none;
+  --topbar-glass: #ffffff;
+  --decision-gradient: none;
+  --decision-glow: none;
+  --decision-evidence-bg: transparent;
+  --primary-gradient: none;
+  --primary-glow: none;
+  --overlay-blur: 0px;
+  --wash-strength: 0%;
+  --sheet-strength: 0%;
+  --auth-light: none;
+  --glow-strength: 0%;
+  --kind-com-dot: #00374f; --kind-sol-dot: #4d2a00; --kind-req-dot: #1f3b05; --kind-cas-dot: #5c0f36; --kind-flujo-dot: #651f07;
+
   color-scheme: light;
 }
 
@@ -292,6 +332,23 @@
   --shadow-2: 0 8px 24px -12px rgba(58, 18, 37, .3), 0 2px 6px rgba(58, 18, 37, .07);
   --shadow-3: 0 30px 64px -20px rgba(58, 18, 37, .45), 0 10px 22px -10px rgba(58, 18, 37, .2);
 
+
+  --bg-gradient: radial-gradient(1100px 640px at -5% -12%, rgba(228, 77, 127, .16), transparent 62%), radial-gradient(900px 560px at 105% -6%, rgba(247, 165, 65, .12), transparent 58%), radial-gradient(1000px 720px at 85% 112%, rgba(158, 31, 99, .10), transparent 62%);
+  --surface-glass: rgba(255, 255, 255, .86);
+  --surface-glass-strong: rgba(255, 255, 255, .94);
+  --glass-line: rgba(94, 22, 56, .10);
+  --panel-shadow: 0 1px 2px rgba(94, 22, 56, .05), 0 10px 28px -18px rgba(94, 22, 56, .25);
+  --panel-shadow-hover: 0 2px 4px rgba(94, 22, 56, .06), 0 16px 34px -18px rgba(94, 22, 56, .32);
+  --panel-head-tint: linear-gradient(180deg, rgba(250, 219, 232, .55), rgba(255, 255, 255, 0) 70%);
+  --rail-gradient: radial-gradient(420px 320px at -10% -5%, rgba(228, 77, 127, .28), transparent 70%), radial-gradient(380px 300px at 110% 105%, rgba(247, 165, 65, .18), transparent 70%), linear-gradient(180deg, #5e1638 0%, #561434 55%, #47102b 100%);
+  --topbar-glass: rgba(252, 240, 244, .78);
+  --decision-gradient: radial-gradient(560px 240px at 100% -30%, rgba(247, 165, 65, .12), transparent 70%), radial-gradient(460px 220px at -5% 130%, rgba(94, 22, 56, .35), transparent 70%), linear-gradient(118deg, #ad2f68 0%, #9e295e 55%, #8a2252 100%);
+  --decision-glow: 0 18px 36px -18px rgba(143, 35, 85, .65), inset 0 1px 0 rgba(255, 255, 255, .2);
+  --primary-gradient: linear-gradient(180deg, #ba3a73 0%, #ad2f68 100%);
+  --primary-glow: 0 6px 16px -8px rgba(173, 47, 104, .7);
+  --kind-com-dot: #1a86b5; --kind-sol-dot: #c87814; --kind-req-dot: #5c9426; --kind-cas-dot: #b0336f; --kind-flujo-dot: #d0562b;
+
+  --auth-light: radial-gradient(720px 540px at 16% 18%, rgba(247, 165, 65, .26), transparent 70%), radial-gradient(680px 540px at 88% 84%, rgba(228, 77, 127, .38), transparent 70%), radial-gradient(520px 420px at 84% 8%, rgba(245, 215, 15, .12), transparent 70%), radial-gradient(600px 480px at 8% 96%, rgba(52, 170, 215, .18), transparent 70%);
   color-scheme: light;
 }
 
