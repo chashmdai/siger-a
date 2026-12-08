@@ -74,7 +74,11 @@ function Sidebar({groups, view, user, refresh, logout, navigate, sourceCommit}: 
 function Drawer({close, ...props}: SidebarProps & {close: () => void}) {
   const ref = useRef<HTMLDialogElement>(null);
   const [leaving, exit] = useExit(close, 200);
-  useEffect(() => {ref.current?.showModal();}, []);
+  useEffect(() => {
+    ref.current?.showModal();
+    // Al cerrarse (Esc, X o un destino), el foco vuelve al boton que abrio el cajon.
+    return () => {window.setTimeout(() => document.querySelector<HTMLElement>('.topbar-menu')?.focus(), 0);};
+  }, []);
   return <dialog ref={ref} className={'drawer' + (leaving ? ' closing' : '')} aria-label="Menú" onCancel={e => {e.preventDefault(); exit();}}
     onClick={e => {if (e.target === ref.current) exit();}}>
     <button className="ghost icon-only drawer-close" aria-label="Cerrar menú" onClick={exit}><Icon name="close"/></button>

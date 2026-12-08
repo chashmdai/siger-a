@@ -269,7 +269,7 @@ export default function WorkspaceList({kind, initialFilter, ctx, version}: {kind
         </form>
       </div>
       {error && <ErrorMessage>{error}</ErrorMessage>}
-      {previewable && <p className="board-hint"><Icon name="info" size={16}/>Elige una fila para verla junto a la lista; el folio abre la ficha completa.</p>}
+      {previewable && <p className="board-hint"><Icon name="info" size={16}/>Elige una fila para verla junto a la lista (con el teclado: flechas, Intro y Escape); el folio abre la ficha completa.</p>}
       <div className="table-busy" aria-busy={busy}>
         {!data ? <div className="table-skeleton" aria-label="Consultando bandeja" role="status">{Array.from({length: 6}, (_, i) => <span key={i} className="skeleton line"/>)}</div>
           : <Table rows={list(data, 'items')} columns={columnsFor(kind, ctx)} local={false} open={open} emptyIcon={board?.icon}

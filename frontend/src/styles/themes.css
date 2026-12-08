@@ -241,6 +241,7 @@
   --overlay-blur: 0px;
   --wash-strength: 0%;
   --selected-outline: 2px;
+  --metric-action-wash: none;
   --sheet-strength: 0%;
   --auth-light: none;
   --glow-strength: 0%;

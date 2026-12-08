@@ -85,6 +85,7 @@ export function Login({error, done}: {error: string; done: () => void}) {
     } catch (e) {
       const status = (e as Error & {status?: number}).status;
       setMessage(status === 401 ? 'Usuario o clave incorrectos. Revisa las mayúsculas y vuelve a intentarlo.' : (e as Error).message);
+      window.setTimeout(() => document.getElementById('login-clave')?.focus(), 0);
     } finally {
       setBusy(false);
     }

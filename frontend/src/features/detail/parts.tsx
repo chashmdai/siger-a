@@ -46,7 +46,8 @@ export function MoreActions({groups, label = 'Más acciones'}: {groups: {title?:
   }
   return <span className="more-actions">
     <button ref={trigger} popoverTarget={id} aria-haspopup="true"><Icon name="menu" size={18}/>{label}</button>
-    <div ref={menu} id={id} popover="auto" className="more-menu" aria-label={label} onBeforeToggle={place} onKeyDown={move}>
+    <div ref={menu} id={id} popover="auto" className="more-menu" aria-label={label} onBeforeToggle={place} onKeyDown={move}
+      onToggle={e => {if (e.newState === 'open' && trigger.current?.matches(':focus-visible')) menu.current?.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus();}}>
       {shown.map((g, i) => <div key={i} className="more-menu-group" role="group" aria-label={g.title}>
         {g.title && <p className="more-menu-title">{g.title}</p>}
         {g.acts.map(a => <div key={a.label}>

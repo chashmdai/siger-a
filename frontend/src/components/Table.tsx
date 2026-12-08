@@ -51,7 +51,7 @@ export function Table({rows, columns, empty = 'No hay registros en tu alcance.',
           })}</tr></thead>
           <tbody>{visible.map((r, i) => <tr key={text(r, 'id') || i} className={(open ? 'clickable' : '') + (selected != null && Number(r.id) === selected ? ' selected' : '') || undefined}
             aria-selected={selected != null ? Number(r.id) === selected : undefined}
-            tabIndex={open && rowFocus ? 0 : undefined}
+            tabIndex={open && rowFocus ? ((selected != null ? Number(r.id) === selected : i === 0) ? 0 : -1) : undefined}
             onKeyDown={open && rowFocus ? e => {
               if (e.target !== e.currentTarget) return;
               if (e.key === 'Enter' || e.key === ' ') {e.preventDefault(); open(r);}

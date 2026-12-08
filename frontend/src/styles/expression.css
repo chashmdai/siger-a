@@ -58,7 +58,7 @@ button.primary:hover:not(:disabled), .button.primary:hover, .decision-band .deci
 /* ---- Cifras de Inicio ---- */
 .metric { background-color: var(--surface-glass); transition: box-shadow var(--base) var(--ease), border-color var(--base) var(--ease), transform var(--base) var(--ease-out); }
 .metric:hover:not(:disabled) { box-shadow: var(--panel-shadow-hover); transform: translateY(-1px); }
-.metric.needs-action { background-image: linear-gradient(180deg, var(--warn-bg), var(--surface-glass) 130%); }
+.metric.needs-action { background-image: var(--metric-action-wash); }
 
 /* ---- Filas de trabajo: el marcador de color acompana al puntero y al foco ---- */
 .work-item { position: relative; }
@@ -241,3 +241,13 @@ dialog.modal, dialog.palette, .more-menu, .session-menu {
 /* Ingreso: reserva espacio para la apariencia bajo el legajo */
 .auth-stage { padding-bottom: clamp(3rem, 8vh, 5rem); }
 @media (max-width: 560px) { .board-tools .segmented > button { min-height: 40px; } }
+
+/* Listas de clasificacion en el margen o en la vista previa: se apilan segun el ancho de su panel */
+@container (max-width: 30rem) { .stat-list > div { grid-template-columns: minmax(0, 1fr); gap: .15rem; } }
+/* Cierre del cajon con la tinta del carril (le ganaba la regla de los botones fantasma) */
+.drawer .drawer-close { color: var(--rail-ink); }
+/* Vista previa: los filtros quedan en una fila desplazable y la cabecera no salta */
+.board.with-preview .board-tools .segmented { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+.board.with-preview .board-tools .segmented > button { flex: none; }
+/* Tarjetas moviles: cada dato extra de una celda va en la columna del valor */
+@media (max-width: 720px) { .responsive td > :not(:first-child) { grid-column: 2; } }
