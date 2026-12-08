@@ -94,4 +94,30 @@ proxy de desarrollo de Vite acepta `SIGER_DEV_BACKEND` y las pruebas de render n
 
 ## Verificación
 
-Se completa en el registro de la entrega (`docs/agentes/ESTADO.md` y el commit de cierre de la rama).
+Instancia aislada (`C:\siger-ux-audit`, puerto 18631, H2 propia, datos sintéticos y catálogos de referencia activados
+solo allí); nada sobre producción, SIGER Validación, el Formulario ni Updater.
+
+- **Pruebas:** frontend 382 en verde (`npm test`, con `themes.test.ts`: contraste de los cuatro temas, sin colores
+  fijos en `base`, `layout`, `components`, `screens` y `expression`, BUG-UX-01 y barra móvil, ambas verificadas con su
+  mutación). Backend H2 completo: 547 pruebas, 0 fallos y 5 omitidas. MySQL 8.4 aislado (puerto 3417) sobre un árbol
+  limpio del último cambio de backend (`9ca7d3f`; después solo cambian frontend y documentos): 553 pruebas, 0 fallos y
+  5 omitidas, con las actualizaciones desde 0.4.0, 0.7.0, 0.8.0 y 0.9.1. `Check-Scripts.ps1` en Windows PowerShell 5.1:
+  conforme (B07 con 36 casos).
+- **Contratos:** los tipos de comando, los constructores de campos y las notas de los diálogos son los de 0.9.3
+  (comparación de las llamadas de comando entre `1d41a0f` y la rama); `actionData.ts`, `api.ts` (salvo la ortografía
+  de tres mensajes genéricos), `fields.ts`, `destination.ts`, los modelos estadísticos, `chartModel.ts` y
+  `chartExport.ts` no cambian; `decision.test.ts` prueba que la banda nunca agrega ni pierde una acción. El backend
+  solo cambia en F1 (bandejas) y F3 (ortografía), sin migraciones.
+- **Contraste real:** medido en el navegador componiendo los fondos translúcidos (banda, menús, sesión, paleta,
+  diálogo, ficha y explorador) en los cuatro temas: mínimo 4,97:1 (oscuro, paleta); el hallazgo de 4,08:1 del
+  recuadro de fundamento se corrigió. Anillos de foco ≥ 5,38:1, sin objetivos menores de 24 px ni nombres accesibles
+  ausentes, sin desborde horizontal a 390 y 1366 px y sin desplazamientos con movimiento reducido (evaluación B).
+- **Teclado:** salto al contenido, foco inicial en el primer dato de cada diálogo y regreso al disparador al cerrar
+  (diálogos, «Más acciones», cajón y paleta), «Más acciones» con flechas, bandejas con tabindex itinerante, flechas,
+  Intro y Escape.
+- **Crítica de Impeccable** (dos evaluaciones aisladas, rúbrica de Nielsen): 26/40 al cierre de la primera dirección;
+  en la segunda, 29, 29, 31 y 31 con sus correcciones, y **36/40** en la última pasada (`4a123c2`). Lo restante que
+  señaló quedó corregido o está fuera del alcance (folio de los avisos, F2; densidad de las tarjetas de bandeja en
+  móvil, mejora posterior).
+- **Peso:** JS 616,7 kB (189,1 kB gzip; +9,2 kB gzip respecto de 0.9.3), CSS 159,2 kB (30,6 kB gzip); el logotipo
+  (14,5 kB gzip) solo en el ingreso.
