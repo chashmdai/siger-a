@@ -55,6 +55,30 @@ solo el nombre del tema. Contraste de todos los pares de uso probado en los cuat
 - **Explorador, reportes, buscador y seguimiento**: el nuevo sistema (tokens, escala, temas y gráficos con el color
   del tema en pantalla); comportamiento, consultas, cifras y exportaciones sin cambios.
 
+## Segunda dirección («Pliego y luz», 2026-12-08, D96)
+
+Tras la revisión manual del responsable en los cuatro temas (organización aprobada; expresión visual demasiado
+austera), se conserva la organización y se reemplazan las filas Forma y Movimiento de la tabla de Dirección y la
+descripción del Ingreso:
+
+- **Forma y profundidad:** superficies translúcidas con la sombra de color de cada tema, degradados en el carril y en
+  la banda de decisión, luz de los colores del emblema sobre la mesa y color por tipo de registro (COM, SOL, REQ, Caso
+  y flujos) en la cabecera de la ficha, las cifras de Inicio, el recorrido y el seguimiento. Todo en
+  `styles/expression.css` con tokens; el alto contraste anula cada efecto.
+- **Movimiento:** llegada de cada pantalla, revelado circular del tema elegido (View Transitions), entrada de la
+  banda, filas escalonadas, vista previa y legajo del ingreso; con movimiento reducido no hay desplazamientos.
+- **Ingreso:** portada de expediente. Campo con la trama de puntos del emblema, legajo de hojas translúcidas en sus
+  colores, hoja con membrete blanco y el logotipo oficial completo, el formulario y una línea de uso exclusivo; sin la
+  nota técnica de `bootstrap-usuarios.csv`; apariencia en cuatro muestras.
+- **Revisión manual atendida:** BUG-UX-01 (menú «Más acciones» ilegible en claro: la banda heredaba su tinta a los
+  botones del menú; prueba de regresión), vista previa con contexto y decisión rápida (de unos 2.600 px a 900-1.400
+  px), formularios adaptados a su contenedor, Inicio en dos columnas desde 1240 px, Seguimiento como línea de tiempo,
+  explorador con cabecera, indicadores con su color y consulta rápida a todo el ancho, y diálogos de vidrio (la
+  referencia fue el diálogo de actuación en rosado).
+- **Catálogos en la instancia sintética:** los doce archivos de referencia importados y activados por TI, con derechos,
+  contexto, caracterización, rol del Estado y grupos prioritarios clasificados en registros sintéticos.
+- **Visor documental:** estudio y propuesta en `docs/ESTUDIO_VISOR_DOCUMENTAL.md`; sin implementar.
+
 ## Qué no cambió
 
 Permisos, comandos y sus cuerpos (`actionData.ts`, `api.ts`, `fields.ts`, `actions.ts`, `comActions.tsx` y el

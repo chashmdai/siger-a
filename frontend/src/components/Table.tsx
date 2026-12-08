@@ -52,7 +52,13 @@ export function Table({rows, columns, empty = 'No hay registros en tu alcance.',
           <tbody>{visible.map((r, i) => <tr key={text(r, 'id') || i} className={(open ? 'clickable' : '') + (selected != null && Number(r.id) === selected ? ' selected' : '') || undefined}
             aria-selected={selected != null ? Number(r.id) === selected : undefined}
             tabIndex={open && rowFocus ? 0 : undefined}
-            onKeyDown={open && rowFocus ? e => {if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {e.preventDefault(); open(r);}} : undefined}
+            onKeyDown={open && rowFocus ? e => {
+              if (e.target !== e.currentTarget) return;
+              if (e.key === 'Enter' || e.key === ' ') {e.preventDefault(); open(r);}
+              // Flechas: la fila vecina recibe el foco y se abre en la vista previa.
+              const next = e.key === 'ArrowDown' ? i + 1 : e.key === 'ArrowUp' ? i - 1 : -1;
+              if (next >= 0 && next < visible.length) {e.preventDefault(); (e.currentTarget.parentElement?.children[next] as HTMLElement | undefined)?.focus(); open(visible[next]);}
+            } : undefined}
             onClick={open ? e => {if (!(e.target as Element).closest('a,button,input,select,textarea,label')) open(r);} : undefined}>
             {columns.map(c => <td key={c.name} data-label={c.name} className={c.className}>{c.render(r)}</td>)}
           </tr>)}</tbody>

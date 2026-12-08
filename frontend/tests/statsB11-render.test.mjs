@@ -31,8 +31,8 @@ test('Explorar empieza con la consulta rápida y no con las preguntas guiadas', 
   assert.ok(!text.includes('¿Qué quieres saber?'));
   for (const t of ['Qué contar', 'Requerimientos (REQ)', 'Casos', 'Unidad', 'Materia', 'Sede o ámbito', 'Estado', 'Periodo de consulta', 'Todos']) assert.ok(text.includes(t), t);
   assert.ok(buttons(html).includes('Calcular'), buttons(html).join(' | '));
-  const link = /<a [^>]*href="#(estadisticas\?[^"]+)"[^>]*>[^<]*(?:<[^>]+>[^<]*)*Abrir en Explorar/.exec(html);
-  assert.ok(link, 'enlace «Abrir en Explorar»');
+  const link = /<a [^>]*href="#(estadisticas\?[^"]+)"[^>]*>[^<]*(?:<[^>]+>[^<]*)*Abrir en consulta avanzada/.exec(html);
+  assert.ok(link, 'enlace «Abrir en consulta avanzada» (pestaña Explorar, consulta avanzada)');
   const q = model.decodeRoute(link[1].replace(/&amp;/g, '&')).query;
   assert.equal(q.measure, 'REQ_CONSTITUIDOS');
 });

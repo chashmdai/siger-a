@@ -99,7 +99,11 @@ export function ActionDialog({action, close, completed}: {action: Action; close:
   const current = review && review.signature === signature ? review : null;
   const dialog = useRef<HTMLDialogElement>(null);
   const [leaving, exit] = useExit(close);
-  useEffect(() => {dialog.current?.showModal();}, []);
+  useEffect(() => {
+    dialog.current?.showModal();
+    // El foco empieza en el primer dato del formulario (no en «Cerrar»); sin campos, en el boton de envio.
+    dialog.current?.querySelector<HTMLElement>('.modal-body :is(input:not([type=hidden]), textarea, select):not(:disabled), .modal-foot button.primary')?.focus();
+  }, []);
 
   async function submit(e: FormEvent) {
     e.preventDefault();

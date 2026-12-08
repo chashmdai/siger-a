@@ -133,7 +133,7 @@ function QuickQuery({ctx, cat, base}: {ctx: Context; cat: StatsCatalog; base: Pe
     {problem && <Callout tone="info">{problem}</Callout>}
     <div className="actions">
       <button type="button" className="primary" disabled={!body} onClick={() => {setAsked(body); setRecords(null);}}><Icon name="chart" size={18}/>Calcular</button>
-      <a className="button ghost" href={'#' + encodeRoute('explorar', q)}><Icon name="arrowRight" size={18}/>Abrir en Explorar</a>
+      <a className="button ghost" href={'#' + encodeRoute('explorar', q)}><Icon name="arrowRight" size={18}/>Abrir en consulta avanzada</a>
     </div>
     <div aria-live="polite">
       {asked && result.status === 'error' && <Callout tone="warn" title={result.status429 ? 'Hay otra consulta en curso' : 'No se pudo calcular'}>{result.error}</Callout>}

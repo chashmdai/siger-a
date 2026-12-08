@@ -131,7 +131,7 @@ function Task({t, r, ctx}: {t: Row; r: Row; ctx: Context}) {
     <div className="row-between"><strong>{text(t, 'title')}</strong><Status value={t.state}/></div>
     {(text(t, 'action_label') || t.action_type) ? <p className="timeline-meta"><span className="chip">Compromiso de: {text(t, 'action_label') || 'tipo de un listado anterior'}</span> <small className="muted">Completar la tarea no registra la actuación.</small></p> : null}
     <p className="timeline-meta">
-      <Icon name="user" size={14}/> {nameOf(ctx.catalog, t.executor_id)} · <Icon name="calendar" size={14}/> {when(t.due_ms)}{overdue && <strong className="overdue-label"> · Vencida</strong>} · Próximo aviso: {when(t.next_reminder_ms)} · {hours === 0 ? 'Aviso único' : `Aviso cada ${hours} h`}
+      <Icon name="user" size={14}/> {nameOf(ctx.catalog, t.executor_id)} · <Icon name="calendar" size={14}/> {when(t.due_ms)}{overdue && <strong className="overdue-label"> · Vencida</strong>}{OPEN_TASK.includes(text(t, 'state')) && <> · Próximo aviso: {when(t.next_reminder_ms)} · {hours === 0 ? 'Aviso único' : `Aviso cada ${hours} h`}</>}
     </p>
     {write && OPEN_TASK.includes(text(t, 'state')) && <div className="actions">
       {number(t, 'executor_id') === ctx.user.id && <button className="sm primary" onClick={() => choose(ctx, 'Confirmar cumplimiento manual', 'TASK_COMPLETE', t, [reason], 'No genera una actuación.')}><Icon name="check" size={16}/>Completar</button>}

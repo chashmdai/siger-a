@@ -80,7 +80,7 @@ export function columnsFor(kind: string, ctx: Context): Column[] {
     case 'req': return [reference,
       {name: 'Asunto', sort: 'subject', render: r => <Subject value={text(r, 'subject')}/>},
       {name: 'Constituido', sort: 'date', render: r => <Age r={r} at={r.created_ms}/>},
-      {name: 'Complejidad', sort: 'complexity', render: r => r.complexity ? <Status value={r.complexity}/> : <span className="muted">Sin clasificar</span>},
+      {name: 'Complejidad', sort: 'complexity', className: 'col-preview-hide', render: r => r.complexity ? <Status value={r.complexity}/> : <span className="muted">Sin clasificar</span>},
       {name: 'Casos abiertos', className: 'col-optional', render: r => <span className="tabular">{text(r, 'open_cases') || 0} de {text(r, 'total_cases') || 0}</span>},
       state, {...scope('principal_scope', 'Jefatura'), className: 'col-optional'}];
     case 'cas': return [reference,

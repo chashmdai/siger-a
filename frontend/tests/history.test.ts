@@ -19,3 +19,9 @@ test('las notas de la historia se leen sin codigos', () => {
   assert.equal(historyNote('Destino 4. Requiere Caso', scope), 'Destino: Requerimientos / Atención de Personas. Requiere Caso');
   assert.equal(historyNote('Gestiones concluidas, solicito revisión', scope), 'Gestiones concluidas, solicito revisión', 'el texto libre no cambia');
 });
+
+test('la nota de clasificación nombra las variables en vez de sus códigos (el texto guardado no cambia)', () => {
+  const note = 'Variables: DERECHO, CONTEXTO, CARACTERIZACION, ROL_ESTADO, GRUPO_PRIORITARIO.';
+  assert.equal(historyNote(note, () => ''), 'Variables: derechos, contexto, caracterización de la vulneración, rol del Estado, grupos prioritarios.');
+  assert.equal(historyNote('Variables: DERECHO', () => ''), 'Variables: derechos');
+});

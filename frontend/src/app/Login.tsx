@@ -77,7 +77,8 @@ export function Login({error, done}: {error: string; done: () => void}) {
       setPass('');
       done();
     } catch (e) {
-      setMessage((e as Error).message);
+      const status = (e as Error & {status?: number}).status;
+      setMessage(status === 401 ? 'Usuario o clave incorrectos. Revisa las mayúsculas y vuelve a intentarlo.' : (e as Error).message);
     } finally {
       setBusy(false);
     }

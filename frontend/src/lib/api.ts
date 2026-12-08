@@ -8,8 +8,8 @@ export type Result = {kind: string; id: number; message: string};
 let csrf: Session['csrf'] | undefined;
 
 const GENERIC_ERRORS: Record<number, string> = {
-  401: 'Sesion finalizada o credenciales incorrectas.',
-  403: 'Accion no autorizada o sesion obsoleta. Actualiza la pantalla.',
+  401: 'Tu sesión terminó o los datos de ingreso no son correctos.',
+  403: 'Acción no autorizada o sesión desactualizada. Actualiza la pantalla.',
   428: 'Debes cambiar tu clave temporal.',
   429: 'Demasiados intentos. Espera antes de volver a ingresar.',
 };
@@ -38,7 +38,7 @@ async function send<T>(path: string, options: RequestInit): Promise<T> {
   if (!response.ok) {
     if (response.status === 401 || response.status === 428) window.dispatchEvent(new Event('siger-session'));
     const body: Row = await response.json().catch(() => ({}));
-    const message = text(body, 'message') || GENERIC_ERRORS[response.status] || `No se pudo confirmar la operacion (${response.status}). Reintenta sin cambiar los datos.`;
+    const message = text(body, 'message') || GENERIC_ERRORS[response.status] || `No se pudo confirmar la operación (${response.status}). Reintenta sin cambiar los datos.`;
     throw Object.assign(new Error(message), {status: response.status});
   }
   if (response.status === 204) return undefined as T;

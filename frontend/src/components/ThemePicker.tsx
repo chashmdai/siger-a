@@ -17,6 +17,7 @@ export function ThemePicker({compact = false, variant}: {compact?: boolean; vari
         <span className="sr-only">{t.label}</span>
       </label>)}
     </div>
+    <span className="theme-picker-current" aria-hidden="true">{THEMES.find(t => t.id === theme)?.label}</span>
   </fieldset>;
   return <fieldset className={'theme-picker' + (compact ? ' compact' : '')}>
     <legend>Apariencia</legend>
