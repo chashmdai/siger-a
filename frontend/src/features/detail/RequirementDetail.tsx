@@ -102,8 +102,9 @@ export function RequirementDetail({r, ctx}: {r: Row; ctx: Context}) {
             ]}/></div>}
         </Panel>
         <Notes row={r} ctx={ctx} editable={bool(r, 'can_attention_without_case')} rightsKind={Object.keys(obj(r, 'rights')).length ? 'REQ' : undefined}/>
-        <Panel title="Comunicaciones posteriores" icon="mail" count={list(r, 'links').length} description="Antecedentes que llegaron después y se propusieron para este REQ.">
-          {list(r, 'links').length === 0 ? <EmptyState compact icon="mail" title="Sin antecedentes vinculados visibles"/> : <ul className="stack-list">
+        {/* 0.9.4: sin antecedentes vinculados el panel no se muestra (no hay nada que decidir ni leer). */}
+        {list(r, 'links').length > 0 && <Panel title="Comunicaciones posteriores" icon="mail" count={list(r, 'links').length} description="Antecedentes que llegaron después y se propusieron para este REQ.">
+          {<ul className="stack-list">
             {list(r, 'links').map(l => <li key={number(l, 'id')} className="card">
               <div className="row-between"><span className="ref-cell"><Kind kind="COM"/><strong className="folio">{text(l, 'com_folio')}</strong></span><Status value={l.state}/></div>
               <p className="preserve">{text(l, 'reason')}</p>
@@ -115,7 +116,7 @@ export function RequirementDetail({r, ctx}: {r: Row; ctx: Context}) {
               </div>
             </li>)}
           </ul>}
-        </Panel>
+        </Panel>}
         {continuity > 0 && <Panel title="Continuidad" icon="flow" description="Peticiones entre unidades y solicitudes de nueva gestión.">
           <ul className="link-list">
             {list(r, 'flows').map(f => <li key={number(f, 'id')}><button className="link-row" onClick={() => ctx.go('FLUJO', number(f, 'id'))}><Kind kind="FLUJO"/><span>{humanize(f.kind, FLOW_LABELS)} #{number(f, 'id')}</span><Status value={f.state}/><Icon name="right" size={18}/></button></li>)}

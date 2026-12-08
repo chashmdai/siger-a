@@ -25,6 +25,7 @@ bitacoras). Cada modulo trae el texto que antes estaba en `CLAUDE.md` y en este 
 | `docs/arquitectura/estadistica-motor.md` | Motor estadistico y sus limites | el motor estadistico, StatSource, StatGuard o consultas /api/stats |
 | `docs/arquitectura/cortes-exportaciones.md` | Cortes, vistas, exportaciones y series | cortes, vistas guardadas, exportaciones ZIP/CSV/XLSX o series historicas |
 | `docs/arquitectura/frontend.md` | Frontend: estructura y convenciones | cualquier cambio de interfaz |
+| `docs/arquitectura/frontend-diseno.md` | Frontend: sistema visual, temas, fichas, bandejas e Inicio | apariencia, temas, armazón, fichas, bandejas, Inicio o diálogos |
 | `docs/arquitectura/frontend-captura.md` | Frontend: captura, persona y vinculo | interfaz de fichas, captura estadistica, derechos, actuaciones o vinculo y distribucion |
 | `docs/arquitectura/frontend-explorador.md` | Frontend: explorador estadistico | interfaz del explorador estadistico, graficos o la consulta rapida |
 | `docs/arquitectura/frontend-explorador-cortes.md` | Frontend: cortes, series y calidad del explorador | interfaz de cortes, series o calidad del explorador |

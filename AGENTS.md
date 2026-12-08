@@ -15,7 +15,7 @@ SIGER (antes SIGER A; Nexbyte, Defensoria de la Ninez de Chile) es un monolito S
   autoriza implementar, probar y hacer commits descriptivos en la rama de trabajo dentro del alcance aprobado.
   Aplica `docs/agentes/PROTOCOLO_DIRECTO.md`, sin gates, prompt universal, bitácoras ni autorizaciones intermedias.
   El alcance está en `docs/PLAN_0_9_3.md`. La modalidad de gates sigue disponible para versiones de mayor alcance.
-- No se guardan datos sensibles en localStorage. La unica excepcion aprobada es el texto de busqueda en `sessionStorage` de la pestana: el termino del buscador y el de las bandejas, que se borran al cerrar o perder la sesion. Ningun texto de busqueda va en una ruta ni en una URL de consulta.
+- No se guardan datos sensibles en el navegador. Las unicas excepciones aprobadas son el texto de busqueda en `sessionStorage` de la pestana (el termino del buscador y el de las bandejas, que se borran al cerrar o perder la sesion) y, desde 0.9.4 (D91), el nombre del tema visual en `localStorage` (`siger.tema`, sin datos de la cuenta). Ningun texto de busqueda va en una ruta ni en una URL de consulta.
 - **Ninguna migración existente en `backend/src/main/resources/db/migration` se modifica nunca**; un cambio nuevo es la siguiente `Vn__...` aditiva y portable (H2 y MySQL, sin CHECK).
 
 ### Reglas de dominio que no deben romperse
@@ -45,7 +45,7 @@ $env:JAVA_HOME='C:\siger-a\.tools\java25'; $env:PATH="C:\siger-a\.tools\node-v24
 .\mvnw.cmd -B -ntp -f backend\pom.xml test -Dtest=Attention040Test#metodo    # un metodo
 cd frontend; npm run typecheck   # tsc --noEmit (no hay linter configurado)
 cd frontend; npm run build       # genera frontend\dist
-cd frontend; npm run dev         # Vite en 127.0.0.1:5173, proxy de /api a 127.0.0.1:18543 (el backend debe estar corriendo)
+cd frontend; npm run dev         # Vite en 127.0.0.1:5173, proxy de /api a 127.0.0.1:18543 o a $env:SIGER_DEV_BACKEND (en DDN-TEST-SIGER, 18543 es SIGER Validacion: usar una instancia aislada)
 ```
 
 `backend/pom.xml` copia `../frontend/dist` a `static/` en la fase `process-resources`. Por eso hay que ejecutar `npm run build` antes de `mvnw package`; si no, el JAR queda sin la UI o con una version anterior.
@@ -97,7 +97,7 @@ de cada gate según su plan.
 | derechos, actuaciones, dimensiones, completitud | `docs/arquitectura/derechos-dimensiones.md` |
 | motor estadístico y sus límites | `docs/arquitectura/estadistica-motor.md` |
 | cortes, vistas, exportaciones, series | `docs/arquitectura/cortes-exportaciones.md` |
-| cualquier interfaz | `docs/arquitectura/frontend.md` y, según el tema, `frontend-captura.md`, `frontend-explorador.md` o `frontend-explorador-cortes.md` (cortes, series y calidad) |
+| cualquier interfaz | `docs/arquitectura/frontend.md`, `frontend-diseno.md` (temas, armazón, fichas, bandejas) y, según el tema, `frontend-captura.md`, `frontend-explorador.md` o `frontend-explorador-cortes.md` (cortes, series y calidad) |
 | pruebas MySQL, actualización, barridos, pruebas manuales | `docs/arquitectura/pruebas.md` |
 | migraciones, perfiles, versión, esquema | `docs/arquitectura/migraciones.md` |
 | `scripts/`, servicio Windows, identidades, VM | `docs/arquitectura/operacion.md`; guías `docs/INSTALACION_VM.md` y `docs/DESPLIEGUE_VM.md` |
@@ -132,7 +132,8 @@ trazabilidad de BD1 (`git show 4011346:docs/agentes/MATRIZ_TRAZABILIDAD.md`, sec
 - **Documento con órdenes `-File`**: solo en las guías que enlaza `Check-Scripts.ps1`, con argumentos literales;
   correr `Check-Scripts.ps1` en TEST-SIGER antes del cierre o de la fusión.
 - **Interfaz**: lógica pura en `<nombre>Model.ts` con su prueba; comprobación de facilidad de uso declarada (texto,
-  flujo, ayuda, móvil 390×844 y 1366×900); ninguna dependencia nueva sin autorización expresa.
+  flujo, ayuda, móvil 390×844 y 1366×900) en los cuatro temas; solo tokens semánticos, sin colores fijos
+  (`themes.test.ts`); ninguna dependencia nueva sin autorización expresa.
 - **Archivo de catálogo de referencia** (`deploy/config-ejemplo/catalogos/`): actualizar su huella en `LEEME.txt`
   (`ReferenceCatalogsTest`).
 - **Textos marcadores** (`DistributionNotices.TEXT`/`RISK_TEXT`): revisar la marca de "ya avisado".

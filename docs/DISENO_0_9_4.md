@@ -1,0 +1,73 @@
+# SIGER 0.9.4: rediseño integral de la interfaz («Pliego y margen»)
+
+Encargo directo del responsable (2026-12-07), GO con precisiones F1, F3, F5, D91, D92, login, cuatro temas y
+verificación en los cuatro temas. Decisiones D91-D95 en `docs/DECISIONES_FUNCIONALES.md`. Comportamiento vigente en
+`docs/arquitectura/frontend-diseno.md`. Rama `refactor/0.9.4-ux` desde `1d41a0f`.
+
+## Diagnóstico de partida (auditoría del 2026-12-07)
+
+Crítica con Impeccable (dos evaluaciones aisladas) sobre 0.9.3 con datos sintéticos: 24/40. Problemas prioritarios:
+bandejas sin asunto ni antigüedad (no permitían priorizar), decisión de cierre lejos de su evidencia (8 botones del
+mismo peso; en móvil «Confirmar cierre» a 1.896 px), distribución sin señal de urgencia, fichas largas con paneles
+vacíos y textos repetidos, Nueva atención de unos 3.700 px, Inicio genérico, navegación y búsqueda fragmentadas,
+validación con el globo del navegador y mensajes sin tildes. Visualmente, el kit genérico de tarjetas, rótulos en
+mayúsculas sobre cada título, 17 a 21 tamaños de letra por pantalla y 9 radios distintos; Cabin sin cifras tabulares.
+
+## Dirección
+
+Cada registro se lee como un pliego institucional (su contenido) con su margen anotado (el recorrido COM → SOL → REQ
+→ Caso, plazos, responsables y datos). La firma es la **banda de decisión**: lo que falta decidir, quién decide, la
+evidencia y una o dos salidas, en el color del tema; todo lo demás es sobrio y denso. El armazón tiene una paleta
+comprometida (carril en el color del tema) y el emblema original va siempre sobre su placa blanca.
+
+| Elemento | Decisión |
+|---|---|
+| Color | Capa semántica de tokens con cuatro temas; azul Defensoría para la acción y la banda; estados siempre con texto. |
+| Tipografía | Cabin (marca: títulos y cifras de presentación) y Atkinson Hyperlegible Next (interfaz y datos, cifras tabulares). Escala de 7 pasos. |
+| Forma | Controles de 4 px, superficies de 8 px, pastilla solo para estados; bordes en vez de sombras; sombra solo en lo que flota. |
+| Movimiento | Solo en respuesta a una acción (diálogos, menús, avisos) y el trazo del recorrido en el ingreso; D23 conserva su respiración; nada con movimiento reducido. |
+| Textos | Sin rótulos en mayúsculas sobre los títulos; acciones con su verbo; sin textos técnicos a la vista. |
+
+## Temas
+
+Claro (mesa gris fría y papel blanco), oscuro (pizarra con acento celeste), alto contraste (negro sobre blanco, bordes
+negros y foco amarillo y negro; texto principal ≥ 7:1) y rosado (papel rosa claro, carril ciruela y acción rosado
+profundo; decisión expresa del responsable). Selector en el menú de sesión y en el ingreso; preferencia local con
+solo el nombre del tema. Contraste de todos los pares de uso probado en los cuatro temas (`themes.test.ts`).
+
+## Pantallas
+
+- **Ingreso**: campo institucional en el color del carril con «SIGER» a gran escala, el emblema sobre placa y el
+  recorrido COM → SOL → REQ → Caso que se traza al cargar; formulario sobre papel con el selector de apariencia.
+- **Armazón**: carril por tipo de trabajo, barra de contexto con «Buscar persona o folio, o ir a una pantalla» (Ctrl
+  K), menú de sesión con apariencia, permisos, salida, versión y commit.
+- **Inicio**: cifras de cada bandeja como accesos y una sola lista de lo pendiente, de lo más antiguo a lo más
+  reciente; «Nueva atención» es la acción principal solo de quien atiende público.
+- **Bandejas**: asunto, antigüedad en días hábiles y orden por columna (D93); «Distribuir» en su columna; vista
+  previa con la banda de decisión desde 1280 px; orden en móvil con un selector.
+- **Fichas**: asunto como título, banda de decisión, recorrido en el margen, «Más acciones» por facultad, paneles
+  vacíos resumidos en una línea, historia legible.
+- **Primera atención**: modalidad y motivo primero; contexto, persona, contacto seguro y personas relacionadas en
+  bloques plegables con resumen.
+- **Diálogos**: errores junto al campo y resumen enfocable; botón con el verbo; nota de reintento solo si el
+  resultado quedó incierto.
+- **Administración**: Cuentas, Estructura y Funciones otorgadas en pestañas.
+- **Explorador, reportes, buscador y seguimiento**: el nuevo sistema (tokens, escala, temas y gráficos con el color
+  del tema en pantalla); comportamiento, consultas, cifras y exportaciones sin cambios.
+
+## Qué no cambió
+
+Permisos, comandos y sus cuerpos (`actionData.ts`, `api.ts`, `fields.ts`, `actions.ts`, `comActions.tsx` y el
+selector de destino sin diferencias con 0.9.3), migraciones (esquema 30), semántica estadística (`statsModel`,
+`statQuery`, `seriesModel`, `cutsModel`, `qualityModel` sin diferencias), modelo y exportación de gráficos, rutas por
+hash, texto de búsqueda solo en la pestaña, D23, D53, D56 y D77.
+
+## Cambios funcionales autorizados
+
+F1 (D93, bandejas y asunto de la ficha REQ con la regla de lectura de la ficha), F3 (D94, ortografía de mensajes del
+servidor sin tocar marcadores ni auditoría) y F5 (D95, `Build.ps1` con árbol limpio). Además, sin cambio de regla: el
+proxy de desarrollo de Vite acepta `SIGER_DEV_BACKEND` y las pruebas de render no abren el WebSocket de Vite.
+
+## Verificación
+
+Se completa en el registro de la entrega (`docs/agentes/ESTADO.md` y el commit de cierre de la rama).
