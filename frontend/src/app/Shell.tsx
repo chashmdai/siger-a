@@ -30,10 +30,21 @@ type SidebarProps = {groups: MenuGroup[]; view: string; user: User; refresh: () 
 
 /** Menu de la sesion (popover nativo: Esc y clic fuera lo cierran): apariencia, permisos, acerca de y salida. */
 function SessionMenu({user, refresh, logout, sourceCommit}: Pick<SidebarProps, 'user' | 'refresh' | 'logout' | 'sourceCommit'>) {
-  const id = useId().replace(/:/g, ''), menu = useRef<HTMLDivElement>(null);
+  const id = useId().replace(/:/g, ''), menu = useRef<HTMLDivElement>(null), trigger = useRef<HTMLButtonElement>(null);
   const close = () => menu.current?.hidePopover?.();
+  // El pie crece con nombres y funciones extensos: el menú se abre siempre sobre el botón, no a una altura fija.
+  useEffect(() => {
+    const m = menu.current;
+    if (!m) return;
+    const place = (e: Event) => {
+      const top = trigger.current?.getBoundingClientRect().top;
+      if ((e as ToggleEvent).newState === 'open' && top != null) m.style.setProperty('--session-bottom', `${Math.round(window.innerHeight - top + 8)}px`);
+    };
+    m.addEventListener('beforetoggle', place);
+    return () => m.removeEventListener('beforetoggle', place);
+  }, []);
   return <div className="session">
-    <button className="session-trigger" popoverTarget={'sesion-' + id} aria-haspopup="true">
+    <button ref={trigger} className="session-trigger" popoverTarget={'sesion-' + id} aria-haspopup="true">
       <span className="avatar" aria-hidden="true">{initials(user.name)}</span>
       <span className="session-name"><strong>{user.name}</strong><span>{rolesOf(user)}</span></span>
       <Icon name="down" size={16}/>

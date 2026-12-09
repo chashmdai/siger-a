@@ -47,7 +47,7 @@ test('Panorama: seis indicadores con su periodo, comparación, «Cómo leer» y 
   const html = page('estadisticas');
   const text = sweep(html, 'Panorama');
   for (const t of ['Explorador estadístico', 'Panorama', 'Informes', 'Explorar', 'Ingresos', 'REQ constituidos', 'Casos', 'Actuaciones', 'Ingresos con caracterización completa',
-    'Registros tardíos', 'Mismo periodo del año anterior', 'Cómo leer esta cifra', 'dos consultas', 'puntos porcentuales', 'Fuente: SIGER, Defensoría de la Niñez', 'Actualizar'])
+    'Registros tardíos', 'Mismo periodo del año anterior', 'Cómo leer esta cifra', 'el total de ingresos del periodo', 'puntos porcentuales', 'Fuente: SIGER, Defensoría de la Niñez', 'Actualizar'])
     assert.ok(text.includes(t), t);
   assert.ok(html.includes('aria-current="page"'));
   assert.equal((html.match(/class="stat-card[ "]/g) ?? []).length, 6, 'seis indicadores (mientras cargan, con esqueleto)');

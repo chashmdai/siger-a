@@ -5,7 +5,8 @@ import {integrationStatus, operationalChannels} from '../src/features/admin/inte
 test('Salud operativa: el modo desactivado prevalece sobre fallos históricos', () => {
   const status = {state: 'DEGRADADO', last_cycle_ms: 12, last_success_ms: 8, last_error: 'HTTP_503'};
   const inactive = integrationStatus({mode: 'DESACTIVADO', paused: true, stale: true, status});
-  assert.equal(inactive.state, 'Desactivada por configuración');
+  assert.equal(inactive.mode, 'Desactivado');
+  assert.equal(inactive.state, 'Inactiva');
   assert.equal(inactive.tone, '');
   assert.equal(inactive.incident, '');
   assert.equal(inactive.lastSuccess, 8);
@@ -24,6 +25,6 @@ test('Correo al ciudadano muestra los contadores propios y declara el trabajador
   assert.equal(citizen(true).lastSuccess, 20);
   assert.equal(citizen(false).shared, false);
   assert.equal(citizen(false).lastSuccess, undefined);
-  assert.equal(citizen(false).state, 'Desactivado por configuración');
+  assert.equal(citizen(false).state, 'Inactivo');
   assert.deepEqual(operationalChannels({}), []);
 });

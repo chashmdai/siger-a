@@ -145,6 +145,8 @@
 
 /* Menu "Mas acciones" (popover nativo) */
 .more-actions { position: relative; display: inline-flex; }
+/* Si la banda estira sus botones (móvil, vista previa), «Más acciones» ocupa el mismo ancho que los demás. */
+.decision-buttons > .more-actions > button { flex: 1 1 auto; }
 .more-menu {
   margin: 0; padding: .35rem; min-width: 260px; max-width: min(360px, calc(100vw - 24px));
   color: var(--ink-800); background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius-lg); box-shadow: var(--shadow-3);

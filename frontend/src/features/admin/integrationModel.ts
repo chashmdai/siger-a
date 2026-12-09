@@ -19,12 +19,16 @@ export function invitationIncident(code: string) {
   return 'El ciclo se interrumpió';
 }
 
+/**
+ * Modo (lo que fija la configuración) y estado (lo que ocurre en la operación) son datos distintos. Con el modo
+ * desactivado, el estado es «Inactiva» y no repite el motivo, que ya dice el modo.
+ */
 export function integrationStatus(row: Row) {
   const mode = text(row, 'mode'), status = obj(row, 'status'), state = text(status, 'state');
   const modeLabel = MODES[mode] ?? (mode || 'Sin información');
   const inactive = mode === 'DESACTIVADO', paused = !inactive && bool(row, 'paused'), stale = !inactive && !paused && bool(row, 'stale');
   const labels: Record<string, string> = {INICIANDO: 'Iniciando', SIN_ACTIVIDAD: 'Sin actividad registrada', OPERATIVO: 'Operativa', PAUSADO: 'Pausada', DEGRADADO: 'Con fallos', DETENIDO: 'Detenida'};
-  const label = inactive ? 'Desactivada por configuración' : paused ? 'Pausada' : stale ? 'Sin latido'
+  const label = inactive ? 'Inactiva' : paused ? 'Pausada' : stale ? 'Sin latido'
     : labels[state] ?? (state ? humanize(state) : 'Sin información');
   const incident = inactive || paused ? '' : text(status, 'last_error');
   const tone = stale || incident || (!inactive && !paused && ['DEGRADADO', 'DETENIDO'].includes(state)) ? 'warn'
@@ -45,7 +49,7 @@ export function operationalChannels(integrations: Row) {
     const enabled = bool(graph, 'citizen_enabled');
     const status = integrationStatus(enabled ? graph : {mode: 'DESACTIVADO'});
     channels.push({key: 'CORREO_CIUDADANO', label: 'Correo al ciudadano', ...status,
-      state: status.mode === 'Desactivado' ? (enabled ? 'Habilitado; Graph está desactivado' : 'Desactivado por configuración') : status.state,
+      state: status.mode === 'Desactivado' ? (enabled ? 'Habilitado; Graph está desactivado' : 'Inactivo') : status.state,
       counts: countsText(obj(graph, 'citizen_counts')),
       shared: enabled && text(graph, 'mode') === 'GRAPH'});
   }

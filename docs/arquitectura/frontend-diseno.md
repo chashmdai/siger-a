@@ -44,7 +44,8 @@ sirven desde `src/assets/fonts/`, sin recursos remotos; licencias en `docs/LICEN
 
 `app/Shell.tsx`: carril (`--rail-*`) con el emblema sobre su placa, navegación de `app/menu.ts` (grupos Mi trabajo,
 Atención ciudadana, Expedientes, Análisis y Administración; mismas condiciones de visibilidad), y el menú de sesión
-(popover nativo) con apariencia, «Actualizar mis permisos», «Cerrar sesión», versión y commit de compilación. La barra
+(popover nativo) con apariencia, «Actualizar mis permisos», «Cerrar sesión», versión y commit de compilación. El pie
+del carril muestra el nombre completo y hasta tres líneas de funciones; el menú se abre sobre el botón. La barra
 de contexto abre la paleta Ctrl+K. Bajo 1080 px el carril es un cajón (`<dialog>`). `PageHeader` no dibuja rótulos
 sobre el título (la propiedad `eyebrow` se acepta y no se muestra). El ingreso (`app/Login.tsx`, D96) es una portada de
 expediente: campo de color con la trama de puntos del emblema, un legajo de hojas translúcidas en sus colores y la hoja
@@ -80,6 +81,8 @@ animación y el indicador de tiempo. Los avisos internos conservan su propia ban
 - Los paneles extensibles de derechos, caracterización y equipo quedan a todo el ancho bajo el pliego y el margen.
   Decisiones, actuaciones y agenda conservan su lugar de lectura. En un REQ, la indicación de continuidad pendiente
   conduce a la petición visible, con el foco en su tarjeta.
+- Agenda del Caso: «Qué hay que hacer» es un área de texto de tres líneas (mismo límite de 300 caracteres) y la tarea
+  muestra su título con los saltos de línea; en móvil el estado va sobre el título.
 - `RightsPanel` y `Characterization` resumen en una línea las variables sin listado vigente; `Files` reúne los
   documentos del requiriente y de la gestión en un panel. `historyModel.ts` presenta las notas de la historia sin
   códigos y `labels.humanize` acentúa los códigos sin etiqueta; lo guardado no cambia.
@@ -103,6 +106,8 @@ animación y el indicador de tiempo. Los avisos internos conservan su propia ban
 - `OperationalHealth` se muestra en Inicio de TI y usa la versión de `/api/health` y el resumen técnico de
   `/api/administration`. El correo al ciudadano tiene su propio modo de habilitación y contadores. Comparte con Graph
   el ciclo, el último éxito y el incidente del trabajador. Auditoría y operación contiene los controles y el diagnóstico.
+  Las cuatro integraciones forman una cuadrícula de 2 × 2. El estado va en la insignia y el modo es un dato aparte. Con
+  el modo desactivado, el estado es «Inactiva». La plantilla del aviso de cierre se presenta en filas de rótulo y texto.
 
 ## Primera atención y diálogos
 
@@ -120,6 +125,8 @@ animación y el indicador de tiempo. Los avisos internos conservan su propia ban
 ## Explorador y seguimiento
 
 `features/stats/Stats.tsx` agrupa título y pestañas en `.stat-hero`; las tarjetas del Panorama llevan el color de su
-indicador (`data-accent`) y la consulta rápida usa una grilla que llena el ancho. `features/search/Tracking.tsx`
+indicador (`data-accent`) y la consulta rápida usa una grilla que llena el ancho. Ingresos ocupa el alto de las dos
+filas que abarca y cada cifra mensual va sobre su barra. La tarjeta de caracterización completa da la definición, y el
+método queda en «Cómo leer esta cifra». Los seis accesos directos de Explorar forman una cuadrícula de hasta 3 × 2. `features/search/Tracking.tsx`
 dibuja la gestión como línea de tiempo con nodos del color de cada registro. Solo presentación: modelos, consultas,
 cifras y exportaciones no cambian.

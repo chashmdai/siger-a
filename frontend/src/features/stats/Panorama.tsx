@@ -63,8 +63,8 @@ function MonthBars({months}: {months: {label: string; n: number}[]}) {
   const sc = scale(Math.max(0, ...months.map(m => m.n)));
   return <span className="stat-months" aria-hidden="true">
     {months.map((m, i) => <span key={m.label} className={'stat-month' + (i === months.length - 1 ? ' last' : '')} title={m.label}>
-      <span className="stat-month-n">{fmtInt(m.n)}</span>
-      <span className="stat-month-bar"><span style={{height: `${barLength(m.n, sc.max, 100).toFixed(1)}%`}}/></span>
+      <span className="stat-month-bar"><span className="stat-month-n">{fmtInt(m.n)}</span>
+        <span className="stat-month-fill" style={{height: `calc((100% - var(--month-n)) * ${(barLength(m.n, sc.max, 100) / 100).toFixed(3)})`}}/></span>
       <span className="stat-month-label">{periodTick(m.label)[0]}</span>
     </span>)}
   </span>;
@@ -109,7 +109,7 @@ function Card({ind, cat, catalog, period, compare, user, total, report, inlineFr
  */
 export function IndicatorCard({ind, q, s, total, inlineFresh}: {ind: Indicator; q: Query | null; s: StatState & {refresh: () => void}; total?: Result | null; inlineFresh: boolean}) {
   const id = useId().replace(/:/g, '');
-  const cls = 'stat-card' + (ind.key === 'ingresos' ? ' main' : '');
+  const cls = 'stat-card' + (ind.key === 'ingresos' ? ' main' : ind.key === 'completos' ? ' share' : '');
   if (!q) return <article className={cls + ' off'}><CardHead ind={ind}/><p className="field-help">No disponible con los campos que publica el servidor.</p></article>;
   if (s.status === 'error') return <article className={cls + ' failed'}><CardHead ind={ind}/>
     <p role="alert" className="error"><Icon name="alert" size={16}/><span>{s.error}</span></p>
@@ -125,7 +125,7 @@ export function IndicatorCard({ind, q, s, total, inlineFresh}: {ind: Indicator; 
   const r = readResult(s.data);
   const months = tableModel(r, ['PERIODO_MES'], []).rows.map(row => ({label: row.labels[0], n: r.cells.find(c => c.row[0] === row.key[0])?.n ?? 0}));
   const g = r.comparison?.grand;
-  let value = fmtInt(r.grand.n), change = g ? variation(g.delta_n, g.delta_percent, g.base_n) : null, extra = '', share: number | null = null, hasBase = !!g && g.base_n > 0;
+  let value = fmtInt(r.grand.n), change = g ? variation(g.delta_n, g.delta_percent, g.base_n) : null, share: number | null = null, hasBase = !!g && g.base_n > 0;
   if (ind.key === 'completos') {
     if (!total) return loading;
     const sh = completeShare(r.grand.n, total.grand.n, g?.base_n ?? null, total.comparison?.grand?.base_n ?? null);
@@ -134,7 +134,6 @@ export function IndicatorCard({ind, q, s, total, inlineFresh}: {ind: Indicator; 
     hasBase = sh.points != null;
     change = sh.points == null ? (g ? {direction: 'same', arrow: '→', text: 'Sin base de comparación'} : null)
       : {direction: sh.points > 0 ? 'up' : sh.points < 0 ? 'down' : 'same', arrow: sh.points > 0 ? '↑' : sh.points < 0 ? '↓' : '→', text: fmtPoints(sh.points)};
-    extra = COMPLETE_NOTE;
   }
   const tone = change ? variationTone(ind.key, change.direction, hasBase) : 'neutro';
   const base = g && g.base_n > 0 && ind.key !== 'completos' ? ` respecto de ${fmtInt(g.base_n)}` : '';
@@ -155,7 +154,7 @@ export function IndicatorCard({ind, q, s, total, inlineFresh}: {ind: Indicator; 
       {ind.key === 'ingresos' ? <MonthBars months={months}/> : <Spark values={months.map(m => m.n)}/>}
     </span>
     <span id={id + 'm'} className="sr-only">{'Mes a mes: ' + months.map(m => `${m.label} ${fmtInt(m.n)}`).join('; ') + '.'}</span>
-    <span id={id + 'h'} className="stat-card-help">{ind.help}{extra ? ' ' + extra : ''}</span>
+    <span id={id + 'h'} className="stat-card-help">{ind.help}</span>
     <span className="stat-card-foot"><Open/>{inlineFresh && <span className="stat-fresh-inline">Datos de las {chileTime(s.at)}</span>}</span>
   </a>;
 }

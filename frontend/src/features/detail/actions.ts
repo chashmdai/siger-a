@@ -45,7 +45,7 @@ export function teamOptions(ctx: Context, c: Row) {
 
 export function taskFields(ctx: Context, c: Row): Field[] {
   return [
-    {key: 'title', label: 'Qué hay que hacer', required: true, max: 300},
+    {key: 'title', label: 'Qué hay que hacer', type: 'textarea', rows: 3, required: true, max: 300},
     {key: 'executor_id', label: 'Responsable de esta tarea (equipo del Caso)', required: true, type: 'select', options: teamOptions(ctx, c), value: number(c, 'responsible_id')},
     {key: 'due_at', label: 'Cuándo recordarlo (fecha y hora)', type: 'datetime-local', required: true, value: localTime(3600000)},
     {key: 'remind_every_hours', label: 'Repetición del aviso interno', type: 'select', options: REMINDERS, value: '24', required: true},

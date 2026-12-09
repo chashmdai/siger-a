@@ -55,7 +55,7 @@ test('(2) la línea mensual va en el color de acento de su tarjeta y llena la zo
   const total = model.readResult(ok(40, 32).data);
   for (const [key, accent] of Object.entries(ACCENTS)) {
     const html = card(key, ok(key === 'completos' ? 10 : 40, key === 'completos' ? 8 : 32), total);
-    assert.match(html, new RegExp(`^<a class="stat-card stat-card-link" href="[^"]+" data-accent="${accent}"`), key + ': acento en la tarjeta');
+    assert.match(html, new RegExp(`^<a class="stat-card${key === 'completos' ? ' share' : ''} stat-card-link" href="[^"]+" data-accent="${accent}"`), key + ': acento en la tarjeta');
     assert.match(html, /<span class="stat-card-trend spark"><svg viewBox="0 0 240 48" preserveAspectRatio="none" class="stat-spark"/, key + ': zona de la línea que se estira');
     const spark = /<svg[^>]*class="stat-spark"[\s\S]*?<\/svg>/.exec(html)[0];
     assert.ok(!/#[0-9a-fA-F]{6}/.test(spark.replace(/stroke="#[0-9a-fA-F]{6}" stroke-width="1" stroke-opacity="0.5"/, '')), key + ': sin colores fijos fuera de la línea base');

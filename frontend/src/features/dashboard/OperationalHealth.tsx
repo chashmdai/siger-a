@@ -37,11 +37,11 @@ export function OperationalHealth({version}: {version: number}) {
     {error ? <ErrorMessage>{error}</ErrorMessage> : !channels ? <div role="status" aria-label="Consultando salud de las integraciones"><Skeleton lines={3}/></div>
       : channels.length === 0 ? <p className="muted">El servidor no informó el estado de las integraciones.</p>
       : <ul className="health-list">{channels.map(channel => <li key={channel.key} className="card">
-        <h3>{channel.label}</h3>
-        <p><span className="chip">{channel.shared ? channel.mode + ' compartido' : channel.mode}</span>{' '}
-          <span className={'chip' + (channel.tone ? ' chip-' + channel.tone : '')}>{channel.state}</span></p>
+        <div className="health-head"><h3>{channel.label}</h3>
+          <span className={'chip' + (channel.tone ? ' chip-' + channel.tone : '')}>{channel.state}</span></div>
         {channel.shared && <p className="field-help">Los ciclos, éxitos e incidentes corresponden al servicio compartido de Microsoft Graph.</p>}
         <Facts items={[
+          ['Modo', channel.shared ? channel.mode + ' compartido' : channel.mode],
           ['Último ciclo', channel.lastCycle ? when(channel.lastCycle) : 'Sin registro'],
           ['Último éxito', channel.lastSuccess ? when(channel.lastSuccess) : 'Sin registro'],
         ]}/>

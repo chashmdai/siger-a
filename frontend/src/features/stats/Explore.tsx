@@ -116,8 +116,7 @@ function QuickQuery({ctx, cat, base}: {ctx: Context; cat: StatsCatalog; base: Pe
   const kind = recordsKind(draft.measure);
   const r = asked && result.status === 'ok' && result.data ? readResult(result.data) : null;
   const unit = draft.measure === 'CASOS' ? 'Casos' : 'requerimientos constituidos (REQ)';
-  return <Panel title="Consulta rápida" icon="search">
-    <p className="field-help">Cuenta requerimientos o Casos de tu alcance con los filtros que elijas. La cifra la calcula SIGER al pulsar «Calcular».</p>
+  return <Panel title="Consulta rápida" icon="search" description="Cuenta requerimientos o Casos de tu alcance con los filtros que elijas.">
     <div className="form-grid stat-quick-grid">
       <label className="span-all"><span>Qué contar</span><select value={draft.measure} onChange={e => change({...draft, measure: e.target.value, values: {}})}>
         {QUICK_MEASURES.filter(m => measureOf(cat, m.code)).map(m => <option key={m.code} value={m.code}>{m.label}</option>)}</select>

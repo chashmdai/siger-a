@@ -16,7 +16,7 @@ import {Icon} from '../../components/Icon';
 import {RegionMark} from '../../components/RegionMark';
 import {DistributeButton} from '../detail/comActions';
 import type {IconName} from '../../components/Icon';
-import {Callout, ErrorMessage, PageHeader, Skeleton} from '../../components/Primitives';
+import {ErrorMessage, PageHeader, Skeleton} from '../../components/Primitives';
 import Detail from '../detail/Detail';
 import {ageLabel, isTerminal, nextSort, worklistBody} from './boardModel';
 import {noticeText} from './noticeModel';
@@ -246,7 +246,6 @@ export default function WorkspaceList({kind, initialFilter, ctx, version}: {kind
           {/* G12: el resumen exige EXPORTACION (el servidor responde 403 sin ella) y sigue acotado a lo que la cuenta lee. */}
           {ctx.user.can_export === true && ['req', 'cas', 'com'].includes(kind) && <a className="button sm" href={'/api/export?kind=' + kind.toUpperCase()}><Icon name="download" size={16}/>Exportar CSV</a>}
         </>}/>
-      {kind === 'tareas' && <Callout tone="warn">Toda tarea pendiente bloquea el cierre del Caso. Los avisos internos requieren que SIGER esté encendido.</Callout>}
       <div className="board-tools">
         <div className="segmented" role="group" aria-label="Filtrar bandeja">
           {(FILTERS[kind] ?? []).filter(([v]) => v !== 'reopenings' || has(ctx.user, 'JEFATURA', 'DIRECCION')).map(([v, l]) => <button key={v} aria-pressed={state === v}

@@ -20,6 +20,8 @@ export type Field = {
   dependsOn?: string;
   /** checklist: valores marcados (string[]); se envian como lista, en el orden de sus opciones. */
   value?: string | number | boolean | string[]; help?: string; max?: number;
+  /** textarea: lineas visibles iniciales (4 por omision). */
+  rows?: number;
   /** datetime-local: instante exacto (ms) del valor inicial; si no se cambia, se reenvia sin redondear a minutos. */
   exact?: number | null;
   /** Selector de destino (type 'destination'): sus datos se envian con las claves de cada comando (payloadFor). */
@@ -164,7 +166,7 @@ export function ActionDialog({action, close, completed}: {action: Action; close:
       </select>;
     }
     if (f.type === 'textarea') return <>
-      <textarea name={f.key} id={fieldId(f.key)} required={f.required} aria-invalid={has(f.key) || undefined} aria-describedby={has(f.key) ? fieldId(f.key) + '-error' : undefined} maxLength={f.max ?? 12000} rows={4} value={String(data[f.key] ?? '')} onChange={e => setData({...data, [f.key]: e.target.value})}/>
+      <textarea name={f.key} id={fieldId(f.key)} required={f.required} aria-invalid={has(f.key) || undefined} aria-describedby={has(f.key) ? fieldId(f.key) + '-error' : undefined} maxLength={f.max ?? 12000} rows={f.rows ?? 4} value={String(data[f.key] ?? '')} onChange={e => setData({...data, [f.key]: e.target.value})}/>
       <Counter value={String(data[f.key] ?? '')} max={f.max ?? 12000}/>
     </>;
     if (f.type === 'checklist') {

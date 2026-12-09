@@ -51,8 +51,8 @@ export function CloseNoticeTemplate({ctx, template}: {ctx: Context; template: Ro
   return <Panel title="Plantilla del aviso de cierre" icon="mail" description="Correo voluntario que la jefatura o quien atiende puede enviar al cerrar un REQ. Texto plano, sin HTML ni marcadores."
     actions={<button className="sm" onClick={edit}><Icon name="edit" size={16}/>Editar</button>}>
     <p className="timeline-meta">Versión {version} · {template.author ? 'Guardada por ' + text(template, 'author') + ' el ' + when(template.created_ms) : 'Versión inicial del sistema'}</p>
-    <dl className="facts">
-      <div><dt>Asunto</dt><dd>{text(template, 'subject')}</dd></div>
+    <dl className="notice-template">
+      <div><dt>Asunto</dt><dd className="notice-template-subject">{text(template, 'subject')}</dd></div>
       <div><dt>Texto introductorio</dt><dd className="preserve">{text(template, 'intro')}</dd></div>
       <div><dt>Firma</dt><dd className="preserve">{text(template, 'signature')}</dd></div>
     </dl>

@@ -802,7 +802,7 @@ export const INDICATORS: Indicator[] = [
   {key: 'casos', label: 'Casos', measure: 'CASOS', help: 'Casos abiertos en el periodo.'},
   {key: 'actuaciones', label: 'Actuaciones', measure: 'ACTUACIONES', help: 'Actuaciones tipificadas y resultados de primeras atenciones.'},
   {key: 'completos', label: 'Ingresos con caracterización completa', measure: 'INGRESOS', filters: completeFilters,
-    help: 'Ingresos sin ninguna de las seis variables de completitud pendiente: tipo de solicitud, tipo de requirente, vía, región del requirente, derecho y contexto.'},
+    help: 'Ingresos sin variables de completitud pendientes: tipo de solicitud, tipo de requirente, vía, región del requirente, derecho y contexto.'},
   {key: 'tardios', label: 'Registros tardíos', measure: 'INGRESOS', filters: () => ({TARDANZA: ['SI']}), help: 'Ingresos recibidos en el periodo y registrados después de su fin.'},
 ];
 export function indicatorQuery(ind: Indicator, cat: StatsCatalog, catalog: Row, period: Period, compare: string): Query | null {
@@ -822,7 +822,7 @@ export function completeShare(x: number, y: number, baseX: number | null, baseY:
     share, points: share != null && base != null ? Math.round((share - base) * 10) / 10 : null,
   };
 }
-export const COMPLETE_NOTE = 'La caracterización completa sale de dos consultas al servidor: los ingresos sin variables pendientes y el total de ingresos; el porcentaje es la división de esas dos cifras.';
+export const COMPLETE_NOTE = 'Caracterización completa: el porcentaje divide los ingresos sin variables pendientes por el total de ingresos del periodo.';
 
 // --- Preguntas guiadas ------------------------------------------------------------------------------------------------
 export const GUIDED = [
