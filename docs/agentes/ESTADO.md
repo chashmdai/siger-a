@@ -3,7 +3,7 @@
 Única fuente del estado. Lo actualiza el commit de entrega de cada versión o un cambio de documentación autorizado por
 el responsable. Para versiones trabajadas por gates, el estado de los gates está en la bitácora de su versión.
 
-Actualizado: 2026-12-09 (0.9.8.B: correcciones puntuales de la aceptación visual de 0.9.8, en rama de trabajo).
+Actualizado: 2026-12-09 (integración acumulada en `main` para preparar la candidata de SIGER 0.9.8).
 
 ## Serie 0.9.x (plazo 31/12/2026; hoja de ruta `docs/PLAN_0_9_0.md`)
 
@@ -11,16 +11,15 @@ Actualizado: 2026-12-09 (0.9.8.B: correcciones puntuales de la aceptación visua
 |---|---|---|---|---|
 | 0.9.1 | CERRADA | `docs/PLAN_0_9_1.md` | `docs/BITACORA_0_9_1.md` | `docs/DISENO_0_9_1.md` |
 | 0.9.2 | CERRADA | `docs/PLAN_0_9_2.md` | `docs/BITACORA_0_9_2.md` | `docs/DISENO_0_9_2.md` |
-| 0.9.3 | **EN CURSO** (implementación en `fix/0.9.3`; sin entrega definitiva) | `docs/PLAN_0_9_3.md` | - | - |
-| 0.9.4 | **EN CURSO** (implementación y segunda dirección en `refactor/0.9.4-ux` desde `1d41a0f`; sin entrega ni fusión; visor documental solo estudiado: `docs/ESTUDIO_VISOR_DOCUMENTAL.md`) | `docs/PLAN_0_9_3.md` | - | `docs/DISENO_0_9_4.md` |
-| 0.9.5 | **EN CURSO** (estabilización en `fix/0.9.5-ux` desde `ed65818`; pendiente la comprobación manual específica de constancias y documentos reservados con Consulta institucional) | Encargo de estabilización | - | `docs/arquitectura/frontend-diseno.md` |
-| 0.9.6 | **APROBADA POR EL RESPONSABLE** (ingreso y firma de Nexbyte en `feat/0.9.6-login`, final en `14c5da9`; congelados) | Encargo directo | - | `docs/arquitectura/frontend-diseno.md` |
-| 0.9.7 | **EN CURSO** (pendientes de UX/UI de la aceptación de 0.9.5, en `feat/0.9.7-ux` desde `14c5da9`; pendiente la aceptación manual del responsable en Sandbox) | Encargo directo | - | `docs/arquitectura/frontend-diseno.md` |
-| 0.9.8 | **EN CURSO** (lenguaje visual «Pliego nocturno» del ingreso de 0.9.6 en todo el interior, en `feat/0.9.8-visual` desde `74e5930`; sin cambios de backend, API ni esquema; dirección artística aprobada en la aceptación en Sandbox. 0.9.8.B corrige cinco hallazgos: luz de la portada de ficha integrada al pliego, códigos de ámbito sin corte, concordancia de las condiciones de cierre, aviso de comuna sin duplicar y profundidad de superficies anidadas) | Encargo directo | - | `docs/arquitectura/frontend-diseno.md` |
+| 0.9.3 | **INTEGRADA EN 0.9.8** (rama `fix/0.9.3`, `1d41a0f`) | `docs/PLAN_0_9_3.md` | - | - |
+| 0.9.4 | **INTEGRADA EN 0.9.8** (segunda dirección de `refactor/0.9.4-ux`, `ed65818`; visor documental solo estudiado en `docs/ESTUDIO_VISOR_DOCUMENTAL.md`) | `docs/PLAN_0_9_3.md` | - | `docs/DISENO_0_9_4.md` |
+| 0.9.5 | **INTEGRADA EN 0.9.8** (estabilización, `ac33b52`; sigue pendiente la comprobación específica de constancias y documentos reservados con Consulta institucional) | Encargo de estabilización | - | `docs/arquitectura/frontend-diseno.md` |
+| 0.9.6 | **INTEGRADA EN 0.9.8** (ingreso y firma de Nexbyte aprobados y congelados en `14c5da9`) | Encargo directo | - | `docs/arquitectura/frontend-diseno.md` |
+| 0.9.7 | **INTEGRADA EN 0.9.8** (pendientes de UX/UI de 0.9.5, `74e5930`) | Encargo directo | - | `docs/arquitectura/frontend-diseno.md` |
+| 0.9.8 | **INTEGRADA EN `main`** (0.9.8.B, `4fdc3d3`; aceptación cerrada e integración autorizada por Gerencia General de Nexbyte. Candidata de entrega sin despliegue) | Encargo directo | - | `docs/arquitectura/frontend-diseno.md` |
 | SMS (siguiente número libre) | BLOQUEADA (insumos institucionales) | `docs/PLAN_0_9_X_PDF_SMS.md` | - | - |
 
-Versión declarada en el código (`backend/pom.xml`, `frontend/package.json`): 0.9.8 en `feat/0.9.8-visual` (0.9.7 en
-`feat/0.9.7-ux`, 0.9.5 en `fix/0.9.5-ux` y `feat/0.9.6-login`, 0.9.4 en `refactor/0.9.4-ux` y 0.9.3 en `fix/0.9.3`).
+Versión declarada en el código (`backend/pom.xml`, `frontend/package.json`): 0.9.8 en `main`.
 Última migración: V30 (esquema 30).
 
 ## Producción y SIGER Validación
