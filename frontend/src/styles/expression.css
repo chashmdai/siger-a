@@ -53,6 +53,11 @@ body::before {
 }
 .panel, .tracking-item, .chain-spine { background-color: var(--surface-glass); }
 .panel.subtle { background-color: var(--surface-2); box-shadow: none; }
+/* 0.9.8.B: profundidad por jerarquia. Solo la superficie exterior se eleva; lo que vive dentro de otra superficie se apoya
+   en ella sin sombra propia. Las secciones plegables de la atencion son superficies principales: llevan la elevacion de
+   los paneles, y el panel que contienen queda plano. Modales y capas flotantes conservan la suya. */
+.fold { background-color: var(--surface-glass); border-color: var(--glass-line); box-shadow: var(--panel-shadow); }
+:is(.panel, .fold) :is(.panel, .table-scroll) { box-shadow: none; }
 .panel > .panel-head:first-child { position: relative; }
 /* El icono de cada seccion va en su ficha de color, como los indicadores del explorador */
 .panel-head h2 > svg, .panel-head h3 > svg {
@@ -118,24 +123,33 @@ button.primary:hover:not(:disabled), .button.primary:hover, .decision-band .deci
 [data-kind=FLUJO], .metric[data-route=flujos] { --accent: var(--kind-flujo-dot); --accent-wash: var(--kind-flujo-bg); }
 
 /* Portada del expediente: la cabecera se tiñe con el color de su tipo, con la trama del ingreso en ese color, y lleva su
-   hilo bajo el titulo como el ingreso lleva el del emblema */
+   hilo bajo el titulo como el ingreso lleva el del emblema.
+   0.9.8.B: la luz pertenece al pliego, no a la columna de contenido. En escritorio la cabecera se extiende hasta los bordes
+   del pliego (--head-bleed; el pliego la recorta con su propio contorno) y la luz conserva la geometria medida sobre el
+   ancho del contenido (--head-w): sin bordes rectangulares cuando el contenido queda centrado en pantallas anchas. */
 .detail-head {
+  --head-bleed: 0px; --head-w: 100%;
   position: relative; isolation: isolate;
-  margin: calc(var(--main-top) * -1) calc(var(--gutter) * -1) 1.35rem; padding: calc(var(--main-top) + .35rem) var(--gutter) 1.5rem;
-  background-image: radial-gradient(ellipse 62% 110% at 22% 0%, color-mix(in srgb, var(--accent-wash, var(--primary-soft)) var(--wash-strength), transparent), transparent 88%);
+  margin: calc(var(--main-top) * -1) calc((var(--gutter) + var(--head-bleed)) * -1) 1.35rem;
+  padding: calc(var(--main-top) + .35rem) calc(var(--gutter) + var(--head-bleed)) 1.5rem;
+  background-image: radial-gradient(ellipse calc(var(--head-w) * .62) 110% at calc(var(--head-bleed) + var(--head-w) * .22) 0%, color-mix(in srgb, var(--accent-wash, var(--primary-soft)) var(--wash-strength), transparent), transparent 88%);
+}
+@media (min-width: 1081px) {
+  .detail-head { --head-bleed: 50vw; --head-w: min(var(--content-max), 100vw - var(--sidebar) - var(--frame-gap)); }
 }
 .detail-head::before {
+  --head-dots: radial-gradient(ellipse calc(var(--head-w) * .46) 120% at calc(var(--head-bleed) + var(--head-w)) 0%, black, transparent 72%);
   content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
   background-image: radial-gradient(circle, color-mix(in srgb, var(--accent, var(--primary)) var(--glow-strength), transparent) 1px, transparent 1.5px); background-size: 22px 22px;
-  -webkit-mask-image: radial-gradient(ellipse 46% 120% at 100% 0%, black, transparent 72%); mask-image: radial-gradient(ellipse 46% 120% at 100% 0%, black, transparent 72%);
+  -webkit-mask-image: var(--head-dots); mask-image: var(--head-dots);
 }
 .detail-head::after {
-  content: ''; position: absolute; left: var(--gutter); bottom: 0; width: 4.5rem; height: 3px; border-radius: 2px;
+  content: ''; position: absolute; left: calc(var(--gutter) + var(--head-bleed)); bottom: 0; width: 4.5rem; height: 3px; border-radius: 2px;
   background: var(--accent, var(--primary));
 }
 .detail-head .kind { min-width: 3rem; padding: .14rem .5rem; font-size: var(--fs-2); }
 .detail-head .detail-folio { font-weight: 700; letter-spacing: .015em; }
-.board-preview .detail-head { margin: 0 0 1rem; padding: 0 0 1rem; background-image: none; }
+.board-preview .detail-head { --head-bleed: 0px; --head-w: 100%; margin: 0 0 1rem; padding: 0 0 1rem; background-image: none; }
 .board-preview .detail-head::before { display: none; }
 
 .metric { position: relative; overflow: hidden; }

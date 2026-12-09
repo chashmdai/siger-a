@@ -3,7 +3,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import type {Act, Decision, Plan} from '../src/features/detail/decisionModel.ts';
-import {availableOf, casePlan, closeCycle, comPlan, flowPlan, reqPlan, resolve, solPlan} from '../src/features/detail/decisionModel.ts';
+import {availableOf, blockerText, casePlan, closeCycle, comPlan, flowPlan, reqPlan, resolve, solPlan} from '../src/features/detail/decisionModel.ts';
 
 const act = (label: string): Act => ({label, run: () => {}});
 const acts = (ids: string[]) => Object.fromEntries(ids.map(id => [id, act(id)])) as Record<string, Act | undefined>;
@@ -100,4 +100,12 @@ test('COM por distribuir y SOL pendiente: la decisión va al frente; un flujo de
   const sol = acts(['ASSUME_CASE', 'ASSUME', 'REDIRECT']);
   assert.equal(resolve(solPlan(availableOf(sol)), sol, 'x')!.primary?.label, 'ASSUME_CASE');
   assert.equal(flowPlan({state: 'ACEPTADA'}, new Set(['WITHDRAW']), 'Colaboración', ''), null);
+});
+
+test('condiciones de cierre: concordancia singular sin alterar el plural (0.9.8.B)', () => {
+  assert.equal(blockerText('1 Casos abiertos.'), '1 Caso abierto.');
+  assert.equal(blockerText('1 decisiones de continuidad pendientes.'), '1 decisión de continuidad pendiente.');
+  assert.equal(blockerText('1 tareas pendientes.'), '1 tarea pendiente.');
+  for (const plural of ['2 Casos abiertos.', '11 Casos abiertos.', '10 tareas pendientes.', '21 decisiones de continuidad pendientes.', 'Completa la materia.'])
+    assert.equal(blockerText(plural), plural);
 });

@@ -3,7 +3,7 @@
 Única fuente del estado. Lo actualiza el commit de entrega de cada versión o un cambio de documentación autorizado por
 el responsable. Para versiones trabajadas por gates, el estado de los gates está en la bitácora de su versión.
 
-Actualizado: 2026-12-08 (0.9.8: lenguaje visual del ingreso en todo el interior, en rama de trabajo).
+Actualizado: 2026-12-09 (0.9.8.B: correcciones puntuales de la aceptación visual de 0.9.8, en rama de trabajo).
 
 ## Serie 0.9.x (plazo 31/12/2026; hoja de ruta `docs/PLAN_0_9_0.md`)
 
@@ -16,7 +16,7 @@ Actualizado: 2026-12-08 (0.9.8: lenguaje visual del ingreso en todo el interior,
 | 0.9.5 | **EN CURSO** (estabilización en `fix/0.9.5-ux` desde `ed65818`; pendiente la comprobación manual específica de constancias y documentos reservados con Consulta institucional) | Encargo de estabilización | - | `docs/arquitectura/frontend-diseno.md` |
 | 0.9.6 | **APROBADA POR EL RESPONSABLE** (ingreso y firma de Nexbyte en `feat/0.9.6-login`, final en `14c5da9`; congelados) | Encargo directo | - | `docs/arquitectura/frontend-diseno.md` |
 | 0.9.7 | **EN CURSO** (pendientes de UX/UI de la aceptación de 0.9.5, en `feat/0.9.7-ux` desde `14c5da9`; pendiente la aceptación manual del responsable en Sandbox) | Encargo directo | - | `docs/arquitectura/frontend-diseno.md` |
-| 0.9.8 | **EN CURSO** (lenguaje visual «Pliego nocturno» del ingreso de 0.9.6 en todo el interior, en `feat/0.9.8-visual` desde `74e5930`; sin cambios de backend, API ni esquema; pendiente la revisión visual del responsable) | Encargo directo | - | `docs/arquitectura/frontend-diseno.md` |
+| 0.9.8 | **EN CURSO** (lenguaje visual «Pliego nocturno» del ingreso de 0.9.6 en todo el interior, en `feat/0.9.8-visual` desde `74e5930`; sin cambios de backend, API ni esquema; dirección artística aprobada en la aceptación en Sandbox. 0.9.8.B corrige cinco hallazgos: luz de la portada de ficha integrada al pliego, códigos de ámbito sin corte, concordancia de las condiciones de cierre, aviso de comuna sin duplicar y profundidad de superficies anidadas) | Encargo directo | - | `docs/arquitectura/frontend-diseno.md` |
 | SMS (siguiente número libre) | BLOQUEADA (insumos institucionales) | `docs/PLAN_0_9_X_PDF_SMS.md` | - | - |
 
 Versión declarada en el código (`backend/pom.xml`, `frontend/package.json`): 0.9.8 en `feat/0.9.8-visual` (0.9.7 en

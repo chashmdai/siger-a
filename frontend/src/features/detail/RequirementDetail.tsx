@@ -122,7 +122,7 @@ export function RequirementDetail({r, ctx}: {r: Row; ctx: Context}) {
             : <div className="panel-table"><Table rows={list(r, 'case_rows')} open={c => {if (bool(c, 'readable')) ctx.go('CAS', number(c, 'id'));}} columns={[
               {name: 'Caso', render: c => bool(c, 'readable') ? <span className="ref-cell"><Kind kind="CAS"/><button className="link folio" onClick={() => ctx.go('CAS', number(c, 'id'))}>{text(c, 'folio')}</button></span> : <span className="folio">{text(c, 'folio')}</span>},
               {name: 'Estado', render: c => <Status value={c.state}/>},
-              {name: 'Ámbito', render: c => scopeOf(ctx.catalog, c.scope_id)},
+              {name: 'Ámbito', render: c => <span className="scope-code">{scopeOf(ctx.catalog, c.scope_id)}</span>},
               {name: 'Objetivo autorizado', render: c => text(c, 'objective') || <span className="muted">Solo estado de coordinación</span>},
             ]}/></div>}
         </Panel>

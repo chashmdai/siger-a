@@ -66,7 +66,7 @@ export function columnsFor(kind: string, ctx: Context, filter = ''): Column[] {
   const reference: Column = {name: 'Referencia', sort: kind === 'flujos' ? undefined : 'folio', className: 'col-ref',
     render: r => <span className="ref-cell"><Kind kind={target}/><button className="link folio" onClick={open(target, number(r, 'id'))}>{text(r, 'folio') || (target === 'SOL' ? 'SOL ' : 'Petición ') + number(r, 'id')}</button>{kind === 'com' && <RegionMark catalog={ctx.catalog} row={r}/>}</span>};
   const state: Column = {name: 'Estado', sort: 'state', render: r => <Status value={r.state}/>};
-  const scope = (field: string, name = 'Ámbito'): Column => ({name, sort: 'scope', render: r => <span className="cell-scope">{scopeOf(ctx.catalog, r[field])}</span>});
+  const scope = (field: string, name = 'Ámbito'): Column => ({name, sort: 'scope', render: r => <span className="cell-scope scope-code">{scopeOf(ctx.catalog, r[field])}</span>});
   switch (kind) {
     // D77 (B02): "Distribuir" en las filas por distribuir abre el dialogo de la ficha (COM_ROUTE) sin entrar a ella. Desde
     // 0.9.4 va en su propia columna (antes, junto al estado) para no duplicar el alto de la fila.
@@ -98,7 +98,7 @@ export function columnsFor(kind: string, ctx: Context, filter = ''): Column[] {
     case 'flujos': return [reference,
       {name: 'Petición', sort: 'subject', render: r => <><strong className="cell-subject">{humanize(r.kind, FLOW_LABELS)}</strong>{text(r, 'objective') && <small className="cell-meta">{text(r, 'objective')}</small>}</>},
       {name: 'REQ', className: 'col-optional', render: r => <span className="folio">{text(r, 'req_folio')}</span>},
-      {name: 'De → a', className: 'col-optional', render: r => <span className="cell-scope">{scopeOf(ctx.catalog, r.origin_scope)} → {scopeOf(ctx.catalog, r.target_scope)}</span>},
+      {name: 'De → a', className: 'col-optional', render: r => <span className="cell-scope"><span className="scope-code">{scopeOf(ctx.catalog, r.origin_scope)}</span> → <span className="scope-code">{scopeOf(ctx.catalog, r.target_scope)}</span></span>},
       {name: 'Solicitada', sort: 'date', render: r => <Age r={r} at={r.created_ms}/>}, state];
     case 'atenciones': return [
       {name: 'Requerimiento', sort: 'folio', className: 'col-ref', render: r => <span className="ref-cell"><Kind kind="REQ"/><button className="link folio" onClick={open('REQ', number(r, 'id'))}>{text(r, 'folio')}</button></span>},

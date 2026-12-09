@@ -1,7 +1,9 @@
 import type {Row} from '../../lib/rows';
 import {Icon} from '../../components/Icon';
+import {blockerText} from './decisionModel.ts';
 
-export const blockersOf = (row: Row, key: string): string[] => Array.isArray(row[key]) ? (row[key] as unknown[]).map(String) : [];
+/** Condiciones calculadas por el servidor, con la concordancia singular corregida para mostrarlas (blockerText). */
+export const blockersOf = (row: Row, key: string): string[] => Array.isArray(row[key]) ? (row[key] as unknown[]).map(b => blockerText(String(b))) : [];
 
 /**
  * Condiciones calculadas por el servidor. «close» corresponde a confirmar el cierre (can_close /

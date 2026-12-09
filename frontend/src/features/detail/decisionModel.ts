@@ -143,3 +143,14 @@ export function flowPlan(r: Row, available: Set<string>, kindLabel: string, note
 /** Acciones disponibles de un mapa (las que la ficha definio para esta cuenta y este estado). */
 export const availableOf = (acts: Record<string, Act | undefined>) => new Set(Object.keys(acts).filter(k => acts[k]));
 export const flag = bool;
+
+/**
+ * Condiciones de cierre redactadas por el servidor con el sustantivo siempre en plural («1 Casos abiertos.»). Solo
+ * presentacion (0.9.8.B): con una unidad se muestra en singular; el texto del servidor no cambia.
+ */
+const SINGULAR: [RegExp, string][] = [
+  [/^1 Casos abiertos\./, '1 Caso abierto.'],
+  [/^1 decisiones de continuidad pendientes\./, '1 decisión de continuidad pendiente.'],
+  [/^1 tareas pendientes\./, '1 tarea pendiente.'],
+];
+export const blockerText = (blocker: string) => SINGULAR.reduce((t, [plural, one]) => t.replace(plural, one), blocker);

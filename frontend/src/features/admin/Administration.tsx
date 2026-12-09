@@ -146,7 +146,7 @@ export default function Administration({ctx, auditOnly}: {ctx: Context; auditOnl
           {name: 'Usuario', render: r => <code>{text(r, 'username')}</code>},
           {name: 'Nombre', render: r => <span className='cell-strong'>{text(r, 'name')}</span>},
           {name: 'Estado', render: r => bool(r, 'enabled') ? <span className='chip chip-ok'>Habilitada</span> : <span className='chip'>Deshabilitada</span>},
-          {name: 'Ámbito', render: r => scopeOf(ctx.catalog, r.home_scope)},
+          {name: 'Ámbito', render: r => <span className="scope-code">{scopeOf(ctx.catalog, r.home_scope)}</span>},
           {name: 'Acciones TI', render: r => ti ? accountActions(r) : <span className='muted'>Consulta</span>},
         ]}/>
       </Panel>}
@@ -155,7 +155,7 @@ export default function Administration({ctx, auditOnly}: {ctx: Context; auditOnl
         <Table rows={list(data, 'grants')} columns={[
           {name: 'Persona', render: g => nameOf(ctx.catalog, g.user_id)},
           {name: 'Función', render: g => <span className='chip'>{humanize(g.role_code, ROLE_LABELS)}</span>},
-          {name: 'Ámbito', render: g => g.scope_id == null ? <span className='muted'>Institucional</span> : scopeOf(ctx.catalog, g.scope_id)},
+          {name: 'Ámbito', render: g => g.scope_id == null ? <span className='muted'>Institucional</span> : <span className="scope-code">{scopeOf(ctx.catalog, g.scope_id)}</span>},
           {name: 'Desde', render: g => number(g, 'valid_from') > 0 ? <span className='nowrap'>{when(g.valid_from)}</span> : <span className='muted'>Sin fecha registrada</span>},
           {name: 'Hasta', render: g => <span className='nowrap'>{g.valid_until == null ? 'Sin término' : when(g.valid_until)}</span>},
           {name: 'Estado', render: g => {const state = grantState(grantOf(g), now); return <span className={'chip' + (state === 'VIGENTE' ? ' chip-ok' : '')}>{GRANT_STATES[state]}{state === 'REVOCADA' ? ' ' + when(g.revoked_at) : ''}</span>;}},

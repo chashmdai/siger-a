@@ -30,7 +30,7 @@ export default function Substitutions({ctx, workspace}: {ctx: Context; workspace
       aside={ti && <button className='primary' onClick={designate}><Icon name='plus' size={18}/>Registrar predesignación</button>}/>
     <Panel title='Predesignaciones' icon='people' count={list(workspace, 'designations').length} description='Personas designadas de antemano para subrogar una función.'>
       <Table rows={list(workspace, 'designations')} emptyIcon='people' empty='Sin predesignaciones en tu alcance' columns={[
-        {name: 'Ámbito', render: d => scopeOf(ctx.catalog, d.scope_id)},
+        {name: 'Ámbito', render: d => <span className="scope-code">{scopeOf(ctx.catalog, d.scope_id)}</span>},
         {name: 'Titular', render: d => nameOf(ctx.catalog, d.titular_id)},
         {name: 'Subrogante', render: d => nameOf(ctx.catalog, d.substitute_id)},
         {name: 'Acción', render: d => ti ? <button className='sm' onClick={() => activate(d)}>Activar</button> : <span className='muted'>Consulta</span>},
@@ -38,7 +38,7 @@ export default function Substitutions({ctx, workspace}: {ctx: Context; workspace
     </Panel>
     <Panel title='Períodos e historial' icon='history' count={list(workspace, 'substitutions').length}>
       <Table rows={list(workspace, 'substitutions')} emptyIcon='history' empty='Sin subrogancias registradas' columns={[
-        {name: 'Ámbito', render: d => scopeOf(ctx.catalog, d.scope_id)},
+        {name: 'Ámbito', render: d => <span className="scope-code">{scopeOf(ctx.catalog, d.scope_id)}</span>},
         {name: 'Persona', render: d => nameOf(ctx.catalog, d.substitute_id)},
         {name: 'Estado', render: d => <Status value={d.state}/>},
         {name: 'Inicio', render: d => when(d.from_ms)},

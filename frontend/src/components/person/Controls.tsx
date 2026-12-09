@@ -94,7 +94,8 @@ export function RegionCommuneFields({region, commune, order, onRegion, onCommune
       </LabeledField>
       <LabeledField label="Comuna" error={errors.commune || undefined} help={!region ? 'Selecciona primero una región.' : undefined}>
         <select value={commune} disabled={!region && !legacyCommune} onChange={e => onCommune(e.target.value)} onBlur={onBlur}>
-          <option value="">{region ? 'No registrada' : 'Selecciona primero una región'}</option>
+          {/* 0.9.8.B: sin región, la indicación queda solo bajo el control (legible y parte del nombre accesible), no repetida dentro. */}
+          <option value="">{region ? 'No registrada' : ''}</option>
           {legacyCommune && <option value={legacyCommune}>Registrada anteriormente: {legacyCommune}</option>}
           {communes.map(name => <option key={name} value={name}>{name}</option>)}
         </select>

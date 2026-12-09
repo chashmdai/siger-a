@@ -330,6 +330,8 @@ blockquote { margin: 0 0 1rem; padding: .75rem 1rem; font-size: var(--fs-4); lin
 .cell-subject { font-weight: 700; color: var(--ink-900); }
 .cell-meta { display: block; margin-top: .15rem; font-size: var(--fs-2); color: var(--ink-500); }
 .cell-scope { font-size: var(--fs-2); color: var(--ink-700); }
+/* 0.9.8.B: un codigo de ambito (REG-AY, UPR-REQ) es una unidad: no se corta en el guion. */
+.scope-code { white-space: nowrap; }
 .age-cell { display: flex; flex-direction: column; gap: .05rem; }
 .age-cell small { font-size: var(--fs-1); color: var(--ink-500); }
 td.col-ref { width: 1%; white-space: nowrap; }

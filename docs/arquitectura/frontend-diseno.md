@@ -52,6 +52,14 @@ El interior adopta el lenguaje del ingreso de 0.9.6 desde los mismos tokens, sin
 - Láminas: las cifras de Inicio, los indicadores del Explorador y la banda de decisión son placas teñidas con el color
   de su tipo o cola (`--lamina-strength`) y un contorno interior (`--lamina-rim`, `--rim-on-color`). Reemplazan las
   barras de color laterales y superiores. La portada de cada ficha lleva la trama en el color de su tipo.
+- Portada de ficha (0.9.8.B): la luz pertenece al pliego, no a la columna de contenido. En escritorio la cabecera se
+  extiende hasta los bordes del pliego (`--head-bleed`), que la recorta con su contorno. La luz y la trama conservan la
+  geometría medida sobre el ancho del contenido (`--head-w`). Así no hay bordes rectangulares cuando el contenido queda
+  centrado en pantallas anchas.
+- Profundidad (0.9.8.B): solo la superficie exterior se eleva. Las secciones plegables de la atención (`.fold`) llevan
+  la sombra de panel. Un panel o una tabla dentro de otra superficie se apoya en ella sin sombra propia. Modales y capas
+  flotantes conservan la suya.
+- Códigos de ámbito (0.9.8.B): `.scope-code` mantiene cada código (REG-AY, UPR-REQ) en una línea en las tablas.
 - Controles: relleno de papel en los campos (`--field-bg`), relieve breve del botón secundario (`--btn-shadow`, que
   cada variante transparente anula con `--btn-elev: none`) y brillo superior del primario (`--btn-highlight`).
 - Capas: diálogos, paleta y menús usan `--shadow-float`. El fondo desenfocado se conserva, y el velo (`--overlay`)
