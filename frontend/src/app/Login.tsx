@@ -10,35 +10,33 @@ import emblem from '../assets/emblema-320.png';
 import logo from '../assets/logo-defensoria.svg';
 import nexbyteLogo from '../assets/nexbyte-logo.png';
 
-/**
- * Marco de las pantallas sin sesion (0.9.4, segunda direccion): portada de expediente. Una hoja con membrete blanco
- * lleva el logotipo oficial completo de la Defensoria (manual: multicolor sobre blanco, sin deformar ni superponer) y el
- * formulario; detras, hojas translucidas en los colores del emblema se abren como un legajo. Las hojas son decorativas.
- */
-function AuthFrame({children, showDeveloperCredit = false}: {children: ReactNode; showDeveloperCredit?: boolean}) {
-  return <div className="auth">
+/** Marco del ingreso y del cambio de clave con el membrete oficial sobre blanco. */
+function AuthFrame({children, loginLayout = false}: {children: ReactNode; loginLayout?: boolean}) {
+  return <div className={loginLayout ? 'auth auth-login' : 'auth'}>
     {api.environment() && <div className="environment" role="note"><span className="environment-dot" aria-hidden="true"/>{api.environment()}</div>}
     <main className="auth-stage">
       <div className="auth-dossier">
         <div className="auth-sheets" aria-hidden="true"><span/><span/><span/><span/><span/></div>
         <section className="auth-sheet" aria-labelledby="auth-title">
-          <header className="auth-letterhead">
-            <img src={logo} alt="Defensoría de la Niñez" width={196} height={70}/>
-          </header>
-          <div className="auth-sheet-body">
-            <h1 id="auth-title" className="auth-title">SIGER</h1>
-            <p className="auth-tagline">Gestión de comunicaciones, solicitudes, requerimientos y casos</p>
-            {children}
+          <div className="auth-identity">
+            <header className="auth-letterhead">
+              <img src={logo} alt="Defensoría de la Niñez" width={196} height={70}/>
+            </header>
+            <div className="auth-intro">
+              <h1 id="auth-title" className="auth-title">SIGER</h1>
+              <p className="auth-tagline">Gestión de comunicaciones, solicitudes, requerimientos y casos</p>
+            </div>
           </div>
+          <div className="auth-sheet-body">{children}</div>
           <footer className="auth-legal"><Icon name="lock" size={14}/><span>Uso exclusivo del personal de la Defensoría de la Niñez. Cada acceso queda registrado.</span></footer>
         </section>
       </div>
     </main>
     <footer className="auth-foot">
       <ThemePicker variant="swatches"/>
-      {showDeveloperCredit && <div className="auth-credit">
-        <span lang="en">Developed by</span>
-        <img src={nexbyteLogo} alt="Nexbyte" width={1254} height={1254}/>
+      {loginLayout && <div className="auth-credit">
+        <img src={nexbyteLogo} alt="" width={1254} height={1254}/>
+        <p><span>Desarrollado por</span><strong>Nexbyte</strong><span>Ingeniería de software</span></p>
       </div>}
     </footer>
   </div>;
@@ -95,8 +93,8 @@ export function Login({error, done}: {error: string; done: () => void}) {
       setBusy(false);
     }
   }
-  return <AuthFrame showDeveloperCredit>
-    <h2 className="auth-heading">Ingresar con tu cuenta</h2>
+  return <AuthFrame loginLayout>
+    <h2 className="auth-heading">Inicio de sesión</h2>
     <form onSubmit={login} className="login-form" noValidate>
       <label>Usuario
         <input id="login-usuario" autoFocus value={user} required autoComplete="username" autoCapitalize="none" spellCheck={false} onChange={e => setUser(e.target.value)}/>

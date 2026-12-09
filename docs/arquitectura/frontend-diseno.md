@@ -53,9 +53,13 @@ publicada en `https://www.defensorianinez.cl/wp-content/themes/defensoria_theme/
 2026-12-08, SHA-256 `c3408cb2b578ae41767e06f308e97d461f2b83ae911dd3f52cdc50791380977f`, sin modificar; sin scripts ni
 referencias externas) y el formulario. El selector de apariencia del ingreso son cuatro muestras (`ThemePicker
 variant="swatches"`).
-La pantalla de ingreso muestra «Developed by» y el PNG oficial de Nexbyte en el pie, fuera de la hoja de acceso.
-La imagen conserva sus colores y proporciones sobre una placa clara. En anchos reducidos, la firma queda debajo del
-selector de apariencia, alineada a la derecha.
+
+En el ingreso de 0.9.6, el pliego separa la identidad de SIGER y el formulario en dos zonas que se apilan en móvil.
+El fondo azul pizarra lleva una trama fina y cinco láminas translúcidas en colores del emblema. La entrada anima solo
+las láminas y respeta la preferencia de movimiento reducido. El tema de alto contraste usa un fondo sólido. El pie
+ubica a la derecha la firma «Desarrollado por Nexbyte» con la bajada «Ingeniería de software» y el isotipo oficial
+(`src/assets/nexbyte-logo.png`) con su transparencia sobre el fondo del acceso. En móvil queda debajo del selector
+de apariencia.
 
 `app/Toasts.tsx`: la confirmación transitoria dura tres segundos y tiene un indicador de tiempo restante. Con el
 puntero o el foco encima, el tiempo se detiene. Se muestra una confirmación a la vez y se conservan hasta dos en espera.

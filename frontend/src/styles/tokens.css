@@ -211,5 +211,9 @@
   --auth-light: radial-gradient(720px 540px at 16% 18%, rgba(52, 170, 215, .34), transparent 70%), radial-gradient(680px 540px at 88% 84%, rgba(228, 77, 127, .30), transparent 70%), radial-gradient(520px 420px at 84% 8%, rgba(245, 215, 15, .12), transparent 70%), radial-gradient(600px 480px at 8% 96%, rgba(142, 192, 68, .22), transparent 70%);
   --glow-strength: 20%;
 
+  /* Fondo y profundidad del ingreso (0.9.6). */
+  --login-backdrop: #111a27;
+  --login-shadow: #060a11;
+
   color-scheme: light;
 }

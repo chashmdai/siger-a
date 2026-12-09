@@ -18,17 +18,16 @@ test('la firma de Nexbyte va en el pie del ingreso, junto al selector de aparien
   const markup = renderToStaticMarkup(createElement(Login, {error: '', done}));
   const [sheet, footer] = markup.split('<footer class="auth-foot">');
   assert.match(sheet, /alt="Defensoría de la Niñez"/);
-  assert.doesNotMatch(sheet, /Developed by|alt="Nexbyte"/);
+  assert.doesNotMatch(sheet, /Desarrollado por|Nexbyte/);
   assert.match(footer, /<legend>Apariencia<\/legend>/);
   const credit = footer.match(/<div class="auth-credit">([\s\S]*?)<\/div>/)?.[1];
-  assert.match(credit, /^<span lang="en">Developed by<\/span><img /);
-  assert.match(credit, /src="[^"]*nexbyte-logo\.png"/);
-  assert.match(credit, /alt="Nexbyte"/);
+  assert.match(credit, /^<img [^>]*src="[^"]*nexbyte-logo\.png"[^>]*alt=""/);
+  assert.match(credit, /<span>Desarrollado por<\/span><strong>Nexbyte<\/strong><span>Ingeniería de software<\/span>/);
   assert.doesNotMatch(footer, /<a\b/);
 });
 
 test('cambio de clave y conexión conservan su presentación sin la firma del ingreso', () => {
   const change = renderToStaticMarkup(createElement(PasswordChange, {user: {name: 'Persona de prueba'}, done}));
   const splash = renderToStaticMarkup(createElement(Splash, {error: ''}));
-  assert.doesNotMatch(change + splash, /Developed by|alt="Nexbyte"/);
+  assert.doesNotMatch(change + splash, /Desarrollado por|Nexbyte/);
 });
