@@ -41,12 +41,12 @@
   --focus: #7dcae8;
   --ring: 0 0 0 3px rgba(125, 202, 232, .36);
 
-  --rail-bg: #091114;
+  --rail-bg: #070b10;
   --rail-ink: #e3edf1;
   --rail-muted: #93aab4;
-  --rail-line: #1d2c32;
-  --rail-hover: #13242a;
-  --rail-active-bg: #1f4757;
+  --rail-line: #1a2531;
+  --rail-hover: #131d28;
+  --rail-active-bg: #213640;
   --rail-active-ink: #ffffff;
   --rail-badge-bg: #f3c74c;
   --rail-badge-ink: #241a00;
@@ -116,7 +116,25 @@
   --panel-shadow: 0 1px 0 rgba(255, 255, 255, .03) inset, 0 14px 30px -18px rgba(0, 0, 0, .8);
   --panel-shadow-hover: 0 1px 0 rgba(255, 255, 255, .05) inset, 0 18px 36px -18px rgba(0, 0, 0, .9);
   --panel-head-tint: linear-gradient(180deg, rgba(91, 184, 220, .07), rgba(20, 32, 36, 0) 70%);
-  --rail-gradient: radial-gradient(420px 320px at -10% -5%, rgba(91, 184, 220, .22), transparent 70%), radial-gradient(380px 300px at 110% 105%, rgba(228, 77, 127, .16), transparent 70%), linear-gradient(180deg, #0a1418 0%, #0b1a1f 60%, #081013 100%);
+  --rail-gradient: radial-gradient(ellipse 34rem 26rem at -6% -4%, rgba(91, 184, 220, .2), transparent 70%), radial-gradient(ellipse 30rem 30rem at 4% 104%, rgba(228, 77, 127, .2), transparent 70%), radial-gradient(ellipse 40rem 22rem at 100% 100%, rgba(228, 77, 127, .1), transparent 70%), linear-gradient(150deg, #030508 0%, #070b10 48%, #070b10 100%);
+  --frame-dots: rgba(227, 237, 241, .08);
+  --sheet-line: rgba(255, 255, 255, .09);
+  --sheet-shadow: 0 1.5rem 4rem -1.5rem rgba(0, 0, 0, .95);
+  --rail-plate: rgba(227, 237, 241, .04);
+  --rail-plate-line: rgba(227, 237, 241, .08);
+  --rail-active-shadow: 0 10px 22px -12px rgba(0, 0, 0, .9), inset 0 1px 0 rgba(255, 255, 255, .07);
+  --btn-shadow: 0 1px 2px rgba(0, 0, 0, .35);
+  --btn-highlight: inset 0 1px 0 rgba(255, 255, 255, .24);
+  --field-bg: #10191d;
+  --lamina-strength: 20%;
+  --lamina-rim: 34%;
+  --rim-on-color: rgba(255, 255, 255, .12);
+  --shadow-float: 0 2rem 4.5rem -1.25rem rgba(0, 0, 0, .85), 0 .5rem 1.25rem -.5rem rgba(0, 0, 0, .5);
+  --toast-bg: #22343c;
+  --toast-ink: #f0f5f7;
+  --toast-line: rgba(255, 255, 255, .1);
+  --toast-ok: #7fd3a1;
+  --toast-error: #ffb3bb;
   --topbar-glass: rgba(13, 22, 25, .78);
   --decision-gradient: radial-gradient(560px 240px at 100% -30%, rgba(91, 184, 220, .2), transparent 70%), radial-gradient(460px 220px at -5% 130%, rgba(228, 77, 127, .16), transparent 70%), linear-gradient(118deg, #0f4459 0%, #0d3c4f 55%, #0a3141 100%);
   --decision-glow: 0 18px 40px -18px rgba(0, 0, 0, .9), 0 0 0 1px rgba(125, 202, 232, .18) inset;
@@ -246,6 +264,24 @@
   --sheet-strength: 0%;
   --auth-light: none;
   --glow-strength: 0%;
+  --frame-dots: transparent;
+  --sheet-line: #000000;
+  --sheet-shadow: none;
+  --rail-plate: transparent;
+  --rail-plate-line: #6b6b6b;
+  --rail-active-shadow: none;
+  --btn-shadow: 0 0 0 transparent;
+  --btn-highlight: inset 0 0 0 transparent;
+  --field-bg: #ffffff;
+  --lamina-strength: 0%;
+  --lamina-rim: 0%;
+  --rim-on-color: transparent;
+  --shadow-float: 0 0 0 3px #000000;
+  --toast-bg: #000000;
+  --toast-ink: #ffffff;
+  --toast-line: #ffd400;
+  --toast-ok: #9ff0b8;
+  --toast-error: #ffb3bb;
   --kind-com-dot: #00374f; --kind-sol-dot: #4d2a00; --kind-req-dot: #1f3b05; --kind-cas-dot: #5c0f36; --kind-flujo-dot: #651f07;
 
   color-scheme: light;
@@ -277,11 +313,11 @@
   --focus: #ad2f68;
   --ring: 0 0 0 3px rgba(173, 47, 104, .3);
 
-  --rail-bg: #5e1638;
+  --rail-bg: #3b0d25;
   --rail-ink: #fdeef4;
-  --rail-muted: #edbfd3;
-  --rail-line: #7a2a50;
-  --rail-hover: #6f1f45;
+  --rail-muted: #e8bdd0;
+  --rail-line: #5c1f3e;
+  --rail-hover: #4c1532;
   --rail-active-bg: #ffffff;
   --rail-active-ink: #7a1d49;
   --rail-badge-bg: #ffd5e5;
@@ -344,7 +380,18 @@
   --panel-shadow: 0 1px 2px rgba(94, 22, 56, .05), 0 10px 28px -18px rgba(94, 22, 56, .25);
   --panel-shadow-hover: 0 2px 4px rgba(94, 22, 56, .06), 0 16px 34px -18px rgba(94, 22, 56, .32);
   --panel-head-tint: linear-gradient(180deg, rgba(250, 219, 232, .55), rgba(255, 255, 255, 0) 70%);
-  --rail-gradient: radial-gradient(420px 320px at -10% -5%, rgba(228, 77, 127, .28), transparent 70%), radial-gradient(380px 300px at 110% 105%, rgba(247, 165, 65, .18), transparent 70%), linear-gradient(180deg, #5e1638 0%, #561434 55%, #47102b 100%);
+  --rail-gradient: radial-gradient(ellipse 34rem 26rem at -6% -4%, rgba(228, 77, 127, .3), transparent 70%), radial-gradient(ellipse 30rem 30rem at 4% 104%, rgba(247, 165, 65, .2), transparent 70%), radial-gradient(ellipse 40rem 22rem at 100% 100%, rgba(228, 77, 127, .16), transparent 70%), linear-gradient(150deg, #22061a 0%, #3b0d25 48%, #3b0d25 100%);
+  --frame-dots: rgba(253, 238, 244, .12);
+  --sheet-shadow: 0 1.5rem 4rem -1.5rem rgba(30, 4, 16, .85);
+  --rail-plate: rgba(253, 238, 244, .05);
+  --rail-plate-line: rgba(253, 238, 244, .12);
+  --btn-shadow: 0 1px 2px rgba(58, 18, 37, .08);
+  --field-bg: #fff7fa;
+  --toast-bg: #3b0d25;
+  --toast-ink: #fdeef4;
+  --toast-line: rgba(253, 238, 244, .14);
+  --toast-ok: #8fe0b0;
+  --toast-error: #ffb0bd;
   --topbar-glass: rgba(252, 240, 244, .78);
   --decision-gradient: radial-gradient(560px 240px at 100% -30%, rgba(247, 165, 65, .12), transparent 70%), radial-gradient(460px 220px at -5% 130%, rgba(94, 22, 56, .35), transparent 70%), linear-gradient(118deg, #ad2f68 0%, #9e295e 55%, #8a2252 100%);
   --decision-glow: 0 18px 36px -18px rgba(143, 35, 85, .65), inset 0 1px 0 rgba(255, 255, 255, .2);
@@ -356,6 +403,36 @@
   --decision-evidence-bg: rgba(64, 10, 36, .24);
   --sheet-strength: 80%;
   color-scheme: light;
+}
+
+/*
+ * Congelacion del ingreso (0.9.8): el ingreso de 0.9.6, el cambio de clave temporal y la pantalla de conexion conservan
+ * su aspecto aprobado aunque el interior cambie los tokens compartidos. Cada valor es el de 0.9.6 en su tema; un token
+ * nuevo de 0.9.8 que toque un control del ingreso vuelve aqui a su efecto nulo.
+ */
+.auth, .splash {
+  --radius-sm: 4px; --radius: 6px; --radius-lg: 8px; --radius-xl: 12px;
+  --btn-shadow: 0 0 0 transparent; --btn-highlight: inset 0 0 0 transparent; --field-bg: var(--surface);
+  --rail-bg: #0f3443; --rail-ink: #e8f1f5; --rail-muted: #a8c2cd; --rail-line: #24505f; --rail-hover: #174555;
+  --rail-active-bg: #ffffff; --rail-active-ink: #0b4a63;
+  --rail-gradient: radial-gradient(420px 320px at -10% -5%, rgba(52, 170, 215, .18), transparent 70%), radial-gradient(380px 300px at 110% 105%, rgba(158, 31, 99, .22), transparent 70%), linear-gradient(180deg, #0f3443 0%, #114253 55%, #0c2d3a 100%);
+}
+:root:not([data-theme]) :is(.auth, .splash) {
+  --panel-shadow: 0 1px 2px rgba(15, 52, 67, .05), 0 10px 28px -18px rgba(15, 52, 67, .22);
+}
+:root[data-theme="oscuro"] :is(.auth, .splash) {
+  --rail-bg: #091114; --rail-ink: #e3edf1; --rail-muted: #93aab4; --rail-line: #1d2c32; --rail-hover: #13242a;
+  --rail-active-bg: #1f4757; --rail-active-ink: #ffffff;
+  --rail-gradient: radial-gradient(420px 320px at -10% -5%, rgba(91, 184, 220, .22), transparent 70%), radial-gradient(380px 300px at 110% 105%, rgba(228, 77, 127, .16), transparent 70%), linear-gradient(180deg, #0a1418 0%, #0b1a1f 60%, #081013 100%);
+}
+:root[data-theme="contraste"] :is(.auth, .splash) {
+  --rail-bg: #000000; --rail-ink: #ffffff; --rail-muted: #e6e6e6; --rail-line: #6b6b6b; --rail-hover: #262626;
+  --rail-active-bg: #ffd400; --rail-active-ink: #000000; --rail-gradient: none;
+}
+:root[data-theme="rosado"] :is(.auth, .splash) {
+  --rail-bg: #5e1638; --rail-ink: #fdeef4; --rail-muted: #edbfd3; --rail-line: #7a2a50; --rail-hover: #6f1f45;
+  --rail-active-bg: #ffffff; --rail-active-ink: #7a1d49;
+  --rail-gradient: radial-gradient(420px 320px at -10% -5%, rgba(228, 77, 127, .28), transparent 70%), radial-gradient(380px 300px at 110% 105%, rgba(247, 165, 65, .18), transparent 70%), linear-gradient(180deg, #5e1638 0%, #561434 55%, #47102b 100%);
 }
 
 /*

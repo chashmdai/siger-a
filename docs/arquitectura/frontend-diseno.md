@@ -34,6 +34,34 @@ Decisiones: D91-D96 (`docs/DECISIONES_FUNCIONALES.md`). Registro del diseño: `d
   `setTheme` revela el tema nuevo con View Transitions en un círculo que nace en la muestra elegida. Con
   `prefers-reduced-motion` no hay desplazamientos ni revelado.
 
+## Pliego nocturno (0.9.8)
+
+El interior adopta el lenguaje del ingreso de 0.9.6 desde los mismos tokens, sin reglas por pantalla:
+
+- Marco: la noche del ingreso (`--rail-bg`, `--rail-gradient` con sus luces y `--frame-dots` con su trama) es el
+  fondo de la aplicación. El carril es transparente sobre ella y lleva el hilo del emblema bajo el nombre. La sección
+  abierta tiene el material del pliego (`--rail-active-*`), y la sesión se presenta como una lámina translúcida
+  (`--rail-plate*`).
+- Pliego: en escritorio, `.workspace` flota a `--frame-gap` del borde con el radio de la hoja de ingreso
+  (`--radius-xl`, 21,6 px), `--sheet-line` y `--sheet-shadow`. Recorta sin crear contenedor de desplazamiento, por lo
+  que la barra superior sigue fija sobre la ventana. Bajo 1080 px la barra lleva la noche y el contenido empieza con
+  esquinas redondeadas.
+- Geometría: controles de 8 px (`--radius-sm`), superficies internas de 12 px, paneles de 16 px y pliegos de 21,6 px
+  (área de trabajo, diálogos, paleta, vista previa y banda de decisión). Las insignias usan `--radius-xs` y el título
+  de página y de ficha usa `--fs-title`.
+- Láminas: las cifras de Inicio, los indicadores del Explorador y la banda de decisión son placas teñidas con el color
+  de su tipo o cola (`--lamina-strength`) y un contorno interior (`--lamina-rim`, `--rim-on-color`). Reemplazan las
+  barras de color laterales y superiores. La portada de cada ficha lleva la trama en el color de su tipo.
+- Controles: relleno de papel en los campos (`--field-bg`), relieve breve del botón secundario (`--btn-shadow`, que
+  cada variante transparente anula con `--btn-elev: none`) y brillo superior del primario (`--btn-highlight`).
+- Capas: diálogos, paleta y menús usan `--shadow-float`. El fondo desenfocado se conserva, y el velo (`--overlay`)
+  toma la noche. Los avisos emergentes son placas nocturnas (`--toast-*`) y conservan su temporizador.
+- Alto contraste anula luces, trama, láminas, relieves y sombras, conserva las superficies sólidas y los bordes negros,
+  y mantiene la pastilla amarilla de la sección activa.
+- Congelación del ingreso: `themes.css` devuelve en `.auth` y `.splash` cada token compartido que cambió (radios,
+  carril y su degradado por tema, sombra de panel del tema claro) a su valor de 0.9.6. Los tokens nuevos que tocan
+  controles vuelven a su efecto nulo. La captura del ingreso es idéntica píxel a píxel a la de 0.9.6.
+
 ## Tipografía
 
 Cabin (OFL) en títulos y cifras de presentación (`--font-brand`); Atkinson Hyperlegible Next (OFL, cifras tabulares

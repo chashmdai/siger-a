@@ -25,4 +25,4 @@ export function themeOf(stored: string | null | undefined): ThemeId {
 export const themeAttribute = (id: ThemeId): string | null => id === DEFAULT_THEME ? null : id;
 
 /** Color de la barra del navegador movil (meta theme-color) por tema: el del carril. */
-export const THEME_COLOR: Record<ThemeId, string> = {claro: '#0f3443', oscuro: '#091114', contraste: '#000000', rosado: '#5e1638'};
+export const THEME_COLOR: Record<ThemeId, string> = {claro: '#111a27', oscuro: '#070b10', contraste: '#000000', rosado: '#3b0d25'};

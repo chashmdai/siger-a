@@ -1,4 +1,5 @@
-/* Armazon (0.9.4): carril de navegacion en el color del tema, barra de contexto y area de trabajo. Solo tokens. */
+/* Armazon (0.9.4; 0.9.8, "Pliego nocturno"): la noche del ingreso es el marco de la aplicacion; el carril navega sobre
+   ella y el area de trabajo es un pliego que flota con la geometria de la hoja de ingreso. Solo tokens. */
 .skip-link {
   position: absolute; left: 1rem; top: -100px; z-index: 100;
   padding: .6rem 1rem; background: var(--ink-900); color: var(--surface); border-radius: var(--radius); font-weight: 700;
@@ -22,9 +23,9 @@
   position: sticky; top: 0; align-self: start;
   display: flex; flex-direction: column;
   height: 100vh; max-height: 100vh;
-  color: var(--rail-ink); background: var(--rail-bg);
+  color: var(--rail-ink); background: transparent;
 }
-.brand { display: flex; align-items: center; gap: .7rem; padding: 1rem 1rem .9rem; color: inherit; text-decoration: none; border-radius: var(--radius); }
+.brand { display: flex; align-items: center; gap: .75rem; padding: 1.1rem 1rem 1rem 1.05rem; color: inherit; text-decoration: none; border-radius: var(--radius); }
 .brand:hover { color: inherit; text-decoration: none; }
 /* Placa blanca del emblema: el manual exige el multicolor sobre blanco, tambien en los temas oscuros. */
 .brand-plate { display: grid; place-items: center; width: 46px; height: 46px; flex-shrink: 0; background: var(--plate); border-radius: var(--radius); }
@@ -32,22 +33,25 @@
 .brand-name { display: flex; flex-direction: column; line-height: 1.1; min-width: 0; }
 .brand-name strong { font-family: var(--font-brand); font-size: var(--fs-5); font-weight: 700; letter-spacing: .04em; }
 .brand-name span { font-size: var(--fs-1); color: var(--rail-muted); font-weight: 600; margin-top: .15rem; }
+/* El hilo del emblema bajo el nombre, como bajo el titulo del ingreso. */
+.sidebar .brand-name::after { content: ''; width: 2.6rem; height: 3px; margin-top: .5rem; border-radius: 2px; background: var(--hilo); }
 
-.nav { flex: 1; overflow-y: auto; padding: .4rem .6rem 1rem; overscroll-behavior: contain; scrollbar-color: var(--rail-line) transparent; }
-.nav-group + .nav-group { margin-top: 1rem; }
-.nav-group-title { margin: 0 0 .25rem; padding: 0 .7rem; font-size: var(--fs-1); font-weight: 700; color: var(--rail-muted); }
+.nav { flex: 1; overflow-y: auto; padding: .25rem .7rem 1rem; overscroll-behavior: contain; scrollbar-color: var(--rail-line) transparent; }
+.nav-group + .nav-group { margin-top: 1.1rem; }
+.nav-group-title { margin: 0 0 .3rem; padding: 0 .75rem; font-size: var(--fs-1); font-weight: 700; letter-spacing: .015em; color: var(--rail-muted); }
 .nav a {
-  display: flex; align-items: center; gap: .65rem;
-  min-height: var(--control-height); padding: .4rem .7rem; margin-bottom: 1px;
+  display: flex; align-items: center; gap: .7rem;
+  min-height: var(--control-height); padding: .4rem .75rem; margin-bottom: 2px;
   font-size: var(--fs-3); font-weight: 600; line-height: 1.25;
-  color: var(--rail-ink); text-decoration: none; border-radius: var(--radius);
-  transition: background-color var(--fast) var(--ease), color var(--fast) var(--ease);
+  color: var(--rail-ink); text-decoration: none; border-radius: calc(var(--radius) - 1px);
+  transition: background-color var(--fast) var(--ease), color var(--fast) var(--ease), box-shadow var(--base) var(--ease);
 }
 .nav a svg { color: var(--rail-muted); transition: color var(--fast) var(--ease); }
 .nav a:hover { background: var(--rail-hover); color: var(--rail-ink); }
 .nav a:hover svg { color: var(--rail-ink); }
-.nav a[aria-current=page] { background: var(--rail-active-bg); color: var(--rail-active-ink); }
-.nav a[aria-current=page] svg { color: var(--rail-active-ink); }
+/* Lo activo es papel: la seccion abierta lleva el material del pliego en que se trabaja. */
+.nav a[aria-current=page] { background: var(--rail-active-bg); color: var(--rail-active-ink); box-shadow: var(--rail-active-shadow); }
+.nav a[aria-current=page] svg { color: var(--primary); }
 .nav a:focus-visible { outline-color: var(--rail-ink); box-shadow: none; }
 .nav-badge {
   margin-left: auto; min-width: 22px; padding: 0 .4rem;
@@ -55,10 +59,10 @@
   color: var(--rail-badge-ink); background: var(--rail-badge-bg); border-radius: 999px;
 }
 
-/* Sesion: boton al pie del carril y menu emergente */
-.session { padding: .6rem; border-top: 1px solid var(--rail-line); }
+/* Sesion: una lamina al pie del carril (relleno y contorno translucidos, como las laminas del ingreso) y menu emergente */
+.session { margin: .25rem .7rem .75rem; padding: .3rem; background: var(--rail-plate); border: 1px solid var(--rail-plate-line); border-radius: var(--radius-lg); }
 .session-trigger {
-  --btn-bg: transparent; --btn-line: transparent; --btn-ink: var(--rail-ink);
+  --btn-bg: transparent; --btn-line: transparent; --btn-ink: var(--rail-ink); --btn-elev: none; border-radius: calc(var(--radius-lg) - 4px);
   width: 100%; justify-content: flex-start; gap: .6rem; min-height: 48px; padding: .4rem .5rem; text-align: left; font-weight: 600;
 }
 .session-trigger:hover:not(:disabled) { --btn-bg: var(--rail-hover); --btn-line: transparent; color: var(--rail-ink); }
@@ -68,6 +72,7 @@
   display: grid; place-items: center; flex-shrink: 0;
   width: 34px; height: 34px; border-radius: 50%;
   font-size: var(--fs-2); font-weight: 800; color: var(--primary-ink); background: var(--primary-soft);
+  box-shadow: 0 0 0 2px var(--rail-plate-line);
 }
 /* 0.9.7: nombre y funciones se distribuyen en varias líneas; el menú de sesión repite la lista completa. */
 .session-name { display: flex; flex-direction: column; gap: .1rem; flex: 1; min-width: 0; line-height: 1.25; }
@@ -79,7 +84,7 @@
   position: fixed; inset: auto auto var(--session-bottom, 72px) 12px; margin: 0; z-index: 70;
   width: min(340px, calc(100vw - 24px)); max-height: calc(100vh - var(--session-bottom, 72px) - 24px); overflow-y: auto;
   padding: 1rem; color: var(--ink-800); background: var(--surface);
-  border: 1px solid var(--line-strong); border-radius: var(--radius-lg); box-shadow: var(--shadow-3);
+  border: 1px solid var(--line-strong); border-radius: var(--radius-lg); box-shadow: var(--shadow-float);
 }
 .session-menu:popover-open { animation: menu-in var(--base) var(--ease); }
 @keyframes menu-in { from { opacity: 0; transform: translateY(6px); } }
@@ -100,17 +105,18 @@
 }
 .topbar-menu, .topbar-brand { display: none; }
 .palette-trigger {
-  --btn-bg: var(--surface); --btn-line: var(--line-strong); --btn-ink: var(--ink-600);
-  flex: 0 1 560px; min-width: 0; justify-content: flex-start; gap: .6rem; min-height: 40px; padding: .4rem .55rem .4rem .75rem;
-  font-weight: 500;
+  --btn-bg: var(--field-bg); --btn-line: var(--line-strong); --btn-ink: var(--ink-600);
+  flex: 0 1 560px; min-width: 0; justify-content: flex-start; gap: .65rem; min-height: 42px; padding: .4rem .55rem .4rem .85rem;
+  font-weight: 500; border-radius: var(--radius);
 }
+.palette-trigger > svg { color: var(--primary); }
 .palette-trigger:hover:not(:disabled) { --btn-bg: var(--surface); --btn-line: var(--ink-500); color: var(--ink-800); }
 .palette-trigger-text, .palette-trigger-short { flex: 1; min-width: 0; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .palette-trigger-short { display: none; }
 .palette-trigger kbd { margin-left: auto; }
 @media (hover: none) { .palette-trigger kbd { display: none; } }
-.topbar-badge { position: relative; margin-left: auto; }
-.topbar-badge .nav-badge { position: absolute; top: -2px; right: -4px; margin: 0; min-width: 18px; line-height: 18px; color: var(--on-primary); background: var(--primary); }
+.topbar-badge { position: relative; margin-left: auto; border-radius: 50%; }
+.topbar-badge .nav-badge { position: absolute; top: -2px; right: -4px; margin: 0; min-width: 18px; line-height: 18px; color: var(--on-primary); background: var(--primary); box-shadow: 0 0 0 2px var(--bg); }
 main#contenido {
   --main-top: 1.6rem;
   flex: 1;
@@ -141,29 +147,35 @@ main#contenido {
 /* Avisos emergentes */
 .toasts { position: fixed; inset: auto 1.25rem max(1rem, env(safe-area-inset-bottom)) auto; z-index: 80; display: grid; gap: .45rem; width: min(25rem, calc(100% - 2rem)); pointer-events: none; }
 .app:has(.save-bar) ~ .toasts { bottom: 6.5rem; }
+/* Avisos emergentes (0.9.8): pequeñas placas de la noche del ingreso sobre el pliego; el temporizador sigue a la vista. */
 .toast {
-  position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: .6rem;
-  padding: .5rem .65rem .55rem .8rem; pointer-events: auto;
-  color: var(--ink-900); background: var(--surface);
-  border: 1px solid var(--ok-line); border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-3);
-  animation: toast-in var(--slow) var(--ease) both;
+  position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: .65rem;
+  padding: .6rem .65rem .7rem .9rem; pointer-events: auto;
+  color: var(--toast-ink); background: var(--toast-bg);
+  border: 1px solid var(--toast-line); border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-float);
+  animation: toast-in var(--slow) var(--ease-out) both;
 }
-.toast > svg { color: var(--ok-mark); }
+.toast > svg { color: var(--toast-ok); }
 .toast p { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
-.toast.is-error { border-color: var(--danger-line); }
-.toast.is-error > svg { color: var(--danger-ink); }
-.toast progress { position: absolute; width: auto; inset: auto .8rem .2rem; height: 2px; border: 0; background: transparent; color: var(--ok-mark); }
-.toast progress::-webkit-progress-bar { background: transparent; }
-.toast progress::-webkit-progress-value { background: var(--ok-mark); }
-.toast progress::-moz-progress-bar { background: var(--ok-mark); }
-@keyframes toast-in { from { opacity: 0; transform: translateY(10px); } }
+.toast .ghost { --btn-ink: var(--toast-ink); color: var(--toast-ink); }
+.toast .ghost:hover:not(:disabled) { --btn-bg: var(--toast-line); color: var(--toast-ink); }
+.toast :focus-visible { outline-color: var(--toast-ink); box-shadow: none; }
+.toast.is-error > svg { color: var(--toast-error); }
+.toast progress { position: absolute; width: auto; inset: auto .9rem .3rem; height: 2px; border: 0; background: transparent; color: var(--toast-ok); }
+.toast progress::-webkit-progress-bar { background: var(--toast-line); border-radius: 2px; }
+.toast progress::-webkit-progress-value { background: var(--toast-ok); border-radius: 2px; }
+.toast progress::-moz-progress-bar { background: var(--toast-ok); }
+.toast.is-error progress { color: var(--toast-error); }
+.toast.is-error progress::-webkit-progress-value { background: var(--toast-error); }
+.toast.is-error progress::-moz-progress-bar { background: var(--toast-error); }
+@keyframes toast-in { from { opacity: 0; transform: translateY(12px) scale(.97); } }
 @media (prefers-reduced-motion: reduce) { .toast { animation: none; } .toast progress { display: none; } }
 
 /* Cajon de navegacion movil */
 .drawer {
   margin: 0; padding: 0; width: min(320px, 88vw); max-width: none; height: 100%; max-height: none;
-  border: 0; background: var(--rail-bg); box-shadow: var(--shadow-3);
+  border: 0; background: var(--rail-bg); box-shadow: var(--shadow-float);
   animation: drawer-in var(--slow) var(--ease);
 }
 .drawer[open] { display: block; }

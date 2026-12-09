@@ -353,8 +353,8 @@ td.col-action { width: 1%; white-space: nowrap; }
 .detail-ident { display: flex; align-items: center; gap: .55rem; flex-wrap: wrap; margin: 0 0 .45rem; }
 .detail-ident .back { margin-left: -.55rem; color: var(--ink-600); }
 .detail-folio { font-size: var(--fs-3); color: var(--ink-700); }
-.detail-title { margin: 0; max-width: 64ch; font-size: var(--fs-6); line-height: 1.2; }
-.detail-title.folio { font-size: var(--fs-6); }
+.detail-title { margin: 0; max-width: 64ch; font-size: var(--fs-title); line-height: 1.18; letter-spacing: -.018em; }
+.detail-title.folio { font-size: var(--fs-title); }
 .detail-loading { display: grid; gap: 1rem; }
 .chain-title { margin: 0 0 .6rem; font-size: var(--fs-2); font-weight: 700; color: var(--ink-600); }
 .chain ol { list-style: none; margin: 0; padding: 0; }
@@ -497,7 +497,7 @@ td.col-action { width: 1%; white-space: nowrap; }
 .stepper button {
   position: relative; width: 100%; justify-content: flex-start; align-items: flex-start; gap: .75rem; padding: .7rem .7rem;
   text-align: left; font-weight: 500;
-  --btn-bg: transparent; --btn-line: transparent; box-shadow: none; border-radius: var(--radius);
+  --btn-bg: transparent; --btn-line: transparent; --btn-elev: none; box-shadow: none; border-radius: var(--radius);
 }
 .stepper button:hover:not(:disabled) { --btn-bg: var(--surface); --btn-line: var(--line); }
 .stepper button[aria-current=step] { --btn-bg: var(--surface); --btn-line: var(--primary); box-shadow: var(--shadow-1); }

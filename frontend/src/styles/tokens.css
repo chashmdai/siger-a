@@ -1,5 +1,6 @@
 /*
- * Tokens de SIGER (0.9.4, D91, direccion "Pliego y margen"). Tres capas:
+ * Tokens de SIGER (0.9.4, D91, direccion "Pliego y margen"; 0.9.8, "Pliego nocturno": marco, geometria, laminas y capas
+ * del ingreso de 0.9.6 en todo el interior). Tres capas:
  *   1. Valores del tema claro en :root, con nombres semanticos (tinta, superficies, accion, estados, tipos de registro).
  *      Las pruebas de contraste (charts, statsF01, statsF02b, themes) leen aqui la primera definicion de cada token.
  *   2. themes.css redefine la misma capa semantica para los temas oscuro, alto contraste y rosado ([data-theme]).
@@ -74,12 +75,13 @@
   --focus: #146a8b;
   --ring: 0 0 0 3px rgba(20, 106, 139, .32);
 
-  /* Carril de navegacion (la paleta comprometida del armazon) */
-  --rail-bg: #0f3443;
-  --rail-ink: #e8f1f5;
-  --rail-muted: #a8c2cd;
-  --rail-line: #24505f;
-  --rail-hover: #174555;
+  /* Carril y marco (0.9.8, "Pliego nocturno"): la noche del ingreso enmarca toda la aplicacion. El carril es transparente
+     sobre ese marco; el ingreso conserva los valores de 0.9.6 (bloque de congelacion en themes.css). */
+  --rail-bg: #111a27;
+  --rail-ink: #eaf0f6;
+  --rail-muted: #a9b8ca;
+  --rail-line: #263449;
+  --rail-hover: #1c2839;
   --rail-active-bg: #ffffff;
   --rail-active-ink: #0b4a63;
   --rail-badge-bg: #f3c74c;
@@ -117,7 +119,7 @@
   --info-bg: #e5f1f7;
   --info-line: #a5cde0;
   --info-ink: #0b4a63;
-  --overlay: rgba(10, 30, 38, .52);
+  --overlay: rgba(8, 13, 21, .5);
   --selection: #c9e3ef;
   --highlight: #fff0b8;
 
@@ -159,11 +161,14 @@
   --stat-spark-com: #1a76a3; --stat-spark-req: #4d7f1c; --stat-spark-cas: #a8336e;
   --stat-spark-act: #6b4fc8; --stat-spark-ok: #23794b;  --stat-spark-warn: #9a5d00;
 
-  /* Forma: controles casi rectos, superficies de 8 px y pastilla solo para estados */
-  --radius-sm: 4px;
-  --radius: 6px;
-  --radius-lg: 8px;
-  --radius-xl: 12px;
+  /* Forma (0.9.8): la geometria del ingreso. Controles de 8 px como sus campos y su boton; paneles de 16 px; el pliego
+     (area de trabajo, dialogos, paleta y vista previa) con los 21,6 px de la hoja de ingreso. Pastilla solo para estados. */
+  --radius-xs: 6px;
+  --radius-sm: 8px;
+  --radius: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 1.35rem;
+  --fs-title: 1.875rem;
 
   /* Profundidad: los paneles se separan con borde; la sombra es solo para lo que flota */
   --shadow-1: 0 1px 0 rgba(19, 33, 40, .04);
@@ -183,21 +188,45 @@
 
   /* Capa expresiva (0.9.4, segunda direccion): luz de color, superficies translucidas, profundidad y degradados.
      Solo en tokens; alto contraste la reemplaza por superficies solidas sin efectos (themes.css). */
-  --bg-gradient: radial-gradient(1100px 620px at -5% -12%, rgba(52, 170, 215, .13), transparent 62%), radial-gradient(900px 560px at 105% -6%, rgba(158, 31, 99, .06), transparent 58%), radial-gradient(1000px 720px at 85% 112%, rgba(142, 192, 68, .11), transparent 62%);
-  --surface-glass: rgba(255, 255, 255, .88);
-  --surface-glass-strong: rgba(255, 255, 255, .94);
-  --glass-line: rgba(15, 52, 67, .10);
+  --bg-gradient: radial-gradient(900px 520px at 0% -8%, rgba(52, 170, 215, .12), transparent 62%), radial-gradient(760px 460px at 100% -4%, rgba(158, 31, 99, .055), transparent 60%), radial-gradient(1000px 720px at 85% 112%, rgba(142, 192, 68, .09), transparent 62%);
+  --surface-glass: rgba(255, 255, 255, .92);
+  --surface-glass-strong: rgba(255, 255, 255, .95);
+  --glass-line: rgba(17, 26, 39, .09);
   --glass-blur: 16px;
-  --panel-shadow: 0 1px 2px rgba(15, 52, 67, .05), 0 10px 28px -18px rgba(15, 52, 67, .22);
-  --panel-shadow-hover: 0 2px 4px rgba(15, 52, 67, .06), 0 16px 34px -18px rgba(15, 52, 67, .3);
+  --panel-shadow: 0 1px 2px rgba(17, 26, 39, .05), 0 14px 32px -22px rgba(17, 26, 39, .34);
+  --panel-shadow-hover: 0 2px 4px rgba(17, 26, 39, .06), 0 22px 44px -24px rgba(17, 26, 39, .44);
   --panel-head-tint: linear-gradient(180deg, rgba(225, 239, 245, .55), rgba(255, 255, 255, 0) 70%);
-  --rail-gradient: radial-gradient(420px 320px at -10% -5%, rgba(52, 170, 215, .18), transparent 70%), radial-gradient(380px 300px at 110% 105%, rgba(158, 31, 99, .22), transparent 70%), linear-gradient(180deg, #0f3443 0%, #114253 55%, #0c2d3a 100%);
-  --topbar-glass: rgba(238, 242, 243, .78);
+  /* Marco nocturno: las mismas luces del ingreso (celeste arriba, magenta abajo) sobre la noche, con su trama de puntos. */
+  --rail-gradient: radial-gradient(ellipse 34rem 26rem at -6% -4%, rgba(52, 170, 215, .24), transparent 70%), radial-gradient(ellipse 30rem 30rem at 4% 104%, rgba(158, 31, 99, .34), transparent 70%), radial-gradient(ellipse 40rem 22rem at 100% 100%, rgba(158, 31, 99, .16), transparent 70%), linear-gradient(150deg, #060a11 0%, #111a27 48%, #111a27 100%);
+  --frame-dots: rgba(234, 240, 246, .13);
+  --frame-gap: 10px;
+  --sheet-line: rgba(255, 255, 255, .5);
+  --sheet-shadow: 0 1.5rem 4rem -1.5rem rgba(6, 10, 17, .85);
+  --rail-plate: rgba(234, 240, 246, .045);
+  --rail-plate-line: rgba(234, 240, 246, .1);
+  --rail-active-shadow: 0 10px 22px -12px rgba(0, 0, 0, .7), inset 0 -1px 0 rgba(17, 26, 39, .08);
+  --topbar-glass: rgba(238, 242, 243, .8);
   --decision-gradient: radial-gradient(560px 240px at 100% -30%, rgba(52, 170, 215, .14), transparent 70%), radial-gradient(460px 220px at -5% 130%, rgba(158, 31, 99, .22), transparent 70%), linear-gradient(118deg, #146a8b 0%, #12607e 55%, #0f5470 100%);
   --decision-glow: 0 18px 36px -18px rgba(20, 106, 139, .65), inset 0 1px 0 rgba(255, 255, 255, .18);
   --decision-evidence-bg: rgba(6, 36, 49, .24);
   --primary-gradient: linear-gradient(180deg, #1a789d 0%, #146a8b 100%);
   --primary-glow: 0 6px 16px -8px rgba(20, 106, 139, .7);
+  /* Acabado de los controles (0.9.8): relieve breve del secundario, brillo superior del primario y relleno de los campos
+     como en el ingreso (gris de papel que se aclara al apuntar o escribir). */
+  --btn-shadow: 0 1px 2px rgba(17, 26, 39, .07);
+  --btn-highlight: inset 0 1px 0 rgba(255, 255, 255, .18);
+  --field-bg: #f7f9fa;
+  /* Laminas (0.9.8): placas teñidas con el color de su tipo o cola y un contorno interior, como las laminas del ingreso. */
+  --lamina-strength: 13%;
+  --lamina-rim: 24%;
+  --rim-on-color: rgba(255, 255, 255, .16);
+  /* Capas que flotan: dialogos, paleta y avisos emergentes; los avisos son pequeñas placas de noche. */
+  --shadow-float: 0 2rem 4.5rem -1.25rem rgba(6, 10, 17, .55), 0 .5rem 1.25rem -.5rem rgba(6, 10, 17, .25);
+  --toast-bg: #111a27;
+  --toast-ink: #eef3f8;
+  --toast-line: rgba(234, 240, 246, .12);
+  --toast-ok: #7fd3a1;
+  --toast-error: #ff9aa6;
   --overlay-blur: 6px;
   --hilo: linear-gradient(90deg, var(--ddn-celeste) 0 16.6%, var(--ddn-naranja) 16.6% 33.3%, var(--ddn-verde) 33.3% 50%, var(--ddn-amarillo) 50% 66.6%, var(--ddn-durazno) 66.6% 83.3%, var(--ddn-rosado) 83.3% 100%);
   --kind-com-dot: #1a86b5; --kind-sol-dot: #c87814; --kind-req-dot: #5c9426; --kind-cas-dot: #b0336f; --kind-flujo-dot: #d0562b;
