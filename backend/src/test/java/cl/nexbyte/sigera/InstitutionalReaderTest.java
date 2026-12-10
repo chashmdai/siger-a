@@ -323,10 +323,8 @@ class InstitutionalReaderTest {
   attempts.put("ATTENTION_SAVE",new Attempt("requirement",f.attention(),Map.of("form",form("EN_ATENCION"),"reason","Intento")));
   attempts.put("ATTENTION_SEND",new Attempt("requirement",f.attention(),Map.of("recipient_kind","JEFATURA","scope_id",upr,"reason","Intento")));
   attempts.put("ATTENTION_DECIDE",new Attempt("requirement",f.attention(),Map.of("handoff_id",f.handoff(),"decision","RECIBIDA","reason","Intento")));
-  attempts.put("ATTENTION_RESOLVE",new Attempt("requirement",f.attention(),Map.of("result","ORIENTACION","reason","Intento","effective_at",ago(10))));
   var newCom=Map.<String,Object>of("intake",Map.of(),"scope_id",upr,"channel","TELEFONO","received_at",ago(60),"subject","Intento","body","Intento");
   attempts.put("COM_CREATE",new Attempt(null,null,newCom));
-  attempts.put("COM_IMMEDIATE",new Attempt(null,null,newCom));
   // Ficha de ingreso (E03): una complementacion valida, para que la unica causa de rechazo sea la funcion.
   attempts.put("COM_COMPLETE",new Attempt("communication",f.comNew(),Map.of("intake",Map.of("contact_restrictions","Intento"),"reason","Intento")));
   attempts.put("COM_ROUTE",new Attempt("communication",f.comNew(),Map.of("scope_id",upr,"reason","Intento")));

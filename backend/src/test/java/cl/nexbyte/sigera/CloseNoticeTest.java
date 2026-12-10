@@ -92,15 +92,13 @@ class CloseNoticeTest {
         var m=GraphMailTest.JSON.readTree(fake.calls.getLast().body()).path("message");
         return field.equals("subject")?m.path("subject").asString():m.path("body").path("content").asString();
     }
-    Map<String,Object> attentionData(boolean resolve){
+    Map<String,Object> attentionData(){
         var form=new LinkedHashMap<String,Object>(Map.of("schema_version","1.2","modality","GENERAL","course","EN_ATENCION","motive","Consulta sintética","contact_email",EMAIL));
-        var data=map("scope_id",scope("UPR-REQ"),"channel","PRESENCIAL","received_at",ago(300),"attachment_tokens",List.of(),"form",form);
-        if(resolve)data.putAll(map("resolve_now",true,"result","ORIENTACION","effective_at",ago(10),"reason","Orientación sintética"));
-        return data;
+        return map("scope_id",scope("UPR-REQ"),"channel","PRESENCIAL","received_at",ago(300),"attachment_tokens",List.of(),"form",form);
     }
 
-    // --- Los cuatro actos ---------------------------------------------------------------------------------------------
-    @Test void losCuatroActosDecidenElAvisoConYSinCasilla(){
+    // --- El acto que cierra el REQ (desde 0.9.9, D98, solo REQ_CLOSE) -------------------------------------------------
+    @Test void elCierreDelReqDecideElAvisoConYSinCasilla(){
         // REQ_CLOSE sin casilla: nada; con casilla: un aviso PENDIENTE del REQ, de ese cierre y con la version vigente.
         var a=closedCase();
         closeReq(HEAD,a.req(),Map.of());
@@ -115,32 +113,25 @@ class CloseNoticeTest {
         assertEquals(closure,n(m,"closure_id"));
         assertEquals(n(db.one("SELECT id FROM close_notice_template WHERE version=?",version()),"id"),n(m,"notice_template_id"));
         assertEquals(user(HEAD),n(m,"requested_by"));
-        // COM_IMMEDIATE: el correo de la ficha de ingreso; sin casilla, nada.
-        var intake=map("presenter",IntakeRecordTest.presenter());
-        var immediate=map("scope_id",scope("UPR-REQ"),"channel","TELEFONO","received_at",ago(300),"subject","Ingreso sintetico","body","Relato sintetico","intake",intake,
-            "result","RESPUESTA_DIRECTA","effective_at",ago(10),"reason","Respuesta entregada");
-        long plain=run(ADMIN,"COM_IMMEDIATE",null,null,immediate).id();
+        // Primera atencion: la jefatura principal la cierra con REQ_CLOSE, con el correo de la ficha; sin casilla, nada.
+        long plain=run(ADMIN,"ATTENTION_CREATE",null,null,attentionData()).id();
+        assertNull(queries.detail(access.actor(ADMIN),"REQ",plain).get("close_notice"),"quien atiende no cierra ni ofrece el aviso");
+        closeReq(HEAD,plain,Map.of());
         assertEquals(0,mails(plain));
-        immediate.putAll(notice());
-        long req=run(ADMIN,"COM_IMMEDIATE",null,null,immediate).id();
-        assertEquals("CERRADO",state(req));
-        assertEquals(List.of("ana.sintetica@ejemplo.cl",user(ADMIN)),List.of(s(mail(req),"recipient"),n(mail(req),"requested_by")));
-        // ATTENTION_CREATE con resolucion en el acto, con y sin casilla.
-        long direct=run(ADMIN,"ATTENTION_CREATE",null,null,attentionData(true)).id();
-        assertEquals(0,mails(direct));
-        var data=attentionData(true);data.putAll(notice());
-        long noticed=run(ADMIN,"ATTENTION_CREATE",null,null,data).id();
+        long noticed=run(ADMIN,"ATTENTION_CREATE",null,null,attentionData()).id();
+        closeReq(HEAD,noticed,notice());
         assertEquals("CERRADO",state(noticed));
-        assertEquals(1,mails(noticed));
-        // ATTENTION_RESOLVE, con y sin casilla.
-        long open=run(ADMIN,"ATTENTION_CREATE",null,null,attentionData(false)).id();
-        on(ADMIN,"ATTENTION_RESOLVE","requirement",open,map("result","ORIENTACION","effective_at",ago(5),"reason","Orientación sintética"));
-        assertEquals(0,mails(open));
-        long other=run(ADMIN,"ATTENTION_CREATE",null,null,attentionData(false)).id();
+        assertEquals(List.of(EMAIL,user(HEAD)),List.of(s(mail(noticed),"recipient"),n(mail(noticed),"requested_by")));
+        assertEquals(1,db.count("SELECT COUNT(*) FROM audit_event WHERE action='AVISO_CIERRE_SOLICITADO' AND resource_type='REQ' AND resource_id=?",noticed));
+        // Los actos retirados ya no deciden aviso: se rechazan sin escribir.
+        long before=db.count("SELECT COUNT(*) FROM citizen_mail");
+        long open=run(ADMIN,"ATTENTION_CREATE",null,null,attentionData()).id();
         var resolve=map("result","ORIENTACION","effective_at",ago(5),"reason","Orientación sintética");resolve.putAll(notice());
-        on(ADMIN,"ATTENTION_RESOLVE","requirement",other,resolve);
-        assertEquals(1,mails(other));
-        assertEquals(1,db.count("SELECT COUNT(*) FROM audit_event WHERE action='AVISO_CIERRE_SOLICITADO' AND resource_type='REQ' AND resource_id=?",other));
+        assertEquals(400,refused(()->on(ADMIN,"ATTENTION_RESOLVE","requirement",open,resolve)).status);
+        var data=attentionData();data.putAll(resolve);data.put("resolve_now",true);
+        assertEquals(400,refused(()->run(ADMIN,"ATTENTION_CREATE",null,null,data)).status);
+        assertEquals(before,db.count("SELECT COUNT(*) FROM citizen_mail"));
+        assertEquals("ABIERTO",state(open));
     }
 
     @Test void elCierreDelCasoNoEncolaYRechazaLaCasilla(){
@@ -289,23 +280,17 @@ class CloseNoticeTest {
     }
 
     @Test void vistaPreviaIgualAlCorreoYUnaPlantillaPosteriorNoLoAltera(){
-        saveTemplate(INTRO,List.of(msg("RESULTADO","ORIENTACION","Se le entregó orientación sobre su consulta.")));
-        // Vista previa de un registro nuevo: el folio se asigna al registrar; solo el resultado elegido.
-        var fresh=preview(ADMIN,map("act","ATTENTION_CREATE","scope_id",scope("UPR-REQ"),"result","ORIENTACION","notice_messages",List.of("RESULTADO:ORIENTACION")));
-        assertTrue(s(fresh,"body").contains("Folio de su presentación: se asigna al registrar\n\nGestiones realizadas:\n- Se le entregó orientación sobre su consulta."));
-        assertEquals(List.of(),keys(preview(ADMIN,map("act","COM_IMMEDIATE","scope_id",scope("UPR-REQ"),"result","RESPUESTA_DIRECTA"))));
-        long open=run(ADMIN,"ATTENTION_CREATE",null,null,attentionData(false)).id();
-        var p=preview(ADMIN,map("act","ATTENTION_RESOLVE","id",open,"result","ORIENTACION","notice_messages",List.of("RESULTADO:ORIENTACION")));
-        assertEquals(List.of("RESULTADO:ORIENTACION"),keys(p));
-        var resolve=map("result","ORIENTACION","effective_at",ago(5),"reason","Orientación sintética","notice_messages",List.of("RESULTADO:ORIENTACION"));
-        resolve.putAll(notice());
-        on(ADMIN,"ATTENTION_RESOLVE","requirement",open,resolve);
+        saveTemplate(INTRO,List.of(msg("ACTUACION","DENUNCIA_PENAL","Se presentó una denuncia penal.")));
+        var c=chain(EMAIL,null);note(PROF,c.cas(),"DENUNCIA_PENAL");closeCase(c.cas());
+        var p=preview(HEAD,map("act","REQ_CLOSE","id",c.req(),"notice_messages",List.of("ACTUACION:DENUNCIA_PENAL")));
+        assertEquals(List.of("ACTUACION:DENUNCIA_PENAL"),keys(p));
+        closeReq(HEAD,c.req(),notice("notice_messages",List.of("ACTUACION:DENUNCIA_PENAL")));
         // TI cambia la plantilla despues de autorizado el aviso: el correo sale con la version guardada.
-        saveTemplate("Texto introductorio posterior.",List.of(msg("RESULTADO","ORIENTACION","Texto posterior.")));
+        saveTemplate("Texto introductorio posterior.",List.of(msg("ACTUACION","DENUNCIA_PENAL","Texto posterior.")));
         var fake=tick(new GraphMailTest.Fake().token().status(202,null));
         assertEquals("Defensoría de la Niñez: cierre de gestión",sent(fake,"subject"));
         assertEquals(s(p,"body"),sent(fake,"body"),"la vista previa y el correo reservado tienen el mismo cuerpo");
-        assertEquals(INTRO+"\n\nFolio de su presentación: "+folio(open)+"\n\nGestiones realizadas:\n- Se le entregó orientación sobre su consulta.\n\nDefensoría de la Niñez\n\nEste correo es automático; no lo responda.",sent(fake,"body"));
+        assertEquals(INTRO+"\n\nFolio de su presentación: "+folio(c.req())+"\n\nGestiones realizadas:\n- Se presentó una denuncia penal.\n\nDefensoría de la Niñez\n\nEste correo es automático; no lo responda.",sent(fake,"body"));
     }
 
     @Test void unAvisoMasLargoQueElAdmitidoPorGraphSeRechazaAntesDeCerrar(){
@@ -376,13 +361,12 @@ class CloseNoticeTest {
         assertFalse(preview(HEAD,map("act","REQ_CLOSE","id",c.req())).isEmpty(),"la jefatura principal la ve");
         for(String who:List.of(PROF,READER,TI))
             assertEquals(403,refused(()->preview(who,map("act","REQ_CLOSE","id",c.req()))).status,who);
-        long open=run(ADMIN,"ATTENTION_CREATE",null,null,attentionData(false)).id();
-        assertFalse(preview(ADMIN,map("act","ATTENTION_RESOLVE","id",open,"result","ORIENTACION")).isEmpty());
-        for(String who:List.of(TI,READER))
-            assertEquals(403,refused(()->preview(who,map("act","ATTENTION_RESOLVE","id",open))).status,who);
-        assertFalse(preview(ADMIN,map("act","COM_IMMEDIATE","scope_id",scope("UPR-REQ"))).isEmpty());
+        // Desde 0.9.9 (D98) solo se previsualiza el cierre del REQ: los actos de resolucion en el acto se rechazan.
+        long open=run(ADMIN,"ATTENTION_CREATE",null,null,attentionData()).id();
+        assertEquals(400,refused(()->preview(ADMIN,map("act","ATTENTION_RESOLVE","id",open,"result","ORIENTACION"))).status);
         for(String act:List.of("COM_IMMEDIATE","ATTENTION_CREATE"))
-            assertEquals(403,refused(()->preview(TI,map("act",act,"scope_id",scope("UPR-REQ")))).status,act);
+            assertEquals(400,refused(()->preview(ADMIN,map("act",act,"scope_id",scope("UPR-REQ")))).status,act);
+        assertEquals(403,refused(()->preview(ADMIN,map("act","REQ_CLOSE","id",open))).status,"quien atiende no cierra el REQ");
         assertEquals(403,refused(()->queries.detail(access.actor(TI),"REQ",c.req())).status,"TI no lee el expediente");
         assertEquals(Map.of(),queries.administration(access.actor("auditoria")).get("close_notice_template"),"solo TI ve la plantilla");
     }

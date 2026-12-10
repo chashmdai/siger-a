@@ -43,19 +43,30 @@ class Attention040Test {
   assertFalse(attention.mayRead(access.actor("administrativo"),db.one("SELECT * FROM requirement WHERE id=?",req)));
   assertThrows(Problem.class,()->run("administrativo","ATTENTION_SAVE",req,Map.of("form",data,"reason","No conserva el encargo")));
  }
- @Test void gestionInmediataSinIdentificacionNiCaso(){
+ /** D98 (0.9.9): sin resolucion en el acto; toda atencion nueva avisa una vez a la jefatura principal, que cierra el REQ. */
+ @Test void sinResolucionEnElActoLaJefaturaCierra(){
   for(String who:List.of("administrativo","profesional","coordinacion.requerimientos")){
    var data=creation("EN_ATENCION");data.put("resolve_now",true);data.put("result","ORIENTACION");data.put("effective_at",Instant.now().minusSeconds(30).toString());data.put("reason","Orientacion sintetica efectivamente concluida");
-   long req=run(who,"ATTENTION_CREATE",null,data).id();
-   assertEquals("CERRADO",s(db.one("SELECT state FROM requirement WHERE id=?",req),"state"));
+   long before=db.count("SELECT COUNT(*) FROM requirement");
+   assertEquals(400,assertThrows(Problem.class,()->run(who,"ATTENTION_CREATE",null,data)).status,who);
+   assertEquals(before,db.count("SELECT COUNT(*) FROM requirement"),"no escribe");
+   long req=run(who,"ATTENTION_CREATE",null,creation("EN_ATENCION")).id();
+   assertEquals("ABIERTO",s(db.one("SELECT state FROM requirement WHERE id=?",req),"state"));
    assertEquals(0,db.count("SELECT COUNT(*) FROM case_record WHERE requirement_id=?",req));
-   assertEquals(1,db.count("SELECT COUNT(*) FROM closure_record WHERE requirement_id=? AND mode='PRIMERA_ATENCION'",req));
+   long principal=n(db.one("SELECT principal_scope FROM requirement WHERE id=?",req),"principal_scope");
+   var heads=db.rows("SELECT id,username FROM staff").stream().filter(u->access.actor(s(u,"username")).head(principal)).map(u->n(u,"id")).toList();
+   assertFalse(heads.isEmpty());
+   for(long head:heads)assertEquals(1,db.count("SELECT COUNT(*) FROM inbox_notice WHERE user_id=? AND resource_type='REQ' AND resource_id=?",head,req),who+": un aviso por jefatura");
+   assertEquals(heads.size(),db.count("SELECT COUNT(*) FROM inbox_notice WHERE resource_type='REQ' AND resource_id=?",req),"solo la jefatura principal");
+   assertThrows(Problem.class,()->run(who,"ATTENTION_RESOLVE",req,Map.of("result","ORIENTACION","effective_at",Instant.now().minusSeconds(1).toString(),"reason","Retirado")));
+   run("coordinacion.requerimientos","REQ_CLOSE",req,Map.of("reason","Orientacion entregada; sin seguimiento"));
+   assertEquals("CERRADO",s(db.one("SELECT state FROM requirement WHERE id=?",req),"state"));
+   assertEquals(1,db.count("SELECT COUNT(*) FROM closure_record WHERE requirement_id=? AND mode='JEFATURA_PRINCIPAL'",req));
    assertThrows(Problem.class,()->run(who,"ATTENTION_SAVE",req,Map.of("form",form("EN_ATENCION"),"reason","No se sobrescribe cerrado")));
   }
  }
  @Test void seguimientoRequiereJefaturaYEntregaNoEsTraslado(){
   long req=run("administrativo","ATTENTION_CREATE",null,creation("SEGUIMIENTO")).id();
-  assertThrows(Problem.class,()->run("administrativo","ATTENTION_RESOLVE",req,Map.of("result","ORIENTACION","effective_at",Instant.now().minusSeconds(1).toString(),"reason","Tiene seguimiento")));
   assertThrows(Problem.class,()->run("coordinacion.requerimientos","REQ_CLOSE",req,Map.of("reason","No se cierra el seguimiento sin Caso")));
   run("administrativo","ATTENTION_SEND",req,Map.of("recipient_kind","JEFATURA","scope_id",scope(),"reason","Se necesita un Caso"));
   var opening=Map.<String,Object>of("scope_id",scope(),"responsible_id",user("profesional"),"objective","Seguimiento sintetico","matter","UPR");

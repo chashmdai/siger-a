@@ -35,7 +35,7 @@ class StatClassificationTest {
     static final JsonMapper JSON=JsonMapper.builder().build();
     static final String TS="TIPO_SOLICITUD",TR="TIPO_REQUIRENTE",VIA="VIA_INGRESO";
     static final String HEAD="coordinacion.requerimientos",DIST="distribucion",ADMIN="administrativo",PROF="profesional";
-    @Autowired Workflow flow;@Autowired Db db;@Autowired Access access;@Autowired Queries queries;@Autowired StatValues stats;@Autowired StatProposals proposals;
+    @Autowired Workflow flow;@Autowired Db db;@Autowired Access access;@Autowired Queries queries;@Autowired StatValues stats;@Autowired StatProposals proposals;@Autowired Lifecycle life;
 
     @BeforeEach void ready(){db.update("UPDATE staff SET must_change=FALSE");}
     long scope(String code){return n(db.one("SELECT id FROM org_scope WHERE code=?",code),"id");}
@@ -284,10 +284,10 @@ class StatClassificationTest {
         var e=db.one("SELECT origin,reopening_id FROM stat_event WHERE communication_id=? ORDER BY id DESC LIMIT 1",com);
         assertEquals(StatValues.RETROSPECTIVE,s(e,"origin"));assertEquals(reopening,n(e,"reopening_id"));
         assertTrue(s(db.one("SELECT note FROM audit_event WHERE action=? AND resource_id=? ORDER BY id DESC LIMIT 1",StatValues.REGISTERED,com),"note").endsWith("Retrospectiva."));
-        // Atencion resuelta en el acto: REQ cerrado en el mismo comando, COM ATENDIDA congelada.
-        long immediate=n(db.one("SELECT communication_id FROM requirement WHERE id=?",run(ADMIN,"COM_IMMEDIATE",null,null,map("scope_id",upr,"channel","PRESENCIAL","received_at",ago(600),
-            "subject","Orientacion","body","Relato sintetico","intake",Map.of(),"reason","Orientacion entregada","effective_at",ago(300),"result","ORIENTACION",
-                "stat",Map.of(TS,code("CONSULTA_ORIENTACION"),TR,status("SIN_INFORMACION")))).id()),"communication_id");
+        // Atencion resuelta en el acto antes de 0.9.9 (D98): REQ cerrado, COM ATENDIDA congelada.
+        long immediate=run(ADMIN,"COM_CREATE",null,null,map("scope_id",upr,"channel","PRESENCIAL","received_at",ago(600),
+            "subject","Orientacion","body","Relato sintetico","intake",Map.of(),"stat",Map.of(TS,code("CONSULTA_ORIENTACION"),TR,status("SIN_INFORMACION")))).id();
+        ResolvedInTheAct.com(db,life,access.actor(ADMIN),immediate,"ORIENTACION","Orientacion entregada",ResolvedInTheAct.ms(ago(300)));
         assertEquals(409,refused(()->classify(ADMIN,immediate,Map.of(TS,code("CONSULTA_ORIENTACION")))).status);
         // COM vinculada como antecedente: 409; con el vinculo devuelto vuelve a NUEVA y se clasifica.
         long child=manual(ADMIN,"CORREO");
@@ -397,15 +397,9 @@ class StatClassificationTest {
         assertEquals(coms,db.count("SELECT COUNT(*) FROM communication"));
         long viaFixed=manual(ADMIN,"TELEFONO","stat",Map.of(VIA,code("CORREO"),"reason","Se recibio por correo"));
         assertEquals("CORREO",value(viaFixed,VIA).code());
-        // COM_IMMEDIATE: se clasifica antes del cierre en el acto.
-        long req=run(ADMIN,"COM_IMMEDIATE",null,null,map("scope_id",upr,"channel","PRESENCIAL","received_at",ago(600),"subject","Orientacion","body","Relato sintetico","intake",Map.of(),
-            "reason","Orientacion entregada","effective_at",ago(300),"result","ORIENTACION","stat",Map.of(TS,code("CONSULTA_ORIENTACION"),TR,status("SIN_INFORMACION")))).id();
-        long immediate=n(db.one("SELECT communication_id FROM requirement WHERE id=?",req),"communication_id");
-        assertEquals("CONSULTA_ORIENTACION",value(immediate,TS).code());assertEquals("CERRADO",s(db.one("SELECT state FROM requirement WHERE id=?",req),"state"));
-        // ATTENTION_CREATE (con resolucion en el acto).
+        // ATTENTION_CREATE.
         long attention=run(ADMIN,"ATTENTION_CREATE",null,null,map("scope_id",upr,"channel","PRESENCIAL","received_at",ago(60),
-            "form",Map.of("schema_version","1.0","modality","GENERAL","course","EN_ATENCION","motive","Consulta sintetica"),"stat",Map.of(TR,code("PERSONA_NATURAL_ADULTA"),TS,code("CONSULTA_ORIENTACION")),
-            "resolve_now",true,"result","ORIENTACION","reason","Orientacion","effective_at",ago(30))).id();
+            "form",Map.of("schema_version","1.0","modality","GENERAL","course","EN_ATENCION","motive","Consulta sintetica"),"stat",Map.of(TR,code("PERSONA_NATURAL_ADULTA"),TS,code("CONSULTA_ORIENTACION")))).id();
         long attentionCom=n(db.one("SELECT communication_id FROM requirement WHERE id=?",attention),"communication_id");
         assertEquals("PERSONA_NATURAL_ADULTA",value(attentionCom,TR).code());
         // COM_ROUTE y SOL_ASSUME.
@@ -425,7 +419,7 @@ class StatClassificationTest {
         assertEquals("VULNERACION",value(duplicate,TS).code());
         assertEquals(409,refused(()->classify(DIST,duplicate,Map.of(TS,code("OTRO"),"reason","Intento"))).status);
         // Cada evento del bloque lleva el origen del servidor y el autor del comando.
-        assertEquals(Set.of(StatValues.OFFICIAL),new HashSet<>(db.rows("SELECT DISTINCT origin FROM stat_event WHERE communication_id IN (?,?,?,?,?)",created,immediate,routed,own,duplicate).stream().map(r->s(r,"origin")).toList()));
+        assertEquals(Set.of(StatValues.OFFICIAL),new HashSet<>(db.rows("SELECT DISTINCT origin FROM stat_event WHERE communication_id IN (?,?,?,?,?)",created,attentionCom,routed,own,duplicate).stream().map(r->s(r,"origin")).toList()));
         assertEquals(user(HEAD),n(db.one("SELECT author_id FROM stat_event WHERE communication_id=? AND variable=?",routed,TR),"author_id"));
     }
 

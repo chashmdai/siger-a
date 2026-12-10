@@ -49,7 +49,7 @@ class MailSubjectsTest {
         EXPECTED.put("Tienes una primera atencion para recibir.","Primera atención por recibir");
         for(var d:HANDOFF_DECISIONS)EXPECTED.put("Tu entrega de primera atencion fue "+d.toLowerCase(Locale.ROOT)+".","Entrega de primera atención decidida");
         EXPECTED.put("Se registro continuidad de primera atencion; el principal del REQ no cambia.","Continuidad de primera atención");
-        EXPECTED.put("Una primera atencion se resolvio sin Caso.","Primera atención resuelta sin Caso");
+        EXPECTED.put(Attention.NEW_NOTICE,"Primera atención registrada");
         EXPECTED.put("Se asigno un REQ por asuncion directa de jefatura.","REQ asignado por asunción directa");
         EXPECTED.put("Se te asigno la atencion de un REQ; si requiere seguimiento debe abrirse un Caso.","REQ asignado");
         EXPECTED.put("Una COM fue propuesta como antecedente de tu REQ.","Antecedente propuesto para tu REQ");

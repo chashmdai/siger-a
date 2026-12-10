@@ -30,13 +30,7 @@ import type {Institution} from '../../lib/person/personModel.ts';
 import {changeSummaryText, statCodes, withCodeLabels} from '../../lib/person/personModel.ts';
 import {StatFields} from '../../components/StatFields';
 import type {StatBlock} from '../detail/characterizationModel.ts';
-import {completeness, newRecordVars, specials, statLists, statPayload, statProblems} from '../detail/characterizationModel.ts';
-import {ImmediateFields} from '../../components/ImmediateFields';
-import type {Resolution} from '../../lib/immediateModel.ts';
-import {isVulnerability, noResolution, resolutionPayload, resolutionProblems} from '../../lib/immediateModel.ts';
-import {CloseNoticeForm} from '../detail/CloseNotice';
-import type {NoticePreview, NoticeState} from '../../lib/closeNoticeModel';
-import {attentionRestriction, noNotice, noticePayload, noticeProblem, offeredForNew} from '../../lib/closeNoticeModel';
+import {newRecordVars, specials, statLists, statPayload, statProblems} from '../detail/characterizationModel.ts';
 import {rightsAnchor} from '../../components/RightsPanel';
 import {correctedOrigin} from '../../lib/regions';
 
@@ -44,7 +38,7 @@ type Pending = {type: string; id: number | null; revision: number | null; data: 
 
 /** Orientacion segun el estado de continuidad calculado por el servidor. */
 const NEXT_STEP: Record<string, ['info' | 'warn', string, string]> = {
-  EN_ATENCION: ['info', 'Qué sigue', 'Completa la ficha a medida que obtengas datos. Si la atención quedó concluida, resuélvela; si otra persona debe continuar, entrégala.'],
+  EN_ATENCION: ['info', 'Qué sigue', 'Completa la ficha a medida que obtengas datos y, si otra persona debe continuar, entrégala. La jefatura principal abre un Caso o cierra el REQ.'],
   REQUIERE_CASO: ['warn', 'Requiere seguimiento', 'La ficha indica seguimiento: la jefatura principal debe abrir un Caso en este mismo REQ.'],
   PENDIENTE_RECEPCION: ['warn', 'Entrega por recibir', 'El destino debe recibirla o devolverla. Mientras tanto, la persona a cargo se mantiene y la ficha no se puede editar.'],
 };
@@ -65,11 +59,6 @@ export default function Attention({ctx, row, completed}: {ctx: Context; row?: Ro
   const [attachments, setAttachments] = useState<string[]>([]), [unprepared, setUnprepared] = useState(false), [contextOpen, setContextOpen] = useState(false);
   // Caracterizacion del ingreso (E09): opcional; solo variables con listado vigente; la atencion urgente no la exige.
   const [stat, setStat] = useState<StatBlock | undefined>(undefined);
-  // Resolucion en el acto (0.9.2, B05): solo en una nueva atencion y apagada por defecto (ATTENTION_CREATE como hoy).
-  // Encendida, el mismo comando lleva resolve_now con resultado, fecha, lo resuelto y derechos (Rights.inline).
-  const [resolution, setResolution] = useState<Resolution>(() => noResolution(localTime()));
-  // Aviso de cierre (0.9.2, D81): solo al resolver ahora, con el correo habilitado y un correo valido en la ficha.
-  const [notice, setNotice] = useState<NoticeState>(noNotice), [noticePreview, setNoticePreview] = useState<NoticePreview | null>(null);
   // Clave de la operacion: se conserva tras un rechazo (409/400) y se renueva solo despues de un registro exitoso.
   const opKey = useRef(crypto.randomUUID());
   // Operacion en curso: se conserva para reintentar con la misma clave si el resultado es incierto.
@@ -147,18 +136,11 @@ export default function Attention({ctx, row, completed}: {ctx: Context; row?: Ro
       setAttempted(true); setError(`Revisa los datos marcados en ${STEPS[where - 1].title}. Puedes dejarlos en blanco si aún no se conocen.`); goStep(where); return;
     }
     if (isNew && (!scope || !received || Number.isNaN(new Date(received).getTime()))) {setContextOpen(true); setError('Selecciona el ámbito y una fecha de recepción válida.'); goStep(1); return;}
-    const resolving = isNew && resolution.on;
-    const statVars = newRecordVars(ctx.catalog, channel), statIssue = isNew ? statProblems(statVars, stat, resolving ? completeness(ctx.catalog).intake : [])[0] : undefined, statBlock = isNew ? statPayload(statVars, stat) : undefined;
+    const statVars = newRecordVars(ctx.catalog, channel), statIssue = isNew ? statProblems(statVars, stat, [])[0] : undefined, statBlock = isNew ? statPayload(statVars, stat) : undefined;
     if (statIssue) {setContextOpen(true); setError('Caracterización del ingreso: ' + statIssue); goStep(1); return;}
-    const resolutionIssue = isNew ? resolutionProblems(ctx.catalog, resolution, received, {vulnerability: isVulnerability(ctx.catalog, statVars, stat), followup: form.course === 'SEGUIMIENTO'})[0] : undefined;
-    if (resolutionIssue) {setError('Resolución: ' + resolutionIssue); goStep(3); return;}
-    const noticing = resolving && offeredForNew(ctx.catalog, form.contact_email), restriction = attentionRestriction(form);
-    const noticeIssue = noticing ? noticeProblem(notice, noticePreview, restriction !== '') : null;
-    if (noticeIssue) {setError('Aviso de cierre: ' + noticeIssue); goStep(3); return;}
     if (!isNew && !reason.trim()) {setError('Indica el motivo de la complementación.'); return;}
     const data: Row = {form: fichaPayload(form)};
-    if (isNew) Object.assign(data, {scope_id: Number(scope), channel, received_at: new Date(received).toISOString(), attachment_tokens: attachments}, statBlock ? {stat: statBlock} : {},
-      resolving ? {resolve_now: true, ...resolutionPayload(ctx.catalog, resolution)} : {}, noticing ? noticePayload(notice, noticePreview, restriction !== '') : {});
+    if (isNew) Object.assign(data, {scope_id: Number(scope), channel, received_at: new Date(received).toISOString(), attachment_tokens: attachments}, statBlock ? {stat: statBlock} : {});
     else data.reason = reason;
     pending.current = {type: isNew ? 'ATTENTION_CREATE' : 'ATTENTION_SAVE', id: row ? number(row, 'id') : null, revision: row ? number(row, 'revision') : null, data, key: opKey.current};
     void execute();
@@ -191,15 +173,14 @@ export default function Attention({ctx, row, completed}: {ctx: Context; row?: Ro
 
   // Contexto del ingreso (0.9.4): sus valores por omision (tu ambito, ahora, presencial) se ven en una linea y se cambian al abrirla.
   const contextSummary = [CHANNEL_LABELS[channel] ?? channel, scopeOf(ctx.catalog, Number(scope)), received ? when(new Date(received).getTime()) : 'sin fecha'].join(' · ');
-  const intakeContext = isNew ? <Fold title="Contexto del ingreso" icon="inbox" hint={contextSummary.replace(/\.$/, '') + '. Cámbialo si no corresponde.'} open={contextOpen || resolution.on}>
+  const intakeContext = isNew ? <Fold title="Contexto del ingreso" icon="inbox" hint={contextSummary.replace(/\.$/, '') + '. Cámbialo si no corresponde.'} open={contextOpen}>
     <FormSection title="Contexto del ingreso" icon="inbox" lead="La identidad y las facultades de quien registra provienen de su sesión; no se elige un rol para obtener permisos.">
     <div className="form-grid">
       <LabeledField label="Ámbito donde se atiende" required><select required value={scope} onChange={e => {setScope(e.target.value); setAttachments([]); setDirty(true);}}>{scopes(ctx.catalog, s => registersAt(ctx.user, number(s, 'id'))).map(o => <option key={o.value} value={o.value}>{o.label}</option>)}</select></LabeledField>
       <LabeledField label="Recepción efectiva" required><input type="datetime-local" required value={received} onChange={e => {setReceived(e.target.value); setDirty(true);}}/></LabeledField>
     </div>
     <ChipRadios legend="Canal" value={channel} options={labeled(CHANNELS, CHANNEL_LABELS)} onChange={v => {setChannel(v); setDirty(true);}}/>
-    <StatFields vars={newRecordVars(ctx.catalog, channel)} lists={statLists(ctx.catalog)} special={specials(ctx.catalog)} value={stat} onChange={v => {setStat(v); setDirty(true);}}
-      {...(resolution.on ? {required: completeness(ctx.catalog).intake, lead: 'Para resolver ahora, completa la caracterización pendiente (puede ser «Sin información»).'} : {})}/>
+    <StatFields vars={newRecordVars(ctx.catalog, channel)} lists={statLists(ctx.catalog)} special={specials(ctx.catalog)} value={stat} onChange={v => {setStat(v); setDirty(true);}}/>
   </FormSection></Fold> : undefined;
   const locked = busy || uncertain;
   const motiveReady = String(form.motive).trim() !== '';
@@ -254,11 +235,7 @@ export default function Attention({ctx, row, completed}: {ctx: Context; row?: Ro
             <legend className="sr-only">Registro de {ctx.user.name}</legend>
             <div className="step-pane" hidden={step !== 1}><FirstContact c={c} intake={intakeContext} errorKeys={attempted ? Object.keys(problems) : [...touched].filter(k => problems[k])}/></div>
             <div className="step-pane" hidden={step !== 2}><Listening c={c}/></div>
-            <div className="step-pane" hidden={step !== 3}><Outcome c={c} resolution={isNew ? <ImmediateFields catalog={ctx.catalog} value={resolution} onChange={v => {setResolution(v); setDirty(true);}}
-              vulnerability={isVulnerability(ctx.catalog, newRecordVars(ctx.catalog, channel), stat)} legend="Resolución en el acto" offLabel="Guardar y continuar después" onLabel="Resolver ahora"
-              unavailable={form.course === 'SEGUIMIENTO' && !resolution.on ? 'La ficha indica seguimiento: la jefatura abre un Caso en este REQ. Para resolver en el acto, cambia la continuidad.' : undefined}/> : undefined}/>
-              {isNew && resolution.on && <CloseNoticeForm base={{act: 'ATTENTION_CREATE', scope_id: scope}} result={resolution.result} enabled={ctx.catalog.citizen_mail_enabled === true}
-                offered={offeredForNew(ctx.catalog, form.contact_email)} restrictions={attentionRestriction(form)} state={notice} onChange={v => {setNotice(v); setDirty(true);}} onPreview={setNoticePreview} disabled={busy}/>}</div>
+            <div className="step-pane" hidden={step !== 3}><Outcome c={c}/></div>
             {!isNew && <section className="panel form-section">
               <LabeledField label="Motivo de esta complementación o rectificación" required help="Queda registrado junto a la nueva versión."><input required maxLength={2000} value={reason} onChange={e => {setReason(e.target.value); setDirty(true);}}/></LabeledField>
             </section>}
@@ -276,7 +253,7 @@ export default function Attention({ctx, row, completed}: {ctx: Context; row?: Ro
           <button type="button" disabled={step === 3 || locked} onClick={() => goStep(step + 1)} aria-label="Sección siguiente"><span className="hide-sm">Siguiente</span><Icon name="right" size={18}/></button>
           {uncertain
             ? <button type="button" className="primary" disabled={busy} onClick={() => void execute()}><Busy busy={busy} label="Reintentando…" idle={<><Icon name="refresh" size={18}/>Reintentar la misma operación</>}/></button>
-            : <button className="primary" disabled={busy}><Busy busy={busy} label="Guardando…" idle={<><Icon name="check" size={18}/>{isNew ? (resolution.on ? 'Registrar y resolver atención' : 'Registrar atención') : 'Guardar complementación'}</>}/></button>}
+            : <button className="primary" disabled={busy}><Busy busy={busy} label="Guardando…" idle={<><Icon name="check" size={18}/>{isNew ? 'Registrar atención' : 'Guardar complementación'}</>}/></button>}
         </div>
       </div>
     </form>}

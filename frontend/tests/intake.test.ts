@@ -68,14 +68,15 @@ test('complementar: lo historico identico se conserva y se reenvia sin versiones
   assert.ok(intakeProblems({...data, persons: [{...data.persons[0], legacy_name: 'Otro'}]}, 'PERSONA', saved)['persons.0.legacy_name']);
 });
 
-test('ninguna pantalla envia el formato anterior de COM_CREATE ni de COM_IMMEDIATE', () => {
+test('ninguna pantalla envia el formato anterior de COM_CREATE ni la resolucion en el acto', () => {
   const files: string[] = [];
   const walk = (dir: string) => {for (const e of readdirSync(dir, {withFileTypes: true})) e.isDirectory() ? walk(join(dir, e.name)) : /\.tsx?$/.test(e.name) && files.push(join(dir, e.name));};
   walk(root('../src'));
   const senders = files.filter(f => /'COM_CREATE'|'COM_IMMEDIATE'/.test(readFileSync(f, 'utf8')));
+  // 0.9.9 (D98): ninguna pantalla resuelve en el acto.
+  assert.deepEqual(files.filter(f => /COM_IMMEDIATE|ATTENTION_RESOLVE|resolve_now/.test(readFileSync(f, 'utf8').replace(/ATTENTION_RESOLVE: '[^']*'/, ''))), []);
   assert.deepEqual(senders.map(f => f.replace(/\\/g, '/').replace(/^.*\/src\//, '')), ['features/intake/Intake.tsx']);
   const intake = readFileSync(senders[0], 'utf8');
-  // 0.9.2 (B05): el mismo envio registra la COM pendiente (COM_CREATE) o resuelta en el acto (COM_IMMEDIATE).
-  assert.ok(intake.includes("command(resolution.on ? 'COM_IMMEDIATE' : 'COM_CREATE', null, null, payload") && intake.includes('comCreatePayload('));
+  assert.ok(intake.includes("command('COM_CREATE', null, null, payload") && intake.includes('comCreatePayload('));
   assert.ok(!/\bpersons\b\s*[,}]|contact_email|presenter_domicile/.test(intake.slice(intake.indexOf('async function submit'))), 'sin campos sueltos');
 });

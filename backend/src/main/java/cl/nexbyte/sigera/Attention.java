@@ -19,6 +19,8 @@ public class Attention {
     /** Carga del resumen de cambios de las versiones anteriores a 0.8.0 (V18). */
     static final String SUMMARY_MARKER="RESUMEN_CAMBIOS_V18",RESULT_MARKER="RESULTADO_INMEDIATO_V20";
     static final int BATCH=500;
+    /** Aviso a la jefatura principal de una atencion nueva sin seguimiento (D98). */
+    static final String NEW_NOTICE="Se registro una primera atencion; la jefatura principal decide su Caso o su cierre.";
     private final Db db;
     private final Access access;
     private final Documents documents;
@@ -26,16 +28,12 @@ public class Attention {
     private final PersonIndex index;
     private final OriginRegion regions;
     private final StatValues stats;
-    private final Rights rights;
-    private final StatCompleteness completeness;
     private final PersonDims personDims;
-    private final CloseNotices notices;
     private final TransactionTemplate tx;
     private final JsonMapper json=JsonMapper.builder().build();
     public Attention(Db db,Access access,Documents documents,Lifecycle life,PersonIndex index,OriginRegion regions,StatValues stats,PlatformTransactionManager manager,
-                     Rights rights,StatCompleteness completeness,PersonDims personDims,CloseNotices notices){
-        this.notices=notices;
-        this.rights=rights;this.completeness=completeness;this.personDims=personDims;
+                     PersonDims personDims){
+        this.personDims=personDims;
         this.db=db;this.access=access;this.documents=documents;this.life=life;this.index=index;this.regions=regions;this.stats=stats;this.tx=new TransactionTemplate(manager);
     }
     private long now(){return System.currentTimeMillis();}
@@ -181,7 +179,6 @@ public class Attention {
         return switch(type){
             case "ATTENTION_SAVE" -> save(a,r,in);
             case "ATTENTION_SEND" -> send(a,r,in);
-            case "ATTENTION_RESOLVE" -> resolve(a,r,in,false);
             default -> throw new Problem(400,"Operación de atención desconocida.");
         };
     }
@@ -204,10 +201,10 @@ public class Attention {
         snapshot(a,req,0,"Primer registro con antecedentes disponibles",serialized,data,null);
         db.audit(a.id(),"COM_REGISTRADA_ATENCION","COM",com,scope,"Atencion directa. REQ "+req);
         db.audit(a.id(),"ATENCION_INICIADA","REQ",req,principal,"COM "+com+". Sin SOL ni Caso automatico.");
-        if(follow)access.notifyHeads(principal,"Una primera atencion requiere un Caso de seguimiento.","REQ",req);
-        // Clasificacion estadistica opcional de la COM (E05), antes de resolver en el acto.
+        // Toda atencion nueva avisa una vez a la jefatura principal (0.9.9, D98): solo ella cierra el REQ (REQ_CLOSE).
+        access.notifyHeads(principal,follow?"Una primera atencion requiere un Caso de seguimiento.":NEW_NOTICE,"REQ",req);
+        // Clasificacion estadistica opcional de la COM (E05).
         stats.inline(a,com,in.values().get("stat"));
-        if(in.flag("resolve_now"))return resolve(a,req(req),in,true);
         return new Workflow.Result("REQ",req,"Atención registrada. COM y REQ creados; puedes completar la ficha o entregarla.");
     }
     /**
@@ -240,7 +237,7 @@ public class Attention {
     }
     private Workflow.Result send(Actor a,Map<String,Object> r,Input in){
         long id=n(r,"id");require(db.count("SELECT COUNT(*) FROM flow_request WHERE requirement_id=? AND state='PENDIENTE'",id)==0,"Resuelve primero la transferencia o colaboracion pendiente.");
-        // send/save/resolve se ejecutan solo tras writable(): REQ abierto, sin Caso ni entrega pendiente.
+        // send y save se ejecutan solo tras writable(): REQ abierto, sin Caso ni entrega pendiente.
         String kind=in.choice("recipient_kind","PROFESIONAL","JEFATURA");long target=in.id("scope_id");access.scope(target);Long user=null;
         if(kind.equals("PROFESIONAL")){user=in.id("user_id");access.assignable(user,target);require(!Objects.equals(user,nullableId(r,"attention_user"))||target!=n(r,"attention_scope")||!AttentionAuthority.current(db,r),"La persona ya esta a cargo de esta atencion.");}
         else target=access.solDestination(in).scope();
@@ -271,39 +268,12 @@ public class Attention {
         if(decision.equals("RECIBIDA"))access.notifyHeads(n(r,"principal_scope"),"Se registro continuidad de primera atencion; el principal del REQ no cambia.","REQ",id);
         return new Workflow.Result("REQ",id,"Entrega registrada. El mismo REQ conserva su folio y antecedentes.");
     }
-    private Workflow.Result resolve(Actor a,Map<String,Object> r,Input in,boolean createdNow){
-        writable(a,r);long id=n(r,"id");
-        var record=db.one("SELECT * FROM attention_record WHERE requirement_id=?",id);
-        require(!b(record,"followup_required"),"La ficha indica seguimiento. Documenta primero su cambio si ya no corresponde, o solicita apertura de Caso.");
-        require(db.count("SELECT COUNT(*) FROM flow_request WHERE requirement_id=? AND state='PENDIENTE'",id)==0&&db.count("SELECT COUNT(*) FROM reopening WHERE requirement_id=? AND state='PENDIENTE'",id)==0,"Existen decisiones pendientes.");
-        String result=in.choice("result",Lifecycle.IMMEDIATE_RESULTS);String reason=in.text("reason",12000,true);
-        long effective=in.instant("effective_at",true);long received=n(db.one("SELECT received_ms FROM communication WHERE id=?",n(r,"communication_id")),"received_ms");require(effective>=received&&effective<=now(),"La fecha del resultado debe estar entre recepcion y ahora.");
-        long com=n(r,"communication_id");
-        if(createdNow)rights.inline(a,id,in.values().get("rights"));
-        else stats.inline(a,com,in.values().get("stat"));
-        completeness.require(StatCompleteness.Closing.IMMEDIATE,com,id);
-        db.update("INSERT INTO management_note(requirement_id,author_id,effective_ms,registered_ms,body,reserved) VALUES(?,?,?,?,?,FALSE)",id,a.id(),effective,now(),result+": "+reason);
-        long t=now();
-        // Resultado de la primera atencion (D36, E06): una sola fuente estructurada; la constancia no se tipifica.
-        db.update("UPDATE requirement SET state='CERRADO',closed_ms=?,closed_by=?,close_reason=?,immediate_result=?,immediate_result_reconstructed=FALSE,revision=revision+1 WHERE id=?",t,a.id(),reason,result,id);
-        db.update("INSERT INTO closure_record(requirement_id,case_id,actor_id,closed_ms,mode,reason) VALUES(?,NULL,?,?,?,?)",id,a.id(),t,"PRIMERA_ATENCION",reason);
-        life.reqClosed(a,id,t,"PRIMERA_ATENCION");
-        notices.decide(a,id,notices.lastClosure(id),in);
-        db.audit(a.id(),"ATENCION_RESUELTA","REQ",id,n(r,"principal_scope"),result+". Resultado registrado por quien atendio.");
-        access.notifyHeads(n(r,"principal_scope"),"Una primera atencion se resolvio sin Caso.","REQ",id);
-        return new Workflow.Result("REQ",id,"Atención resuelta y REQ cerrado sin SOL ni Caso. Resultado e historial conservados.");
-    }
     public Map<String,Object> view(Actor a,Map<String,Object> r){
         long id=n(r,"id");if(!exists(id))return Map.of();
         var record=db.one("SELECT * FROM attention_record WHERE requirement_id=?",id);boolean readable=mayRead(a,r);
         var out=new LinkedHashMap<String,Object>();out.put("modality",record.get("modality"));out.put("can_read",readable);out.put("can_edit",mayEdit(a,r));
         out.put("state",db.one("SELECT "+stateSql("r","t")+" AS state FROM requirement r JOIN attention_record t ON t.requirement_id=r.id WHERE r.id=?",id).get("state"));
         out.put("updated_ms",record.get("updated_ms"));out.put("updated_by",record.get("updated_by"));out.put("followup_required",record.get("followup_required"));
-        if(mayEdit(a,r)){
-            out.put("resolve_blockers",completeness.blockers(StatCompleteness.Closing.IMMEDIATE,n(r,"communication_id"),id));
-            // Aviso de cierre (D81): solo a quien puede resolver; las restricciones de contacto van solo a esa cuenta.
-            out.put("close_notice",notices.offer(id));
-        }
         if(readable){
             var original=db.one("SELECT folio,channel,received_ms,created_ms,created_by FROM communication WHERE id=?",n(r,"communication_id"));
             out.put("origin",original);

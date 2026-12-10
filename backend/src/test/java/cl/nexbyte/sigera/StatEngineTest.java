@@ -54,8 +54,8 @@ class StatEngineTest extends StatFixture {
         switch(p.get("recorrido")){
             case "FORMULARIO_REABIERTO_TRANSFERIDO" -> {return reopenedAndTransferred(Instant.parse(received),region,matter,stat);}
             case "PRIMERA_ATENCION_CERRADA" -> {
-                reqD=attention(P06,"S06",p.get("canal"),received,Map.of("region",region,"commune","Valparaíso"),"stat",stat,"resolve_now",true,"effective_at",ago(5),
-                    "result","ORIENTACION","reason","Orientacion entregada","rights",Map.of("variables",Map.of("DERECHO",add("3.2"),"CONTEXTO",add("ESCOLAR"))));
+                reqD=resolvedAttention(P06,"S06",p.get("canal"),received,Map.of("region",region,"commune","Valparaíso"),stat,
+                    Map.of("variables",Map.of("DERECHO",add("3.2"),"CONTEXTO",add("ESCOLAR"))),"ORIENTACION","Orientacion entregada");
                 return comOf(reqD);
             }
             default -> {

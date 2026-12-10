@@ -43,7 +43,7 @@ public class MailOutbox {
         m.put("Tienes una primera atencion para recibir.","Primera atención por recibir");
         for(var d:List.of("recibida","devuelta","retirada"))m.put("Tu entrega de primera atencion fue "+d+".","Entrega de primera atención decidida");
         m.put("Se registro continuidad de primera atencion; el principal del REQ no cambia.","Continuidad de primera atención");
-        m.put("Una primera atencion se resolvio sin Caso.","Primera atención resuelta sin Caso");
+        m.put(Attention.NEW_NOTICE,"Primera atención registrada");
         m.put("Se asigno un REQ por asuncion directa de jefatura.","REQ asignado por asunción directa");
         m.put("Se te asigno la atencion de un REQ; si requiere seguimiento debe abrirse un Caso.","REQ asignado");
         m.put("Una COM fue propuesta como antecedente de tu REQ.","Antecedente propuesto para tu REQ");

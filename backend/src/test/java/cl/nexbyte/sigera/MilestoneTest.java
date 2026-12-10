@@ -27,7 +27,7 @@ import static cl.nexbyte.sigera.Db.*;
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 class MilestoneTest {
     @DynamicPropertySource static void trustedKeys(DynamicPropertyRegistry registry){FormularioDocs.trustedKeys(registry);}
-    @Autowired Workflow flow;@Autowired Db db;@Autowired Milestones milestones;
+    @Autowired Workflow flow;@Autowired Db db;@Autowired Milestones milestones;@Autowired Access access;@Autowired Lifecycle life;
 
     static final String HEAD="coordinacion.requerimientos",PROF="profesional",ADMIN="administrativo",DIST="distribucion",DIR_UPD="direccion.upd",PROF_UPD="profesional.upd";
     static final List<String> ALL=List.of("COM_REGISTRADA","SOL_DISTRIBUIDA","SOL_REDIRIGIDA","SOL_DEVUELTA","SOL_DESCARTADA","SOL_ASUMIDA",
@@ -112,16 +112,15 @@ class MilestoneTest {
         long discarded=com("COM duplicada");
         run(DIST,"COM_ROUTE","communication",discarded,Map.of("scope_id",upr,"reason","Clasificacion sintetica"));
         run(HEAD,"SOL_DISCARD","solicitation",solOf(discarded),Map.of("disposition","DUPLICADA","reason","Ya ingresada"));
-        // Atencion resuelta en el acto (fecha efectiva declarada anterior al registro).
-        long immediate=run(ADMIN,"COM_IMMEDIATE",null,null,Map.of("intake",Map.of(),"scope_id",upr,"channel","TELEFONO","received_at",ago(600),"subject","Orientacion","body","Relato sintetico",
-            "reason","Orientacion entregada","effective_at",ago(300),"result","ORIENTACION"));
-        // Primera atencion entregada a un profesional, recibida y resuelta.
+        // Atencion resuelta en el acto antes de 0.9.9 (D98; fecha efectiva declarada anterior al registro).
+        long immediate=ResolvedInTheAct.com(db,life,access.actor(ADMIN),com("Orientacion"),"ORIENTACION","Orientacion entregada",ResolvedInTheAct.ms(ago(300)));
+        // Primera atencion entregada a un profesional, recibida y cerrada por la jefatura principal (D98).
         long attention=run(ADMIN,"ATTENTION_CREATE",null,null,Map.of("scope_id",upr,"channel","PRESENCIAL","received_at",ago(600),"form",Map.of("schema_version","1.0","modality","NNA",
             "motive","Contacto sintetico NNA","course","EN_ATENCION","participation","NO","people",List.of(Map.of("role","NNA","name","Nombre NNA sintetico")))));
         run(ADMIN,"ATTENTION_SEND","requirement",attention,Map.of("recipient_kind","PROFESIONAL","scope_id",upr,"user_id",user(PROF),"reason","Continuar la atencion"));
         long handoff=n(db.one("SELECT id FROM attention_handoff WHERE requirement_id=?",attention),"id");
         run(PROF,"ATTENTION_DECIDE","requirement",attention,Map.of("handoff_id",handoff,"decision","RECIBIDA","reason","Recibo la atencion"));
-        run(PROF,"ATTENTION_RESOLVE","requirement",attention,Map.of("result","ORIENTACION","effective_at",ago(5),"reason","Orientacion concluida"));
+        run(HEAD,"REQ_CLOSE","requirement",attention,Map.of("reason","Orientacion concluida"));
         // Comunicacion del Formulario (identidad de quien registra la entrada tecnica).
         long external=flow.conserveExternal(ADMIN,upr,FormularioDocs.sign(FormularioDocs.cuVulneration())).id();
         rx=new Recorrido(com,sol,req,cas,collab,immediate,attention,solOf(direct),solOf(discarded),external,cas);
@@ -173,12 +172,12 @@ class MilestoneTest {
         var closed1=one("REQ_CERRADO","REQ",x.immediateReq());
         assertEquals(created1,n(closed1,"at_ms"));assertEquals("PRIMERA_ATENCION",s(closed1,"detail"));
         assertTrue(n(db.one("SELECT closed_ms FROM requirement WHERE id=?",x.immediateReq()),"closed_ms")<created1);
-        // Primera atencion: la persona a cargo al crear (administrativo), entrega al profesional, recibida y resuelta.
+        // Primera atencion: la persona a cargo al crear (administrativo), entrega al profesional, recibida y cerrada.
         assertEquals(user(ADMIN),n(one("REQ_CREADO","REQ",x.attentionReq()),"subject_user"));
         var sent=db.one("SELECT * FROM milestone WHERE event='ENTREGA_ENVIADA' AND requirement_id=?",x.attentionReq());
         assertEquals(prof,n(sent,"subject_user"));
         assertEquals("RECIBIDA",s(one("ENTREGA_DECIDIDA","ENTREGA",n(sent,"resource_id")),"detail"));
-        assertEquals("PRIMERA_ATENCION",s(one("REQ_CERRADO","REQ",x.attentionReq()),"detail"));
+        assertEquals("JEFATURA_PRINCIPAL",s(one("REQ_CERRADO","REQ",x.attentionReq()),"detail"));
         // Cada COM registrada (manual, atencion directa, atencion resuelta en el acto y Formulario) tiene su hito.
         assertEquals(db.count("SELECT COUNT(*) FROM communication"),db.count("SELECT COUNT(*) FROM milestone WHERE event='COM_REGISTRADA'"));
         one("COM_REGISTRADA","COM",x.external());

@@ -24,6 +24,7 @@ abstract class StatFixture extends E07Fixture {
     @Autowired StatEngine engine;
     @Autowired Reports reports;
     @Autowired StatGuard guard;
+    @Autowired Lifecycle life;
 
     // --- Organizacion ---------------------------------------------------------------------------------------------
     long site(String code,String region,String state){
@@ -91,6 +92,23 @@ abstract class StatFixture extends E07Fixture {
         var data=map("scope_id",scope(scope),"channel",channel,"received_at",received,"form",full);
         for(int i=0;i<extra.length;i+=2)data.put((String)extra[i],extra[i+1]);
         return run(who,"ATTENTION_CREATE",null,null,data).id();
+    }
+    /**
+     * Primera atencion resuelta en el acto antes de 0.9.9 (D98): ficha, clasificacion, derechos y resultado registrados
+     * en un solo acto (ResolvedInTheAct).
+     */
+    long resolvedAttention(String who,String scope,String channel,String received,Map<String,Object> form,Object stat,Map<String,Object> rights,String result,String reason){
+        long req=attention(who,scope,channel,received,form,"stat",stat);
+        rights(who,req,rights);
+        ResolvedInTheAct.attention(db,life,access.actor(who),req,result,reason,ResolvedInTheAct.ms(ago(5)));
+        ResolvedInTheAct.oneAct(db,access.actor(who),req);
+        return req;
+    }
+    /** Derechos del REQ abierto (RIGHTS_CLASSIFY), si hay. */
+    void rights(String who,long req,Map<String,Object> rights){
+        if(rights==null)return;
+        var data=new LinkedHashMap<String,Object>(rights);data.put("record","REQ");
+        run(who,"RIGHTS_CLASSIFY",req,db.count("SELECT COUNT(*) FROM stat_event WHERE record_type='REQ' AND record_id=?",req),data);
     }
     long formulario(String scope,Instant received,String region,String commune,Map<String,String> fields){
         var document=cuVulneration();

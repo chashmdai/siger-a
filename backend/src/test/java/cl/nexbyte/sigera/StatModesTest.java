@@ -26,7 +26,6 @@ import static org.junit.jupiter.api.Assertions.*;
 class StatModesTest extends StatFixture {
     static final String INST="rep.inst";
     @Autowired StatCompleteness completeness;
-    @Autowired Lifecycle life;
 
     @BeforeEach void data()throws Exception{
         if(db.count("SELECT COUNT(*) FROM staff WHERE username=?",INST)>0)return;
@@ -139,15 +138,21 @@ class StatModesTest extends StatFixture {
         assertEquals(of("05",1,"PENDIENTE",1),mode("REGION_REQUIRENTE",month,AL_REQ));
         assertEquals(of("07",1,"08",1),mode("REGION_REQUIRENTE",month,VIGENTE));
     }
-    /** El acto que constituye el REQ cuenta completo (ficha, clasificacion y derechos) y el comando siguiente nunca, ni con el mismo milisegundo. */
+    /**
+     * El acto que constituye el REQ cuenta completo (ficha, clasificacion y derechos) y el comando siguiente nunca, ni con el
+     * mismo milisegundo. Los dos REQ son resoluciones en el acto anteriores a 0.9.9 (D98), un solo acto cada una.
+     */
     @Test void actoDeConstitucion(){
         String month="2024-08-01";
         var statement=stat("VULNERACION","NNA");
-        var rights=Map.of("variables",Map.of("DERECHO",add("3.1"),"CONTEXTO",add("FAMILIAR")));
-        long direct=attention(ADMIN,"UPR-REQ","PRESENCIAL","2024-08-06T15:00:00Z",Map.of("region","07","commune","Talca"),"stat",statement,"resolve_now",true,"effective_at",ago(5),"result","ORIENTACION","reason","Orientacion","rights",rights);
-        var body=map("scope_id",scope("UPR-REQ"),"received_at","2024-08-07T15:00:00Z","channel","PRESENCIAL","subject","Inmediata","body","Antecedentes","intake",form("07"),"stat",statement,
-            "result","RESPUESTA_DIRECTA","reason","Respuesta","effective_at",ago(5),"rights",rights);
-        long immediate=run(ADMIN,"COM_IMMEDIATE",null,null,body).id();
+        Map<String,Object> rights=Map.of("variables",Map.of("DERECHO",add("3.1"),"CONTEXTO",add("FAMILIAR")));
+        long direct=resolvedAttention(ADMIN,"UPR-REQ","PRESENCIAL","2024-08-06T15:00:00Z",Map.of("region","07","commune","Talca"),statement,rights,"ORIENTACION","Orientacion");
+        var body=map("scope_id",scope("UPR-REQ"),"received_at","2024-08-07T15:00:00Z","channel","PRESENCIAL","subject","Inmediata","body","Antecedentes","intake",form("07"),"stat",statement);
+        var admin=access.actor(ADMIN);
+        long immediate=ResolvedInTheAct.open(life,db,admin,run(ADMIN,"COM_CREATE",null,null,body).id());
+        rights(ADMIN,immediate,rights);
+        ResolvedInTheAct.close(db,life,admin,immediate,"RESPUESTA_DIRECTA","Respuesta",ResolvedInTheAct.ms(ago(5)),ResolvedInTheAct.ms(ago(5)));
+        ResolvedInTheAct.oneAct(db,admin,immediate);
         // El REQ se inserta antes que el resto del acto: la evidencia es posterior a requirement.created_ms.
         db.update("UPDATE requirement SET created_ms=created_ms-5 WHERE id IN (?,?)",direct,immediate);
         for(String dimension:List.of("REGION_REQUIRENTE","TIPO_SOLICITUD","TIPO_REQUIRENTE"))assertEquals(1,mode(dimension,month,AL_REQ).size(),dimension);
@@ -369,7 +374,7 @@ class StatModesTest extends StatFixture {
     /** Definicion C4: REMISION_CONCLUIDA conserva su codigo y suma al total de actuaciones. */
     @Test void remisionConcluida(){
         String month="2022-05-01";
-        attention(ADMIN,"UPR-REQ","PRESENCIAL","2022-05-06T15:00:00Z",Map.of("region","07","commune","Talca"),"stat",stat("OTRO","NNA"),"resolve_now",true,"effective_at",ago(5),"result","REMISION_CONCLUIDA","reason","Remitida");
+        resolvedAttention(ADMIN,"UPR-REQ","PRESENCIAL","2022-05-06T15:00:00Z",Map.of("region","07","commune","Talca"),stat("OTRO","NNA"),null,"REMISION_CONCLUIDA","Remitida");
         var r=query(INST,"ACTUACIONES",List.of("TIPO_ACTUACION"),List.of(),month(month));
         assertEquals(of("REMISION_CONCLUIDA",1),cells(r));assertEquals(1,grand(r));
         assertEquals(List.of(Map.of("key","REMISION_CONCLUIDA","label","Remisión concluida")),obj(r.get("values")).get("TIPO_ACTUACION"));

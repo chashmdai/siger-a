@@ -29,7 +29,7 @@ import static cl.nexbyte.sigera.Db.*;
 class ImmutabilityTest {
     static final String HEAD="coordinacion.requerimientos",PROF="profesional",ADMIN="administrativo",DIST="distribucion",UPD="direccion.upd";
     static final Set<String> EXCEPTIONS=Set.of("CASE_ACK","COM_LINK","LINK_DECIDE","LINK_RETURN","REOPEN_REQUEST","REOPEN_AUTHORIZE","REOPEN_DECIDE","REOPEN_DIRECT");
-    static final Set<String> CREATE=Set.of("COM_CREATE","COM_IMMEDIATE","ATTENTION_CREATE","NOTICE_READ");
+    static final Set<String> CREATE=Set.of("COM_CREATE","ATTENTION_CREATE","NOTICE_READ");
     /** Cortes y vistas del motor estadistico (E10): no actuan sobre un expediente (un corte es inmutable por si mismo: StatCutsTest). */
     static final Set<String> STATISTICS=Set.of("STAT_CUT_CREATE","STAT_CUT_ANNUL","STAT_VIEW_SAVE","STAT_VIEW_DELETE","STAT_VIEW_SHARE","STAT_SERIES_IMPORT","STAT_SERIES_ANNUL");
     /** Plantilla del aviso de cierre (0.9.2, B12, D82): administracion de TI que no actua sobre un expediente. */
@@ -100,14 +100,14 @@ class ImmutabilityTest {
         run(PROF,"CASE_CLOSE","case_record",cas,Map.of("reason","Cierre del Caso"));
         assertEquals("REVOCADA",s(db.one("SELECT state FROM case_invitation WHERE id=?",invitation),"state"));
         run(HEAD,"REQ_CLOSE","requirement",req,Map.of("reason","Cierre del REQ","stat",Map.of("TIPO_SOLICITUD",Map.of("status","SIN_INFORMACION"))));
-        // Primera atencion con una constancia del REQ y una entrega decidida, resuelta.
+        // Primera atencion con una constancia del REQ y una entrega decidida, cerrada por la jefatura principal (D98).
         long att=run(ADMIN,"ATTENTION_CREATE",null,null,map("scope_id",upr,"channel","PRESENCIAL","received_at",ago(900),"form",ActionTypesTest.form()));
         run(ADMIN,"REQ_NOTE","requirement",att,Map.of("effective_at",ago(60),"body","Constancia de la atencion","no_followup",true));
         long attNote=n(db.one("SELECT MAX(id) AS id FROM management_note WHERE requirement_id=?",att),"id");
         run(ADMIN,"ATTENTION_SEND","requirement",att,Map.of("recipient_kind","JEFATURA","scope_id",upr,"reason","Entrega sintetica"));
         long handoff=n(db.one("SELECT id FROM attention_handoff WHERE requirement_id=?",att),"id");
         run(ADMIN,"ATTENTION_DECIDE","requirement",att,Map.of("handoff_id",handoff,"decision","RETIRADA","reason","Retiro"));
-        run(ADMIN,"ATTENTION_RESOLVE","requirement",att,Map.of("result","ORIENTACION","reason","Orientacion entregada","effective_at",ago(10),"stat",Map.of("TIPO_SOLICITUD",Map.of("status","SIN_INFORMACION"))));
+        run(HEAD,"REQ_CLOSE","requirement",att,Map.of("reason","Orientacion entregada","stat",Map.of("TIPO_SOLICITUD",Map.of("status","SIN_INFORMACION"))));
         long attCom=n(db.one("SELECT communication_id FROM requirement WHERE id=?",att),"communication_id");
         assertEquals(List.of("CERRADO","CERRADO","CERRADO"),List.of(s(db.one("SELECT state FROM requirement WHERE id=?",req),"state"),s(db.one("SELECT state FROM case_record WHERE id=?",cas),"state"),s(db.one("SELECT state FROM requirement WHERE id=?",att),"state")));
 
@@ -115,7 +115,6 @@ class ImmutabilityTest {
         attempts.put("ATTENTION_SAVE",new Attempt(ADMIN,"requirement",att,Map.of("form",ActionTypesTest.form(),"reason","Intento")));
         attempts.put("ATTENTION_SEND",new Attempt(ADMIN,"requirement",att,Map.of("recipient_kind","JEFATURA","scope_id",upr,"reason","Intento")));
         attempts.put("ATTENTION_DECIDE",new Attempt(HEAD,"requirement",att,Map.of("handoff_id",handoff,"decision","RECIBIDA","reason","Intento")));
-        attempts.put("ATTENTION_RESOLVE",new Attempt(ADMIN,"requirement",att,Map.of("result","ORIENTACION","reason","Intento","effective_at",ago(5))));
         attempts.put("COM_COMPLETE",new Attempt(HEAD,"communication",com,Map.of("intake",Map.of("contact_restrictions","Intento"),"reason","Intento")));
         attempts.put("COM_COMPLETE@ATENCION",new Attempt(ADMIN,"communication",attCom,Map.of("intake",Map.of("contact_restrictions","Intento"),"reason","Intento")));
         attempts.put("COM_ROUTE",new Attempt(DIST,"communication",com,Map.of("scope_id",upr,"reason","Intento")));
@@ -170,10 +169,10 @@ class ImmutabilityTest {
                 changes.put(e.getKey(),diff);
             }
         }
-        // Todo se rechaza; con 409, salvo cuatro guardas vigentes desde 0.4.0 que combinan estado y facultad y responden 403:
+        // Todo se rechaza; con 409, salvo tres guardas vigentes desde 0.4.0 que combinan estado y facultad y responden 403:
         // la ficha de primera atencion solo es editable con el REQ abierto (Access.attentionWritable) y SOL_ROUTE solo
         // redistribuye una SOL devuelta.
-        assertEquals(Map.of("ATTENTION_SAVE","403","ATTENTION_SEND","403","ATTENTION_RESOLVE","403","SOL_ROUTE","403"),outcomes,"todo comando sobre un expediente cerrado se rechaza");
+        assertEquals(Map.of("ATTENTION_SAVE","403","ATTENTION_SEND","403","SOL_ROUTE","403"),outcomes,"todo comando sobre un expediente cerrado se rechaza");
         assertEquals(Map.of(),changes,"ningun intento escribe");
 
         // Excepciones documentadas (S2): no modifican el expediente cerrado.
@@ -189,5 +188,32 @@ class ImmutabilityTest {
         assertEquals(closedReq,db.one("SELECT state,closed_ms,closed_by,close_reason,principal_scope,complexity,revision FROM requirement WHERE id=?",req));
         assertEquals(closedCase,db.one("SELECT state,closed_ms,closed_by,closure_mode,close_reason,responsible_id FROM case_record WHERE id=?",cas));
         assertEquals(classifications,db.rows("SELECT * FROM stat_event WHERE communication_id IN (?,?) ORDER BY id",com,attCom));
+    }
+
+    /**
+     * D98 (0.9.9): la resolucion en el acto se retiro. COM_IMMEDIATE, ATTENTION_RESOLVE y ATTENTION_CREATE con
+     * resolve_now se rechazan con 400 sin escribir nada (ninguna tabla, ni command_log ni la auditoria), y no figuran
+     * en el switch de Workflow.run.
+     */
+    @Test void laResolucionEnElActoSeRechazaSinEscribir()throws Exception{
+        long upr=scope("UPR-REQ");
+        long open=run(ADMIN,"ATTENTION_CREATE",null,null,map("scope_id",upr,"channel","PRESENCIAL","received_at",ago(900),"form",ActionTypesTest.form()));
+        var form=map("scope_id",upr,"channel","PRESENCIAL","received_at",ago(600),"form",ActionTypesTest.form(),"resolve_now",true,"result","ORIENTACION","reason","Orientacion","effective_at",ago(10));
+        var intake=map("scope_id",upr,"channel","PRESENCIAL","received_at",ago(600),"subject","Orientacion","body","Relato sintetico","intake",Map.of(),"result","ORIENTACION","reason","Orientacion","effective_at",ago(10));
+        var retired=new LinkedHashMap<String,Attempt>();
+        retired.put("COM_IMMEDIATE",new Attempt(ADMIN,null,null,intake));
+        retired.put("ATTENTION_RESOLVE",new Attempt(ADMIN,"requirement",open,Map.of("result","ORIENTACION","reason","Orientacion","effective_at",ago(5))));
+        retired.put("ATTENTION_CREATE",new Attempt(ADMIN,null,null,form));
+        for(var e:retired.entrySet()){
+            var before=snapshot();var a=e.getValue();
+            var p=assertThrows(Problem.class,()->run(a.who(),e.getKey(),a.table(),a.id(),a.data()),e.getKey());
+            assertEquals(400,p.status,e.getKey());
+            assertEquals(Workflow.RETIRED,p.getMessage(),e.getKey());
+            assertEquals(before,snapshot(),e.getKey()+" no escribe");
+        }
+        var keep=new LinkedHashMap<>(form);keep.put("resolve_now",false);keep.remove("result");keep.remove("reason");keep.remove("effective_at");
+        assertEquals("ABIERTO",s(db.one("SELECT state FROM requirement WHERE id=?",run(ADMIN,"ATTENTION_CREATE",null,null,keep)),"state"),"resolve_now=false registra la atencion abierta");
+        var commands=InstitutionalReaderTest.workflowCommands();
+        assertFalse(commands.contains("COM_IMMEDIATE")||commands.contains("ATTENTION_RESOLVE"),"retirados del switch");
     }
 }

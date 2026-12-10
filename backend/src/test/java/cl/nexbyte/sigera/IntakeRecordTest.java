@@ -24,7 +24,7 @@ import static cl.nexbyte.sigera.Db.*;
 @ActiveProfiles("test")
 class IntakeRecordTest {
     static final JsonMapper JSON=JsonMapper.builder().build();
-    @Autowired Workflow flow;@Autowired Db db;@Autowired Access access;@Autowired Queries queries;@Autowired IntakeRecord records;@Autowired OriginRegion regions;@Autowired PersonIndex index;
+    @Autowired Workflow flow;@Autowired Db db;@Autowired Access access;@Autowired Queries queries;@Autowired IntakeRecord records;@Autowired OriginRegion regions;@Autowired PersonIndex index;@Autowired Lifecycle life;
 
     @BeforeEach void ready(){db.update("UPDATE staff SET must_change=FALSE");}
     long scope(String code){return n(db.one("SELECT id FROM org_scope WHERE code=?",code),"id");}
@@ -78,12 +78,11 @@ class IntakeRecordTest {
     }
 
     @Test void formatoAnteriorRetiradoYComAnteriorLegible(){
-        // E05: el formato anterior (sin el bloque intake) se rechaza con 400 y sin escrituras, en ambos comandos.
+        // E05: el formato anterior (sin el bloque intake) se rechaza con 400 y sin escrituras.
         long before=db.count("SELECT COUNT(*) FROM communication");
         assertEquals(400,refused("administrativo","COM_CREATE",null,null,com("presenter","Nombre libre","identity_document","RUN 12.345.678-5","contact_phone","22 123 4567",
             "persons",List.of(map("role","NNA","name","NNA sintetico","location","Talca")))).status);
         assertEquals(400,refused("administrativo","COM_CREATE",null,null,com()).status);
-        assertEquals(400,refused("administrativo","COM_IMMEDIATE",null,null,com("reason","Orientacion entregada","result","ORIENTACION","effective_at",Instant.now().minusSeconds(60).toString())).status);
         assertEquals(before,db.count("SELECT COUNT(*) FROM communication"));
         // Una COM registrada con el formato anterior (datos historicos por SQL) conserva su lectura.
         long com=LegacyCom.create(flow,db,index,"administrativo",com(),map("presenter","Nombre libre","identity_document","RUN 12.345.678-5","contact_phone","22 123 4567",
@@ -164,9 +163,9 @@ class IntakeRecordTest {
     }
 
     @Test void soloConLaCadenaAbierta(){
-        // Resuelta en el acto: COM atendida y REQ cerrado.
-        long req=run("administrativo","COM_IMMEDIATE",null,null,com("intake",map("presenter",presenter()),"reason","Orientacion entregada","result","ORIENTACION","effective_at",Instant.now().minusSeconds(60).toString())).id();
-        long immediate=n(db.one("SELECT communication_id FROM requirement WHERE id=?",req),"communication_id");
+        // Resuelta en el acto antes de 0.9.9 (D98): COM atendida y REQ cerrado.
+        long immediate=create(map("presenter",presenter()));
+        ResolvedInTheAct.com(db,life,access.actor("administrativo"),immediate,"ORIENTACION","Orientacion entregada",Instant.now().minusSeconds(60).toEpochMilli());
         assertEquals(1,db.count("SELECT COUNT(*) FROM intake_record WHERE communication_id=?",immediate));
         assertTrue(refused("administrativo","COM_COMPLETE","communication",immediate,map("intake",map("contact_restrictions","x"),"reason","Intento")).getMessage().contains("reapertura formal"));
         // Distribuida, asumida (REQ abierto): se complementa; descartada: no.

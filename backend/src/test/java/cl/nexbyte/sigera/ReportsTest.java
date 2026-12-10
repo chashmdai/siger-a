@@ -31,7 +31,7 @@ import static cl.nexbyte.sigera.Db.*;
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 class ReportsTest {
     @DynamicPropertySource static void trustedKeys(DynamicPropertyRegistry registry){FormularioDocs.trustedKeys(registry);}
-    @Autowired Workflow flow;@Autowired Db db;@Autowired Reports reports;@Autowired Access access;
+    @Autowired Workflow flow;@Autowired Db db;@Autowired Reports reports;@Autowired Access access;@Autowired Lifecycle life;
 
     static final String HEAD="coordinacion.requerimientos",PROF="profesional",ADMIN="administrativo",DIST="distribucion",DIR_UPD="direccion.upd",COORD="coordinacion.regional",PROF_REG="profesional.regional";
     static final double H=3_600_000d;
@@ -85,10 +85,10 @@ class ReportsTest {
             run(HEAD,"REQ_CLOSE","requirement",req,Map.of("reason","Cierre sintetico"));
             move(req,"REQ_CREADO",start);move(req,"REQ_CERRADO",start+(long)(hours*H));
         }
-        // Atenciones resueltas en el acto (origen atencion directa, duracion 0).
+        // Atenciones resueltas en el acto antes de 0.9.9 (D98; origen atencion directa, duracion 0): se siguen contando.
         for(int i=0;i<2;i++){
-            long req=run(ADMIN,"COM_IMMEDIATE",null,null,Map.of("intake",Map.of(),"scope_id",scope("UPR-REQ"),"channel","PRESENCIAL","received_at",ago(600),"subject","Orientacion","body","Relato sintetico",
-                "reason","Orientacion entregada","effective_at",ago(300),"result","ORIENTACION"));
+            long com=run(ADMIN,"COM_CREATE",null,null,Map.of("intake",Map.of(),"scope_id",scope("UPR-REQ"),"channel","PRESENCIAL","received_at",ago(600),"subject","Orientacion","body","Relato sintetico"));
+            long req=ResolvedInTheAct.com(db,life,access.actor(ADMIN),com,"ORIENTACION","Orientacion entregada",ResolvedInTheAct.ms(ago(300)));
             move(req,"REQ_CREADO",at(3,3,10));move(req,"REQ_CERRADO",at(3,3,10));
         }
         // Sede (region 05) con materias UPD y UPR: lunes 09:00 a viernes 13:00 (feriado nacional el 4 y regional el 5).

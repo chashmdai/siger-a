@@ -2,7 +2,7 @@ import {useEffect, useState} from 'react';
 import type {Field, Review} from '../../components/ActionDialog';
 import {Callout} from '../../components/Primitives';
 import {postJson} from '../../lib/api';
-import type {NoticeBase, NoticeOption, NoticePreview, NoticeState} from '../../lib/closeNoticeModel';
+import type {NoticeBase, NoticeOption, NoticePreview} from '../../lib/closeNoticeModel';
 import {NOTICE_LABEL, SAFE_CONTACT, TOO_LONG, keepAvailable, parsePreview, previewRequest, toggle} from '../../lib/closeNoticeModel';
 import type {Row} from '../../lib/rows';
 
@@ -12,19 +12,17 @@ import type {Row} from '../../lib/rows';
  * servidor antes de confirmar. Logica en lib/closeNoticeModel.ts.
  */
 
-/** Vista previa del servidor para un acto, que se recalcula al cambiar el resultado o los mensajes. */
-function usePreview(base: NoticeBase, result: string, messages: string[], active: boolean) {
+/** Mensajes disponibles para el cierre, segun el servidor. */
+function usePreview(base: NoticeBase) {
   const [preview, setPreview] = useState<NoticePreview | null>(null), [error, setError] = useState('');
-  const chosen = messages.join(',');
   useEffect(() => {
-    if (!active) return;
     let live = true;
     setError('');
-    postJson('/close-notice/preview', previewRequest(base, result, chosen ? chosen.split(',') : []))
+    postJson('/close-notice/preview', previewRequest(base, []))
       .then(r => {if (live) setPreview(parsePreview(r));})
       .catch(e => {if (live) {setPreview(null); setError((e as Error).message);}});
     return () => {live = false;};
-  }, [active, base.act, base.id, base.scope_id, result, chosen]);
+  }, [base.act, base.id]);
   return {preview, error};
 }
 
@@ -58,8 +56,8 @@ function SafeContact({value, set, disabled}: {value: boolean; set: (v: boolean) 
 }
 
 /** Mensajes del dialogo: pide al servidor los disponibles para el acto y descarta los que dejen de estarlo. */
-function DialogMessages({base, result, value, set, disabled}: {base: NoticeBase; result: string; value: string[]; set: (v: unknown) => void; disabled: boolean}) {
-  const {preview, error} = usePreview(base, result, [], true);
+function DialogMessages({base, value, set, disabled}: {base: NoticeBase; value: string[]; set: (v: unknown) => void; disabled: boolean}) {
+  const {preview, error} = usePreview(base);
   useEffect(() => {
     if (preview) {const kept = keepAvailable(value, preview.available); if (kept.length !== value.length) set(kept);}
   }, [preview, value, set]);
@@ -69,17 +67,16 @@ function DialogMessages({base, result, value, set, disabled}: {base: NoticeBase;
 }
 
 /**
- * Campos y revision del aviso en un dialogo de cierre (REQ_CLOSE, ATTENTION_RESOLVE). Sin oferta del servidor no hay
- * campos. Marcado, el primer Continuar muestra la vista previa del servidor y el envio lleva su version de la plantilla.
+ * Campos y revision del aviso en el dialogo de cierre del REQ (REQ_CLOSE). Sin oferta del servidor no hay campos.
+ * Marcado, el primer Continuar muestra la vista previa del servidor y el envio lleva su version de la plantilla.
  */
-export function closeNoticeAction(base: NoticeBase, offer: {restrictions: string} | null, resultKey?: string): {fields: Field[]; review?: (payload: Row) => Promise<Review | null>} {
+export function closeNoticeAction(base: NoticeBase, offer: {restrictions: string} | null): {fields: Field[]; review?: (payload: Row) => Promise<Review | null>} {
   if (!offer) return {fields: []};
-  const result = (data: Row) => resultKey ? String(data[resultKey] ?? '') : '';
   const fields: Field[] = [
     {key: 'close_notice', label: NOTICE_LABEL, type: 'checkbox', value: false,
       help: 'Envía un correo a la dirección declarada en la comunicación de origen. Antes de confirmar verás el texto exacto.'},
     {key: 'notice_messages', label: 'Mensajes de las gestiones', type: 'custom', initial: [],
-      render: (value, set, disabled, data) => data.close_notice === true && <DialogMessages base={base} result={result(data)} value={Array.isArray(value) ? value as string[] : []} set={set} disabled={disabled}/>},
+      render: (value, set, disabled, data) => data.close_notice === true && <DialogMessages base={base} value={Array.isArray(value) ? value as string[] : []} set={set} disabled={disabled}/>},
   ];
   if (offer.restrictions) fields.push({
     key: 'contact_confirmed', label: SAFE_CONTACT, type: 'custom', initial: false,
@@ -89,7 +86,7 @@ export function closeNoticeAction(base: NoticeBase, offer: {restrictions: string
   const review = async (payload: Row): Promise<Review | null> => {
     if (payload.close_notice !== true) return null;
     const messages = Array.isArray(payload.notice_messages) ? payload.notice_messages as string[] : [];
-    const preview = parsePreview(await postJson('/close-notice/preview', previewRequest(base, result(payload), messages)));
+    const preview = parsePreview(await postJson('/close-notice/preview', previewRequest(base, messages)));
     return {content: <>
       <h3>Vista previa del aviso de cierre</h3>
       <NoticePreviewText preview={preview}/>
@@ -97,29 +94,4 @@ export function closeNoticeAction(base: NoticeBase, offer: {restrictions: string
     </>, extra: {notice_template_version: preview.version}};
   };
   return {fields, review};
-}
-
-/**
- * Aviso en un registro nuevo que se resuelve en el acto (COM_IMMEDIATE, ATTENTION_CREATE): el folio aun no existe y la
- * vista previa lo indica. El formulario conserva el estado y la ultima vista previa (noticePayload y noticeProblem).
- */
-export function CloseNoticeForm({base, result, offered, enabled, restrictions, state, onChange, onPreview, disabled}: {
-  base: NoticeBase; result: string; offered: boolean; enabled: boolean; restrictions: string; state: NoticeState; disabled: boolean;
-  onChange: (s: NoticeState) => void; onPreview: (p: NoticePreview | null) => void;
-}) {
-  const active = offered && state.on;
-  const {preview, error} = usePreview(base, result, state.messages, active);
-  useEffect(() => {onPreview(active ? preview : null);}, [active, preview, onPreview]);
-  if (!enabled) return null;
-  if (!offered) return <p className="field-help">Para ofrecer el aviso de cierre por correo, registra un correo electrónico válido de quien presenta.</p>;
-  return <div className="close-notice">
-    <label className="check"><input type="checkbox" checked={state.on} disabled={disabled} onChange={e => onChange({...state, on: e.target.checked})}/><span>{NOTICE_LABEL}</span></label>
-    <small className="field-help">Envía un correo a la dirección declarada. Viene desmarcado; revisa el texto antes de registrar.</small>
-    {state.on && <>
-      {error && <Callout tone="warn">{error}</Callout>}
-      {preview && <NoticeMessages options={preview.available} value={state.messages} set={messages => onChange({...state, messages})} disabled={disabled}/>}
-      {restrictions && <><Restriction restrictions={restrictions}/><SafeContact value={state.confirmed} set={confirmed => onChange({...state, confirmed})} disabled={disabled}/></>}
-      {preview ? <NoticePreviewText preview={preview}/> : !error && <p className="field-help" role="status">Preparando la vista previa…</p>}
-    </>}
-  </div>;
 }

@@ -9,7 +9,7 @@ import static cl.nexbyte.sigera.Lifecycle.done;
 import static cl.nexbyte.sigera.Lifecycle.now;
 import static cl.nexbyte.sigera.Problem.require;
 
-/** Ingreso y distribucion: COM externa o inmediata, SOL a la funcion receptora y antecedentes. */
+/** Ingreso y distribucion: COM externa, SOL a la funcion receptora y antecedentes. */
 @Service
 public class IntakeCommands {
     private final Db db;
@@ -20,12 +20,9 @@ public class IntakeCommands {
     private final PersonIndex index;
     private final IntakeRecord records;
     private final StatValues stats;
-    private final Rights rights;
     private final StatCompleteness completeness;
-    private final CloseNotices notices;
 
-    public IntakeCommands(Db db,Access access,Lifecycle life,Documents documents,FormularioKeys formularioKeys,PersonIndex index,IntakeRecord records,StatValues stats,Rights rights,StatCompleteness completeness,CloseNotices notices){
-        this.notices=notices;
+    public IntakeCommands(Db db,Access access,Lifecycle life,Documents documents,FormularioKeys formularioKeys,PersonIndex index,IntakeRecord records,StatValues stats,StatCompleteness completeness){
         this.db=db;
         this.access=access;
         this.life=life;
@@ -34,14 +31,12 @@ public class IntakeCommands {
         this.index=index;
         this.records=records;
         this.stats=stats;
-        this.rights=rights;
         this.completeness=completeness;
     }
 
     Result run(Actor a,String type,long id,Long expected,Input in){
         return switch(type){
-            case "COM_CREATE" -> createCom(a,in,false);
-            case "COM_IMMEDIATE" -> createCom(a,in,true);
+            case "COM_CREATE" -> createCom(a,in);
             case "COM_COMPLETE" -> records.complete(a,id,expected,in);
             case "COM_ROUTE" -> routeCom(a,id,expected,in);
             case "COM_DISCARD" -> discardCom(a,id,expected,in);
@@ -55,7 +50,7 @@ public class IntakeCommands {
         };
     }
 
-    private Result createCom(Actor a,Input in,boolean immediate){
+    private Result createCom(Actor a,Input in){
         long scope=in.id("scope_id");
         access.scope(scope);
         if(!a.registrar(scope))Problem.denied();
@@ -81,29 +76,10 @@ public class IntakeCommands {
         index.refresh(com);
         documents.attachIntake(a,scope,com,in.values().get("attachment_tokens"));
         life.changed(a,"COM_REGISTRADA","COM",com,scope,"Canal "+channel);
-        // Clasificacion estadistica opcional del ingreso (E05), antes de resolver en el acto.
+        // Clasificacion estadistica opcional del ingreso (E05).
         stats.inline(a,com,in.values().get("stat"));
-        if(!immediate){
-            access.notifyDistributors(db.one("SELECT * FROM communication WHERE id=?",com),"Hay un ingreso pendiente de clasificacion.");
-            return done("COM",com);
-        }
-        // Atencion resuelta en el mismo acto: COM + REQ cerrado, sin SOL ni Caso.
-        String response=in.reason();
-        long effective=in.instant("effective_at",true);
-        require(effective>=received&&effective<=now(),"Revisa la fecha efectiva de la atencion.");
-        String result=in.choice("result",Lifecycle.IMMEDIATE_RESULTS);
-        long req=life.newReq(a,com,null,scope,a.id(),scope);
-        rights.inline(a,req,in.values().get("rights"));
-        completeness.require(StatCompleteness.Closing.IMMEDIATE,com,req);
-        db.update("INSERT INTO management_note(requirement_id,author_id,effective_ms,registered_ms,body) VALUES(?,?,?,?,?)",req,a.id(),effective,now(),result+": "+response);
-        // Resultado de la primera atencion (D36, E06): una sola fuente estructurada; la constancia no se tipifica.
-        db.update("UPDATE requirement SET state='CERRADO',closed_ms=?,closed_by=?,close_reason=?,immediate_result=?,immediate_result_reconstructed=FALSE,revision=1 WHERE id=?",effective,a.id(),response,result,req);
-        db.update("UPDATE communication SET state='ATENDIDA',revision=1 WHERE id=?",com);
-        db.update("INSERT INTO closure_record(requirement_id,actor_id,closed_ms,mode,reason) VALUES(?,?,?,'PRIMERA_ATENCION',?)",req,a.id(),effective,response);
-        life.reqClosed(a,req,effective,"PRIMERA_ATENCION");
-        notices.decide(a,req,notices.lastClosure(req),in);
-        life.changed(a,"PRIMERA_ATENCION_RESUELTA","REQ",req,scope,response);
-        return done("REQ",req);
+        access.notifyDistributors(db.one("SELECT * FROM communication WHERE id=?",com),"Hay un ingreso pendiente de clasificacion.");
+        return done("COM",com);
     }
 
     /**

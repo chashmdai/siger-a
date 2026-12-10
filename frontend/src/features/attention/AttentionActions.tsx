@@ -1,10 +1,9 @@
 import {useMemo, useState} from 'react';
 import type {FormEvent} from 'react';
 import type {Row} from '../../lib/rows';
-import {bool, ids, list, localTime, number, text} from '../../lib/rows';
+import {bool, ids, list, number, text} from '../../lib/rows';
 import {nameOf, scopeOf, scopes} from '../../lib/catalog';
-import {fixedSelect, IMMEDIATE_RESULTS} from '../../lib/fields';
-import {labeled, RESULT_LABELS} from '../../lib/labels';
+import {fixedSelect} from '../../lib/fields';
 import type {Context} from '../../app/context';
 import type {Field} from '../../components/ActionDialog';
 import {LabeledField} from '../../components/LabeledField';
@@ -13,22 +12,15 @@ import {Icon} from '../../components/Icon';
 import {Callout} from '../../components/Primitives';
 import {DestinationPicker} from '../../components/DestinationPicker';
 import {destinations, initialChoice, payloadFor, receiver} from '../../lib/destination';
-import {obj} from '../../lib/rows';
-import {characterizationOf, statField} from '../detail/Characterization';
-import {closeState, completeness, fichaVars} from '../detail/characterizationModel.ts';
-import {blockersOf} from '../detail/ClosureStatus';
-import {rightsPending} from '../../lib/rightsModel.ts';
-import {closeNoticeAction} from '../detail/CloseNotice';
-import {offerOf} from '../../lib/closeNoticeModel';
 
 const LOCKED_NOTICE: Record<string, string> = {
   CON_CASO: 'La ficha inicial queda conservada. Las nuevas gestiones se registran en los Casos.',
-  RESUELTA: 'Atención resuelta. La nueva información se registra por el circuito de antecedentes, sin sobrescribir esta ficha.',
+  RESUELTA: 'El REQ está cerrado. La nueva información se registra por el circuito de antecedentes, sin sobrescribir esta ficha.',
 };
 
 /**
- * Continuidad sin Caso: entregar a un profesional habilitado o a la funcion receptora,
- * o resolver durante el primer contacto. Ninguna de las dos crea SOL ni Caso.
+ * Continuidad sin Caso: entregar a un profesional habilitado o a la funcion receptora, sin crear SOL ni Caso. No hay
+ * resolucion en el acto (0.9.9, D98): la jefatura principal abre un Caso o cierra el REQ con REQ_CLOSE.
  */
 export function AttentionActions({ctx, row, info}: {ctx: Context; row: Row; info: Row}) {
   const [recipient, setRecipient] = useState('PROFESIONAL'), [scope, setScope] = useState(''), [user, setUser] = useState(''), [reason, setReason] = useState('');
@@ -50,27 +42,8 @@ export function AttentionActions({ctx, row, info}: {ctx: Context; row: Row; info
     ];
     ctx.act({title: 'Entregar primera atención', type: 'ATTENTION_SEND', id: number(row, 'id'), revision: number(row, 'revision'), fields, note: 'No crea una SOL ni un Caso. La persona a cargo se mantiene hasta que el destino recibe. No transfiere el principal del REQ.'});
   }
-  // Resolucion (D28, E09): bloqueos del servidor (resolve_blockers) y caracterizacion pendiente que el dialogo completa en
-  // el mismo acto; derechos y contexto de una vulneracion se clasifican en el panel del REQ.
-  const statVars = fichaVars(characterizationOf(row)), need = completeness(ctx.catalog);
-  const resolving = closeState(blockersOf(info, 'resolve_blockers'), need.intake, statVars);
-  const rightsLeft = rightsPending(need.vulnerability, obj(row, 'rights'));
-  function resolve() {
-    // Aviso de cierre del REQ (0.9.2, D81): el mensaje del resultado depende del resultado elegido en este dialogo.
-    const notice = closeNoticeAction({act: 'ATTENTION_RESOLVE', id: number(row, 'id')}, offerOf(info), 'result');
-    ctx.act({title: 'Resolver primera atención sin Caso', type: 'ATTENTION_RESOLVE', id: number(row, 'id'), revision: number(row, 'revision'), fields: [
-      {key: 'result', label: 'Resultado', type: 'select', required: true, options: labeled(IMMEDIATE_RESULTS, RESULT_LABELS)},
-      {key: 'effective_at', label: 'Fecha de la gestión realizada', type: 'datetime-local', required: true, value: localTime()},
-      {key: 'reason', label: 'Qué se resolvió efectivamente', type: 'textarea', required: true, max: 12000},
-      ...(resolving.resolvable.length ? [statField(ctx.catalog, statVars, {required: () => need.intake, lead: 'Para resolver, completa la caracterización pendiente (puede ser «Sin información»).'})] : []),
-      ...notice.fields,
-    ], note: 'Cierra el REQ mediante la facultad de primera atención. No crea Caso ni cancela compromisos automáticamente. El aviso de cierre por correo solo sale si lo marcas.', review: notice.review});
-  }
-  const blockers = blockersOf(info, 'resolve_blockers');
-
   if (!bool(info, 'can_edit') && text(info, 'state') === 'PENDIENTE_RECEPCION') return null;
   if (!bool(info, 'can_edit')) return <Callout tone="neutral">{LOCKED_NOTICE[text(info, 'state')] ?? 'La entrega debe recibirse, devolverse o retirarse antes de seguir editando.'}</Callout>;
-  const followup = bool(info, 'followup_required');
   return <div className="continuity-grid">
     <section className="panel">
       <div className="panel-head"><div><h2><Icon name="handoff"/>Entregar la atención</h2><p>Puede continuar un profesional habilitado sin esperar la asignación de un Caso. La jefatura principal se conserva.</p></div></div>
@@ -89,15 +62,6 @@ export function AttentionActions({ctx, row, info}: {ctx: Context; row: Row; info
         <LabeledField label="Motivo de la entrega" required><textarea required maxLength={2000} value={reason} onChange={e => setReason(e.target.value)}/></LabeledField>
         <button className="primary"><Icon name="send" size={18}/>Preparar entrega</button>
       </form>
-    </section>
-    <section className="panel">
-      <div className="panel-head"><div><h2><Icon name="checkCircle"/>Resolver en el primer contacto</h2><p>Solo si la orientación, respuesta o remisión quedaron efectivamente concluidas, sin seguimiento pendiente.</p></div></div>
-      {followup && <Callout tone="warn">La ficha indica seguimiento: requiere abrir un Caso o rectificar, con fundamento, el curso de acción.</Callout>}
-      {blockers.length > 0 && <Callout tone={resolving.enabled ? 'info' : 'warn'} title={resolving.enabled ? 'Se completa al resolver' : 'Antes de resolver'}>
-        <ul>{blockers.map(b => <li key={b}>{b}</li>)}</ul>
-        {rightsLeft.length > 0 && !resolving.enabled && <p>Clasifica derechos y contexto en el panel «Derechos y contexto» de este REQ.</p>}
-      </Callout>}
-      <button disabled={followup || !resolving.enabled} onClick={resolve}><Icon name="check" size={18}/>Resolver atención inmediata</button>
     </section>
   </div>;
 }

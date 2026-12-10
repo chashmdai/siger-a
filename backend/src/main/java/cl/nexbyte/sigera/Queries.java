@@ -13,9 +13,8 @@ public class Queries {
     private final Documents documents;private final OriginRelease origin;private final StatCatalogs catalogs;private final IntakeRecord intake;private final StatValues stats;private final Rights rights;private final Lifecycle life;private final StatEngine engine;
     private final StatCompleteness completeness;
     private final Invitations invitations;
-    private final CitizenMail citizen;
     private final CloseNotices notices;
-    public Queries(Db db,Access access,Attention attention,Integrations integrations,Documents documents,OriginRelease origin,StatCatalogs catalogs,IntakeRecord intake,StatValues stats,Rights rights,Lifecycle life,StatCompleteness completeness,StatEngine engine,Invitations invitations,CitizenMail citizen,CloseNotices notices){this.notices=notices;this.citizen=citizen;this.invitations=invitations;this.completeness=completeness;this.engine=engine;this.intake=intake;this.stats=stats;this.rights=rights;this.life=life;this.db=db;this.access=access;this.attention=attention;this.integrations=integrations;this.documents=documents;this.origin=origin;this.catalogs=catalogs;}
+    public Queries(Db db,Access access,Attention attention,Integrations integrations,Documents documents,OriginRelease origin,StatCatalogs catalogs,IntakeRecord intake,StatValues stats,Rights rights,Lifecycle life,StatCompleteness completeness,StatEngine engine,Invitations invitations,CloseNotices notices){this.notices=notices;this.invitations=invitations;this.completeness=completeness;this.engine=engine;this.intake=intake;this.stats=stats;this.rights=rights;this.life=life;this.db=db;this.access=access;this.attention=attention;this.integrations=integrations;this.documents=documents;this.origin=origin;this.catalogs=catalogs;}
     public Map<String,Object> workspace(Actor a){
         // Las carteras se consultan por /worklist. Aqui solo contexto acotado de funciones temporales:
         // TI administra todas las subrogancias (D1); titular y subrogante ven las propias.
@@ -44,8 +43,6 @@ public class Queries {
         // Catalogos estadisticos (0.8.0, D27): solo la version VIGENTE de cada catalogo y los valores especiales.
         result.put("stat_catalogs",catalogs.published());
         result.put("stat_completeness",completeness.requirements());
-        // Aviso de cierre (D81): la casilla de los registros nuevos que se resuelven en el acto se ofrece solo con el correo habilitado.
-        result.put("citizen_mail_enabled",citizen.enabled());
         // Motor estadistico (0.8.0, E08): medidas, dimensiones y opciones de la consulta, solo para quien puede usarlo.
         if(StatEngine.allowed(a))result.put("stats",engine.catalog());
         var enabledScopes=catalogScopes.stream().filter(x->b(x,"enabled")).map(x->n(x,"id")).toList();

@@ -8,10 +8,10 @@ import static cl.nexbyte.sigera.Db.*;
 /** Regla de completitud compartida por las fichas y las transiciones de cierre. */
 @Service
 public class StatCompleteness {
-    enum Closing { REQUIREMENT, IMMEDIATE, DUPLICATE }
+    enum Closing { REQUIREMENT, DUPLICATE }
     private static final List<String> INTAKE=List.of("TIPO_SOLICITUD","TIPO_REQUIRENTE","VIA_INGRESO");
     private static final List<String> VULNERATION=List.of("DERECHO","CONTEXTO");
-    /** Codigo del tipo de solicitud que exige derecho y contexto al cerrar (unica fuente; se publica en /api/catalog). */
+    /** Codigo del tipo de solicitud que exige derecho y contexto al cerrar (unica fuente). */
     static final String VULNERATION_CODE="VULNERACION";
     private final Db db;
     private final Rights rights;
@@ -24,10 +24,7 @@ public class StatCompleteness {
     Map<String,Object> requirements(){
         var enabled=enabled();
         var intake=INTAKE.stream().filter(enabled::contains).toList();
-        // 0.9.2 (B05): variables de derechos de un registro nuevo y el codigo que activa la regla de vulneracion, para que
-        // las pantallas de resolucion en el acto no fijen listas ni codigos.
-        return Map.of("intake",intake,"vulnerability",VULNERATION.stream().filter(enabled::contains).toList(),
-            "duplicate",intake,"rights",StatValues.MULTIPLE,"vulnerability_code",VULNERATION_CODE);
+        return Map.of("intake",intake,"vulnerability",VULNERATION.stream().filter(enabled::contains).toList(),"duplicate",intake);
     }
 
     List<String> blockers(Closing closing,long com,Long req){

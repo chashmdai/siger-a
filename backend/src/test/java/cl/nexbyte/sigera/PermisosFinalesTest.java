@@ -212,7 +212,7 @@ class PermisosFinalesTest {
         assertTrue(codes.contains("TI_INCOMPATIBLE"),"aviso de administracion: "+codes);
     }
 
-    /** Vista previa del aviso de cierre (B12, D81): POST con CSRF, GET 405 con Allow POST y 403 a TI (401 sin sesion: sinSesionSoloLasPublicas). */
+    /** Vista previa del aviso de cierre (B12, D81): POST con CSRF, GET 405 con Allow POST (401 sin sesion: sinSesionSoloLasPublicas). */
     @Test void vistaPreviaDelAvisoDeCierre()throws Exception{
         var route=ROUTES.get("POST /api/close-notice/preview");
         var plain=new Browser(account("sin.funciones.final"));
@@ -221,10 +221,11 @@ class PermisosFinalesTest {
         var get=plain.call("GET",new Route(route.kind(),route.sample(),null),true);
         assertEquals(405,get.statusCode());
         assertTrue(get.headers().allValues("Allow").stream().anyMatch(a->a.contains("POST")),"Allow POST");
+        // Desde 0.9.9 (D98) solo se previsualiza REQ_CLOSE (su 403 a TI: CloseNoticeTest); los actos retirados son 400.
         long scope=n(db.one("SELECT id FROM org_scope WHERE code='UGI'"),"id");
         var ti=new Browser(account("ti.final","TI"));
-        for(String act:List.of("COM_IMMEDIATE","ATTENTION_CREATE"))
-            assertEquals(403,ti.send("POST","/close-notice/preview","application/json","{\"act\":\""+act+"\",\"scope_id\":"+scope+"}",true).statusCode(),"TI: "+act);
+        for(String act:List.of("COM_IMMEDIATE","ATTENTION_CREATE","ATTENTION_RESOLVE"))
+            assertEquals(400,ti.send("POST","/close-notice/preview","application/json","{\"act\":\""+act+"\",\"scope_id\":"+scope+",\"id\":1}",true).statusCode(),"TI: "+act);
     }
 
     /** Expedientes de la consulta rapida (B11b, D84): 401 sin sesion, 200 con REPORTES y CSRF, 403 sin CSRF, GET 405 con Allow POST y 403 a TI, sin auditar los rechazos. */

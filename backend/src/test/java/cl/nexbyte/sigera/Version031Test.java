@@ -17,7 +17,7 @@ import static cl.nexbyte.sigera.Db.*;
 @ActiveProfiles("test")
 class Version031Test {
     @Autowired Workflow flow; @Autowired Access access; @Autowired Db db;
-    @Autowired Documents docs; @Autowired BoardQueries boards; @Autowired Bootstrap bootstrap; @Autowired IntakeRecord records;
+    @Autowired Documents docs; @Autowired BoardQueries boards; @Autowired Bootstrap bootstrap; @Autowired IntakeRecord records; @Autowired Lifecycle life;
     long scope(String code){return n(db.one("SELECT id FROM org_scope WHERE code=?",code),"id");}
     long user(String name){return n(db.one("SELECT id FROM staff WHERE username=?",name),"id");}
     long revision(String table,long id){return n(db.one("SELECT revision FROM "+table+" WHERE id=?",id),"revision");}
@@ -47,8 +47,10 @@ class Version031Test {
     @Test void inSituConAdjuntoYAntecedenteRechazadoVuelveSinDuplicar()throws Exception{
         long sc=scope("UPR-REQ");db.update("UPDATE staff SET must_change=FALSE WHERE username='administrativo'");
         UUID token=UUID.randomUUID();docs.stage("administrativo",sc,token,new MockMultipartFile("file","constancia.txt","text/plain","Sintetico".getBytes()));
-        var data=intake(sc,"Atencion resuelta con evidencia");data.put("attachment_tokens",List.of(token.toString()));data.put("effective_at",Instant.now().minusSeconds(5).toString());data.put("result","ORIENTACION");data.put("reason","Orientacion concluida");data.put("intake",Map.of("persons",List.of(Map.of("role","NNA","first_name","NNA sintetico","location_text","Localizacion declarada")),"contact_restrictions","No llamar"));
-        long req=run("administrativo","COM_IMMEDIATE",null,null,data).id();long com=n(db.one("SELECT communication_id FROM requirement WHERE id=?",req),"communication_id");
+        var data=intake(sc,"Atencion resuelta con evidencia");data.put("attachment_tokens",List.of(token.toString()));data.put("intake",Map.of("persons",List.of(Map.of("role","NNA","first_name","NNA sintetico","location_text","Localizacion declarada")),"contact_restrictions","No llamar"));
+        // Resuelta en el acto antes de 0.9.9 (D98).
+        long com=run("administrativo","COM_CREATE",null,null,data).id();
+        long req=ResolvedInTheAct.com(db,life,access.actor("administrativo"),com,"ORIENTACION","Orientacion concluida",Instant.now().minusSeconds(5).toEpochMilli());
         long doc=n(db.one("SELECT id FROM document_item WHERE communication_id=? AND quarantined=FALSE",com),"id");
         assertEquals(0,db.count("SELECT COUNT(*) FROM document_scan WHERE document_id=?",doc));
         assertEquals(1,db.count("SELECT COUNT(*) FROM audit_event WHERE resource_type='DOCUMENTO' AND resource_id=? AND action='DOCUMENTO_CUSTODIA_MANUAL'",doc));

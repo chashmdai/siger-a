@@ -29,7 +29,7 @@ class TrackingTest {
         OUTSIDER="profesional.uep";
     /** Caracter fuera del plano basico (dos unidades UTF-16): el resumen se corta por caracteres, no por unidades. */
     static final String WIDE=new String(Character.toChars(0x1D4D0));
-    @Autowired Workflow flow;@Autowired Db db;@Autowired Access access;@Autowired Queries queries;@Autowired Tracking tracking;
+    @Autowired Workflow flow;@Autowired Db db;@Autowired Access access;@Autowired Queries queries;@Autowired Tracking tracking;@Autowired Lifecycle life;
 
     /** Cadenas sinteticas compartidas (ninguna prueba las modifica). */
     record Fixture(long comA,long solA,long reqA,long caseA1,long caseA2,long caseA3,long reservedCaseNote,long openCaseNote,long reservedReqNote,long openReqNote,long longReqNote,
@@ -106,9 +106,9 @@ class TrackingTest {
         long caseT=run(HEAD,"REQ_CASE_CREATE","requirement",reqT,map("scope_id",upr,"responsible_id",user(PROF),"objective","Seguimiento","matter","UPR"));
         run(HEAD,"FLOW_REQUEST","requirement",reqT,map("kind","TRANSFERENCIA","target_scope",scope("UPD"),"reason","Corresponde a UPD"));
         run(DIR_UPD,"FLOW_DECIDE","flow_request",n(db.one("SELECT MAX(id) AS id FROM flow_request WHERE requirement_id=?",reqT),"id"),map("decision","ACEPTADA","reason","Aceptada"));
-        // Primera atencion resuelta en el acto: REQ cerrado sin SOL ni Caso.
-        long reqImmediate=run(ADMIN,"COM_IMMEDIATE",null,null,map("scope_id",upr,"channel","PRESENCIAL","received_at",ago(600),"subject","Orientacion","body","Relato sintetico",
-            "intake",Map.of(),"reason","Respuesta entregada","effective_at",ago(300),"result","RESPUESTA_DIRECTA"));
+        // Primera atencion resuelta en el acto antes de 0.9.9 (D98): REQ cerrado sin SOL ni Caso.
+        long reqImmediate=ResolvedInTheAct.com(db,life,access.actor(ADMIN),run(ADMIN,"COM_CREATE",null,null,map("scope_id",upr,"channel","PRESENCIAL","received_at",ago(600),"subject","Orientacion","body","Relato sintetico",
+            "intake",Map.of())),"RESPUESTA_DIRECTA","Respuesta entregada",ResolvedInTheAct.ms(ago(300)));
         // Cadena R: sede REG-DEMO con materia UPD (la Direccion UPD la lee por materia, D9).
         long comR=com(PROF_REG,"REG-DEMO","Gestion regional");
         run(COORD,"COM_ROUTE","communication",comR,map("scope_id",scope("REG-DEMO"),"suggested_matter","UPD","reason","Clasificacion sintetica"));

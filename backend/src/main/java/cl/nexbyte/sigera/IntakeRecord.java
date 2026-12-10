@@ -88,7 +88,7 @@ public class IntakeRecord {
         personDims.save("INGRESO",version,com,at,received,data);
     }
 
-    /** Registro de la ficha de ingreso al crear la COM manual (COM_CREATE o COM_IMMEDIATE con el bloque intake). */
+    /** Registro de la ficha de ingreso al crear la COM manual (COM_CREATE con el bloque intake). */
     void create(Actor a,long com,Object raw){
         var data=normalize(raw,Map.of());
         db.update("INSERT INTO intake_record(communication_id,data_json,updated_by,updated_ms) VALUES(?,?,?,?)",com,json.writeValueAsString(data),a.id(),System.currentTimeMillis());

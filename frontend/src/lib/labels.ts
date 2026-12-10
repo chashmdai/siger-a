@@ -20,7 +20,6 @@ export const LEVEL_LABELS: Record<string, string> = {CENTRAL: 'Nivel central', R
 export const CHANNEL_LABELS: Record<string, string> = {PRESENCIAL: 'Presencial', TELEFONO: 'Teléfono', CORREO: 'Correo', OFICIO: 'Oficio',
   REDES_SOCIALES: 'Redes sociales', INTEGRANTE_DEFENSORIA: 'Integrante de la Defensoría', OTRO: 'Otro',
   FORMULARIO_WEB_PUBLICO: 'Formulario Público', FORMULARIO_WEB_NNA: 'Formulario Público NNA'};
-export const RESULT_LABELS: Record<string, string> = {ORIENTACION: 'Orientación', RESPUESTA_DIRECTA: 'Respuesta directa', REMISION_CONCLUIDA: 'Remisión concluida'};
 export const DOCUMENT_LABELS: Record<string, string> = {OFICIO: 'Oficio', INFORME: 'Informe', CORREO: 'Correo', CONSTANCIA: 'Constancia', OTRO: 'Otro', INGRESO: 'Ingreso'};
 export const PERSON_ROLE_LABELS: Record<string, string> = {NNA: 'NNA', ACOMPANANTE: 'Acompañante', REQUIRENTE: 'Requirente', OTRA_PERSONA: 'Otra persona'};
 export const COMPLEXITY_LABELS: Record<string, string> = {BAJA: 'Baja', MEDIANA: 'Mediana', ALTA: 'Alta'};
@@ -56,7 +55,7 @@ export const STATE_LABELS: Record<string, string> = {
   ACEPTADA: 'Aceptada', RECHAZADA: 'Rechazada', RETIRADA: 'Retirada', ADMITIDA: 'Admitida', RECIBIDA: 'Recibida',
   ACTIVA: 'Activa', PROGRAMADA: 'Programada', TERMINADA: 'Terminada', EXPIRADA: 'Expirada',
   EN_ATENCION: 'Primera atención en curso', PENDIENTE_RECEPCION: 'Entrega por recibir', REQUIERE_CASO: 'Seguimiento pendiente de Caso',
-  CON_CASO: 'Continúa en Caso', RESUELTA: 'Atención resuelta', RESERVADA: 'Reservada', INVALIDA: 'Inválida', DUPLICADA: 'Duplicada',
+  CON_CASO: 'Continúa en Caso', RESUELTA: 'Atención cerrada', RESERVADA: 'Reservada', INVALIDA: 'Inválida', DUPLICADA: 'Duplicada',
   BAJA: 'Baja', MEDIANA: 'Mediana', ALTA: 'Alta',
 };
 

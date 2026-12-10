@@ -12,9 +12,8 @@ import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * Captura en el flujo (0.9.2, B05): la ficha de la SOL entrega la caracterizacion de su COM (misma vista que la ficha de
- * la COM, con motivo) y el descarte ya no necesita leer la COM; /api/catalog publica las variables de derechos y el codigo
- * que activa la regla de vulneracion; y las validaciones de E09 con la forma exacta que envian las pantallas de
- * resolucion en el acto (COM_IMMEDIATE y ATTENTION_CREATE con resolve_now).
+ * la COM, con motivo) y el descarte ya no necesita leer la COM. Desde 0.9.9 (D98) la resolucion en el acto se rechaza
+ * sin escrituras, con la forma exacta que enviaban sus pantallas (COM_IMMEDIATE y ATTENTION_CREATE con resolve_now).
  */
 @SpringBootTest(webEnvironment=SpringBootTest.WebEnvironment.NONE,properties={
     "spring.datasource.url=jdbc:h2:mem:sigera_captura_b05;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1",
@@ -30,14 +29,12 @@ class CaptureFlowTest extends E07Fixture {
         db.update("INSERT INTO role_assignment(user_id,role_code,scope_id,valid_from,basis) VALUES(?,?,NULL,0,'PRUEBA AUTOMATICA')",id,Roles.CONSULTA_INSTITUCIONAL);
     }
 
-    @Test void elCatalogoPublicaLasVariablesDeDerechosYElCodigoDeVulneracion()throws Exception{
-        var published=completeness.requirements();
-        assertEquals(StatValues.MULTIPLE,published.get("rights"));
-        assertEquals("VULNERACION",published.get("vulnerability_code"));
-        assertTrue(published.containsKey("intake")&&published.containsKey("vulnerability")&&published.containsKey("duplicate"),"las claves de E09 no cambian");
-        // El codigo publicado existe en el listado de referencia del tipo de solicitud y activa la regla del servidor.
+    @Test void elCatalogoPublicaLasVariablesExigiblesDeE09()throws Exception{
+        // Desde 0.9.9 (D98) ya no publica las variables de derechos ni el codigo de vulneracion de la resolucion en el acto.
+        assertEquals(Set.of("intake","vulnerability","duplicate"),completeness.requirements().keySet());
+        // El codigo de la regla existe en el listado de referencia del tipo de solicitud.
         catalogs("tipo-solicitud-v1.json","tipo-requirente-v1.json","via-ingreso-v1.json","derechos-2022-v2.json","contexto-v1.json");
-        assertEquals(1,db.count("SELECT COUNT(*) FROM stat_catalog_item i JOIN stat_catalog_version v ON v.id=i.version_id WHERE v.catalog='TIPO_SOLICITUD' AND v.state='VIGENTE' AND i.code=?",published.get("vulnerability_code")));
+        assertEquals(1,db.count("SELECT COUNT(*) FROM stat_catalog_item i JOIN stat_catalog_version v ON v.id=i.version_id WHERE v.catalog='TIPO_SOLICITUD' AND v.state='VIGENTE' AND i.code=?",StatCompleteness.VULNERATION_CODE));
     }
 
     @Test void laFichaDeLaSolEntregaLaCaracterizacionDeSuComConMotivo()throws Exception{
@@ -84,33 +81,24 @@ class CaptureFlowTest extends E07Fixture {
         assertEquals(comReads,reads(head,"COM",com),"ninguna consulta de la COM");
     }
 
-    /** Validaciones de E09 con la forma que envian las pantallas (pasan en la base: el servidor no cambia). */
+    /** D98 (0.9.9): la forma exacta que enviaban las pantallas de resolucion en el acto se rechaza sin escrituras. */
     @Test void resolucionEnElActoConLaFormaDeLasPantallas()throws Exception{
         catalogs("tipo-solicitud-v1.json","tipo-requirente-v1.json","via-ingreso-v1.json","derechos-2022-v2.json","contexto-v1.json");
         var rights=Map.of("variables",Map.of("DERECHO",Map.of("add",List.of("3.1"),"remove",List.of()),"CONTEXTO",Map.of("add",List.of(),"remove",List.of(),"status","NO_DECLARADO")));
-        // Ingreso resuelto en el acto: una variable sin listado vigente se rechaza sin escrituras; sin ella, se registra.
         var data=intake(Map.of());
-        data.putAll(map("result","RESPUESTA_DIRECTA","effective_at",ago(10),"reason","Respuesta entregada","stat",Map.of(TS,code("VULNERACION"),TR,code("NNA"))));
-        data.put("rights",Map.of("variables",Map.of("DERECHO",Map.of("add",List.of("3.1"),"remove",List.of()),"CARACTERIZACION",Map.of("add",List.of("X"),"remove",List.of()))));
-        long before=db.count("SELECT COUNT(*) FROM requirement");
-        assertEquals(409,assertThrows(Problem.class,()->run(ADMIN,"COM_IMMEDIATE",null,null,data)).status);
-        assertEquals(before,db.count("SELECT COUNT(*) FROM requirement"));
-        data.put("rights",rights);
-        long req=run(ADMIN,"COM_IMMEDIATE",null,null,data).id();
-        assertEquals("CERRADO",s(db.one("SELECT state FROM requirement WHERE id=?",req),"state"));
-        assertEquals("RESPUESTA_DIRECTA",s(db.one("SELECT immediate_result FROM requirement WHERE id=?",req),"immediate_result"));
-        assertEquals(Set.of("3.1"),stats.set("REQ",req,"DERECHO",null));
-        // Nueva atencion con resolve_now: con seguimiento se rechaza sin escrituras; con continuidad abierta, se resuelve.
-        var form=new LinkedHashMap<String,Object>(Map.of("schema_version","1.2","modality","GENERAL","course","SEGUIMIENTO","motive","Consulta sintética"));
+        data.putAll(map("result","RESPUESTA_DIRECTA","effective_at",ago(10),"reason","Respuesta entregada","stat",Map.of(TS,code("VULNERACION"),TR,code("NNA")),"rights",rights));
+        var form=new LinkedHashMap<String,Object>(Map.of("schema_version","1.2","modality","GENERAL","course","EN_ATENCION","motive","Consulta sintética"));
         var attention=map("scope_id",scope("UPR-REQ"),"channel","PRESENCIAL","received_at",ago(300),"attachment_tokens",List.of(),"form",form,
             "stat",Map.of(TS,code("VULNERACION"),TR,code("NNA")),"resolve_now",true,"result","ORIENTACION","effective_at",ago(10),"reason","Orientación sintética","rights",rights);
-        long reqs=db.count("SELECT COUNT(*) FROM requirement");
-        assertEquals(409,assertThrows(Problem.class,()->run(ADMIN,"ATTENTION_CREATE",null,null,attention)).status);
-        assertEquals(reqs,db.count("SELECT COUNT(*) FROM requirement"));
-        form.put("course","EN_ATENCION");
+        long coms=db.count("SELECT COUNT(*) FROM communication"),reqs=db.count("SELECT COUNT(*) FROM requirement"),events=db.count("SELECT COUNT(*) FROM stat_event");
+        assertEquals(400,assertThrows(Problem.class,()->run(ADMIN,"COM_IMMEDIATE",null,null,data)).status);
+        assertEquals(400,assertThrows(Problem.class,()->run(ADMIN,"ATTENTION_CREATE",null,null,attention)).status);
+        assertEquals(List.of(coms,reqs,events),List.of(db.count("SELECT COUNT(*) FROM communication"),db.count("SELECT COUNT(*) FROM requirement"),db.count("SELECT COUNT(*) FROM stat_event")));
+        // Sin resolve_now, la misma ficha registra la atencion abierta con su caracterizacion.
+        attention.remove("resolve_now");attention.remove("result");attention.remove("effective_at");attention.remove("reason");attention.remove("rights");
         long direct=run(ADMIN,"ATTENTION_CREATE",null,null,attention).id();
-        assertEquals("CERRADO",s(db.one("SELECT state FROM requirement WHERE id=?",direct),"state"));
-        assertEquals("NO_DECLARADO",stats.setState("REQ",direct,"CONTEXTO",null));
+        assertEquals("ABIERTO",s(db.one("SELECT state FROM requirement WHERE id=?",direct),"state"));
+        assertNull(db.one("SELECT immediate_result FROM requirement WHERE id=?",direct).get("immediate_result"));
     }
 
     private long reads(long actor,String kind,long id){

@@ -8,8 +8,7 @@ import static cl.nexbyte.sigera.Problem.require;
 
 /**
  * Aviso de cierre del REQ (0.9.2, D81) y su plantilla de TI (D82; V29). El aviso se decide solo en el acto que cierra
- * efectivamente el REQ (REQ_CLOSE, COM_IMMEDIATE, ATTENTION_CREATE con resolucion en el acto y ATTENTION_RESOLVE), con
- * la facultad de ese acto, y se encola en su transaccion por el outbox ciudadano (CitizenMail), uno por cierre.
+ * efectivamente el REQ (REQ_CLOSE; desde 0.9.9, D98, no hay resolucion en el acto), con la facultad de ese acto, y se encola en su transaccion por el outbox ciudadano (CitizenMail), uno por cierre.
  * El correo se arma siempre desde una version guardada de la plantilla con {@link #render}: la vista previa y la
  * reserva usan la misma funcion, de modo que el cuerpo reservado es el de la vista previa. Las versiones son
  * inmutables: NOTICE_TEMPLATE_SAVE (solo TI) inserta una nueva y nunca modifica las anteriores.
@@ -18,8 +17,6 @@ import static cl.nexbyte.sigera.Problem.require;
 public class CloseNotices {
     static final String ACTION="ACTUACION",RESULT="RESULTADO";
     static final String FOLIO_LINE="Folio de su presentación: ",DONE_HEADER="Gestiones realizadas:",AUTOMATIC="Este correo es automático; no lo responda.";
-    /** Folio de la vista previa de un registro que aun no existe (COM_IMMEDIATE y ATTENTION_CREATE). */
-    static final String FOLIO_PENDING="se asigna al registrar";
     static final String CASE_REJECTED="El aviso de cierre se decide al cerrar el REQ.",
         CHANGED="La plantilla del aviso de cierre cambió. Revisa la vista previa y confirma de nuevo.",
         DISABLED="El correo al ciudadano está deshabilitado.",
@@ -80,23 +77,20 @@ public class CloseNotices {
     /**
      * Claves (KIND:CODIGO) que admite el cierre del REQ: un tipo por actuacion vigente (sin rectificar), no reservada,
      * tipificada y legible para quien cierra (las del REQ con su registro y las de cada Caso que lee), y el resultado de
-     * la primera atencion; solo las que tienen texto en la plantilla, en su orden. Sin REQ (registro nuevo) solo cuenta
-     * el resultado.
+     * la primera atencion ya registrado (REQ resuelto en el acto antes de 0.9.9 y reactivado); solo las que tienen texto
+     * en la plantilla, en su orden.
      */
-    List<String> available(Actor a,Template t,Long req,String result){
+    List<String> available(Actor a,Template t,long req){
         var present=new HashSet<String>();
-        if(result!=null&&!result.isBlank())present.add(RESULT+":"+result);
-        if(req!=null){
-            var r=db.one("SELECT * FROM requirement WHERE id=?",req);
-            if(r.get("immediate_result")!=null)present.add(RESULT+":"+s(r,"immediate_result"));
-            String vigentes="SELECT DISTINCT n.action_type FROM management_note n WHERE n.action_type IS NOT NULL AND n.reserved=FALSE"
-                +" AND NOT EXISTS(SELECT 1 FROM management_note x WHERE x.rectifies_id=n.id)";
-            if(access.reqRecords(a,r))
-                for(var row:db.rows(vigentes+" AND n.requirement_id=? AND n.case_id IS NULL",req))present.add(ACTION+":"+s(row,"action_type"));
-            for(var c:db.rows("SELECT * FROM case_record WHERE requirement_id=?",req))
-                if(access.caseRead(a,c))
-                    for(var row:db.rows(vigentes+" AND n.case_id=?",n(c,"id")))present.add(ACTION+":"+s(row,"action_type"));
-        }
+        var r=db.one("SELECT * FROM requirement WHERE id=?",req);
+        if(r.get("immediate_result")!=null)present.add(RESULT+":"+s(r,"immediate_result"));
+        String vigentes="SELECT DISTINCT n.action_type FROM management_note n WHERE n.action_type IS NOT NULL AND n.reserved=FALSE"
+            +" AND NOT EXISTS(SELECT 1 FROM management_note x WHERE x.rectifies_id=n.id)";
+        if(access.reqRecords(a,r))
+            for(var row:db.rows(vigentes+" AND n.requirement_id=? AND n.case_id IS NULL",req))present.add(ACTION+":"+s(row,"action_type"));
+        for(var c:db.rows("SELECT * FROM case_record WHERE requirement_id=?",req))
+            if(access.caseRead(a,c))
+                for(var row:db.rows(vigentes+" AND n.case_id=?",n(c,"id")))present.add(ACTION+":"+s(row,"action_type"));
         return t.messages().stream().map(Message::key).filter(present::contains).toList();
     }
 
@@ -127,38 +121,18 @@ public class CloseNotices {
     }
 
     /**
-     * POST /api/close-notice/preview. La autoriza el mismo control del acto que se previsualiza; sin REQ (registro
-     * nuevo), la facultad de registrar en el ambito. TI no tiene ninguna de esas facultades (403). No escribe.
+     * POST /api/close-notice/preview. La autoriza el mismo control del acto que se previsualiza (REQ_CLOSE: la jefatura
+     * principal). TI no tiene esa facultad (403). No escribe.
      */
     Map<String,Object> preview(Actor a,Input in){
-        String act=in.choice("act","REQ_CLOSE","ATTENTION_RESOLVE","COM_IMMEDIATE","ATTENTION_CREATE");
-        Long req=null;
-        String folio=FOLIO_PENDING,result=in.text("result",40,false);
-        if(!result.isEmpty())in.choice("result",Lifecycle.IMMEDIATE_RESULTS);
-        switch(act){
-            case "REQ_CLOSE" -> {
-                var r=access.reqForRead(a,in.id("id"));
-                access.head(a,n(r,"principal_scope"));
-                req=n(r,"id");result="";
-            }
-            case "ATTENTION_RESOLVE" -> {
-                var r=db.one("SELECT * FROM requirement WHERE id=?",in.id("id"));
-                if(db.count("SELECT COUNT(*) FROM attention_record WHERE requirement_id=?",n(r,"id"))==0||!access.attentionWritable(a,r))Problem.denied();
-                req=n(r,"id");
-            }
-            default -> {
-                long scope=in.id("scope_id");
-                access.scope(scope);
-                if(!a.registrar(scope))Problem.denied();
-            }
-        }
-        if(req!=null){
-            var r=db.one("SELECT state FROM requirement WHERE id=?",req);
-            require(s(r,"state").equals("ABIERTO"),"El REQ esta cerrado; requiere nueva gestion autorizada.");
-            folio=s(db.one("SELECT c.folio FROM requirement r JOIN communication c ON c.id=r.communication_id WHERE r.id=?",req),"folio");
-        }
+        in.choice("act","REQ_CLOSE");
+        var r=access.reqForRead(a,in.id("id"));
+        access.head(a,n(r,"principal_scope"));
+        long req=n(r,"id");
+        require(s(r,"state").equals("ABIERTO"),"El REQ esta cerrado; requiere nueva gestion autorizada.");
+        String folio=s(db.one("SELECT c.folio FROM requirement r JOIN communication c ON c.id=r.communication_id WHERE r.id=?",req),"folio");
         var t=current();
-        var available=available(a,t,req,result);
+        var available=available(a,t,req);
         var rendered=render(t,chosen(in,available),folio);
         var out=new LinkedHashMap<String,Object>();
         out.put("template_version",t.version());
@@ -195,7 +169,7 @@ public class CloseNotices {
         Long expected=in.optionalId("notice_template_version");
         if(expected==null)throw new Problem(400,"Falta la versión de la plantilla del aviso de cierre.");
         if(expected!=t.version())throw new Problem(409,CHANGED);
-        var keys=chosen(in,available(a,t,req,null));
+        var keys=chosen(in,available(a,t,req));
         String folio=s(db.one("SELECT c.folio FROM requirement r JOIN communication c ON c.id=r.communication_id WHERE r.id=?",req),"folio");
         if(render(t,keys,folio).body().length()>BODY_MAX)throw new Problem(400,TOO_LONG);
         citizen.enqueueClose(req,closure,t.id(),String.join(",",keys),contact,a.id());

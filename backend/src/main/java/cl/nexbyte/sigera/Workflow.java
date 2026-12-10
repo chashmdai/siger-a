@@ -65,6 +65,7 @@ public class Workflow {
     @Transactional
     public Result run(String username,Command cmd){
         if(cmd==null||cmd.key()==null||cmd.type()==null)throw new Problem(400,"Falta clave de operación o comando.");
+        retired(cmd.type(),cmd.data());
         db.lock();
         afterPreviousCommand();
         Actor a=access.actor(username);
@@ -81,8 +82,8 @@ public class Workflow {
         String type=cmd.type();
         Long expected=cmd.revision();
         Result result=switch(type){
-            case "ATTENTION_CREATE","ATTENTION_SAVE","ATTENTION_SEND","ATTENTION_DECIDE","ATTENTION_RESOLVE" -> attention.run(a,type,id,expected,in);
-            case "COM_CREATE","COM_IMMEDIATE","COM_COMPLETE","COM_ROUTE","COM_ASSUME","COM_DISCARD","SOL_ROUTE","SOL_RETURN","SOL_ASSUME","SOL_DISCARD","COM_LINK","LINK_DECIDE","LINK_RETURN","STAT_CLASSIFY" -> intake.run(a,type,id,expected,in);
+            case "ATTENTION_CREATE","ATTENTION_SAVE","ATTENTION_SEND","ATTENTION_DECIDE" -> attention.run(a,type,id,expected,in);
+            case "COM_CREATE","COM_COMPLETE","COM_ROUTE","COM_ASSUME","COM_DISCARD","SOL_ROUTE","SOL_RETURN","SOL_ASSUME","SOL_DISCARD","COM_LINK","LINK_DECIDE","LINK_RETURN","STAT_CLASSIFY" -> intake.run(a,type,id,expected,in);
             case "REQ_CLASSIFY","REQ_CASE_CREATE","REQ_CLOSE","REQ_NOTE","REQ_MATTER","REQ_RATIFY_ATTENTION","FLOW_REQUEST","FLOW_DECIDE","REOPEN_REQUEST","REOPEN_AUTHORIZE","REOPEN_DECIDE","REOPEN_DIRECT" -> requirements.run(a,type,id,expected,in);
             case "CASE_NOTE","CASE_ASSIGN","CASE_ACK","CASE_MEMBER_ADD","CASE_MEMBER_REMOVE","CASE_REQUEST_CLOSE","CASE_WITHDRAW_CLOSE","CASE_CLOSE","CASE_RETURN","CASE_WAIT","CASE_RESUME","CASE_MATTER",
                  "NOTE_RECTIFY","TASK_CREATE","TASK_EDIT","TASK_COMPLETE","TASK_CANCEL","TASK_ATTEMPT" -> cases.run(a,type,id,expected,in);
@@ -102,6 +103,17 @@ public class Workflow {
             cmd.key().toString(),a.id(),hash,result.kind(),result.id(),result.message(),end);
         lastEnd=end;
         return result;
+    }
+
+    /** Resolucion en el acto retirada en 0.9.9 (D98): la jefatura principal cierra el REQ con REQ_CLOSE. */
+    static final String RETIRED="La resolución en el acto ya no existe: registra la atención y la jefatura principal cierra el REQ.";
+    /**
+     * Rechaza, antes del lock y sin escribir nada (ni command_log), los comandos de la resolucion en el acto (D98):
+     * COM_IMMEDIATE, ATTENTION_RESOLVE y ATTENTION_CREATE con resolve_now. Lo ya resuelto asi se conserva.
+     */
+    static void retired(String type,Map<String,Object> data){
+        boolean resolveNow=type.equals("ATTENTION_CREATE")&&data!=null&&data.get("resolve_now")!=null&&!Boolean.FALSE.equals(data.get("resolve_now"));
+        if(type.equals("COM_IMMEDIATE")||type.equals("ATTENTION_RESOLVE")||resolveNow)throw new Problem(400,RETIRED);
     }
 
     /**

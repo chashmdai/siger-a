@@ -113,17 +113,6 @@ public class Rights {
         if(!corrected.isEmpty())db.audit(a.id(),StatValues.CORRECTED,type,id,t.scope(),"Variables: "+String.join(", ",corrected)+"."+retro);
         return Lifecycle.done(type,id);
     }
-    /** Bloque de derechos del REQ que nace en el mismo comando de resolución. */
-    void inline(Actor actor,long req,Object raw){
-        if(raw==null)return;
-        if(!(raw instanceof Map<?,?> map)||!Set.of("variables","reason").containsAll(map.keySet()))
-            throw new Problem(400,"Revisa la clasificación de derechos.");
-        var fields=new LinkedHashMap<String,Object>();
-        map.forEach((key,value)->fields.put(String.valueOf(key),value));
-        fields.put("record",REQ);
-        classify(actor,req,revision(REQ,req),new Input(fields));
-    }
-
     /** Estado del expediente para completitud, sin devolver códigos ni referencias de los Casos. */
     boolean resolved(long req,String variable){
         if(!stats.setState(REQ,req,variable,null).equals(StatValues.PENDING))return true;

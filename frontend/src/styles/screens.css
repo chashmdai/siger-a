@@ -488,7 +488,7 @@ td.col-action { width: 1%; white-space: nowrap; }
 .summary-card h4 { margin: 1rem 0 .3rem; font-family: var(--font); font-size: var(--fs-2); color: var(--ink-500); }
 .summary-card .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .summary-course { font-weight: 600; color: var(--ink-900); }
-.continuity-grid { display: grid; grid-template-columns: 1.4fr 1fr; gap: 1.25rem; align-items: start; }
+.continuity-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; align-items: start; }
 .continuity-grid > .panel { margin-bottom: 1.25rem; }
 .receiver { display: flex; align-items: center; gap: .4rem; margin: -.25rem 0 1rem; font-size: var(--fs-3); color: var(--ink-600); }
 

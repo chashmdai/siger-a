@@ -26,7 +26,7 @@ import static cl.nexbyte.sigera.Db.*;
 class ActionTypesTest {
     static final JsonMapper JSON=JsonMapper.builder().build();
     static final String HEAD="coordinacion.requerimientos",PROF="profesional",ADMIN="administrativo";
-    @Autowired Workflow flow;@Autowired Db db;@Autowired Access access;@Autowired Queries queries;@Autowired Attention attention;
+    @Autowired Workflow flow;@Autowired Db db;@Autowired Access access;@Autowired Queries queries;@Autowired Attention attention;@Autowired Lifecycle life;
 
     @BeforeEach void ready()throws Exception{
         db.update("UPDATE staff SET must_change=FALSE");
@@ -166,18 +166,15 @@ class ActionTypesTest {
     }
 
     // --- Resultado de la primera atencion: una sola fuente ------------------------------------------------------------
+    /** Lo resuelto en el acto antes de 0.9.9 (D98): el resultado estructurado y su constancia sin tipificar se conservan. */
     @Test void resultadoInmediatoSinConstanciaTipificada(){
-        long req=run(ADMIN,"COM_IMMEDIATE",null,null,map("scope_id",scope("UPR-REQ"),"channel","PRESENCIAL","received_at",ago(600),"subject","Orientacion","body","Relato sintetico",
-            "intake",Map.of(),"reason","Respuesta entregada","effective_at",ago(300),"result","RESPUESTA_DIRECTA")).id();
+        long com=run(ADMIN,"COM_CREATE",null,null,map("scope_id",scope("UPR-REQ"),"channel","PRESENCIAL","received_at",ago(600),"subject","Orientacion","body","Relato sintetico","intake",Map.of())).id();
+        long req=ResolvedInTheAct.com(db,life,access.actor(ADMIN),com,"RESPUESTA_DIRECTA","Respuesta entregada",ResolvedInTheAct.ms(ago(300)));
         var r=db.one("SELECT immediate_result,immediate_result_reconstructed FROM requirement WHERE id=?",req);
         assertEquals("RESPUESTA_DIRECTA",s(r,"immediate_result"));assertFalse(b(r,"immediate_result_reconstructed"));
         assertNull(lastNote(req).get("action_type"),"la constancia del resultado no se cuenta como actuacion");
         assertEquals("RESPUESTA_DIRECTA: Respuesta entregada",s(lastNote(req),"body"));
-        // ATTENTION_RESOLVE.
-        long att=run(ADMIN,"ATTENTION_CREATE",null,null,map("scope_id",scope("UPR-REQ"),"channel","PRESENCIAL","received_at",ago(600),"form",form())).id();
-        on(ADMIN,"ATTENTION_RESOLVE","requirement",att,Map.of("result","REMISION_CONCLUIDA","reason","Remision concluida","effective_at",ago(10)));
-        assertEquals("REMISION_CONCLUIDA",s(db.one("SELECT immediate_result FROM requirement WHERE id=?",att),"immediate_result"));
-        assertEquals(0,db.count("SELECT COUNT(*) FROM management_note WHERE requirement_id IN (?,?) AND action_type IS NOT NULL",req,att));
+        assertEquals("RESPUESTA_DIRECTA",attention.immediateResult(req),"la carga historica reconoce la constancia");
     }
     static Map<String,Object> form(){
         return Map.of("schema_version","1.0","modality","NNA","motive","Contacto sintetico NNA","course","EN_ATENCION","participation","NO",
@@ -202,18 +199,20 @@ class ActionTypesTest {
     }
 
     // --- Carga historica (RESULTADO_INMEDIATO_V20) ------------------------------------------------------------------
+    /** REQ resuelto en el acto antes de 0.9.9, como lo dejaba COM_IMMEDIATE. */
+    long historic(long scope,String result,String reason){
+        long com=run(ADMIN,"COM_CREATE",null,null,map("scope_id",scope,"channel","PRESENCIAL","received_at",ago(600),"subject","Historico","body","Relato sintetico","intake",Map.of())).id();
+        return ResolvedInTheAct.com(db,life,access.actor(ADMIN),com,result,reason,ResolvedInTheAct.ms(ago(300)));
+    }
     @Test void cargaHistoricaPorElPrefijoExactoQueCoincideConElCierre(){
         long upr=scope("UPR-REQ");
         var made=new ArrayList<Long>();
-        for(String result:Lifecycle.IMMEDIATE_RESULTS)
-            made.add(run(ADMIN,"COM_IMMEDIATE",null,null,map("scope_id",upr,"channel","PRESENCIAL","received_at",ago(600),"subject","Historico","body","Relato sintetico",
-                "intake",Map.of(),"reason","Atencion "+result,"effective_at",ago(300),"result",result)).id());
+        for(String result:Lifecycle.IMMEDIATE_RESULTS)made.add(historic(upr,result,"Atencion "+result));
         // Cuatro REQ sin evidencia exacta: otro texto, minusculas (MySQL las igualaria), otra separacion y una constancia
         // posterior con el prefijo pero sin el cierre.
         var decoys=new ArrayList<Long>();
         for(String body:List.of("ORIENTACION: otro texto","orientacion: Atencion decoy","ORIENTACION:Atencion decoy","ORIENTACION - Atencion decoy")){
-            long d=run(ADMIN,"COM_IMMEDIATE",null,null,map("scope_id",upr,"channel","PRESENCIAL","received_at",ago(600),"subject","Historico","body","Relato sintetico",
-                "intake",Map.of(),"reason","Atencion decoy","effective_at",ago(300),"result","ORIENTACION")).id();
+            long d=historic(upr,"ORIENTACION","Atencion decoy");
             db.update("UPDATE management_note SET body=? WHERE requirement_id=?",body,d);
             decoys.add(d);
         }

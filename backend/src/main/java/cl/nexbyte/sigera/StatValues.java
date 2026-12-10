@@ -205,7 +205,7 @@ public class StatValues {
     }
 
     /**
-     * Bloque opcional "stat" de COM_CREATE, COM_IMMEDIATE, ATTENTION_CREATE, COM_ROUTE, COM_ASSUME, SOL_ASSUME y
+     * Bloque opcional "stat" de COM_CREATE, ATTENTION_CREATE, COM_ROUTE, COM_ASSUME, SOL_ASSUME y
      * SOL_DISCARD: misma regla y misma escritura, con la facultad que ya valido el propio comando. Se aplica antes de
      * descartar o cerrar en el mismo acto.
      */

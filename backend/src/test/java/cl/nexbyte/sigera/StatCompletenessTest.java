@@ -54,33 +54,33 @@ class StatCompletenessTest extends E07Fixture {
         assertTrue(local.stream().anyMatch(r->s(r,"variable").equals("REGION_REQUIRENTE")&&s(r,"stat_state").equals("SIN_INFORMACION")));
     }
 
-    @Test void resuelveEnElActoConDerechoYContextoYRevierteUnRechazo()throws Exception{
+    /** D98 (0.9.9): la resolucion en el acto se rechaza sin escribir nada; la jefatura cierra con la regla de vulneracion. */
+    @Test void sinResolucionEnElActoLaJefaturaCierraConDerechoYContexto()throws Exception{
         catalogs("tipo-solicitud-v1.json","tipo-requirente-v1.json","via-ingreso-v1.json","derechos-2022-v2.json","contexto-v1.json");
+        var rights=Map.<String,Object>of("variables",Map.of("DERECHO",Map.of("add",List.of("3.1")),"CONTEXTO",status("NO_DECLARADO")));
         var data=intake(Map.of());
-        data.putAll(map("result","ORIENTACION","reason","Atención sintética","effective_at",ago(10),
-            "stat",Map.of(TS,code("VULNERACION"),TR,code("NNA"))));
-        var before=state();
-        Problem missing=assertThrows(Problem.class,()->run(ADMIN,"COM_IMMEDIATE",null,null,data));
-        assertEquals(409,missing.status);
-        assertTrue(missing.getMessage().contains("derecho"));
-        assertTrue(missing.getMessage().contains("contexto"));
-        assertEquals(before,state());
-        data.put("rights",Map.of("variables",Map.of("DERECHO",Map.of("add",List.of("3.1")),"CONTEXTO",status("NO_DECLARADO"))));
-        long req=run(ADMIN,"COM_IMMEDIATE",null,null,data).id();
-        assertEquals("CERRADO",s(db.one("SELECT state FROM requirement WHERE id=?",req),"state"));
-        assertEquals(Set.of("3.1"),stats.set("REQ",req,"DERECHO",null));
-        assertEquals("NO_DECLARADO",stats.setState("REQ",req,"CONTEXTO",null));
-        assertEquals("FUNCIONARIO",s(db.one("SELECT origin FROM stat_event WHERE record_type='REQ' AND record_id=? AND variable='DERECHO'",req),"origin"));
-
+        data.putAll(map("result","ORIENTACION","reason","Atención sintética","effective_at",ago(10),"stat",Map.of(TS,code("VULNERACION"),TR,code("NNA")),"rights",rights));
         var attention=map("scope_id",scope("UPR-REQ"),"channel","PRESENCIAL","received_at",ago(300),"resolve_now",true,"effective_at",ago(10),
             "result","ORIENTACION","reason","Orientación sintética","form",Map.of("schema_version","1.2","modality","GENERAL","course","EN_ATENCION","motive","Consulta sintética"),
-            "stat",data.get("stat"));
-        var beforeAttention=state();
-        assertEquals(409,assertThrows(Problem.class,()->run(ADMIN,"ATTENTION_CREATE",null,null,attention)).status);
-        assertEquals(beforeAttention,state());
-        attention.put("rights",data.get("rights"));
+            "stat",data.get("stat"),"rights",rights);
+        var before=state();
+        assertEquals(400,assertThrows(Problem.class,()->run(ADMIN,"COM_IMMEDIATE",null,null,data)).status);
+        assertEquals(400,assertThrows(Problem.class,()->run(ADMIN,"ATTENTION_CREATE",null,null,attention)).status);
+        assertEquals(before,state(),"ni la bitacora de comandos ni la auditoria");
+        attention.remove("resolve_now");attention.remove("result");attention.remove("effective_at");attention.remove("reason");attention.remove("rights");
         long direct=run(ADMIN,"ATTENTION_CREATE",null,null,attention).id();
+        // La jefatura principal cierra con la misma regla: vulneracion sin derecho ni contexto no se cierra.
+        var beforeClose=state();
+        Problem missing=assertThrows(Problem.class,()->on(HEAD,"REQ_CLOSE","requirement",direct,Map.of("reason","Cierre sintético")));
+        assertEquals(409,missing.status);
+        assertTrue(missing.getMessage().contains("derecho")&&missing.getMessage().contains("contexto"));
+        assertEquals(beforeClose,state());
+        var classify=new LinkedHashMap<String,Object>(rights);classify.put("record","REQ");
+        run(HEAD,"RIGHTS_CLASSIFY",direct,db.count("SELECT COUNT(*) FROM stat_event WHERE record_type='REQ' AND record_id=?",direct),classify);
+        on(HEAD,"REQ_CLOSE","requirement",direct,Map.of("reason","Cierre sintético"));
         assertEquals("CERRADO",s(db.one("SELECT state FROM requirement WHERE id=?",direct),"state"));
+        assertEquals(Set.of("3.1"),stats.set("REQ",direct,"DERECHO",null));
+        assertEquals("NO_DECLARADO",stats.setState("REQ",direct,"CONTEXTO",null));
     }
 
     @Test void soloDuplicadaTieneBloqueosDeDescarte()throws Exception{
@@ -99,20 +99,19 @@ class StatCompletenessTest extends E07Fixture {
         assertEquals("INVALIDA",s(db.one("SELECT state FROM communication WHERE id=?",invalid),"state"));
     }
 
-    @Test void resolverAtencionUsaElBloqueEstadisticoYLaMismaRegla()throws Exception{
+    @Test void cerrarLaAtencionUsaElBloqueEstadisticoYLaMismaRegla()throws Exception{
         catalogs("tipo-solicitud-v1.json","tipo-requirente-v1.json","via-ingreso-v1.json");
         long id=run(ADMIN,"ATTENTION_CREATE",null,null,map("scope_id",scope("UPR-REQ"),"channel","PRESENCIAL",
             "received_at",ago(300),"form",Map.of("schema_version","1.0","modality","GENERAL",
                 "course","EN_ATENCION","motive","Consulta sintética"))).id();
-        var detail=(Map<?,?>)queries.detail(access.actor(ADMIN),"REQ",id).get("attention");
         var expected=List.of("Completa tipo de solicitud.","Completa tipo de requirente.");
-        assertEquals(expected,detail.get("resolve_blockers"));
-        var data=map("result","ORIENTACION","reason","Cierre sintético","effective_at",ago(10));
-        var failure=assertThrows(Problem.class,()->on(ADMIN,"ATTENTION_RESOLVE","requirement",id,data));
+        assertEquals(expected,queries.detail(access.actor(HEAD),"REQ",id).get("closure_blockers"));
+        var data=map("reason","Cierre sintético");
+        var failure=assertThrows(Problem.class,()->on(HEAD,"REQ_CLOSE","requirement",id,data));
         assertEquals(409,failure.status);
         assertEquals(String.join(" ",expected),failure.getMessage());
         data.put("stat",Map.of(TS,code("CONSULTA_ORIENTACION"),TR,status("SIN_INFORMACION")));
-        on(ADMIN,"ATTENTION_RESOLVE","requirement",id,data);
+        on(HEAD,"REQ_CLOSE","requirement",id,data);
         assertEquals("CERRADO",s(db.one("SELECT state FROM requirement WHERE id=?",id),"state"));
     }
 

@@ -260,9 +260,10 @@ class OriginRegionTest {
 
     @Test @Order(5) void feriadosDeLaRegionDeLaSedeNoDeLaRegionDeOrigen(){
         data();
-        // Atencion de Atacama en Coquimbo, resuelta: lunes 2-3-2026 09:00 a viernes 6-3-2026 13:00 (4 dias habiles sin feriados).
+        // Atencion de Atacama en Coquimbo, cerrada por su jefatura (D98): lunes 2-3-2026 09:00 a viernes 6-3-2026 13:00 (4 dias habiles sin feriados).
         long req=run("coord.04","ATTENTION_CREATE",null,null,new LinkedHashMap<>(Map.of("scope_id",scope("REG-04"),"channel","PRESENCIAL","received_at",Instant.now().minusSeconds(900).toString(),
-            "form",form("GENERAL","03"),"resolve_now",true,"result","ORIENTACION","reason","Orientacion entregada","effective_at",Instant.now().minusSeconds(60).toString()))).id();
+            "form",form("GENERAL","03")))).id();
+        run("coord.04","REQ_CLOSE",req,n(db.one("SELECT revision FROM requirement WHERE id=?",req),"revision"),Map.of("reason","Orientacion entregada"));
         assertEquals("CERRADO",s(db.one("SELECT state FROM requirement WHERE id=?",req),"state"));
         assertEquals(1,db.update("UPDATE milestone SET at_ms=? WHERE requirement_id=? AND event='REQ_CREADO'",at(3,2,9),req));
         assertEquals(1,db.update("UPDATE milestone SET at_ms=? WHERE requirement_id=? AND event='REQ_CERRADO'",at(3,6,13),req));
