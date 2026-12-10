@@ -1,35 +1,31 @@
 # Protocolo de trabajo por encargo
 
-Es la alternativa para versiones de alcance acotado cuando el responsable la indica. Para 0.9.3 y 0.9.4,
-el alcance está en [el plan vigente](../PLAN_0_9_3.md) y el estado en [ESTADO.md](ESTADO.md).
+Es la regla general. Los gates de [PROTOCOLO.md](PROTOCOLO.md) rigen solo si el responsable los pide. El estado está
+en [ESTADO.md](ESTADO.md).
 
 ## 1. Autorización y comunicación
 
-El responsable define un único encargo integral por versión. El encargo inicia la revisión y la preparación del
-inventario técnico y el plan. Antes de implementar, el ejecutor presenta ambos y espera las precisiones del
-responsable y su GO explícito. Ese único GO autoriza implementar, verificar y hacer los commits del alcance
-aprobado, sin gates, prompt universal, bitácoras ni autorizaciones intermedias. Para iteraciones mayores sigue
-disponible la metodología de gates. Comunica en español los hallazgos, decisiones y bloqueos.
+El mensaje del responsable es el GO: autoriza implementar, verificar y hacer los commits de su alcance en la rama de
+trabajo. No se presenta plan, no se crea plan ni bitácora y no se espera aprobación. El ejecutor se detiene y consulta
+solo si un dato del encargo no calza con el código, si hace falta una migración o si tendría que tocar producción,
+SIGER Validación, el Formulario o SIGER Updater. Comunica en español los hallazgos, decisiones y bloqueos.
 
 ## 2. Ejecución de un encargo
 
-1. **Revisar Git.** Comprueba la rama, su base y los cambios locales. Trabaja en la rama de la versión. Conserva
-   el trabajo ajeno, incluidos los archivos sin seguimiento, y exclúyelo del commit. Usa un árbol de trabajo
-   separado si el trabajo previo se cruza con el encargo.
+1. **Revisar Git.** Comprueba la rama, su base y los cambios locales. Trabaja en la rama que indica el encargo.
+   Conserva el trabajo ajeno, incluidos los archivos sin seguimiento, y exclúyelo del commit. Usa un árbol de
+   trabajo separado si el trabajo previo se cruza con el encargo.
 2. **Leer el contexto pertinente.** Usa el índice de `DECISIONES_FUNCIONALES.md` y el mapa de `AGENTS.md` para leer
    solo las decisiones y los módulos de arquitectura aplicables. Localiza las rutas, implementaciones y pruebas
-   afectadas. Contrasta la documentación con el código real antes de editar. Corrige dentro del alcance autorizado
-   y comunica cualquier discrepancia que requiera una decisión.
-3. **Presentar inventario y plan.** Separa defectos comprobados, hipótesis y cambios de regla. Incluye decisiones,
-   archivos, dependencias, migraciones, riesgos, pruebas y aceptación. Espera las precisiones y el GO único.
-4. **Implementar y verificar.** Aplica las restricciones del plan y las listas de `AGENTS.md`. Ejecuta las pruebas
-   de la sección 3 que correspondan al cambio y actualiza la documentación según la sección 4.
-5. **Registrar en Git.** Revisa el diff completo y prepara las rutas explícitas del encargo. Comprueba que el
+   afectadas. Contrasta el encargo con el código real antes de editar; si no calza, detente (sección 1).
+3. **Implementar y verificar.** Aplica las listas de `AGENTS.md`. Ejecuta las pruebas de la sección 3 que
+   correspondan al cambio y actualiza la documentación según la sección 4.
+4. **Registrar en Git.** Revisa el diff completo y prepara las rutas explícitas del encargo. Comprueba que el
    commit excluya datos ciudadanos, archivos locales, credenciales, configuración privada y artefactos generados.
-   Haz commits descriptivos en la rama de trabajo. La publicación, la fusión a `main` y la entrega se realizan
-   mediante un encargo que las incluya.
-6. **Informar el resultado.** Indica qué cambió, el commit y las verificaciones realizadas, con los bloqueos o
-   pruebas pendientes que correspondan.
+   Haz los commits que pida el encargo en la rama de trabajo. La publicación, la fusión a `main`, las etiquetas y
+   la entrega se hacen solo si el encargo las incluye.
+5. **Informar el resultado.** Indica en breve qué cambió, los commits, las verificaciones realizadas y lo que no se
+   pudo verificar.
 
 ## 3. Pruebas y entornos
 

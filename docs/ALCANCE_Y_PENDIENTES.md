@@ -131,6 +131,18 @@ Nuevo en 0.9.1 (decisiones D58-D74, "Precision 0.9.1"; migraciones V25 y V26, ad
 - Verificado de punta a punta en A05 con SIGER y el Formulario locales, ClaveUnica y Graph falsos, sobre H2 y MySQL 8.4
   (registro de A05 en `docs/BITACORA_0_9_1.md`).
 
+Nuevo en 0.9.9 (decisiones D97-D99, "Precisión 0.9.9"; sin migraciones, esquema 30; sin cambios en `scripts\`):
+
+- **Sin resolución en el acto** (D98): nueva atención crea COM + REQ y avisa una vez a la jefatura principal, que abre
+  un Caso o cierra con `REQ_CLOSE`; el servidor rechaza sin escribir `COM_IMMEDIATE`, `ATTENTION_RESOLVE` y
+  `ATTENTION_CREATE` con `resolve_now`. Lo ya resuelto así se conserva y se cuenta.
+- **Primeras atenciones en Requerimientos** (D99): «A mi cargo», «Por recibir» y «Entregas enviadas» reemplazan la
+  bandeja retirada; no cambia quién ve qué.
+- **Correo del Formulario con la comunicación completa** (D97): el aviso a Distribución lleva la comunicación escapada,
+  revalida al enviar al destinatario y que siga por distribuir, y no deja copia ni datos fuera del cuerpo; los avisos
+  internos pasan a HTML y el correo al ciudadano sigue en texto plano. Su despliegue exige el respaldo escrito de la
+  Defensoría.
+
 ## Verificado en la VM
 
 - **PULL/ACK real con el Formulario Publico** (verificado por el responsable el 2026-11-21 en "Auditoria y operacion" de
@@ -160,15 +172,13 @@ la validacion. Solo un consumidor por cola: al activar produccion, el de la vali
   puede ser otra persona. No indexa a la persona senalada ni a "otra persona".
 - Los reportes son de gestion del sistema: su caracter oficial lo define la institucion. Se calculan con el calendario
   habil vigente (agregar o retirar un feriado cambia tambien periodos pasados) e informan cuantos tramos se
-  reconstruyeron desde la historia anterior a 0.5.0. En un REQ resuelto en el acto (`COM_IMMEDIATE`) la fecha de cierre
+  reconstruyeron desde la historia anterior a 0.5.0. En un REQ resuelto en el acto antes de 0.9.9 (`COM_IMMEDIATE`) la fecha de cierre
   es la declarada y el tiempo usa el instante del registro.
 - Los hitos que la carga historica no reconoce se omiten y se cuentan (aviso permanente en Administracion).
 
 ## Pendientes que NO se presentan como terminados
 
-- **Produccion, etiquetas y pasos del responsable pendientes** (C-0.9.1, H-0.9.1, U7 de 0.8.0, U81, V0-V6):
-  `docs/agentes/ESTADO.md`.
-- Salida a producción de 0.6.0 (V0-V6): SUPERADA; ver `docs/agentes/ESTADO.md`.
+- **Produccion, etiquetas y pasos del responsable pendientes** (C-0.9.2, H-0.9.1, U7 de 0.8.0): `docs/agentes/ESTADO.md`.
 
 Pendientes asignados a 0.9.2 desde 0.9.1 (A05):
 
@@ -233,14 +243,14 @@ decisiones y definiciones ya aprobadas se conservan como base de su planificacio
 |---|---|---|
 | Fechas de las sedes: apertura proyectada, apertura efectiva y activacion (hoy `SCOPE_ACTIVATE` conserva la apertura proyectada; observacion de T06b) | D44 | DI-06 |
 | Distribucion territorial del Formulario por coordinacion regional | D45 | DI-05 |
-| Correo de avisos: asunto por evento, folio, descripcion breve y enlace (resuelto en 0.9.2, B04) | D46 | DI-09 |
+| Correo de avisos: asunto por evento, folio, descripcion breve y enlace (resuelto en 0.9.2, B04; desde 0.9.9 el aviso del Formulario lleva la comunicacion completa, D97) | D46 | DI-09 |
 | Observaciones de funcionarios (registro en la bitacora de 0.8.0) | D47 | - |
 | Indice de `inbox_notice`: evaluacion con medicion (resuelto en 0.9.2, B04) | D48 | - |
 | Antigüedad del respaldo y constancia de restauración (resuelto en B07) | D49 | DI-21 |
 | Paso de RDP a acceso por red (script entregado en B07; su ejecución en producción requiere autorización de TI) | D49 | - |
 | Renovacion del certificado autofirmado | D49 | DI-10: desestimada; se mantienen certificado y HTTPS |
 | Dimension estadistica "instituciones de los hechos" (ficha, ficha de ingreso y Formulario) | D38 | GO de E08 (2026-11-25) |
-| Pantallas de resolucion en el acto con derechos (COM_IMMEDIATE y ATTENTION_CREATE con resolve_now) (resuelto en 0.9.2, B05) | - | GO de E09, decision D |
+| Pantallas de resolucion en el acto con derechos (resuelto en 0.9.2, B05; la resolucion en el acto se retiro en 0.9.9, D98) | - | GO de E09, decision D |
 | Caracterizacion de la COM en la ficha de la SOL (evita leer la ficha de la COM en el descarte) (resuelto en 0.9.2, B05) | - | hallazgo de E09 |
 | Corte sin lock global: instantanea consistente con bloqueo de milisegundos (opcion D de la detencion de E10), si el volumen se acerca al plazo | - | detencion de E10 |
 | Microdatos a nivel de actuacion y de Caso en el paquete estadistico (resuelto en 0.9.2, B06) | - | GO de E11 |

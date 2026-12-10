@@ -1,8 +1,7 @@
 # Protocolo de trabajo
 
-El responsable aprueba los cambios de protocolo y elige la modalidad. Para 0.9.3 y 0.9.4 rige el
-[encargo directo](PROTOCOLO_DIRECTO.md). A continuación se describe el trabajo por gates para versiones de mayor
-alcance. `<P>NN` es un gate con el prefijo `<P>` de su versión.
+El responsable aprueba los cambios de protocolo. La regla general es el [encargo directo](PROTOCOLO_DIRECTO.md).
+A continuación se describe el trabajo por gates, que rige solo si el responsable lo pide. `<P>NN` es un gate con el prefijo `<P>` de su versión.
 
 ## 1. Comunicación de los agentes
 

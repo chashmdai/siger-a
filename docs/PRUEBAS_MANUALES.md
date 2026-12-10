@@ -28,11 +28,11 @@ Las jefaturas sinteticas tienen tambien una concesion profesional independiente 
 
 Entrar con cada rol principal. Esperado: clave inicial obliga a cambiar; TI ve administracion, profesional ve sus Casos/tareas, jefatura ve SOL/REQ y decisiones, Distribucion ve ingresos. No deben aparecer datos ajenos por cambiar una URL o intentar abrir la ficha de otro ambito. Probar sesion cerrada y cuenta deshabilitada por TI. Una persona con varias funciones ve sus espacios en la misma cuenta.
 
-## 2. Primera atencion resuelta
+## 2. Primera atencion cerrada por la jefatura
 
-Con administrativo: Registrar ingreso -> Registrar atencion in situ resuelta. Canal TELEFONO, fecha real sintetica no futura, resultado ORIENTACION, relato y fundamento.
-
-Esperado: un folio COM-A y un REQ-A CERRADO; cero SOL y cero Casos. Historia del resultado y del cierre. No usar un simple acuse como respuesta concluida. Los documentos o avisos no crean otro REQ.
+Con administrativo: Nueva atencion, canal TELEFONO, fecha real sintetica no futura, motivo y relato. Esperado: un folio
+COM-A y un REQ-A ABIERTO; cero SOL y cero Casos; no se ofrece resolver en el acto. Con coordinacion.requerimientos:
+un aviso de la atencion nueva; cerrar el REQ con fundamento. Los documentos o avisos no crean otro REQ.
 
 ## 3. Recorrido ordinario completo, complejidad BAJA
 
@@ -127,3 +127,22 @@ No pegar claves, SQL completo, archivos ciudadanos ni configuraciones privadas a
 ## 14. Revisión específica 0.3.0
 
 Usar las **cuatro pruebas** de `docs/ACTUALIZACION_0_3_0.md`; no se pide repetir toda la matriz anterior. Para bases actualizadas desde 0.2.0, ver el cambio de nombres de login y las nuevas credenciales privadas descritos en el mismo documento. Los flujos ya creados no se mueven ni renumeran.
+
+## 15. Revisión específica 0.9.9
+
+Con datos sintéticos, en SIGER Validación (UV-0.9.9) o en una instancia local.
+
+1. Con administrativo: el menú no muestra «Primeras atenciones». Nueva atención no ofrece «Resolver ahora» y el
+   ingreso por clasificar no ofrece «Se resolvió en el acto». Registrar una atención: queda el REQ abierto.
+2. Con coordinacion.requerimientos: «Mis avisos» trae un aviso de esa atención; cerrar el REQ con «Cerrar Requerimiento».
+3. Entregar una atención a profesional: en Requerimientos, el filtro «Entregas enviadas» de administrativo y «Por
+   recibir» de profesional la muestran; Inicio lleva a esos filtros y un enlace guardado `#atenciones?filter=incoming`
+   abre Requerimientos en «Por recibir». «A mi cargo» muestra las atenciones vigentes de la cuenta.
+4. Un REQ resuelto en el acto antes de 0.9.9 (si la base lo tiene) conserva su cierre y su resultado, y las cifras de
+   resultados de la primera atención no cambian.
+5. Con el correo Graph activo y una COM del Formulario sintética por distribuir: el correo a Distribución llega en HTML
+   legible en Outlook y en el teléfono, con folio, fecha y riesgo, precauciones de contacto, quién presenta, NNA y otras
+   personas, relato, respuestas, instituciones y nombres de adjuntos (sin archivos), y el aviso de confidencialidad. El
+   asunto no lleva datos de personas y no queda copia en Enviados del remitente.
+6. Distribuir esa COM antes del envío (o retirar la función de distribución del destinatario): el correo no sale
+   (estado SUPRIMIDO en Auditoría y operación).

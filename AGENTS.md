@@ -3,7 +3,8 @@
 Fuente editada a mano. No se regenera (`docs/agentes/PROTOCOLO.md` §8).
 
 Núcleo único para agentes de código (Claude Code o Codex): Codex lo carga solo y `CLAUDE.md` lo importa. No se relee al
-empezar. El estado está en `docs/agentes/ESTADO.md` y el flujo de trabajo en `docs/agentes/PROTOCOLO.md`.
+empezar. El estado está en `docs/agentes/ESTADO.md` y el flujo de trabajo en `docs/agentes/PROTOCOLO_DIRECTO.md` (gates, solo si
+el responsable los pide: `docs/agentes/PROTOCOLO.md`).
 Responde siempre en español.
 
 SIGER (antes SIGER A; Nexbyte, Defensoria de la Ninez de Chile) es un monolito Spring Boot 4.1.1 / Java 25 con el frontend React 19 + TypeScript 6 + Vite 8 empaquetado dentro del mismo JAR. Usa MySQL independiente en la VM y H2 para pruebas locales. Los nombres internos (paquete `cl.nexbyte.sigera`, esquema `siger_a_*`, raiz `D:\SIGER-A`, namespace `SIGER-A-2026`, cookie `SIGERA_SESSION`) se conservan por compatibilidad; lo visible dice SIGER. El consumidor PULL/ACK del Formulario (manual o automatico), el correo Graph y el servicio Windows existen pero estan inactivos salvo configuracion explicita (ver `docs/arquitectura/formulario.md` y `docs/arquitectura/correo-documentos.md`). La documentacion y los mensajes al usuario estan en espanol.
@@ -11,10 +12,10 @@ SIGER (antes SIGER A; Nexbyte, Defensoria de la Ninez de Chile) es un monolito S
 ## Reglas permanentes
 
 - **No se trabaja sin instruccion del responsable**: ni cambios de codigo o documentos por iniciativa propia. Una sesion nueva espera su pedido explicito.
-- **0.9.3 y 0.9.4 se implementan con un único encargo directo integral por versión.** El encargo autoriza el inventario y plan iniciales. Tras las precisiones, un único GO explícito
-  autoriza implementar, probar y hacer commits descriptivos en la rama de trabajo dentro del alcance aprobado.
-  Aplica `docs/agentes/PROTOCOLO_DIRECTO.md`, sin gates, prompt universal, bitácoras ni autorizaciones intermedias.
-  El alcance está en `docs/PLAN_0_9_3.md`. La modalidad de gates sigue disponible para versiones de mayor alcance.
+- **Se trabaja por encargo directo.** El mensaje del responsable es el GO: no se presenta plan ni se crea plan ni
+  bitácora, y no se espera aprobación. Se detiene solo si un dato del encargo no calza con el código, si hace falta una
+  migración o si habría que tocar producción, SIGER Validación, el Formulario o SIGER Updater. Aplica
+  `docs/agentes/PROTOCOLO_DIRECTO.md`. Los gates (`docs/agentes/PROTOCOLO.md`) rigen solo si el responsable los pide.
 - No se guardan datos sensibles en el navegador. Las unicas excepciones aprobadas son el texto de busqueda en `sessionStorage` de la pestana (el termino del buscador y el de las bandejas, que se borran al cerrar o perder la sesion) y, desde 0.9.4 (D91), el nombre del tema visual en `localStorage` (`siger.tema`, sin datos de la cuenta). Ningun texto de busqueda va en una ruta ni en una URL de consulta.
 - **Ninguna migración existente en `backend/src/main/resources/db/migration` se modifica nunca**; un cambio nuevo es la siguiente `Vn__...` aditiva y portable (H2 y MySQL, sin CHECK).
 
@@ -22,7 +23,7 @@ SIGER (antes SIGER A; Nexbyte, Defensoria de la Ninez de Chile) es un monolito S
 
 La fuente de verdad es `docs/DECISIONES_FUNCIONALES.md`; el alcance y lo pendiente estan en `docs/ALCANCE_Y_PENDIENTES.md`. Los invariantes clave son:
 - La cadena es COM (lo recibido) → SOL (a una jefatura) → REQ (nace al asumir la SOL) → Caso(s) bajo el mismo REQ. Un ingreso externo por clasificar no crea REQ ni Caso.
-- La primera atencion directa crea COM+REQ en un solo acto, sin SOL ni Caso. Entregar no transfiere la jefatura principal ni crea un Caso. Para dar seguimiento, la jefatura abre un Caso en el mismo REQ.
+- La primera atencion directa crea COM+REQ en un solo acto, sin SOL ni Caso, y no se resuelve en el acto (D98): avisa a la jefatura principal, que abre un Caso o cierra el REQ. Entregar no transfiere la jefatura principal ni crea un Caso.
 - La complejidad se asigna por REQ (BAJA/MEDIANA/ALTA), y no tener clasificacion no equivale a BAJA. El profesional solo cierra Casos BAJA; los demas niveles pasan a revision de jefatura. El subrogante no confirma su propio Caso.
 - Una tarea no terminal bloquea el cierre del Caso. Cerrar un Caso no cierra el REQ, que la jefatura principal cierra de forma expresa.
 - Una derivacion aceptada crea el sucesor y cierra el origen en la misma transaccion. Una colaboracion crea un Caso paralelo. Una transferencia cambia solo al principal.
@@ -74,12 +75,12 @@ Las lecturas usan endpoints GET en `Api.java`: `Queries` (detalle autorizado, ca
 - Una instancia en ejecucion bloquea `backend\target\siger-a.jar` y `mvnw clean` falla. No se detiene la instancia del usuario: se compila en una copia del proyecto.
 - `SOURCE_SHA256.txt` es el manifiesto de hashes de la entrega fuente (`sha256  ruta` de cada archivo versionado salvo el propio, calculado sobre el contenido de git, no sobre la copia local: los `.ps1` tienen CRLF en la copia) y queda desactualizado al editar archivos. Se regenera al final de una entrega (H06e de 0.6.0).
 - SIGER Validación (`D:\sigervalidacion` en DDN-TEST-SIGER) queda fuera de los trabajos y ensayos de desarrollo
-  (precisión de D10, D12 y D14). En 0.9.3 y 0.9.4 quedan fuera también producción, el Formulario y SIGER Updater.
+  (precisión de D10, D12 y D14). Producción, el Formulario y SIGER Updater también quedan fuera salvo encargo expreso.
 
 ## Mapa de carga
 
 Lee únicamente las decisiones y los módulos pertinentes al encargo. Contrástalos con el código y las pruebas actuales
-antes de editar. Usa este mapa para seleccionar el contexto por tema. En versiones por gates, sigue el «Contexto»
+antes de editar. Usa este mapa para seleccionar el contexto por tema. Si el responsable pide gates, sigue el «Contexto»
 de cada gate según su plan.
 
 | Si el encargo toca | Leer |
@@ -97,7 +98,7 @@ de cada gate según su plan.
 | derechos, actuaciones, dimensiones, completitud | `docs/arquitectura/derechos-dimensiones.md` |
 | motor estadístico y sus límites | `docs/arquitectura/estadistica-motor.md` |
 | cortes, vistas, exportaciones, series | `docs/arquitectura/cortes-exportaciones.md` |
-| cualquier interfaz | `docs/arquitectura/frontend.md`, `frontend-diseno.md` (temas, armazón, fichas, bandejas) y, según el tema, `frontend-captura.md`, `frontend-explorador.md` o `frontend-explorador-cortes.md` (cortes, series y calidad) |
+| cualquier interfaz | `docs/arquitectura/frontend.md`, `frontend-diseno.md` (sistema visual y temas), `frontend-pantallas.md` (armazón, fichas, bandejas, Inicio y diálogos) y, según el tema, `frontend-captura.md`, `frontend-explorador.md` o `frontend-explorador-cortes.md` (cortes, series y calidad) |
 | pruebas MySQL, actualización, barridos, pruebas manuales | `docs/arquitectura/pruebas.md` |
 | migraciones, perfiles, versión, esquema | `docs/arquitectura/migraciones.md` |
 | `scripts/`, servicio Windows, identidades, VM | `docs/arquitectura/operacion.md`; guías `docs/INSTALACION_VM.md` y `docs/DESPLIEGUE_VM.md` |

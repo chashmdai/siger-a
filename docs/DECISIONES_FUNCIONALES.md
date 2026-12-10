@@ -1,6 +1,6 @@
 # Base funcional de esta reconstruccion
 
-## Indice de decisiones D1-D95
+## Indice de decisiones D1-D99
 
 Una fila por decision: titulo, seccion donde esta su texto completo y estado. Regla de vigencia: "D1-D74 siguen
 vigentes sin cambio salvo lo que digan D44-D49 [...] y D75-D84" (seccion "Precision 0.9.2"). El texto de cada
@@ -31,7 +31,7 @@ decision no cambia; una decision nueva agrega su fila.
 | D21 | Region de origen de la persona, con trazabilidad | Precision 0.7.0 - cobertura territorial y region de origen | vigente |
 | D22 | Feriados regionales (sin cambio de regla) | Precision 0.7.0 - cobertura territorial y region de origen | vigente |
 | D23 | Marca territorial y de riesgo en la bandeja de comunicaciones | Precision 0.7.0 - cobertura territorial y region de origen | vigente |
-| D24 | Aviso a distribucion de las COM del Formulario | Precision 0.7.0 - cobertura territorial y region de origen | vigente |
+| D24 | Aviso a distribucion de las COM del Formulario | Precision 0.7.0 - cobertura territorial y region de origen | vigente con la modificación de D97 |
 | D25 | Unidad estadistica del requerimiento recibido | Precision 0.8.0 - normalizacion integral e inteligencia de negocios para Estudios | vigente |
 | D26 | Fechas y periodos | Precision 0.8.0 - normalizacion integral e inteligencia de negocios para Estudios | vigente |
 | D27 | Catalogos estadisticos versionados | Precision 0.8.0 - normalizacion integral e inteligencia de negocios para Estudios | vigente |
@@ -53,7 +53,7 @@ decision no cambia; una decision nueva agrega su fila.
 | D43 | Facultades estadisticas | Precision 0.8.0 - normalizacion integral e inteligencia de negocios para Estudios | vigente |
 | D44 | Fechas de las sedes | Precision 0.8.0 - normalizacion integral e inteligencia de negocios para Estudios | heredada de 0.8.0; vigente en 0.9.2 |
 | D45 | Distribucion territorial del Formulario | Precision 0.8.0 - normalizacion integral e inteligencia de negocios para Estudios | heredada de 0.8.0; vigente en 0.9.2 |
-| D46 | Correo de avisos | Precision 0.8.0 - normalizacion integral e inteligencia de negocios para Estudios | heredada de 0.8.0; vigente en 0.9.2 |
+| D46 | Correo de avisos | Precision 0.8.0 - normalizacion integral e inteligencia de negocios para Estudios | heredada de 0.8.0; vigente con la modificación de D97 (DI-09) |
 | D47 | Observaciones de funcionarios | Precision 0.8.0 - normalizacion integral e inteligencia de negocios para Estudios | heredada de 0.8.0; vigente en 0.9.2 |
 | D48 | Indice de `inbox_notice` | Precision 0.8.0 - normalizacion integral e inteligencia de negocios para Estudios | heredada de 0.8.0; vigente en 0.9.2 |
 | D49 | Scripts | Precision 0.8.0 - normalizacion integral e inteligencia de negocios para Estudios | heredada de 0.8.0; vigente en 0.9.2 |
@@ -88,7 +88,7 @@ decision no cambia; una decision nueva agrega su fila.
 | D78 | Reportes sin TI inconsistente (hallazgo de E14) | Precisión 0.9.2 - operación y pendientes | vigente |
 | D79 | Consulta rápida del Explorador | Precisión 0.9.2 - operación y pendientes | vigente |
 | D80 | Periodo de consulta | Precisión 0.9.2 - operación y pendientes | vigente |
-| D81 | Aviso de cierre del REQ | Precisión 0.9.2 - operación y pendientes | vigente |
+| D81 | Aviso de cierre del REQ | Precisión 0.9.2 - operación y pendientes | vigente con la precisión de D98 |
 | D82 | Plantilla del aviso de cierre | Precisión 0.9.2 - operación y pendientes | vigente |
 | D83 | Pulido del Formulario Público | Precisión 0.9.2 - operación y pendientes | vigente |
 | D84 | Expedientes de la consulta rápida | Precisión 0.9.2 - operación y pendientes | vigente |
@@ -104,6 +104,9 @@ decision no cambia; una decision nueva agrega su fila.
 | D94 | Ortografía de los mensajes del servidor | Precisión 0.9.4 | vigente |
 | D95 | Compilación atribuida solo con árbol limpio | Precisión 0.9.4 | vigente |
 | D96 | Segunda dirección «Pliego y luz», acceso y vista previa | Continuación 0.9.4 | vigente; complementa D91 |
+| D97 | El correo del Formulario lleva la comunicación completa | Precisión 0.9.9 | vigente; modifica D24 y D46 (DI-09); su despliegue exige el respaldo escrito de la Defensoría |
+| D98 | Sin resolución en el acto | Precisión 0.9.9 | vigente; precisa D81 |
+| D99 | Las primeras atenciones se gestionan en Requerimientos | Precisión 0.9.9 | vigente |
 
 Corte de decisiones: conversacion del 7 de noviembre de 2026 con el responsable del proyecto. Los documentos de octubre son referencias, no mandatos para reproducir todas sus decisiones tecnicas. Esta lista no acredita designaciones personales, produccion o cumplimiento completo.
 
@@ -836,3 +839,29 @@ estadística de 0.9.3.
   contexto y decisión rápida (banda, datos clave y últimas decisiones) con las mismas acciones de la ficha. No cambian
   permisos, comandos, cifras, consultas ni exportaciones.
 
+## Precisión 0.9.9
+
+Decisiones del responsable del 2026-12-10 (encargo directo de 0.9.9). Ninguna requiere migración ni cambia quién lee
+qué.
+
+- **D97. El correo del Formulario lleva la comunicación completa.** Modifica D24 y D46 (DI-09) solo para los dos avisos
+  de una COM del Formulario a Distribución (textos de `DistributionNotices`, sin cambio: marcan «ya avisado»). El
+  cuerpo lleva la comunicación completa: folio, fecha de recepción y riesgo; precauciones de contacto; quién presenta;
+  NNA y otras personas; relato; respuestas; instituciones, y los nombres de los adjuntos, que no se envían. Sirve
+  también para una entrega ANT-1.0 que cae en Distribución (solo RUN y texto). Cierra con un aviso de
+  confidencialidad en vez de «No contiene datos personales». Todo lo escrito por el ciudadano se escapa; sin imágenes
+  ni recursos remotos. Al enviar se revalida que el destinatario aún pueda distribuirla y que siga por distribuir; si
+  no, no sale. Ningún dato ciudadano va al asunto, a los logs, a la auditoría ni a la base: el cuerpo se arma al enviar
+  y no queda copia en Enviados. Los demás avisos internos pasan a HTML sobrio con el contenido de siempre, sin datos
+  personales; el correo al ciudadano sigue en texto plano. Los rótulos de las respuestas tienen una sola fuente
+  (`frontend/src/lib/formulario-rotulos.json`). **Requisito de despliegue:** respaldo escrito de la Defensoría, a
+  cargo del responsable.
+- **D98. Sin resolución en el acto.** Precisa D81. Ya no se resuelve una atención en el acto: se retiran «Resolver
+  ahora», «Resolver atención inmediata» y «Se resolvió en el acto». Nueva atención sigue creando COM + REQ y avisa una
+  vez a la jefatura principal, que abre un Caso o cierra el REQ con REQ_CLOSE. El servidor rechaza, sin escribir nada,
+  ATTENTION_CREATE con `resolve_now`, ATTENTION_RESOLVE y COM_IMMEDIATE. El aviso de cierre de D81 se decide solo en
+  REQ_CLOSE. Lo ya resuelto así (cierre PRIMERA_ATENCION y su resultado) se conserva y se sigue contando en las
+  estadísticas.
+- **D99. Las primeras atenciones se gestionan en Requerimientos.** Se retira la bandeja «Primeras atenciones».
+  Requerimientos suma los filtros «A mi cargo», «Por recibir» y «Entregas enviadas», con las condiciones de la bandeja
+  retirada; Inicio y los enlaces guardados `#atenciones` llevan ahí. No cambia quién ve qué.

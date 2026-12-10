@@ -1175,96 +1175,68 @@ Primero el Formulario y despues SIGER, y solo cuando no queden entregas `ANT-1.0
 Las solicitudes vigentes al apagar no reviven al volver a encender: vencen por su plazo. El aviso de cierre se apaga por
 separado con `siger.mail.citizen.enabled=false`, que exige tener antes apagadas las solicitudes.
 
-## 8. Actualización a 0.9.2 (UV-0.9.2 y U-0.9.2)
+## 8. Actualización de 0.9.8 a 0.9.9 (UV-0.9.9 y U-0.9.9)
 
-Partir de 0.9.1 con esquema 26. La candidata 0.9.2 aplica V27 (fechas y activación de sedes), V28 (índice de avisos) y
-V29 (aviso de cierre del REQ y plantilla de TI). Mantener la configuración de las integraciones durante la
-actualización: el correo ciudadano sigue apagado (C-0.9.2, al final de esta sección). Las entregas sin ACK esperan en
-la cola del Formulario según la sección 5.
+Producción (DDN-SIGER) corre 0.9.8 con esquema 30 (confirmado por el responsable el 2026-12-10). 0.9.9 no trae
+migraciones (el esquema sigue en 30) ni cambia `scripts\`. Cambia el trabajo diario (D98 y D99: sin resolución en el
+acto y las primeras atenciones en Requerimientos) y el correo interno (D97: HTML y, en los avisos del Formulario a
+Distribución, la comunicación completa). Mantener la configuración de las integraciones durante la actualización.
+Las entregas sin ACK esperan en la cola del Formulario según la sección 5.
 
-1. **UV-0.9.2.** Con la entrega de B10 disponible y una ventana autorizada, el responsable actualiza SIGER Validación
-   en DDN-TEST-SIGER (`D:\sigervalidacion`). Usar su cuenta propietaria, su motor, un respaldo propio y destinos nuevos.
-   Aplicar el mismo paquete y la misma vía que se usará en producción. Verificar la actualización en una sesión nueva
-   del navegador y ejecutar `docs/PRUEBAS_MANUALES_0_9_2.md` con sus datos sintéticos. Si falla, detenerse e informar.
-   Antes de actualizar, hacer la comprobación previa de avisos por Caso (abajo).
-2. **U-0.9.2.** Con UV-0.9.2 conforme, el responsable autoriza la ventana y actualiza en DDN-SIGER desde la unidad `D:`.
-   Acordar la ventana sin usuarios. Verificar la huella del ZIP contra la entrega de B10 y comprobar en el manifiesto
-   la versión 0.9.2, el esquema 29, el commit de origen y `automatedTestsExecuted=true`. Con las consultas de solo
-   lectura de U2 (sección 5), comprobar las rutas de MySQL y el espacio libre. Añadir el conteo de `inbox_notice`
-   al inventario previo para dimensionar la creación del índice V28. Registrar cifras, sin filas de avisos. Hacer
-   también la comprobación previa de avisos por Caso (abajo).
+**Requisito previo (D97).** El responsable cuenta con el respaldo escrito de la Defensoría para que el correo del
+Formulario lleve la comunicación completa. Sin ese respaldo no se actualiza: con el correo Graph activo, los avisos a
+Distribución salen con la comunicación completa desde el primer ciclo.
 
-### Comprobación previa de avisos por Caso (UV-0.9.2 y U-0.9.2)
-
-0.9.2 retira el aviso de cierre por Caso: el aviso pasa al REQ (D81) y no hay tratamiento para avisos por Caso
-pendientes. Antes de detener SIGER, en la consola de la cuenta propietaria y con la instancia aún en 0.9.1, pegar
-completo este bloque de solo lectura (las mismas funciones de U2; en producción, raíz `D:\SIGER`; en la validación,
-`D:\sigervalidacion`):
-
-```powershell
-. 'D:\SIGER\scripts\Common.ps1'
-$s=Read-Settings 'D:\SIGER'; Assert-InstanceOwner $s 'la comprobacion previa de avisos'
-$client=$null
-try {
-    $client=MySql-ClientFile $s (Import-Clixml 'D:\SIGER\config\secrets.clixml') 'owner'
-    Require-OwnMySql $s $client
-    Invoke-SigerSql $s $client "SELECT COUNT(*) FROM citizen_mail WHERE template='AVISO_CIERRE'" $s.database
-    Invoke-SigerSql $s $client 'SELECT COUNT(*) FROM case_record WHERE close_notice_by IS NOT NULL' $s.database
-} finally { Remove-SecretFile $client }
-```
-
-Las dos cifras deben ser 0. La primera cuenta los avisos de cierre de 0.9.1, que no tienen `requirement_id` (la
-columna llega con V29) y que 0.9.2 descartaría sin enviarlos; la segunda, los Casos con la marca de aviso. Con
-cualquier cifra distinta de 0, no actualizar: detenerse y consultar al responsable. Registrar solo las cifras.
+1. **UV-0.9.9. Ensayo previo en SIGER Validación.** Con la entrega de 0.9.9 y una ventana autorizada, el responsable
+   actualiza SIGER Validación en DDN-TEST-SIGER (`D:\sigervalidacion`) con el mismo paquete y la misma vía que usará en
+   producción, con su cuenta propietaria, su motor, un respaldo propio y destinos nuevos. Si Validación no corre 0.9.8,
+   primero se lleva a 0.9.8 con el paquete de la etiqueta `v0.9.8`, para ensayar el mismo paso que producción.
+   Verificar en una sesión nueva del navegador y ejecutar la sección 15 (revisión 0.9.9) de `docs/PRUEBAS_MANUALES.md` con datos
+   sintéticos. Si falla, detenerse e informar.
+2. **U-0.9.9.** Con UV-0.9.9 conforme, el responsable autoriza la ventana sin usuarios y actualiza en DDN-SIGER desde
+   la unidad `D:`. Verificar la huella del ZIP contra la entrega y comprobar en el manifiesto la versión 0.9.9, el
+   esquema 30, el commit de origen y `automatedTestsExecuted=true`.
 
 ### Vías de actualización
 
-- **SIGER Updater 1.0.6.** Verificar que la entrega esté registrada en el catálogo del Updater y que coincidan el
-  paquete, las huellas, la versión y el esquema. Usar el flujo de actualización del Updater. Antes de aplicar la
-  candidata, debe haber respaldo vigente y restauración verificada con `Restore-Check.ps1` del paquete candidato.
-  Verificar que el proceso llegó a `COMPLETE`. Ante un rechazo previo a Flyway, evaluar la vía de reintento manual
-  descrita abajo con el responsable.
-- **Manual.** Usar los pasos U3 a U5 de la sección 5 con la cuenta propietaria. Detener SIGER y mantener su MySQL
-  operativo. Tomar un respaldo en un destino nuevo. En la misma ventana, ensayarlo con `Restore-Check.ps1` del paquete
-  candidato y comprobar `restore-result.json` con `completed=true` antes de ejecutar el `Update.ps1` instalado, que
-  delega la migración al paquete. Ejemplo para producción, con `FECHA092` como sufijo del ZIP verificado de B10.
+- **SIGER Updater.** Verificar que la entrega esté registrada en el catálogo del Updater y que coincidan el paquete,
+  las huellas, la versión y el esquema. Antes de aplicar la candidata debe haber respaldo vigente y restauración
+  verificada con `Restore-Check.ps1` del paquete candidato. Verificar que el proceso llegó a `COMPLETE`.
+- **Manual.** Usar los pasos U3 a U5 de la sección 5 con la cuenta propietaria: detener SIGER con su MySQL operativo,
+  respaldar en un destino nuevo, ensayar la restauración con `Restore-Check.ps1` del paquete candidato
+  (`restore-result.json` con `completed=true`) y ejecutar el `Update.ps1` instalado. Ejemplo para producción, con
+  `FECHA099` como sufijo del ZIP verificado.
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File 'D:\SIGER\scripts\Backup.ps1' -Root 'D:\SIGER' -Destination 'D:\Respaldos-SIGER\previo-0.9.2'
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File 'D:\Entregas\SIGER-FECHA092\scripts\Restore-Check.ps1' -Root 'D:\SIGER' -BackupDirectory 'D:\Respaldos-SIGER\previo-0.9.2' -Destination 'D:\SIGER-RESTORE-PREVIO-092'
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File 'D:\SIGER\scripts\Backup.ps1' -Root 'D:\SIGER' -Destination 'D:\Respaldos-SIGER\previo-0.9.9'
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File 'D:\Entregas\SIGER-FECHA099\scripts\Restore-Check.ps1' -Root 'D:\SIGER' -BackupDirectory 'D:\Respaldos-SIGER\previo-0.9.9' -Destination 'D:\SIGER-RESTORE-PREVIO-099'
 ```
 
 Con el respaldo y su restauración conformes, ejecutar `Update.ps1` y, al quedar en `PENDING_START`, iniciar SIGER.
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File 'D:\SIGER\scripts\Update.ps1' -Root 'D:\SIGER' -Release 'D:\Entregas\SIGER-FECHA092' -BackupDirectory 'D:\Respaldos-SIGER\previo-0.9.2'
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File 'D:\SIGER\scripts\Update.ps1' -Root 'D:\SIGER' -Release 'D:\Entregas\SIGER-FECHA099' -BackupDirectory 'D:\Respaldos-SIGER\previo-0.9.9'
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File 'D:\SIGER\scripts\Start.ps1' -Root 'D:\SIGER'
 ```
 
-**Falla de actualización.** Si `MIGRATION_FAILED` se debió únicamente al rechazo del respaldo antes de Flyway y
-coinciden el diario y la constancia privada, seguir «Respaldo vigente y reintento tras un rechazo previo a Flyway»
-(sección 4). Usar la misma candidata, un respaldo nuevo, su restauración comprobada con el paquete y
-`-RetryBackupRejected` del `Update.ps1` del paquete. Ante otra falla, detenerse, conservar el respaldo, el descriptor,
-el diario y los logs, e informar según U5.
+**Falla de actualización.** Ante un rechazo del respaldo previo a Flyway, seguir «Respaldo vigente y reintento tras un
+rechazo previo a Flyway» (sección 4). Ante otra falla, detenerse, conservar el respaldo, el descriptor, el diario y
+los logs, e informar según U5.
 
 ### Comprobación de ambas instancias
 
-Confirmar en `Estado.ps1` la salud `UP`, versión 0.9.2, esquema 29 y `COMPLETE`. Hacer las verificaciones de solo
-lectura de U6 y confirmar el marcador `ACTIVACION_SEDES_V27`, el índice `ix_notice_resource` y, en Auditoría y
-operación, la plantilla del aviso de cierre en su versión 1 (versión inicial del sistema). Si entraron entregas
-después del arranque, contabilizarlas al comparar la base activa con el ensayo de restauración, según U6.
+Confirmar en `Estado.ps1` la salud `UP`, versión 0.9.9, esquema 30 y `COMPLETE`, y hacer las verificaciones de solo
+lectura de U6. En una sesión nueva del navegador: el menú ya no muestra «Primeras atenciones»; Requerimientos ofrece
+«A mi cargo», «Por recibir» y «Entregas enviadas», y Nueva atención ya no ofrece resolver en el acto. Con el correo
+Graph activo, solo en Validación y con datos sintéticos: el aviso de una COM del Formulario llega en HTML con la
+comunicación completa y el aviso de confidencialidad, y no queda copia en Enviados del remitente. Registrar el
+resultado y la vía usada en el registro de producción, sin datos ciudadanos ni secretos.
 
-Abrir una sesión nueva del navegador, verificar la versión en la interfaz y que el Explorador estadístico carga con
-una cuenta con Reportes. En producción, comprobar en Auditoría y operación que la integración mantiene el modo
-previo y que el Formulario vuelve a sondear si estaba en automático. Registrar el resultado y la vía usada en la
-bitácora de producción, sin datos ciudadanos ni secretos.
+### C-0.9.2. Encender el aviso de cierre
 
-### C-0.9.2. Encender el aviso de cierre (después de U-0.9.2)
-
-Reemplaza a C-0.9.1 (sección 7.2), que no se ejecuta: el correo ciudadano no se enciende mientras producción siga en
-0.9.1. Requiere U-0.9.2 conforme y autorización expresa del responsable. Se hace con el cambio y la detención de la
+Sigue pendiente. Reemplaza a C-0.9.1 (sección 7.2), que no se ejecuta. Requiere producción en 0.9.2 o posterior (hoy
+0.9.8; U-0.9.2 quedó superado) y autorización expresa del responsable. Se hace con el cambio y la detención de la
 sección 7.2 (`siger.mail.citizen.enabled=true`, `correo-graph.json` en modo GRAPH y la prueba controlada de Graph
 conforme). Resultado esperado: «Correo al ciudadano · Habilitado» en Auditoría y operación; al cerrar un REQ cuyo
 ingreso trae un correo declarado válido, el diálogo ofrece «Dar aviso de cierre de gestión», desmarcada, con la
-vista previa antes de confirmar; cerrar un Caso no ofrece el aviso. Las solicitudes de antecedentes (H-0.9.1) quedan
-después de U-0.9.2, con sus propios requisitos.
+vista previa antes de confirmar; cerrar un Caso no ofrece el aviso. Las solicitudes de antecedentes (H-0.9.1) tienen sus propios requisitos.
