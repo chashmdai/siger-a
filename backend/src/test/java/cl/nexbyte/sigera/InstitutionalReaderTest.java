@@ -565,17 +565,19 @@ class InstitutionalReaderTest {
   out.put("req",where("SELECT * FROM requirement",r->access.reqRead(a,r)));
   out.put("cas",where("SELECT * FROM case_record",c->access.caseRead(a,c)));
   out.put("flujos",where("SELECT * FROM flow_request",f->queries.flowVisible(a,f)));
-  out.put("atenciones",where("SELECT r.* FROM requirement r WHERE EXISTS(SELECT 1 FROM attention_record t WHERE t.requirement_id=r.id)",r->access.reqRead(a,r)));
   out.put("tareas",where("SELECT * FROM task_item WHERE executor_id="+a.id(),t->access.caseRead(a,db.one("SELECT * FROM case_record WHERE id=?",n(t,"case_id")))));
   out.put("avisos",where("SELECT * FROM inbox_notice WHERE user_id="+a.id(),x->true));
   return out;
  }
 
  @Test void bandejasEquivalentesAAccess(){
-  fixture();headReader();var x=regional();
+  fixture();headReader();var x=regional();long receiving=0;
   for(String who:List.of(READER,MIXED,HEAD_READER,HEAD,PROF,ADMIN,DIST,"gabinete",DIR_UPR,DIR_UPD,DIR_UEP,COORD,PROF_REG,"ti")){
    var a=access.actor(who);
    expected(a).forEach((kind,ids)->assertEquals(ids,board(a,kind,"all"),who+" / "+kind));
+   // D99 (0.9.9): "Por recibir" de Requerimientos es exactamente la recepcion pendiente que decide Access.
+   var incoming=where("SELECT * FROM requirement",r->access.pendingAttentionRecipient(a,r));
+   assertEquals(incoming,board(a,"req","incoming"),who+" / por recibir");receiving+=incoming.size();
    // G08a: predicados SQL del buscador = Attention.mayRead, Queries.solVisible y la regla de coincidencias visibles.
    var v=boards.visibility(a);
    assertEquals(where("SELECT r.* FROM requirement r WHERE EXISTS(SELECT 1 FROM attention_record t WHERE t.requirement_id=r.id)",r->attention.mayRead(a,r)),
@@ -585,6 +587,7 @@ class InstitutionalReaderTest {
      ||s(p,"source").equals("FICHA")&&attention.mayRead(a,db.one("SELECT * FROM requirement WHERE id=?",n(p,"requirement_id")))),
     where("SELECT p.id FROM "+PersonSearch.REFERENCES+" WHERE "+PersonSearch.visible(v),q->true),who+" / coincidencias");
   }
+  assertTrue(receiving>0,"el fixture tiene una entrega por recibir");
   assertTrue(db.count("SELECT COUNT(*) FROM person_reference WHERE source='FICHA'")>0&&db.count("SELECT COUNT(*) FROM person_reference WHERE source='FORMULARIO'")>0,"el fixture tiene coincidencias de ficha y del Formulario");
   // El lector ve las bandejas de expedientes completas; tareas y avisos siguen siendo personales.
   var reader=access.actor(READER);
@@ -599,7 +602,6 @@ class InstitutionalReaderTest {
   assertTrue(board(upd,"req","all").containsAll(List.of(x.req(),x.closedReq(),x.attention())));
   assertTrue(board(upd,"cas","all").contains(x.caseId()));
   assertTrue(board(upd,"flujos","all").contains(x.flow()));
-  assertTrue(board(upd,"atenciones","all").contains(x.attention()));
   assertFalse(board(upd,"sol","pending").contains(x.solPending()),"SOL por asumir: solo las de su recepcion");
   for(String other:List.of(DIR_UPR,DIR_UEP)){
    var a=access.actor(other);

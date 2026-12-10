@@ -1,10 +1,16 @@
 /** Fichas con detalle propio: #COM/1, #SOL/1, #REQ/1, #CAS/1, #FLUJO/1. */
 export const DETAIL_KINDS = ['COM', 'SOL', 'REQ', 'CAS', 'FLUJO'];
 /** Bandejas paginadas por el servidor (/api/worklist/{kind}). */
-export const BOARDS = ['com', 'sol', 'req', 'cas', 'flujos', 'tareas', 'avisos', 'atenciones'];
+export const BOARDS = ['com', 'sol', 'req', 'cas', 'flujos', 'tareas', 'avisos'];
 
-/** Ficha que abre una fila de bandeja. Las tareas abren su Caso; las atenciones, su REQ. */
-export const BOARD_DETAIL: Record<string, string> = {com: 'COM', sol: 'SOL', req: 'REQ', cas: 'CAS', flujos: 'FLUJO', atenciones: 'REQ', tareas: 'CAS'};
+/** Ficha que abre una fila de bandeja. Las tareas abren su Caso. */
+export const BOARD_DETAIL: Record<string, string> = {com: 'COM', sol: 'SOL', req: 'REQ', cas: 'CAS', flujos: 'FLUJO', tareas: 'CAS'};
+
+/**
+ * Enlaces guardados de la bandeja retirada de primeras atenciones (0.9.9, D99): llevan a Requerimientos con el filtro
+ * equivalente; los filtros sin equivalente abren la bandeja completa.
+ */
+const ATTENTION_FILTERS: Record<string, string> = {mine: 'mine', incoming: 'incoming', outgoing: 'outgoing', followup: 'without_case', closed: 'closed'};
 
 /**
  * "#req?filter=open" -> {view:'req', filter:'open'}; "#REQ/3" -> detalle. El texto de busqueda nunca va en la ruta (G08c):
@@ -16,6 +22,7 @@ export function parseRoute(route: string) {
   if (path.startsWith(TRACK_ROUTE + '/')) return {view: TRACK_ROUTE, filter: '', isDetail: false, kind: TRACK_ROUTE, id: undefined};
   const [kind, id] = path.split('/');
   const params = new URLSearchParams(search ?? '');
+  if (path === 'atenciones') return {view: 'req', filter: ATTENTION_FILTERS[params.get('filter') ?? ''] ?? '', isDetail: false, kind: 'req', id: undefined};
   return {view: path, filter: params.get('filter') ?? '', isDetail: path.includes('/'), kind, id};
 }
 

@@ -32,7 +32,7 @@ class Attention040Test {
   assertThrows(Problem.class,()->run("profesional.upd","ATTENTION_SAVE",req,Map.of("form",form("EN_ATENCION"),"reason","Fuera de alcance")));
   run("administrativo","ATTENTION_SEND",req,Map.of("recipient_kind","PROFESIONAL","scope_id",scope(),"user_id",user("profesional"),"reason","Continuar primera atencion"));
   assertEquals(user("administrativo"),n(db.one("SELECT attention_user FROM requirement WHERE id=?",req),"attention_user"));
-  assertTrue(((Number)boards.page(access.actor("profesional"),"atenciones",0,25,"","incoming",null).get("total")).longValue()>0);
+  assertTrue(((Number)boards.page(access.actor("profesional"),"req",0,25,"","incoming",null).get("total")).longValue()>0);
   long handoff=n(db.one("SELECT id FROM attention_handoff WHERE requirement_id=?",req),"id");
   run("profesional","ATTENTION_DECIDE",req,Map.of("handoff_id",handoff,"decision","RECIBIDA","reason","Atiendo a la persona"));
   assertEquals(scope(),n(db.one("SELECT principal_scope FROM requirement WHERE id=?",req),"principal_scope"));

@@ -2,7 +2,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {dashboardSection, pendingRows} from '../src/features/dashboard/dashboardModel.ts';
-import {reopeningRoute, reopeningTarget} from '../src/app/routes.ts';
+import {parseRoute, reopeningRoute, reopeningTarget} from '../src/app/routes.ts';
 import {pendingReopenings, reopeningCase} from '../src/features/detail/reopeningModel.ts';
 
 const queue = (route: string, items: object[]) => ({route, title: route, page: {items, total: items.length}});
@@ -18,7 +18,7 @@ test('Inicio prioriza las funciones de coordinación y conserva la elección exp
 
 test('Continuidad: la solicitud es una decisión distinta de la atención y abre la ficha con su destino', () => {
   const row = {id: 5, reopening_id: 18, age_business_days: 2, requested_ms: 10};
-  assert.deepEqual(pendingRows([queue('atenciones', [{id: 5, age_business_days: 2, created_ms: 18}]), queue('req', [row, row])]).map(p => p.row.reopening_id),
+  assert.deepEqual(pendingRows([queue('req', [{id: 5, age_business_days: 2, created_ms: 18}]), queue('req', [row, row])]).map(p => p.row.reopening_id),
     [18, undefined]);
   assert.equal(reopeningTarget(reopeningRoute(5, 18)), 18);
   assert.equal(reopeningTarget('CAS/5?reapertura=18'), undefined);
@@ -38,10 +38,11 @@ test('ordena por antigüedad y no repite un registro presente en dos colas', () 
   assert.deepEqual(rows.map(p => `${p.queue.route}:${p.row.id}`), ['sol:2', 'cas:1', 'sol:1']);
 });
 
-test('sin antigüedad (tareas) se ordenan al final por fecha; atenciones y REQ son el mismo registro', () => {
+test('sin antigüedad (tareas) se ordenan al final por fecha; una atención en dos colas de REQ es un solo registro', () => {
   const rows = pendingRows([
     queue('tareas', [{id: 9, due_ms: 50}, {id: 8, due_ms: 20}]),
-    queue('atenciones', [{id: 3, age_business_days: 1}]),
+    queue('req', [{id: 3, age_business_days: 1}]),
+    queue('req', [{id: 3, age_business_days: 1}]),
   ]);
   assert.deepEqual(rows.map(p => p.row.id), [3, 8, 9]);
   assert.deepEqual(pendingRows([]), []);
@@ -52,4 +53,10 @@ test('el contador usa los totales del servidor y ofrece ver las colas que no cab
   const queues = [{route: 'com', page: {items: [{id: 1}, {id: 2}], total: 10}}, {route: 'sol', page: {items: [{id: 3}], total: 1}}];
   assert.equal(totalOf(queues), 11);
   assert.deepEqual(hidden(queues).map(q => q.route), ['com']);
+});
+
+test('D99: los enlaces de la bandeja retirada de primeras atenciones llevan a Requerimientos', () => {
+  for (const [filter, expected] of [['incoming', 'incoming'], ['mine', 'mine'], ['outgoing', 'outgoing'], ['followup', 'without_case'], ['created', ''], ['', '']])
+    assert.deepEqual(parseRoute('atenciones' + (filter ? '?filter=' + filter : '')), {view: 'req', filter: expected, isDetail: false, kind: 'req', id: undefined});
+  assert.equal(parseRoute('req?filter=incoming').filter, 'incoming');
 });

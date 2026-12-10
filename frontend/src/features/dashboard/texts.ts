@@ -20,11 +20,8 @@ const TEXT: Record<string, string> = {
   'Proximos recordatorios (7 dias)': 'Próximos recordatorios (7 días)',
   'Atencion ciudadana': 'Atención ciudadana',
   'Un REQ desde el primer contacto; datos parciales y entregas sin una SOL artificial.': 'Un REQ desde el primer contacto, con datos parciales y entregas sin una SOL artificial.',
-  'Continuar ficha y registrar resultado': 'Continúa la ficha y registra el resultado',
   'Recibir o devolver con fundamento': 'Recíbelas o devuélvelas con fundamento',
   'Aun bajo encargo de origen': 'Siguen a cargo de quien las envió',
-  'Jefatura abre Caso en el mismo REQ': 'La jefatura abre el Caso en el mismo REQ',
-  'Atenciones iniciadas por mi': 'Atenciones iniciadas por mí',
   'Una atencion, varios Casos posibles': 'Una atención, varios Casos posibles',
   'Lineas de gestion': 'Líneas de gestión',
   'Periodo vigente': 'Período vigente',
@@ -47,7 +44,7 @@ const BY_PLAIN = new Map(Object.entries(TEXT).map(([k, v]) => [plain(k), v]));
 export const say = (value: string) => BY_PLAIN.get(plain(value)) ?? value;
 
 /** Metricas que piden una accion de quien las ve cuando son mayores que cero. */
-export const ACTIONABLE = new Set(['com/pending', 'sol/returned', 'sol/pending', 'cas/review', 'flujos/incoming', 'cas/unacknowledged', 'cas/returned', 'tareas/overdue', 'atenciones/incoming', 'atenciones/followup', 'avisos/unread']);
+export const ACTIONABLE = new Set(['com/pending', 'sol/returned', 'sol/pending', 'cas/review', 'flujos/incoming', 'cas/unacknowledged', 'cas/returned', 'tareas/overdue', 'req/incoming', 'avisos/unread']);
 
 /** Saludo segun la hora de Chile continental. */
 export function greeting() {

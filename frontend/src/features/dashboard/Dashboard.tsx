@@ -16,8 +16,9 @@ import {ageLabel, isTerminal} from '../worklist/boardModel';
 import {dashboardSection, hidden, pendingRows, totalOf} from './dashboardModel';
 import {OperationalHealth} from './OperationalHealth';
 
-/** Colas resumidas que se muestran en cada espacio de trabajo. */
-const QUEUES_BY_SECTION: Record<string, string[]> = {distribution: ['com'], management: ['sol', 'cas', 'atenciones', 'req'], personal: ['tareas', 'atenciones'], overview: [], intake: ['atenciones'], technical: [], audit: [], institutional: []};
+/** Colas resumidas que se muestran en cada espacio de trabajo: la bandeja entera o solo un filtro ("req/incoming"). */
+const QUEUES_BY_SECTION: Record<string, string[]> = {distribution: ['com'], management: ['sol', 'cas', 'req'], personal: ['tareas', 'req/incoming', 'req/mine'], overview: [], intake: ['req/incoming', 'req/mine'], technical: [], audit: [], institutional: []};
+const shown = (role: string, q: Row) => (QUEUES_BY_SECTION[role] ?? []).some(k => k === text(q, 'route') || k === text(q, 'route') + '/' + text(q, 'filter'));
 
 const goto = (r: Row) => {location.hash = boardRoute(text(r, 'route'), text(r, 'filter'));};
 
@@ -46,7 +47,7 @@ export default function Dashboard({ctx, version}: {ctx: Context; version: number
   }, [version, ctx.user.id]);
 
   const sections = list(data, 'sections'), section = dashboardSection(sections, selected), role = section ? text(section, 'id') : '';
-  const queues = list(data, 'queues').filter(q => (QUEUES_BY_SECTION[role] ?? []).includes(text(q, 'route')));
+  const queues = list(data, 'queues').filter(q => shown(role, q));
   const registrar = has(ctx.user, ...REGISTRAR_ROLES), operative = has(ctx.user, 'ADMINISTRATIVO', 'PROFESIONAL', 'JEFATURA', 'DIRECCION', 'DISTRIBUIDOR');
   // La primera atencion es la accion principal solo de quien atiende publico; para las demas funciones es un acceso mas.
   const attends = has(ctx.user, 'ADMINISTRATIVO');
@@ -84,7 +85,7 @@ export default function Dashboard({ctx, version}: {ctx: Context; version: number
           {say(text(q, 'title'))}: ver las {number(obj(q, 'page'), 'total')}</button>)}</p>}
       </Panel>}
       {role === 'intake' && <div className="actions">
-        <a className="button" href="#atenciones?filter=incoming"><Icon name="handoff" size={18}/>Entregas por recibir</a>
+        <a className="button" href="#req?filter=incoming"><Icon name="handoff" size={18}/>Entregas por recibir</a>
         <a className="button" href="#com?filter=mine"><Icon name="mail" size={18}/>Mis registros</a>
       </div>}
       {role === 'overview' && <Callout tone="neutral">COM, SOL, REQ y Caso no son equivalentes: un REQ puede contener varios Casos. Los conteos se calculan sobre tu alcance autorizado, no sobre una página de resultados.</Callout>}

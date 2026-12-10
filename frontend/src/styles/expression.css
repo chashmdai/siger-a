@@ -118,7 +118,7 @@ button.primary:hover:not(:disabled), .button.primary:hover, .decision-band .deci
 /* ---- Color de cada tipo de registro: el mismo mundo cromatico en fichas, cifras y filas (el texto del tipo siempre visible) ---- */
 [data-kind=COM], .metric[data-route=com] { --accent: var(--kind-com-dot); --accent-wash: var(--kind-com-bg); }
 [data-kind=SOL], .metric[data-route=sol] { --accent: var(--kind-sol-dot); --accent-wash: var(--kind-sol-bg); }
-[data-kind=REQ], .metric[data-route=req], .metric[data-route=atenciones] { --accent: var(--kind-req-dot); --accent-wash: var(--kind-req-bg); }
+[data-kind=REQ], .metric[data-route=req] { --accent: var(--kind-req-dot); --accent-wash: var(--kind-req-bg); }
 [data-kind=CAS], .metric[data-route=cas] { --accent: var(--kind-cas-dot); --accent-wash: var(--kind-cas-bg); }
 [data-kind=FLUJO], .metric[data-route=flujos] { --accent: var(--kind-flujo-dot); --accent-wash: var(--kind-flujo-bg); }
 

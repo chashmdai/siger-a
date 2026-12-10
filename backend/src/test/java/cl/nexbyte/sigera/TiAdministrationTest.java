@@ -186,8 +186,10 @@ class TiAdministrationTest {
         var tiActor=access.actor("ti");
         for(var d:List.of(Map.entry("COM",com),Map.entry("SOL",sol),Map.entry("REQ",req),Map.entry("CAS",cas),Map.entry("FLUJO",flowId),Map.entry("COM",pending)))
             assertEquals(403,read(()->queries.detail(tiActor,d.getKey(),d.getValue())),d.getKey());
-        for(String kind:List.of("com","sol","req","cas","flujos","atenciones","tareas"))
+        for(String kind:List.of("com","sol","req","cas","flujos","tareas"))
             assertEquals(0L,boards.page(tiActor,kind,0,25,"","all",null).get("total"),kind);
+        // D99 (0.9.9): la bandeja de primeras atenciones ya no existe; sus filtros estan en Requerimientos.
+        assertEquals(400,assertThrows(Problem.class,()->boards.page(access.actor("distribucion"),"atenciones",0,25,"","all",null)).status);
         assertTrue(boards.page(access.actor("distribucion"),"com",0,25,"","all",null).get("total") instanceof Long t&&t>0);
     }
 

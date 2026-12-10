@@ -25,13 +25,12 @@ export function menuFor(user: User, unread: number): MenuGroup[] {
     ]],
     ['Atención ciudadana', [
       [{path: 'atencion', label: 'Nueva atención', icon: 'attention', hint: 'Registrar un primer contacto (crea COM y REQ)'}, has(user, 'ADMINISTRATIVO', 'PROFESIONAL', 'JEFATURA', 'DIRECCION')],
-      [{path: 'atenciones', label: 'Primeras atenciones', icon: 'people', hint: 'Fichas en curso, entregas y seguimiento'}, read],
       [{path: 'nuevo', label: 'Ingreso por clasificar', icon: 'inbox', hint: 'Registrar una comunicación externa (solo COM)'}, operative],
     ]],
     ['Expedientes', [
       [{path: 'com', label: 'Comunicaciones', icon: 'mail'}, read],
       [{path: 'sol', label: 'Solicitudes', icon: 'send', hint: 'Solicitudes enviadas a una jefatura'}, management || institutional || has(user, 'DISTRIBUIDOR')],
-      [{path: 'req', label: 'Requerimientos', icon: 'folder'}, read],
+      [{path: 'req', label: 'Requerimientos', icon: 'folder', hint: 'Incluye las primeras atenciones y sus entregas'}, read],
       [{path: 'cas', label: 'Casos', icon: 'briefcase'}, institutional || has(user, 'PROFESIONAL', 'JEFATURA', 'DIRECCION', 'LECTURA')],
       [{path: 'flujos', label: 'Colaboraciones y traslados', icon: 'flow'}, management || institutional],
     ]],

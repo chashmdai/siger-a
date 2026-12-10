@@ -132,8 +132,6 @@ public class BoardQueries {
     private Spec spec(Visibility v,String kind){
         Actor a=v.a;
         return switch(kind){
-            case "atenciones"->new Spec("r.id,r.folio,r.principal_scope,CASE WHEN "+AttentionAuthority.current("r")+" THEN r.attention_user END AS attention_user,CASE WHEN "+AttentionAuthority.current("r")+" THEN r.attention_scope END AS attention_scope,r.created_by,r.created_ms,r.revision,r.state AS req_state,c.subject,t.modality,t.updated_ms,"+Attention.stateSql("r","t")+" AS state", "requirement r JOIN attention_record t ON t.requirement_id=r.id JOIN communication c ON c.id=r.communication_id",v.reqRead("r"),"r.principal_scope","LOWER(CONCAT(COALESCE(r.folio,''),' ',c.subject))","t.updated_ms DESC,r.id DESC")
-                .sorted("created_ms","principal_scope","folio","r.id","date","r.created_ms","updated","t.updated_ms","subject","LOWER(c.subject)","scope",scopeCode("r.principal_scope"));
             // Marca de la bandeja (D23): solo columnas de lectura; condiciones, filtros, orden y visibilidad no cambian.
             case "com"->new Spec("c.id,c.folio,c.subject,c.channel,c.state,c.origin_scope,c.created_ms,c.received_ms,c.revision,c.created_by,"
                 +OriginRegion.formularioSql("c")+" AS origin_region,"+RISK_SQL+" AS risk_value,CASE WHEN ("+filter(v,"com","pending")+") THEN 1 ELSE 0 END AS to_distribute","communication c",v.comRead("c"),"c.origin_scope","LOWER(CONCAT(COALESCE(c.folio,''),' ',c.subject))","c.id DESC")
@@ -158,12 +156,6 @@ public class BoardQueries {
         String f=value==null?"":value;long now=System.currentTimeMillis();
         if(f.isBlank()||f.equals("all"))return "1=1";
         return switch(kind+":"+f){
-            case "atenciones:mine"->"r.attention_user="+v.a.id()+" AND "+at("r.attention_scope",v.registrars)+" AND "+AttentionAuthority.current("r")+" AND r.state='ABIERTO' AND NOT EXISTS(SELECT 1 FROM case_record ac WHERE ac.requirement_id=r.id)";
-            case "atenciones:incoming"->v.attentionReceiver("r");
-            case "atenciones:outgoing"->"EXISTS(SELECT 1 FROM attention_handoff ah WHERE ah.requirement_id=r.id AND ah.sent_by="+v.a.id()+" AND "+AttentionAuthority.pending("ah")+")";
-            case "atenciones:created"->"r.created_by="+v.a.id();
-            case "atenciones:followup"->"r.state='ABIERTO' AND t.followup_required=TRUE AND "+at("r.principal_scope",v.heads)+" AND NOT EXISTS(SELECT 1 FROM case_record ac WHERE ac.requirement_id=r.id)";
-            case "atenciones:closed"->"r.state='CERRADO'";
             case "com:pending"->"c.state='NUEVA' AND "+v.distribution("c");
             case "com:mine"->"c.created_by="+v.a.id();
             // Con datos estadisticos pendientes (E13): la misma regla de COMPLETITUD del motor, sobre lo que la bandeja ya deja leer.
@@ -172,6 +164,10 @@ public class BoardQueries {
             // Filtros de decision propia: con la consulta institucional el permiso ya no los acota.
             case "sol:pending"->"s.state='PENDIENTE' AND "+at("s.destination_scope",v.receivers);
             case "sol:returned"->"s.state='DEVUELTA' AND "+v.distribution("c");
+            // Primeras atenciones en Requerimientos (0.9.9, D99): las mismas condiciones de la bandeja retirada.
+            case "req:mine"->"r.attention_user="+v.a.id()+" AND "+at("r.attention_scope",v.registrars)+" AND "+AttentionAuthority.current("r")+" AND r.state='ABIERTO' AND NOT EXISTS(SELECT 1 FROM case_record ac WHERE ac.requirement_id=r.id)";
+            case "req:incoming"->v.attentionReceiver("r");
+            case "req:outgoing"->"EXISTS(SELECT 1 FROM attention_handoff ah WHERE ah.requirement_id=r.id AND ah.sent_by="+v.a.id()+" AND "+AttentionAuthority.pending("ah")+")";
             case "req:open"->"r.state='ABIERTO'";
             case "req:closed"->"r.state='CERRADO'";
             case "req:without_case"->"r.state='ABIERTO' AND NOT EXISTS(SELECT 1 FROM case_record wc WHERE wc.requirement_id=r.id)";
@@ -332,8 +328,9 @@ public class BoardQueries {
             queues.add(queue(v,"Próximos recordatorios (7 días)","tareas","soon"));
         }
         if(!v.registrars.isEmpty()){
-            sections.add(section("intake","Atención ciudadana","Un REQ desde el primer contacto; datos parciales y entregas sin una SOL artificial.",List.of(metric(v,"Atenciones a mi cargo","atenciones","mine","Continuar ficha y registrar resultado"),metric(v,"Entregas por recibir","atenciones","incoming","Recibir o devolver con fundamento"),metric(v,"Entregas enviadas","atenciones","outgoing","Aún bajo encargo de origen"),head?metric(v,"Seguimiento por asignar","atenciones","followup","Jefatura abre Caso en el mismo REQ"):metric(v,"Atenciones iniciadas por mi","atenciones","created","Seguimiento de tus entregas"))));
-            queues.add(queue(v,"Primeras atenciones por recibir","atenciones","incoming"));queues.add(queue(v,"Atenciones a mi cargo","atenciones","mine"));
+            // Desde 0.9.9 (D99) las primeras atenciones se gestionan en Requerimientos, con sus mismos filtros.
+            sections.add(section("intake","Atención ciudadana","Un REQ desde el primer contacto; datos parciales y entregas sin una SOL artificial.",List.of(metric(v,"Atenciones a mi cargo","req","mine","Continuar la ficha o entregarla"),metric(v,"Entregas por recibir","req","incoming","Recibir o devolver con fundamento"),metric(v,"Entregas enviadas","req","outgoing","Aún bajo encargo de origen"))));
+            queues.add(queue(v,"Entregas por recibir","req","incoming"));queues.add(queue(v,"Atenciones a mi cargo","req","mine"));
         }
         if(v.institutional)sections.add(section("institutional","Consulta institucional","Lectura de todos los registros, sin facultades de gestión. No incluye constancias ni documentos reservados.",List.of(metric(v,"Comunicaciones","com","all","Todas las COM registradas"),metric(v,"REQ abiertos","req","open","En toda la institución"),metric(v,"Casos abiertos","cas","open","En toda la institución"),metric(v,"Peticiones entre unidades pendientes","flujos","pending","Colaboraciones, derivaciones y transferencias"))));
         // Con la consulta institucional el resumen "de mi alcance" seria institucional: lo reemplaza la seccion anterior.

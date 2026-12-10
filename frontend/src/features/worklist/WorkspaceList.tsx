@@ -23,10 +23,9 @@ import {noticeText} from './noticeModel';
 
 type Board = {title: string; lead: string; icon: IconName; empty: string};
 const BOARDS: Record<string, Board> = {
-  atenciones: {title: 'Primeras atenciones', icon: 'people', lead: 'Atenciones registradas como REQ desde el primer contacto: completa la ficha, entrégala o resuélvela.', empty: 'No hay atenciones para este filtro.'},
   com: {title: 'Comunicaciones', icon: 'mail', lead: 'Todo lo recibido, tal como se registró. Las que están por distribuir esperan su clasificación.', empty: 'No hay comunicaciones para este filtro.'},
   sol: {title: 'Solicitudes', icon: 'send', lead: 'Encargos a una jefatura. Al asumir una Solicitud nace su Requerimiento.', empty: 'No hay solicitudes para este filtro.'},
-  req: {title: 'Requerimientos', icon: 'folder', lead: 'Lo que la Defensoría asumió. Un Requerimiento puede tener varios Casos y su jefatura principal lo cierra de forma expresa.', empty: 'No hay requerimientos para este filtro.'},
+  req: {title: 'Requerimientos', icon: 'folder', lead: 'Lo que la Defensoría asumió, también desde una primera atención. Un Requerimiento puede tener varios Casos y su jefatura principal lo cierra de forma expresa.', empty: 'No hay requerimientos para este filtro.'},
   cas: {title: 'Casos', icon: 'briefcase', lead: 'Líneas de gestión profesional dentro de un Requerimiento. Las tareas pendientes impiden el cierre.', empty: 'No hay Casos para este filtro.'},
   flujos: {title: 'Colaboraciones y traslados', icon: 'flow', lead: 'Colaboraciones, derivaciones y transferencias entre unidades, y su decisión.', empty: 'No hay peticiones entre unidades para este filtro.'},
   tareas: {title: 'Mis tareas', icon: 'tasks', lead: 'Recordatorios de los Casos en que participas. Una tarea pendiente impide cerrar su Caso.', empty: 'No tienes tareas para este filtro.'},
@@ -34,10 +33,9 @@ const BOARDS: Record<string, Board> = {
 };
 /** Filtros que reconoce /api/worklist/{kind}; el primero es el predeterminado salvo en tareas. */
 const FILTERS: Record<string, [string, string][]> = {
-  atenciones: [['all', 'Todas'], ['mine', 'A mi cargo'], ['incoming', 'Por recibir'], ['outgoing', 'Entregas enviadas'], ['created', 'Iniciadas por mí'], ['followup', 'Seguimiento por asignar'], ['closed', 'Resueltas']],
   com: [['all', 'Todas'], ['pending', 'Por distribuir'], ['mine', 'Mis ingresos'], ['stat_pending', 'Con datos estadísticos pendientes']],
   sol: [['all', 'Todas'], ['pending', 'Por asumir'], ['returned', 'Devueltas a Distribución'], ['stat_pending', 'Con datos estadísticos pendientes']],
-  req: [['all', 'Todos'], ['open', 'Abiertos'], ['closed', 'Cerrados'], ['without_case', 'Abiertos sin Caso'], ['ready', 'Sin bloqueos para cierre'], ['reopenings', 'Solicitudes de continuidad'], ['stat_pending', 'Con datos estadísticos pendientes']],
+  req: [['all', 'Todos'], ['open', 'Abiertos'], ['closed', 'Cerrados'], ['without_case', 'Abiertos sin Caso'], ['mine', 'A mi cargo'], ['incoming', 'Por recibir'], ['outgoing', 'Entregas enviadas'], ['ready', 'Sin bloqueos para cierre'], ['reopenings', 'Solicitudes de continuidad'], ['stat_pending', 'Con datos estadísticos pendientes']],
   cas: [['all', 'Todos'], ['mine', 'Mis Casos abiertos'], ['open', 'Abiertos'], ['closed', 'Cerrados'], ['review', 'Cierres por revisar'], ['unacknowledged', 'Asignaciones sin acuse'], ['returned', 'Mis cierres devueltos']],
   flujos: [['all', 'Todos'], ['pending', 'Pendientes'], ['incoming', 'Para mi decisión'], ['outgoing', 'Solicitados por mi ámbito']],
   tareas: [['pending', 'Pendientes'], ['overdue', 'Vencidas'], ['soon', 'Próximos 7 días'], ['all', 'Incluye terminadas']],
@@ -46,7 +44,7 @@ const FILTERS: Record<string, [string, string][]> = {
 export const PAGE_SIZE = 25;
 const defaultFilter = (kind: string, initial: string) => initial || (kind === 'tareas' ? 'pending' : 'all');
 /** Bandejas con vista previa a la derecha en pantallas anchas (fichas con banda de decision). */
-const PREVIEW = ['com', 'sol', 'req', 'cas', 'flujos', 'atenciones'];
+const PREVIEW = ['com', 'sol', 'req', 'cas', 'flujos'];
 
 /** Antiguedad de la fila (F1, dias habiles calculados por el servidor) con su fecha. */
 function Age({r, at}: {r: Row; at: unknown}) {
@@ -100,14 +98,6 @@ export function columnsFor(kind: string, ctx: Context, filter = ''): Column[] {
       {name: 'REQ', className: 'col-optional', render: r => <span className="folio">{text(r, 'req_folio')}</span>},
       {name: 'De → a', className: 'col-optional', render: r => <span className="cell-scope"><span className="scope-code">{scopeOf(ctx.catalog, r.origin_scope)}</span> → <span className="scope-code">{scopeOf(ctx.catalog, r.target_scope)}</span></span>},
       {name: 'Solicitada', sort: 'date', render: r => <Age r={r} at={r.created_ms}/>}, state];
-    case 'atenciones': return [
-      {name: 'Requerimiento', sort: 'folio', className: 'col-ref', render: r => <span className="ref-cell"><Kind kind="REQ"/><button className="link folio" onClick={open('REQ', number(r, 'id'))}>{text(r, 'folio')}</button></span>},
-      {name: 'Motivo inicial', sort: 'subject', render: r => <span className="cell-subject clamp">{text(r, 'subject')}</span>},
-      {name: 'Iniciada', sort: 'date', render: r => <Age r={r} at={r.created_ms}/>},
-      {name: 'Continuidad', render: r => <Status value={r.state}/>},
-      {name: 'A cargo de', className: 'col-optional', render: r => nameOf(ctx.catalog, r.attention_user)},
-      {name: 'Última complementación', sort: 'updated', className: 'col-optional', render: r => <span className="nowrap">{when(r.updated_ms)}</span>},
-    ];
     case 'tareas': return [
       {name: 'Caso', sort: 'folio', className: 'col-ref', render: r => <span className="ref-cell"><Kind kind="CAS"/><button className="link folio" onClick={open('CAS', number(r, 'case_id'))}>{text(r, 'case_folio')}</button></span>},
       {name: 'Recordatorio', sort: 'subject', render: r => <span className="cell-subject">{text(r, 'title')}</span>},

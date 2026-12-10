@@ -18,7 +18,7 @@ export function pendingRows(queues: Row[]): Pending[] {
   const seen = new Set<string>(), out: Pending[] = [];
   for (const queue of queues) for (const row of list(obj(queue, 'page'), 'items')) {
     const key = row.reopening_id != null ? 'reapertura:' + number(row, 'reopening_id')
-      : text(queue, 'route') === 'tareas' ? 'TAREA:' + number(row, 'id') : (text(queue, 'route') === 'atenciones' ? 'req' : text(queue, 'route')) + ':' + number(row, 'id');
+      : text(queue, 'route') === 'tareas' ? 'TAREA:' + number(row, 'id') : text(queue, 'route') + ':' + number(row, 'id');
     if (seen.has(key)) continue;
     seen.add(key);
     out.push({row, queue});

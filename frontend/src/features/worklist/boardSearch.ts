@@ -47,7 +47,7 @@ export function openBoardSearch(kind: string, query: string) {
 }
 
 /** Bandejas donde la busqueda por folio o texto tiene sentido, en orden de uso. */
-export const SEARCHABLE: [path: string, label: string][] = [['req', 'Requerimientos'], ['cas', 'Casos'], ['atenciones', 'Primeras atenciones'], ['com', 'Comunicaciones'], ['sol', 'Solicitudes']];
+export const SEARCHABLE: [path: string, label: string][] = [['req', 'Requerimientos'], ['cas', 'Casos'], ['com', 'Comunicaciones'], ['sol', 'Solicitudes']];
 export type BoardEntry = {path: string; label: string; query: string; route: string};
 /** Entradas "Buscar «...» en <bandeja>" de la paleta, solo para las bandejas del menu de la cuenta. */
 export function boardEntries(query: string, available: ReadonlySet<string>): BoardEntry[] {

@@ -18,14 +18,14 @@ const SEARCH = 'buscar';
 
 test('lector institucional puro: bandejas de expedientes, sin gestión, tareas ni administración', () => {
   const menu = paths(user(READER));
-  assert.deepEqual(menu, ['inicio', SEARCH, 'avisos', 'atenciones', 'com', 'sol', 'req', 'cas', 'flujos']);
-  for (const hidden of ['tareas', 'atencion', 'nuevo', 'subrogancias', 'administracion', 'calendario', 'auditoria']) assert.ok(!menu.includes(hidden), hidden);
-  assert.deepEqual(menuFor(user(READER), 0).map(g => g.title), ['Mi trabajo', 'Atención ciudadana', 'Expedientes']);
+  assert.deepEqual(menu, ['inicio', SEARCH, 'avisos', 'com', 'sol', 'req', 'cas', 'flujos']);
+  for (const hidden of ['tareas', 'atencion', 'atenciones', 'nuevo', 'subrogancias', 'administracion', 'calendario', 'auditoria']) assert.ok(!menu.includes(hidden), hidden);
+  assert.deepEqual(menuFor(user(READER), 0).map(g => g.title), ['Mi trabajo', 'Expedientes']);
 });
 
 test('lector + Profesional: suma las bandejas del lector a su trabajo profesional', () => {
   const menu = paths(user(READER, {role: 'PROFESIONAL', scope: UPR_REQ}));
-  assert.deepEqual(menu, ['inicio', SEARCH, 'tareas', 'avisos', 'atencion', 'atenciones', 'nuevo', 'com', 'sol', 'req', 'cas', 'flujos', 'subrogancias']);
+  assert.deepEqual(menu, ['inicio', SEARCH, 'tareas', 'avisos', 'atencion', 'nuevo', 'com', 'sol', 'req', 'cas', 'flujos', 'subrogancias']);
   // Sin la consulta, un profesional no ve Solicitudes ni Colaboraciones y traslados.
   const own = paths(user({role: 'PROFESIONAL', scope: UPR_REQ}));
   assert.ok(!own.includes('sol') && !own.includes('flujos'));
