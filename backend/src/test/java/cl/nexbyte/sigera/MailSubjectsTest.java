@@ -16,8 +16,9 @@ import static cl.nexbyte.sigera.Db.*;
 
 /**
  * Correo de avisos (0.9.2, B04, D46): asunto por evento (lista cerrada de MailOutbox), folio del registro leido de su
- * columna, enlace #TIPO/id solo con siger.mail.link y ningun dato personal en el asunto ni en el cuerpo. Graph no se
- * contacta: se prueba el mensaje que MailOutbox entrega al transporte.
+ * columna, enlace #TIPO/id solo con siger.mail.link y ningun dato personal en el asunto ni en el cuerpo, salvo en el
+ * cuerpo de los dos avisos del Formulario a Distribucion (0.9.9, D97: FormularioMailTest). Desde 0.9.9 el cuerpo es HTML.
+ * Graph no se contacta: se prueba el mensaje que MailOutbox entrega al transporte.
  */
 @SpringBootTest(webEnvironment=SpringBootTest.WebEnvironment.NONE,properties={
     "spring.datasource.url=jdbc:h2:mem:sigera_mail_asuntos;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1",
@@ -87,6 +88,8 @@ class MailSubjectsTest {
             db.update("INSERT INTO org_unit VALUES('MSU','Unidad de asuntos')");
             scope=db.insert("INSERT INTO org_scope(code,name,unit_code,area_code,site_code) VALUES('MSU-1','Asuntos','MSU','A','CENTRAL')");
             ana=db.insert("INSERT INTO staff(username,name,email,password_hash,enabled,home_scope,must_change) VALUES('ana.asuntos','Ana Asuntos','ana.asuntos@defensorianinez.cl','test-non-login',TRUE,?,FALSE)",scope);
+            // Distribuye: los avisos del Formulario solo salen a quien aun puede distribuir la COM (D97).
+            db.update("INSERT INTO role_assignment(user_id,role_code,scope_id,valid_from,basis) VALUES(?,'DISTRIBUIDOR',NULL,0,'PRUEBA AUTOMATICA')",ana);
             long t=System.currentTimeMillis();
             com=db.insert("INSERT INTO communication(folio,channel,received_ms,created_ms,created_by,origin_scope,presenter,contact,identity_document,subject,body,contact_email,contact_phone,presenter_domicile,state) VALUES('SIGER-B04001','CORREO',?,?,?,?,?,?,?,?,?,?,?,?,'NUEVA')",
                 t,t,ana,scope,PERSONAL.get(0),PERSONAL.get(2),PERSONAL.get(1),"Presentacion de "+PERSONAL.get(0),PERSONAL.get(4),PERSONAL.get(2),PERSONAL.get(3),PERSONAL.get(6));
@@ -201,15 +204,15 @@ class MailSubjectsTest {
             var m=mail("Tienes una tarea asignada en un Caso.",c.kind(),c.id());
             assertEquals("SIGER · Tarea asignada · "+c.folio(),m.subject(),c.kind());
             assertTrue(m.text().contains("Folio: "+c.folio()),c.kind());
-            assertTrue(m.text().contains(LINK+"/"+c.route()+"\n"),c.kind()+": "+m.text());
+            assertTrue(m.text().contains("href=\""+LINK+"/"+c.route()+"\""),c.kind()+": "+m.text());
         }
         // Subrogancia: sin folio; el enlace lleva a la bandeja de avisos.
         var sub=mail("TI registro tu subrogancia durante el periodo indicado en el acto institucional.","SUBROGANCIA",99);
         assertEquals("SIGER · Subrogancia registrada",sub.subject());
-        assertFalse(sub.text().contains("Folio:"));assertTrue(sub.text().contains(LINK+"/#avisos\n"));
+        assertFalse(sub.text().contains("Folio:"));assertTrue(sub.text().contains("href=\""+LINK+"/#avisos\""));
         // Registro inexistente: sin folio, enlace a su ficha.
         var missing=mail("Tienes una tarea asignada en un Caso.","CAS",987_654);
-        assertEquals("SIGER · Tarea asignada",missing.subject());assertTrue(missing.text().contains(LINK+"/#CAS/987654\n"));
+        assertEquals("SIGER · Tarea asignada",missing.subject());assertTrue(missing.text().contains("href=\""+LINK+"/#CAS/987654\""));
         assertTrue(sub.text().contains("No contiene datos personales"));
     }
 
@@ -222,7 +225,10 @@ class MailSubjectsTest {
         }
     }
 
-    /** Pasa tambien en la base (el correo nunca llevo datos personales): declarada en el registro de B04. */
+    /**
+     * Pasa tambien en la base (el correo nunca llevo datos personales): declarada en el registro de B04. Desde 0.9.9
+     * (D97) los dos avisos del Formulario a Distribucion llevan la comunicacion en el cuerpo, nunca en el asunto.
+     */
     @Test void ningunAsuntoNiCuerpoConDatosPersonales(){
         // Los datos existen en la COM, el REQ, el Caso y los flujos.
         var stored=new StringBuilder();
@@ -234,7 +240,9 @@ class MailSubjectsTest {
         for(var target:List.of(Map.entry("COM",com),Map.entry("SOL",sol),Map.entry("REQ",req),Map.entry("CAS",cas),Map.entry("FLUJO",flowWithCase),Map.entry("FLUJO",flowWithoutCase)))
             for(var text:texts){
                 var m=mail(text,target.getKey(),target.getValue());
-                String all=(m.subject()+"\n"+m.text()).toLowerCase(Locale.ROOT);
+                boolean formulario=FormularioMail.applies(text,target.getKey());
+                assertEquals(formulario,m.text().contains(PERSONAL.get(4)),target+": "+text);
+                String all=(m.subject()+(formulario?"":"\n"+m.text())).toLowerCase(Locale.ROOT);
                 for(var p:PERSONAL)assertFalse(all.contains(p.toLowerCase(Locale.ROOT)),target+": "+p);
                 for(var p:List.of("valentina","rojas","12345678","87654321","calle falsa"))assertFalse(all.replace(".","").replace(" ","").contains(p.replace(" ","")),target+": "+p);
             }

@@ -21,7 +21,16 @@ final class GraphMail {
     private static final String GUID="[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}";
     static final String ADDRESS="[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)+";
 
-    record Message(String to,String subject,String text,String correlation){@Override public String toString(){return "Message[reservado]";}}
+    /** Largo maximo del cuerpo: texto plano (correo al ciudadano) y HTML (avisos internos, 0.9.9). */
+    static final int TEXT_MAX=4000,HTML_MAX=1_000_000;
+    /**
+     * Mensaje: html=false es texto plano (correo al ciudadano, con copia en Enviados como siempre); los avisos internos
+     * van en HTML sin copia en Enviados (keepCopy=false, 0.9.9, D97).
+     */
+    record Message(String to,String subject,String text,String correlation,boolean html,boolean keepCopy){
+        Message(String to,String subject,String text,String correlation){this(to,subject,text,correlation,false,true);}
+        @Override public String toString(){return "Message[reservado]";}
+    }
     record Result(String state,String phase,Integer http,long retryAfterSeconds,String requestId){}
     record Response(int status,byte[] body,String retryAfter,String requestId){@Override public String toString(){return "Response[HTTP="+status+"]";}}
     /** Envio HTTP. NotSent: la solicitud con seguridad no llego al servidor (conexion rechazada o sin establecer). */
@@ -88,16 +97,16 @@ final class GraphMail {
     }
 
     Result send(Message m){
-        if(m.to()==null||!m.to().matches(ADDRESS)||m.correlation()==null||!m.correlation().matches(GUID)||m.subject().isBlank()||m.subject().length()>180||m.text().length()>4000)
+        if(m.to()==null||!m.to().matches(ADDRESS)||m.correlation()==null||!m.correlation().matches(GUID)||m.subject().isBlank()||m.subject().length()>180||m.text().length()>(m.html()?HTML_MAX:TEXT_MAX))
             return new Result("RECHAZADO","VALIDACION",null,0,null);
         try{var failure=token();if(failure!=null)return failure;}
         catch(InterruptedException e){Thread.currentThread().interrupt();return new Result("REINTENTABLE","TOKEN",null,60,null);}
         String bearer;synchronized(this){bearer=token;}
         Response r;
         try{
-            var payload=Map.of("message",Map.of("subject",m.subject(),"body",Map.of("contentType","Text","content",m.text()),
+            var payload=Map.of("message",Map.of("subject",m.subject(),"body",Map.of("contentType",m.html()?"HTML":"Text","content",m.text()),
                 "toRecipients",List.of(Map.of("emailAddress",Map.of("address",m.to()))),
-                "internetMessageHeaders",List.of(Map.of("name","X-SIGER-Correlation","value",m.correlation()))),"saveToSentItems",true);
+                "internetMessageHeaders",List.of(Map.of("name","X-SIGER-Correlation","value",m.correlation()))),"saveToSentItems",m.keepCopy());
             r=connection.post(URI.create(GRAPH+encode(sender)+"/sendMail"),Map.of("Authorization","Bearer "+bearer,"Content-Type","application/json",
                 "client-request-id",m.correlation(),"return-client-request-id","true"),json.writeValueAsBytes(payload));
         }catch(NotSent e){return new Result("REINTENTABLE","GRAPH_SIN_CONEXION",null,60,null);}

@@ -1,6 +1,8 @@
 package cl.nexbyte.sigera;
 
 import java.util.*;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -15,9 +17,11 @@ import static cl.nexbyte.sigera.Problem.require;
  * avisos retrospectivos. Estados: PENDIENTE -> EN_INTENTO (intento registrado antes de la red) -> ACEPTADO |
  * REINTENTABLE (con seguridad no salio) | RECHAZADO | AMBIGUO (pudo salir). Un AMBIGUO, incluido un intento
  * interrumpido por caida o reinicio, nunca se reenvia automaticamente: TI decide reenviar o descartar (auditado).
- * El correo no lleva datos personales: asunto del evento (lista cerrada SUBJECTS, D46), folio del registro leido de su
- * columna, el texto del aviso, un enlace opcional a la ficha (siger.mail.link + #TIPO/id) y la referencia de
- * correlacion. El destinatario se resuelve en cada intento desde su cuenta vigente.
+ * El correo (HTML sobrio desde 0.9.9, MailHtml, sin copia en Enviados) lleva el asunto del evento (lista cerrada
+ * SUBJECTS, D46), el folio del registro leido de su columna, el texto del aviso, un enlace opcional a la ficha
+ * (siger.mail.link + #TIPO/id) y la referencia de correlacion, sin datos personales; la unica excepcion son los dos
+ * avisos del Formulario a Distribucion, que llevan la comunicacion completa (D97, FormularioMail). El destinatario se
+ * resuelve en cada intento desde su cuenta vigente.
  */
 @Service
 public class MailOutbox {
@@ -82,12 +86,17 @@ public class MailOutbox {
     /** Fichas con ruta propia en la interfaz (frontend/src/app/routes.ts, DETAIL_KINDS); la subrogancia lleva a Mis avisos. */
     private static final Set<String> DETAIL_KINDS=Set.of("COM","SOL","REQ","CAS","FLUJO");
     private final Db db;private final TransactionTemplate tx;
+    /** Comunicacion completa de los avisos del Formulario (D97). Por proveedor: FormularioMail depende de Access, que depende de este outbox. */
+    private final ObjectProvider<FormularioMail> formulario;
     private final boolean enabled;private final Set<String> domains;private final String link;private final int maxAttempts;
 
     record Claim(long id,String claim,String address,String correlation,String subject,String text){@Override public String toString(){return "Claim["+id+"]";}}
 
-    public MailOutbox(Db db,Environment env,PlatformTransactionManager transactions){
-        this.db=db;this.tx=new TransactionTemplate(transactions);
+    /** Sin FormularioMail (pruebas dirigidas): los avisos del Formulario no salen (SIN_COMPOSICION). */
+    MailOutbox(Db db,Environment env,PlatformTransactionManager transactions){this(db,env,transactions,null);}
+    @Autowired
+    public MailOutbox(Db db,Environment env,PlatformTransactionManager transactions,ObjectProvider<FormularioMail> formulario){
+        this.db=db;this.tx=new TransactionTemplate(transactions);this.formulario=formulario;
         String mode=env.getProperty("siger.mail.mode","OFF");
         if(!Set.of("OFF","GRAPH").contains(mode))throw new IllegalStateException("siger.mail.mode debe ser OFF o GRAPH.");
         this.enabled=mode.equals("GRAPH");
@@ -133,13 +142,14 @@ public class MailOutbox {
 
     /**
      * Valida el destinatario vigente y registra el intento antes de la red (EN_INTENTO con reserva). null si no
-     * corresponde enviar: cuenta inactiva o tecnica, aviso ya leido en SIGER, sin correo o dominio no permitido
-     * (SUPRIMIDO, sin intento), o si otro proceso ya lo reservo.
+     * corresponde enviar: cuenta inactiva o tecnica, aviso ya leido en SIGER, sin correo o dominio no permitido, o, en
+     * un aviso del Formulario (D97), si el destinatario ya no puede distribuir la COM o ya no esta por distribuir
+     * (SUPRIMIDO, sin intento), o si otro proceso ya lo reservo. El cuerpo (HTML) se arma aqui y no se guarda.
      */
     Claim reserve(long id){
         return tx.execute(st->{
             long now=System.currentTimeMillis();
-            var rows=db.rows("SELECT o.correlation_id,n.text_value,n.resource_type,n.resource_id,n.read_ms,u.email,u.enabled,u.technical FROM mail_outbox o JOIN inbox_notice n ON n.id=o.notice_id JOIN staff u ON u.id=o.recipient_id WHERE o.id=? AND o.state IN ('PENDIENTE','REINTENTABLE') AND o.next_ms<=?",id,now);
+            var rows=db.rows("SELECT o.correlation_id,o.recipient_id,n.text_value,n.resource_type,n.resource_id,n.read_ms,u.email,u.enabled,u.technical FROM mail_outbox o JOIN inbox_notice n ON n.id=o.notice_id JOIN staff u ON u.id=o.recipient_id WHERE o.id=? AND o.state IN ('PENDIENTE','REINTENTABLE') AND o.next_ms<=?",id,now);
             if(rows.isEmpty())return null;
             var r=rows.getFirst();
             String address=s(r,"email").strip().toLowerCase(Locale.ROOT),reason=null;
@@ -147,6 +157,12 @@ public class MailOutbox {
             else if(r.get("read_ms")!=null)reason="AVISO_LEIDO";
             else if(!address.matches(GraphMail.ADDRESS))reason="SIN_CORREO";
             else if(!domains.contains(address.substring(address.indexOf('@')+1)))reason="DOMINIO_NO_PERMITIDO";
+            String notice=s(r,"text_value"),kind=s(r,"resource_type");long resource=n(r,"resource_id");
+            FormularioMail full=null;
+            if(reason==null&&FormularioMail.applies(notice,kind)){
+                full=formulario==null?null:formulario.getIfAvailable();
+                reason=full==null?"SIN_COMPOSICION":full.refusal(n(r,"recipient_id"),resource);
+            }
             if(reason!=null){
                 db.update("UPDATE mail_outbox SET state='SUPRIMIDO',last_phase=?,updated_ms=? WHERE id=? AND state IN ('PENDIENTE','REINTENTABLE')",reason,now,id);
                 return null;
@@ -154,9 +170,9 @@ public class MailOutbox {
             String claim=UUID.randomUUID().toString();
             if(db.update("UPDATE mail_outbox SET state='EN_INTENTO',claim_id=?,lease_until_ms=?,updated_ms=? WHERE id=? AND state IN ('PENDIENTE','REINTENTABLE')",claim,now+LEASE_MS,now,id)!=1)return null;
             db.update("INSERT INTO mail_attempt(outbox_id,claim_id,address,started_ms,state,phase) VALUES(?,?,?,?,'EN_INTENTO','PREVIO_RED')",id,claim,address,now);
-            String notice=s(r,"text_value"),kind=s(r,"resource_type"),folio=folio(kind,n(r,"resource_id")),event=SUBJECTS.get(notice);
+            String folio=folio(kind,resource),event=SUBJECTS.get(notice);
             String subject=event==null?SUBJECT:"SIGER · "+event+(folio==null?"":" · "+folio);
-            return new Claim(id,claim,address,s(r,"correlation_id"),subject,body(event,folio,notice,route(kind,n(r,"resource_id")),s(r,"correlation_id")));
+            return new Claim(id,claim,address,s(r,"correlation_id"),subject,body(event,folio,notice,route(kind,resource),s(r,"correlation_id"),full==null?null:full.communication(resource)));
         });
     }
     private String folio(String kind,long id){
@@ -169,14 +185,24 @@ public class MailOutbox {
         if(DETAIL_KINDS.contains(kind))return kind+"/"+id;
         return kind.equals("SUBROGANCIA")?"avisos":null;
     }
-    private String body(String event,String folio,String notice,String route,String correlation){
+    static final String NO_PERSONAL_DATA="Este correo es automático. No contiene datos personales ni reemplaza la revisión en el sistema.";
+    /**
+     * Cuerpo HTML con el contenido de siempre (evento, folio, texto del aviso, enlace y referencia). communication es la
+     * comunicacion completa de un aviso del Formulario (D97, ya escapada) o null; con ella el pie es el aviso de
+     * confidencialidad en vez de "No contiene datos personales".
+     */
+    private String body(String event,String folio,String notice,String route,String correlation,String communication){
         String target=link.isEmpty()?null:route==null?link:link.replaceAll("/$","")+"/#"+route;
-        return (event==null?"":event+"\n")+(folio==null?"":"Folio: "+folio+"\n")+(event==null&&folio==null?"":"\n")
-            +"Tienes un aviso nuevo en SIGER:\n\n"+notice+"\n\n"
-            +(target==null?"Ingresa a SIGER con tu cuenta institucional para revisarlo.":"Ingresa a SIGER con tu cuenta institucional para revisarlo: "+target)+"\n\n"
-            +"Este correo es automático. No contiene datos personales ni reemplaza la revisión en el sistema.\nReferencia: "+correlation+"\n";
+        var html=new StringBuilder();
+        if(folio!=null)html.append(MailHtml.paragraph("Folio: "+folio));
+        html.append(MailHtml.paragraph("Tienes un aviso nuevo en SIGER:")).append("<p style=\"margin:0 0 12px;font-weight:bold\">").append(MailHtml.escape(notice)).append("</p>");
+        html.append(target==null?MailHtml.paragraph("Ingresa a SIGER con tu cuenta institucional para revisarlo.")
+            :"<p style=\"margin:0 0 12px\">"+MailHtml.escape("Ingresa a SIGER con tu cuenta institucional para revisarlo: ")+MailHtml.link(target)+"</p>");
+        if(communication!=null)html.append(communication);
+        String footer=MailHtml.escape(communication==null?NO_PERSONAL_DATA:FormularioMail.CONFIDENTIAL)+"<br>"+MailHtml.escape("Referencia: "+correlation);
+        return MailHtml.page(event==null?"Aviso de SIGER":event,html.toString(),footer);
     }
-    GraphMail.Message message(Claim c){return new GraphMail.Message(c.address(),c.subject(),c.text(),c.correlation());}
+    GraphMail.Message message(Claim c){return new GraphMail.Message(c.address(),c.subject(),c.text(),c.correlation(),true,false);}
 
     /**
      * Resultado despues de la red. Tambien completa un intento ya recuperado como AMBIGUO (respuesta tardia con la
