@@ -5,6 +5,11 @@ import java.util.*;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.beans.factory.support.StaticListableBeanFactory;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.core.env.Environment;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
@@ -133,6 +138,37 @@ class FormularioMailTest {
         assertEquals("SIGER · Ingreso del Formulario por distribuir · SIGER-ANT"+com,outbox.message(claim).subject());
     }
     @Autowired org.springframework.transaction.PlatformTransactionManager transactions;
+    @Autowired Environment env;
+
+    /** Una falla al revalidar o al armar el aviso suprime solo esa fila: la cola sigue en el mismo ciclo. */
+    @Test @ExtendWith(OutputCaptureExtension.class) void unaFallaAlArmarNoBloqueaLaCola(CapturedOutput output){
+        long refused=formulario(cuVulneration()),composed=formulario(cuVulneration());
+        long first=delivered(refused),second=delivered(composed);
+        var broken=new FormularioMail(db,access){
+            @Override String refusal(long recipient,long com){if(com==refused)throw new IllegalStateException("Relato secreto "+com);return super.refusal(recipient,com);}
+            @Override String communication(long id){throw new IllegalArgumentException("Relato secreto "+id);}
+        };
+        var failing=new MailOutbox(db,env,transactions,new StaticListableBeanFactory(Map.of("formulario",broken)).getBeanProvider(FormularioMail.class));
+        // Un aviso interno comun, encolado despues de los dos del Formulario.
+        long com=formulario(cuVulneration());
+        new org.springframework.transaction.support.TransactionTemplate(transactions).executeWithoutResult(st->access.notice(user(DIST),"Hay un ingreso pendiente de clasificacion.","COM",com));
+        long next=n(db.one("SELECT MAX(id) AS id FROM mail_outbox WHERE recipient_id=?",user(DIST)),"id");
+        db.update("DELETE FROM mail_outbox WHERE id NOT IN (?,?,?)",first,second,next);
+        var notices=db.rows("SELECT n.* FROM inbox_notice n JOIN mail_outbox o ON o.notice_id=n.id WHERE o.id IN (?,?) ORDER BY n.id",first,second);
+        var fake=new GraphMailTest.Fake().token();for(int i=0;i<10;i++)fake.status(202,null);
+        new MailWorker(failing,GraphMailTest.graph(fake),integrations,citizen,1_000,10,1_000).tick();
+        for(long row:List.of(first,second)){
+            var r=db.one("SELECT state,last_phase FROM mail_outbox WHERE id=?",row);
+            assertEquals(List.of("SUPRIMIDO","ERROR_COMPOSICION"),List.of(s(r,"state"),s(r,"last_phase")),"fila "+row);
+            assertEquals(0,db.count("SELECT COUNT(*) FROM mail_attempt WHERE outbox_id=?",row),"sin intento");
+        }
+        assertEquals("ACEPTADO",s(db.one("SELECT state FROM mail_outbox WHERE id=?",next),"state"),"la siguiente sale en el mismo ciclo");
+        assertEquals(2,fake.calls.size(),"token y un solo envio");
+        assertEquals(notices,db.rows("SELECT n.* FROM inbox_notice n JOIN mail_outbox o ON o.notice_id=n.id WHERE o.id IN (?,?) ORDER BY n.id",first,second),"el aviso en SIGER no cambia");
+        // El log lleva solo el tipo de la excepcion.
+        assertTrue(output.getAll().contains("(IllegalStateException)")&&output.getAll().contains("(IllegalArgumentException)"),"tipo en el log");
+        assertFalse(output.getAll().contains("Relato secreto"),"sin datos en el log");
+    }
 
     @Test void graphRecibeHtmlSinCopiaYElCiudadanoSigueEnTextoPlano(){
         long com=formulario(cuVulneration());long row=delivered(com);

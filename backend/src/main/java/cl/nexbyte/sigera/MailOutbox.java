@@ -1,6 +1,8 @@
 package cl.nexbyte.sigera;
 
 import java.util.*;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.env.Environment;
@@ -25,6 +27,7 @@ import static cl.nexbyte.sigera.Problem.require;
  */
 @Service
 public class MailOutbox {
+    private static final Logger LOG=LoggerFactory.getLogger(MailOutbox.class);
     static final long LEASE_MS=120_000L;
     static final String SUBJECT="SIGER · Tienes un aviso nuevo";
     /**
@@ -145,8 +148,22 @@ public class MailOutbox {
      * corresponde enviar: cuenta inactiva o tecnica, aviso ya leido en SIGER, sin correo o dominio no permitido, o, en
      * un aviso del Formulario (D97), si el destinatario ya no puede distribuir la COM o ya no esta por distribuir
      * (SUPRIMIDO, sin intento), o si otro proceso ya lo reservo. El cuerpo (HTML) se arma aqui y no se guarda.
+     * Si la revalidacion o el armado del aviso del Formulario fallan, esa fila queda SUPRIMIDO con ERROR_COMPOSICION y
+     * la cola sigue; el log lleva solo el tipo de la excepcion y el aviso en SIGER no cambia.
      */
     Claim reserve(long id){
+        try{return claim(id);}
+        catch(CompositionFailure f){
+            tx.executeWithoutResult(st->db.update("UPDATE mail_outbox SET state='SUPRIMIDO',last_phase='ERROR_COMPOSICION',updated_ms=? WHERE id=? AND state IN ('PENDIENTE','REINTENTABLE')",System.currentTimeMillis(),id));
+            LOG.warn("Correo #{} suprimido: no se pudo armar el aviso del Formulario ({}).",id,f.getCause().getClass().getSimpleName());
+            return null;
+        }
+    }
+    /** Falla de FormularioMail: deshace la reserva sin escribir nada; nunca lleva ni registra el mensaje de la causa. */
+    private static final class CompositionFailure extends RuntimeException{
+        CompositionFailure(RuntimeException cause){super(null,cause,false,false);}
+    }
+    private Claim claim(long id){
         return tx.execute(st->{
             long now=System.currentTimeMillis();
             var rows=db.rows("SELECT o.correlation_id,o.recipient_id,n.text_value,n.resource_type,n.resource_id,n.read_ms,u.email,u.enabled,u.technical FROM mail_outbox o JOIN inbox_notice n ON n.id=o.notice_id JOIN staff u ON u.id=o.recipient_id WHERE o.id=? AND o.state IN ('PENDIENTE','REINTENTABLE') AND o.next_ms<=?",id,now);
@@ -158,10 +175,15 @@ public class MailOutbox {
             else if(!address.matches(GraphMail.ADDRESS))reason="SIN_CORREO";
             else if(!domains.contains(address.substring(address.indexOf('@')+1)))reason="DOMINIO_NO_PERMITIDO";
             String notice=s(r,"text_value"),kind=s(r,"resource_type");long resource=n(r,"resource_id");
-            FormularioMail full=null;
+            String communication=null;
             if(reason==null&&FormularioMail.applies(notice,kind)){
-                full=formulario==null?null:formulario.getIfAvailable();
-                reason=full==null?"SIN_COMPOSICION":full.refusal(n(r,"recipient_id"),resource);
+                var full=formulario==null?null:formulario.getIfAvailable();
+                if(full==null)reason="SIN_COMPOSICION";
+                // Se arma antes de reservar el intento: una falla no deja intento ni bloquea la cola.
+                else try{
+                    reason=full.refusal(n(r,"recipient_id"),resource);
+                    if(reason==null)communication=full.communication(resource);
+                }catch(RuntimeException e){throw new CompositionFailure(e);}
             }
             if(reason!=null){
                 db.update("UPDATE mail_outbox SET state='SUPRIMIDO',last_phase=?,updated_ms=? WHERE id=? AND state IN ('PENDIENTE','REINTENTABLE')",reason,now,id);
@@ -172,7 +194,7 @@ public class MailOutbox {
             db.update("INSERT INTO mail_attempt(outbox_id,claim_id,address,started_ms,state,phase) VALUES(?,?,?,?,'EN_INTENTO','PREVIO_RED')",id,claim,address,now);
             String folio=folio(kind,resource),event=SUBJECTS.get(notice);
             String subject=event==null?SUBJECT:"SIGER · "+event+(folio==null?"":" · "+folio);
-            return new Claim(id,claim,address,s(r,"correlation_id"),subject,body(event,folio,notice,route(kind,resource),s(r,"correlation_id"),full==null?null:full.communication(resource)));
+            return new Claim(id,claim,address,s(r,"correlation_id"),subject,body(event,folio,notice,route(kind,resource),s(r,"correlation_id"),communication));
         });
     }
     private String folio(String kind,long id){
