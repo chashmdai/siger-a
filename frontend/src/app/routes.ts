@@ -10,7 +10,7 @@ export const BOARD_DETAIL: Record<string, string> = {com: 'COM', sol: 'SOL', req
  * Enlaces guardados de la bandeja retirada de primeras atenciones (0.9.9, D99): llevan a Requerimientos con el filtro
  * equivalente; los filtros sin equivalente abren la bandeja completa.
  */
-const ATTENTION_FILTERS: Record<string, string> = {mine: 'mine', incoming: 'incoming', outgoing: 'outgoing', followup: 'without_case', closed: 'closed'};
+const ATTENTION_FILTERS: Record<string, string> = {mine: 'mine', incoming: 'incoming', outgoing: 'outgoing', followup: 'followup', closed: 'closed'};
 
 /**
  * "#req?filter=open" -> {view:'req', filter:'open'}; "#REQ/3" -> detalle. El texto de busqueda nunca va en la ruta (G08c):

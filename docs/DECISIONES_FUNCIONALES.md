@@ -863,5 +863,7 @@ qué.
   REQ_CLOSE. Lo ya resuelto así (cierre PRIMERA_ATENCION y su resultado) se conserva y se sigue contando en las
   estadísticas.
 - **D99. Las primeras atenciones se gestionan en Requerimientos.** Se retira la bandeja «Primeras atenciones».
-  Requerimientos suma los filtros «A mi cargo», «Por recibir» y «Entregas enviadas», con las condiciones de la bandeja
-  retirada; Inicio y los enlaces guardados `#atenciones` llevan ahí. No cambia quién ve qué.
+  Requerimientos suma los filtros «A mi cargo», «Por recibir», «Entregas enviadas» y «Seguimiento por asignar», con las
+  condiciones de la bandeja retirada; el último (REQ abierto, ficha que requiere seguimiento, sin Caso y con la jefatura
+  principal entre las de la cuenta) vuelve con su cifra a Inicio de las jefaturas. Inicio y los enlaces guardados
+  `#atenciones` llevan ahí. No cambia quién ve qué.

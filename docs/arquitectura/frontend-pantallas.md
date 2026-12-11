@@ -52,8 +52,8 @@ animación y el indicador de tiempo. Los avisos internos conservan su propia ban
 
 ## Bandejas e Inicio
 
-- Bandejas (D99): no hay bandeja de primeras atenciones. Requerimientos ofrece «A mi cargo», «Por recibir» y «Entregas
-  enviadas» (filtros `mine`, `incoming` y `outgoing` del servidor); el menú, Inicio, la paleta y los enlaces guardados
+- Bandejas (D99): no hay bandeja de primeras atenciones. Requerimientos ofrece «A mi cargo», «Por recibir», «Entregas
+  enviadas» y «Seguimiento por asignar» (filtros `mine`, `incoming`, `outgoing` y `followup` del servidor); el menú, Inicio, la paleta y los enlaces guardados
   `#atenciones` llevan ahí (`app/routes.ts: parseRoute` traduce el filtro; los que no tienen equivalente abren la
   bandeja completa).
 - `features/worklist/WorkspaceList.tsx`: columnas con asunto y antigüedad (D93; `boardModel.ts`: `ageLabel`,

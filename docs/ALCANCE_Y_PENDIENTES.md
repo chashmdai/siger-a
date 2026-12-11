@@ -136,8 +136,8 @@ Nuevo en 0.9.9 (decisiones D97-D99, "Precisión 0.9.9"; sin migraciones, esquema
 - **Sin resolución en el acto** (D98): nueva atención crea COM + REQ y avisa una vez a la jefatura principal, que abre
   un Caso o cierra con `REQ_CLOSE`; el servidor rechaza sin escribir `COM_IMMEDIATE`, `ATTENTION_RESOLVE` y
   `ATTENTION_CREATE` con `resolve_now`. Lo ya resuelto así se conserva y se cuenta.
-- **Primeras atenciones en Requerimientos** (D99): «A mi cargo», «Por recibir» y «Entregas enviadas» reemplazan la
-  bandeja retirada; no cambia quién ve qué.
+- **Primeras atenciones en Requerimientos** (D99): «A mi cargo», «Por recibir», «Entregas enviadas» y «Seguimiento por
+  asignar» reemplazan la bandeja retirada; no cambia quién ve qué.
 - **Correo del Formulario con la comunicación completa** (D97): el aviso a Distribución lleva la comunicación escapada,
   revalida al enviar al destinatario y que siga por distribuir, y no deja copia ni datos fuera del cuerpo; los avisos
   internos pasan a HTML y el correo al ciudadano sigue en texto plano. Su despliegue exige el respaldo escrito de la

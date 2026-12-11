@@ -44,7 +44,7 @@ const BY_PLAIN = new Map(Object.entries(TEXT).map(([k, v]) => [plain(k), v]));
 export const say = (value: string) => BY_PLAIN.get(plain(value)) ?? value;
 
 /** Metricas que piden una accion de quien las ve cuando son mayores que cero. */
-export const ACTIONABLE = new Set(['com/pending', 'sol/returned', 'sol/pending', 'cas/review', 'flujos/incoming', 'cas/unacknowledged', 'cas/returned', 'tareas/overdue', 'req/incoming', 'avisos/unread']);
+export const ACTIONABLE = new Set(['com/pending', 'sol/returned', 'sol/pending', 'cas/review', 'flujos/incoming', 'cas/unacknowledged', 'cas/returned', 'tareas/overdue', 'req/incoming', 'req/followup', 'avisos/unread']);
 
 /** Saludo segun la hora de Chile continental. */
 export function greeting() {

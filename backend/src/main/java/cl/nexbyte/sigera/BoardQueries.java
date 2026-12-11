@@ -168,6 +168,8 @@ public class BoardQueries {
             case "req:mine"->"r.attention_user="+v.a.id()+" AND "+at("r.attention_scope",v.registrars)+" AND "+AttentionAuthority.current("r")+" AND r.state='ABIERTO' AND NOT EXISTS(SELECT 1 FROM case_record ac WHERE ac.requirement_id=r.id)";
             case "req:incoming"->v.attentionReceiver("r");
             case "req:outgoing"->"EXISTS(SELECT 1 FROM attention_handoff ah WHERE ah.requirement_id=r.id AND ah.sent_by="+v.a.id()+" AND "+AttentionAuthority.pending("ah")+")";
+            // La ficha vive en attention_record, que la bandeja de REQ no une: la condicion de la bandeja retirada va en EXISTS (D99).
+            case "req:followup"->"r.state='ABIERTO' AND EXISTS(SELECT 1 FROM attention_record fr WHERE fr.requirement_id=r.id AND fr.followup_required=TRUE) AND "+at("r.principal_scope",v.heads)+" AND NOT EXISTS(SELECT 1 FROM case_record fc WHERE fc.requirement_id=r.id)";
             case "req:open"->"r.state='ABIERTO'";
             case "req:closed"->"r.state='CERRADO'";
             case "req:without_case"->"r.state='ABIERTO' AND NOT EXISTS(SELECT 1 FROM case_record wc WHERE wc.requirement_id=r.id)";
@@ -329,7 +331,9 @@ public class BoardQueries {
         }
         if(!v.registrars.isEmpty()){
             // Desde 0.9.9 (D99) las primeras atenciones se gestionan en Requerimientos, con sus mismos filtros.
-            sections.add(section("intake","Atención ciudadana","Un REQ desde el primer contacto; datos parciales y entregas sin una SOL artificial.",List.of(metric(v,"Atenciones a mi cargo","req","mine","Continuar la ficha o entregarla"),metric(v,"Entregas por recibir","req","incoming","Recibir o devolver con fundamento"),metric(v,"Entregas enviadas","req","outgoing","Aún bajo encargo de origen"))));
+            List<Map<String,Object>> intake=new ArrayList<>(List.of(metric(v,"Atenciones a mi cargo","req","mine","Continuar la ficha o entregarla"),metric(v,"Entregas por recibir","req","incoming","Recibir o devolver con fundamento"),metric(v,"Entregas enviadas","req","outgoing","Aún bajo encargo de origen")));
+            if(head)intake.add(metric(v,"Seguimiento por asignar","req","followup","La jefatura abre el Caso en el mismo REQ"));
+            sections.add(section("intake","Atención ciudadana","Un REQ desde el primer contacto; datos parciales y entregas sin una SOL artificial.",intake));
             queues.add(queue(v,"Entregas por recibir","req","incoming"));queues.add(queue(v,"Atenciones a mi cargo","req","mine"));
         }
         if(v.institutional)sections.add(section("institutional","Consulta institucional","Lectura de todos los registros, sin facultades de gestión. No incluye constancias ni documentos reservados.",List.of(metric(v,"Comunicaciones","com","all","Todas las COM registradas"),metric(v,"REQ abiertos","req","open","En toda la institución"),metric(v,"Casos abiertos","cas","open","En toda la institución"),metric(v,"Peticiones entre unidades pendientes","flujos","pending","Colaboraciones, derivaciones y transferencias"))));

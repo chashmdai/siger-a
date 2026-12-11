@@ -569,13 +569,17 @@ class InstitutionalReaderTest {
  }
 
  @Test void bandejasEquivalentesAAccess(){
-  fixture();headReader();var x=regional();long receiving=0;
+  fixture();headReader();var x=regional();long receiving=0,following=0;
+  run(ADMIN,"ATTENTION_CREATE","requirement",null,Map.of("scope_id",scope("UPR-REQ"),"channel","PRESENCIAL","received_at",ago(600),"form",form("SEGUIMIENTO")));
   for(String who:List.of(READER,MIXED,HEAD_READER,HEAD,PROF,ADMIN,DIST,"gabinete",DIR_UPR,DIR_UPD,DIR_UEP,COORD,PROF_REG,"ti")){
    var a=access.actor(who);
    expected(a).forEach((kind,ids)->assertEquals(ids,board(a,kind,"all"),who+" / "+kind));
    // D99 (0.9.9): "Por recibir" de Requerimientos es exactamente la recepcion pendiente que decide Access.
    var incoming=where("SELECT * FROM requirement",r->access.pendingAttentionRecipient(a,r));
    assertEquals(incoming,board(a,"req","incoming"),who+" / por recibir");receiving+=incoming.size();
+   // D99: "Seguimiento por asignar" es la condicion de la bandeja retirada, acotada a las jefaturas de la cuenta.
+   assertEquals(where("SELECT r.* FROM requirement r JOIN attention_record t ON t.requirement_id=r.id WHERE r.state='ABIERTO' AND t.followup_required=TRUE AND NOT EXISTS(SELECT 1 FROM case_record c WHERE c.requirement_id=r.id)",
+    r->a.head(n(r,"principal_scope"))),board(a,"req","followup"),who+" / seguimiento por asignar");following+=board(a,"req","followup").size();
    // G08a: predicados SQL del buscador = Attention.mayRead, Queries.solVisible y la regla de coincidencias visibles.
    var v=boards.visibility(a);
    assertEquals(where("SELECT r.* FROM requirement r WHERE EXISTS(SELECT 1 FROM attention_record t WHERE t.requirement_id=r.id)",r->attention.mayRead(a,r)),
@@ -586,6 +590,7 @@ class InstitutionalReaderTest {
     where("SELECT p.id FROM "+PersonSearch.REFERENCES+" WHERE "+PersonSearch.visible(v),q->true),who+" / coincidencias");
   }
   assertTrue(receiving>0,"el fixture tiene una entrega por recibir");
+  assertTrue(following>0,"hay un seguimiento por asignar");
   assertTrue(db.count("SELECT COUNT(*) FROM person_reference WHERE source='FICHA'")>0&&db.count("SELECT COUNT(*) FROM person_reference WHERE source='FORMULARIO'")>0,"el fixture tiene coincidencias de ficha y del Formulario");
   // El lector ve las bandejas de expedientes completas; tareas y avisos siguen siendo personales.
   var reader=access.actor(READER);

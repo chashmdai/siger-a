@@ -30,7 +30,9 @@ operativos de REQ consideran Casos legibles y, para la jefatura principal, los e
   los filtros, el orden, los conteos y la visibilidad no cambian. Desde 0.9.9 (D99) no hay bandeja de primeras
   atenciones (`atenciones` responde 400): la de REQ trae los filtros `mine` (encargo vigente de la cuenta, REQ abierto y
   sin Caso), `incoming` (`Visibility.attentionReceiver`, la entrega pendiente que decide `Access.pendingAttentionRecipient`)
-  y `outgoing` (entregas pendientes que envió la cuenta), con las condiciones de la bandeja retirada y la lectura de REQ.
+  `outgoing` (entregas pendientes que envió la cuenta) y `followup` (REQ abierto con ficha de seguimiento, por `EXISTS`
+  sobre `attention_record`, sin Caso y con el principal entre las jefaturas de la cuenta; cifra en Inicio solo para
+  jefaturas), con las condiciones de la bandeja retirada y la lectura de REQ.
 - `Roles`: catalogo unico de funciones (alcance AMBITO, INSTITUCIONAL u OPCIONAL, grupo), publicado en `/api/catalog`.
 - `Workflow`: envoltorio unico de comandos transaccionales e idempotentes (lock global, actor de sesion, clave,
   registro) y despacho por dominio.

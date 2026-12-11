@@ -35,7 +35,7 @@ const BOARDS: Record<string, Board> = {
 const FILTERS: Record<string, [string, string][]> = {
   com: [['all', 'Todas'], ['pending', 'Por distribuir'], ['mine', 'Mis ingresos'], ['stat_pending', 'Con datos estadísticos pendientes']],
   sol: [['all', 'Todas'], ['pending', 'Por asumir'], ['returned', 'Devueltas a Distribución'], ['stat_pending', 'Con datos estadísticos pendientes']],
-  req: [['all', 'Todos'], ['open', 'Abiertos'], ['closed', 'Cerrados'], ['without_case', 'Abiertos sin Caso'], ['mine', 'A mi cargo'], ['incoming', 'Por recibir'], ['outgoing', 'Entregas enviadas'], ['ready', 'Sin bloqueos para cierre'], ['reopenings', 'Solicitudes de continuidad'], ['stat_pending', 'Con datos estadísticos pendientes']],
+  req: [['all', 'Todos'], ['open', 'Abiertos'], ['closed', 'Cerrados'], ['without_case', 'Abiertos sin Caso'], ['mine', 'A mi cargo'], ['incoming', 'Por recibir'], ['outgoing', 'Entregas enviadas'], ['followup', 'Seguimiento por asignar'], ['ready', 'Sin bloqueos para cierre'], ['reopenings', 'Solicitudes de continuidad'], ['stat_pending', 'Con datos estadísticos pendientes']],
   cas: [['all', 'Todos'], ['mine', 'Mis Casos abiertos'], ['open', 'Abiertos'], ['closed', 'Cerrados'], ['review', 'Cierres por revisar'], ['unacknowledged', 'Asignaciones sin acuse'], ['returned', 'Mis cierres devueltos']],
   flujos: [['all', 'Todos'], ['pending', 'Pendientes'], ['incoming', 'Para mi decisión'], ['outgoing', 'Solicitados por mi ámbito']],
   tareas: [['pending', 'Pendientes'], ['overdue', 'Vencidas'], ['soon', 'Próximos 7 días'], ['all', 'Incluye terminadas']],

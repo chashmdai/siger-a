@@ -1227,7 +1227,7 @@ los logs, e informar según U5.
 
 Confirmar en `Estado.ps1` la salud `UP`, versión 0.9.9, esquema 30 y `COMPLETE`, y hacer las verificaciones de solo
 lectura de U6. En una sesión nueva del navegador: el menú ya no muestra «Primeras atenciones»; Requerimientos ofrece
-«A mi cargo», «Por recibir» y «Entregas enviadas», y Nueva atención ya no ofrece resolver en el acto. Con el correo
+«A mi cargo», «Por recibir», «Entregas enviadas» y «Seguimiento por asignar», y Nueva atención ya no ofrece resolver en el acto. Con el correo
 Graph activo, solo en Validación y con datos sintéticos: el aviso de una COM del Formulario llega en HTML con la
 comunicación completa y el aviso de confidencialidad, y no queda copia en Enviados del remitente. Registrar el
 resultado y la vía usada en el registro de producción, sin datos ciudadanos ni secretos.

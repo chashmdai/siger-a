@@ -138,11 +138,14 @@ Con datos sintéticos, en SIGER Validación (UV-0.9.9) o en una instancia local.
 3. Entregar una atención a profesional: en Requerimientos, el filtro «Entregas enviadas» de administrativo y «Por
    recibir» de profesional la muestran; Inicio lleva a esos filtros y un enlace guardado `#atenciones?filter=incoming`
    abre Requerimientos en «Por recibir». «A mi cargo» muestra las atenciones vigentes de la cuenta.
-4. Un REQ resuelto en el acto antes de 0.9.9 (si la base lo tiene) conserva su cierre y su resultado, y las cifras de
+4. Registrar con administrativo una atención que «Requiere un Caso de seguimiento»: coordinacion.requerimientos la ve en
+   Requerimientos con el filtro «Seguimiento por asignar» y en la cifra de Inicio, y `#atenciones?filter=followup` abre
+   ese filtro; administrativo no tiene la cifra. Al abrir un Caso en ese REQ sale del filtro.
+5. Un REQ resuelto en el acto antes de 0.9.9 (si la base lo tiene) conserva su cierre y su resultado, y las cifras de
    resultados de la primera atención no cambian.
-5. Con el correo Graph activo y una COM del Formulario sintética por distribuir: el correo a Distribución llega en HTML
+6. Con el correo Graph activo y una COM del Formulario sintética por distribuir: el correo a Distribución llega en HTML
    legible en Outlook y en el teléfono, con folio, fecha y riesgo, precauciones de contacto, quién presenta, NNA y otras
    personas, relato, respuestas, instituciones y nombres de adjuntos (sin archivos), y el aviso de confidencialidad. El
    asunto no lleva datos de personas y no queda copia en Enviados del remitente.
-6. Distribuir esa COM antes del envío (o retirar la función de distribución del destinatario): el correo no sale
+7. Distribuir esa COM antes del envío (o retirar la función de distribución del destinatario): el correo no sale
    (estado SUPRIMIDO en Auditoría y operación).

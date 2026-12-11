@@ -56,7 +56,7 @@ test('el contador usa los totales del servidor y ofrece ver las colas que no cab
 });
 
 test('D99: los enlaces de la bandeja retirada de primeras atenciones llevan a Requerimientos', () => {
-  for (const [filter, expected] of [['incoming', 'incoming'], ['mine', 'mine'], ['outgoing', 'outgoing'], ['followup', 'without_case'], ['created', ''], ['', '']])
+  for (const [filter, expected] of [['incoming', 'incoming'], ['mine', 'mine'], ['outgoing', 'outgoing'], ['followup', 'followup'], ['created', ''], ['', '']])
     assert.deepEqual(parseRoute('atenciones' + (filter ? '?filter=' + filter : '')), {view: 'req', filter: expected, isDetail: false, kind: 'req', id: undefined});
   assert.equal(parseRoute('req?filter=incoming').filter, 'incoming');
 });

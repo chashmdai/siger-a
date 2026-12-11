@@ -65,8 +65,23 @@ class Attention040Test {
    assertThrows(Problem.class,()->run(who,"ATTENTION_SAVE",req,Map.of("form",form("EN_ATENCION"),"reason","No se sobrescribe cerrado")));
   }
  }
+ @SuppressWarnings("unchecked") Set<Long> followup(String user){
+  var items=(List<Map<String,Object>>)boards.page(access.actor(user),"req",0,100,"","followup",null).get("items");
+  Set<Long> out=new HashSet<>();for(var row:items)out.add(n(row,"id"));return out;
+ }
+ @SuppressWarnings("unchecked") Optional<Map<String,Object>> followupMetric(String user){
+  return ((List<Map<String,Object>>)boards.dashboard(access.actor(user)).get("sections")).stream().flatMap(x->((List<Map<String,Object>>)x.get("metrics")).stream())
+   .filter(m->"req".equals(m.get("route"))&&"followup".equals(m.get("filter"))).findFirst();
+ }
  @Test void seguimientoRequiereJefaturaYEntregaNoEsTraslado(){
+  long other=run("administrativo","ATTENTION_CREATE",null,creation("EN_ATENCION")).id();
   long req=run("administrativo","ATTENTION_CREATE",null,creation("SEGUIMIENTO")).id();
+  // D99: «Seguimiento por asignar» de Requerimientos lista el REQ abierto con ficha de seguimiento y sin Caso, solo a la jefatura principal.
+  assertTrue(followup("coordinacion.requerimientos").contains(req));
+  assertFalse(followup("coordinacion.requerimientos").contains(other),"sin seguimiento no entra");
+  assertFalse(followup("administrativo").contains(req),"quien registra no es jefatura");
+  assertTrue(n(followupMetric("coordinacion.requerimientos").orElseThrow(),"count")>=1,"la cifra vuelve a Inicio de la jefatura");
+  assertTrue(followupMetric("administrativo").isEmpty(),"sin cifra para quien no es jefatura");
   assertThrows(Problem.class,()->run("coordinacion.requerimientos","REQ_CLOSE",req,Map.of("reason","No se cierra el seguimiento sin Caso")));
   run("administrativo","ATTENTION_SEND",req,Map.of("recipient_kind","JEFATURA","scope_id",scope(),"reason","Se necesita un Caso"));
   var opening=Map.<String,Object>of("scope_id",scope(),"responsible_id",user("profesional"),"objective","Seguimiento sintetico","matter","UPR");
@@ -76,6 +91,7 @@ class Attention040Test {
   assertThrows(Problem.class,()->run("administrativo","REQ_CASE_CREATE",req,opening));
   long cas=run("coordinacion.requerimientos","REQ_CASE_CREATE",req,opening).id();
   assertEquals(req,n(db.one("SELECT requirement_id FROM case_record WHERE id=?",cas),"requirement_id"));
+  assertFalse(followup("coordinacion.requerimientos").contains(req),"con Caso sale del filtro");
   assertEquals("CON_CASO",attention.view(access.actor("coordinacion.requerimientos"),db.one("SELECT * FROM requirement WHERE id=?",req)).get("state"));
   assertEquals(0,db.count("SELECT COUNT(*) FROM solicitation s JOIN requirement r ON r.communication_id=s.communication_id WHERE r.id=?",req));
   assertThrows(Problem.class,()->run("coordinacion.requerimientos","ATTENTION_SAVE",req,Map.of("form",form("SEGUIMIENTO"),"reason","Continuar en actuaciones del Caso")));
