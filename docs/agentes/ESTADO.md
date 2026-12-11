@@ -28,7 +28,7 @@ Versión declarada en el código (`backend/pom.xml`, `frontend/package.json`): 0
 | Instancia | Equipo | Qué corre | Desde | Fuente |
 |---|---|---|---|---|
 | SIGER producción | DDN-SIGER (solo `D:`) | SIGER 0.9.8, esquema 30; antecedentes y aviso de cierre apagados (H-0.9.1 y C-0.9.2 pendientes) | 2026-12-10 | confirmado por el responsable el 2026-12-10 |
-| SIGER Validación | DDN-TEST-SIGER (equipo físico), D:\sigervalidacion | SIGER 0.9.1; datos sintéticos; SIGER Updater 1.0.6 | U-0.9.1 | DI-23 y precisión del responsable del 2026-12-02 (DECISIONES_FUNCIONALES.md, D10, D12 y D14) |
+| SIGER Validación | DDN-TEST-SIGER (equipo físico), D:\sigervalidacion | SIGER 0.9.8, esquema 30; datos sintéticos | 2026-12-11 | confirmado por el responsable el 2026-12-11 |
 | Formulario producción | DDN-UBUNTU (`/srv/formulario`) | Formulario `0301581` (`siger-v0.9.2-r3`, paquete `release-0301581219fa`), Flyway V14; antecedentes apagados; timer de respaldo automático (§11) sin activar | F2-0.9.2, 2026-12-04 | registros de B13 y B13b y "Hallazgos del responsable" de `BITACORA_0_9_2.md` |
 
 ## Etiquetas y paquetes

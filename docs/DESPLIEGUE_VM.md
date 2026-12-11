@@ -9,7 +9,7 @@ T06b esta CERRADO, existe la etiqueta `v0.7.0` y el responsable lo aprueba de fo
 con `powershell.exe ... -File`, desde una consola de PowerShell. `FECHA` es el sufijo del ZIP (`SIGER-FECHA.zip`). El
 detalle tecnico de cada script esta en `docs/INSTALACION_VM.md` y en su encabezado. La actualizacion de produccion a 0.8.0 (paso U) esta en la seccion 5, a 0.8.1 (paso U81)
 en la seccion 6 y a 0.9.1 (paso U-0.9.1), con el encendido del aviso de cierre y de las solicitudes de antecedentes, en
-la seccion 7. Para 0.9.2, la sección 8 describe la actualización de SIGER Validación y luego la de producción.
+la seccion 7. Para 0.9.9, la sección 8 describe la actualización de SIGER Validación y luego la de producción.
 
 Valores de esta VM: validacion `D:\SIGER-VALIDACION` (0.4.0, esquema V10), produccion `D:\SIGER`, cuenta de servicio
 `DDN-SIGER\svc-siger` (la misma en ambas, duena de DPAPI), motor `D:\Herramientas\mysql-8.4` (compartido: nunca se
@@ -1189,8 +1189,7 @@ Distribución salen con la comunicación completa desde el primer ciclo.
 
 1. **UV-0.9.9. Ensayo previo en SIGER Validación.** Con la entrega de 0.9.9 y una ventana autorizada, el responsable
    actualiza SIGER Validación en DDN-TEST-SIGER (`D:\sigervalidacion`) con el mismo paquete y la misma vía que usará en
-   producción, con su cuenta propietaria, su motor, un respaldo propio y destinos nuevos. Si Validación no corre 0.9.8,
-   primero se lleva a 0.9.8 con el paquete de la etiqueta `v0.9.8`, para ensayar el mismo paso que producción.
+   producción, con su cuenta propietaria, su motor, un respaldo propio y destinos nuevos.
    Verificar en una sesión nueva del navegador y ejecutar la sección 15 (revisión 0.9.9) de `docs/PRUEBAS_MANUALES.md` con datos
    sintéticos. Si falla, detenerse e informar.
 2. **U-0.9.9.** Con UV-0.9.9 conforme, el responsable autoriza la ventana sin usuarios y actualiza en DDN-SIGER desde
