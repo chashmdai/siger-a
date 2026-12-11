@@ -3,7 +3,8 @@
 Única fuente del estado. Lo actualiza el commit de entrega de cada versión o un cambio de documentación autorizado por
 el responsable. Para versiones trabajadas por gates, el estado de los gates está en la bitácora de su versión.
 
-Actualizado: 2026-12-10 (SIGER 0.9.9 en `feat/0.9.9`; producción en 0.9.8 confirmada por el responsable).
+Actualizado: 2026-12-11 (SIGER 0.9.9 integrada en `main`, sin etiqueta ni paquete propios: se entrega con 1.0.0; producción
+en 0.9.8 confirmada por el responsable).
 
 ## Serie 0.9.x (plazo 31/12/2026; hoja de ruta `docs/PLAN_0_9_0.md`)
 
@@ -17,10 +18,10 @@ Actualizado: 2026-12-10 (SIGER 0.9.9 en `feat/0.9.9`; producción en 0.9.8 confi
 | 0.9.6 | **INTEGRADA EN 0.9.8** (ingreso y firma de Nexbyte aprobados y congelados en `14c5da9`) | Encargo directo | - | `docs/arquitectura/frontend-diseno.md` |
 | 0.9.7 | **INTEGRADA EN 0.9.8** (pendientes de UX/UI de 0.9.5, `74e5930`) | Encargo directo | - | `docs/arquitectura/frontend-diseno.md` |
 | 0.9.8 | **INTEGRADA EN `main`** (0.9.8.B, `4fdc3d3`; aceptación cerrada e integración autorizada por Gerencia General de Nexbyte. Paquete de la etiqueta `v0.9.8`, en producción según confirmación del responsable del 2026-12-10) | Encargo directo | - | `docs/arquitectura/frontend-diseno.md` |
-| 0.9.9 | **EN `feat/0.9.9`** (D97-D99: sin resolución en el acto, primeras atenciones en Requerimientos y correo del Formulario con la comunicación completa; sin migraciones; despliegue sujeto al respaldo escrito de la Defensoría, D97) | Encargo directo | - | - |
+| 0.9.9 | **INTEGRADA EN `main`** (fast-forward de `feat/0.9.9`, `a644f4b`; sin etiqueta ni paquete propios: se entrega con 1.0.0. D97-D99: sin resolución en el acto, primeras atenciones en Requerimientos y correo del Formulario con la comunicación completa; sin migraciones; despliegue sujeto al respaldo escrito de la Defensoría, D97) | Encargo directo | - | - |
 | SMS (siguiente número libre) | BLOQUEADA (insumos institucionales) | `docs/PLAN_0_9_X_PDF_SMS.md` | - | - |
 
-Versión declarada en el código (`backend/pom.xml`, `frontend/package.json`): 0.9.8 en `main`; 0.9.9 en `feat/0.9.9`.
+Versión declarada en el código (`backend/pom.xml`, `frontend/package.json`): 0.9.9 en `main`.
 Última migración: V30 (esquema 30).
 
 ## Producción y SIGER Validación
