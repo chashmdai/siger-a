@@ -71,7 +71,7 @@ test('distribución, asunción, redirección y redistribución abren sin campo d
 
 test('vincular y devolver ofrecen una observación opcional', async () => {
   for (const [Component, row, label, command] of [
-    [ComDetail, {...com, can_route: true, can_link: true}, 'Vincular a un REQ', 'COM_LINK'],
+    [ComDetail, {...com, can_route: true, can_link: true}, 'Vincular a un Requerimiento', 'COM_LINK'],
     [SolDetail, {...sol, can_decide: true}, 'Devolver a Distribución', 'SOL_RETURN'],
   ]) {
     const {action, html} = await open(Component, row, label);

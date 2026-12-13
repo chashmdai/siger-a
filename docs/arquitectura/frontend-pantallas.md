@@ -89,6 +89,12 @@ animación y el indicador de tiempo. Los avisos internos conservan su propia ban
   misma clave aparece solo si el resultado quedó incierto. Un campo de destino puede ocultar la materia sugerida
   (`destination.matter: false`, D101): el diálogo de distribución y el de «Redistribuir SOL devuelta» quedan solo con
   el destino; un campo propio sin control (`custom` con `initial`) envía un dato fijo, como el código de la unidad.
+- Terminología y ayuda (D104): el glosario de D104 rige títulos, botones, bandejas, Inicio (`dashboard/texts.ts`) y
+  diálogos; `MenuItem.aliases` guarda los nombres anteriores para la paleta. `components/Help.tsx` es la ayuda
+  contextual: botón con el ícono info y nombre accesible «Ayuda: <vista>» y popover nativo (`popover="auto"`, como «Más
+  acciones»), sin estado guardado. Los textos viven solo en `lib/help.ts` (clave = ruta del menú o sección: `destino`,
+  `unidades`, `estructura`, `perfil`); `PageHeader` y `Panel` reciben `help`, fuera del título. Pruebas:
+  `tests/help.test.ts` (cada ruta del menú tiene ayuda) y `tests/help-render.test.mjs`.
 - Administración (D100-D102): el perfil marca TI como cualquier otra función (se combina; «la función TI no concede
   lectura de expedientes»), sin panel de incompatibilidades. La pestaña Estructura trae la sección «Unidades» y
   «Cerrar» también en los ámbitos centrales; «Nuevo ámbito central» no tiene campo de sede y «Nueva sede regional»

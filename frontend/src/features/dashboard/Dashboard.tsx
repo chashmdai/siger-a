@@ -54,10 +54,10 @@ export default function Dashboard({ctx, version}: {ctx: Context; version: number
   const rows = pendingRows(queues);
 
   return <section className="dashboard">
-    <PageHeader title={role === 'technical' ? 'Salud operativa' : today()} lead={section ? say(text(section, 'help')) : 'Consultando tus funciones vigentes…'}
+    <PageHeader help="inicio" title={role === 'technical' ? 'Salud operativa' : today()} lead={section ? say(text(section, 'help')) : 'Consultando tus funciones vigentes…'}
       aside={(registrar || operative) && <div className="quick-actions">
-        {registrar && <a className={'button' + (attends ? ' primary' : '')} href="#atencion"><Icon name="attention" size={18}/>Nueva atención</a>}
-        {operative && <a className="button" href="#nuevo"><Icon name="inbox" size={18}/>Ingreso por clasificar</a>}
+        {registrar && <a className={'button' + (attends ? ' primary' : '')} href="#atencion"><Icon name="attention" size={18}/>Atención directa</a>}
+        {operative && <a className="button" href="#nuevo"><Icon name="inbox" size={18}/>Registrar comunicación</a>}
       </div>}/>
     {data.substituting === true && <Callout tone="warn" title="Estás ejerciendo una subrogancia">Ves también las funciones del titular en sus mismos ámbitos. Tu cartera personal se mantiene separada.</Callout>}
     {sections.length > 1 && <div className="workspace-tabs segmented" role="group" aria-label="Espacios de trabajo">

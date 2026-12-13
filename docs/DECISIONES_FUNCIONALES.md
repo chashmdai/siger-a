@@ -1,6 +1,6 @@
 # Base funcional de esta reconstruccion
 
-## Indice de decisiones D1-D103
+## Indice de decisiones D1-D104
 
 Una fila por decision: titulo, seccion donde esta su texto completo y estado. Regla de vigencia: "D1-D74 siguen
 vigentes sin cambio salvo lo que digan D44-D49 [...] y D75-D84" (seccion "Precision 0.9.2"). El texto de cada
@@ -111,6 +111,7 @@ decision no cambia; una decision nueva agrega su fila.
 | D101 | Distribución mínima | Precisión 1.0.0 | vigente; precisa D77 y D9 |
 | D102 | Estructura administrable | Precisión 1.0.0 | vigente; precisa D8 y el «Organigrama representado» |
 | D103 | Parametrización fuera del producto | Precisión 1.0.0 | vigente |
+| D104 | Terminología y ayuda contextual | Precisión 1.0.0 | vigente; solo interfaz (las decisiones anteriores conservan su texto) |
 
 Corte de decisiones: conversacion del 7 de noviembre de 2026 con el responsable del proyecto. Los documentos de octubre son referencias, no mandatos para reproducir todas sus decisiones tecnicas. Esta lista no acredita designaciones personales, produccion o cumplimiento completo.
 
@@ -907,3 +908,19 @@ Decisiones del responsable del 2026-12-13 (encargo directo de 1.0.0). Requieren 
   con respaldo pendiente del acto de Gestión Institucional (ni el organigrama público ni Sandbox lo sustituyen). No
   incluye funcionarios, funciones, expedientes ni fechas de prueba. Las fechas que una inicialización o un ensayo
   registran de forma automática no son antecedentes institucionales. Las aperturas se declaran solo al confirmarse.
+- **D104. Terminología y ayuda contextual.** Solo interfaz (corrección C3 de 1.0.0). Glosario que rige en toda la
+  interfaz; las decisiones anteriores no se reescriben y conservan sus términos:
+
+  | Término anterior | Término vigente | Alcance |
+  |---|---|---|
+  | Nueva atención | Atención directa | primer contacto atendido en el momento, presencial, por teléfono u otro canal; crea la COM y el REQ |
+  | Ingreso por clasificar | Registrar comunicación | crea solo la COM para su distribución |
+  | Mis avisos, avisos internos | Notificaciones | la bandeja y la insignia; «aviso de cierre» y «aviso a Distribución» conservan su nombre |
+  | COM, SOL, REQ en títulos y botones | Comunicación, Solicitud, Requerimiento | las siglas quedan en los folios y como apoyo |
+
+  También rigen Caso, Distribución, Jefatura, Dirección y Coordinación regional. No cambian las rutas (`#atencion`,
+  `#nuevo`, `#avisos`), los comandos, los permisos, la API, los mensajes del servidor ni los textos guardados de las
+  notificaciones. La paleta encuentra cada vista también por su nombre anterior. Cada vista del menú y las secciones
+  con efectos no evidentes (destino de la distribución, Unidades, Estructura y cierre de ámbitos, perfil de funciones)
+  tienen una ayuda contextual: un botón «Ayuda: <vista>» que abre con clic, toque o teclado y cierra con Esc o con un
+  clic fuera, sin guardar estado en el navegador.

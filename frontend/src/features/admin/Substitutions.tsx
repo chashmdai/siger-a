@@ -25,7 +25,7 @@ export default function Substitutions({ctx, workspace}: {ctx: Context; workspace
   const canEnd = (d: Row) => ['ACTIVA', 'PROGRAMADA'].includes(text(d, 'state')) && (ti || number(d, 'titular_id') === ctx.user.id);
 
   return <>
-    <PageHeader eyebrow={<><Icon name='swap' size={14}/>Funciones temporales</>} title='Subrogancias'
+    <PageHeader help="subrogancias" eyebrow={<><Icon name='swap' size={14}/>Funciones temporales</>} title='Subrogancias'
       lead='TI activa a una persona predesignada por un período finito, con el acto institucional como fundamento. No mueve Casos ni tareas; el titular puede registrar su retorno.'
       aside={ti && <button className='primary' onClick={designate}><Icon name='plus' size={18}/>Registrar predesignación</button>}/>
     <Panel title='Predesignaciones' icon='people' count={list(workspace, 'designations').length} description='Personas designadas de antemano para subrogar una función.'>

@@ -7,7 +7,7 @@ import type {MenuGroup} from './menu';
 import {openSearch, paletteEntry} from '../features/search/searchModel';
 import {boardEntries, openBoardSearch} from '../features/worklist/boardSearch';
 
-type Entry = {id: string; section: string; label: string; hint?: string; icon: IconName; route: string; run?: () => void};
+type Entry = {id: string; section: string; label: string; hint?: string; icon: IconName; route: string; run?: () => void; aliases?: string[]};
 
 const normalize = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLocaleLowerCase('es-CL');
 
@@ -31,8 +31,9 @@ export function CommandPalette({groups, canSearch, close}: {groups: MenuGroup[];
   const entries = useMemo(() => {
     const available = new Set(groups.flatMap(g => g.items.map(i => i.path)));
     const q = normalize(query.trim());
-    const pages: Entry[] = groups.flatMap(g => g.items.map(i => ({id: 'go:' + i.path, section: g.title, label: i.label, hint: i.hint, icon: i.icon, route: i.path})))
-      .filter(e => !q || normalize(e.label + ' ' + (e.hint ?? '') + ' ' + e.section).includes(q));
+    // Tambien por el nombre anterior de la vista (aliases, D104).
+    const pages: Entry[] = groups.flatMap(g => g.items.map(i => ({id: 'go:' + i.path, section: g.title, label: i.label, hint: i.hint, icon: i.icon, route: i.path, aliases: i.aliases})))
+      .filter(e => !q || normalize(e.label + ' ' + (e.hint ?? '') + ' ' + e.section + ' ' + (e.aliases ?? []).join(' ')).includes(q));
     const searches: Entry[] = boardEntries(query, available).map(b => ({
       id: 'search:' + b.path, section: 'Buscar en bandejas', label: b.label, icon: 'search' as IconName, route: b.route, run: () => openBoardSearch(b.path, b.query),
     }));

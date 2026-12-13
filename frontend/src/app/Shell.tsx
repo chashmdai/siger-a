@@ -145,7 +145,7 @@ export function Shell({groups, view, user, refresh, logout, palette, sourceCommi
             <span className="palette-trigger-short" aria-hidden="true">{canSearch ? 'Buscar o ir a…' : 'Ir a…'}</span>
             <kbd>Ctrl K</kbd>
           </button>
-          <a className="button ghost icon-only topbar-badge" href="#avisos" aria-label={unread ? `Mis avisos, ${unread} sin leer` : 'Mis avisos'}>
+          <a className="button ghost icon-only topbar-badge" href="#avisos" aria-label={unread ? `Notificaciones, ${unread} sin leer` : 'Notificaciones'}>
             <Icon name="bell"/>{unread ? <span className="nav-badge" aria-hidden="true">{unread}</span> : null}
           </a>
         </header>

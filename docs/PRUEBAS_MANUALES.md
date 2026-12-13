@@ -171,3 +171,8 @@ Con datos sintéticos, en una instancia aislada (o en SIGER Validación cuando e
 5. Cerrar el área sin pendientes con «Cerrar» (sin vista previa territorial) y luego la raíz: dejan de aparecer como
    destino; sus registros siguen legibles con Consulta institucional y en Reportes.
 6. Con auditoria, «Auditoría y operación» lista las unidades sin acciones y los eventos de unidad.
+7. Terminología y ayuda (D104): el menú dice «Atención directa», «Registrar comunicación» y «Notificaciones», y la
+   paleta (Ctrl K) los encuentra también al escribir «Nueva atención», «Ingreso por clasificar» o «Mis avisos». En cada
+   vista del menú, el botón de ayuda junto al título abre con clic, toque, Intro o Espacio y cierra con Esc o con un clic
+   fuera; pasar el mouse no lo abre. Hay ayuda también en el destino de la distribución, Unidades, Estructura y el perfil
+   de funciones. Los títulos y botones de diálogos y fichas usan Comunicación, Solicitud y Requerimiento.

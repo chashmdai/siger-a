@@ -112,7 +112,7 @@ export default function Administration({ctx, auditOnly}: {ctx: Context; auditOnl
   const rejects = obj(obj(integrations, 'FORMULARIO_PULL'), 'rejections');
 
   return <>
-    <PageHeader eyebrow={<><Icon name={auditOnly ? 'activity' : 'shield'} size={14}/>Administración</>} title={auditOnly ? 'Auditoría y operación' : 'Personas y funciones'}
+    <PageHeader help={auditOnly ? 'auditoria' : 'administracion'} eyebrow={<><Icon name={auditOnly ? 'activity' : 'shield'} size={14}/>Administración</>} title={auditOnly ? 'Auditoría y operación' : 'Personas y funciones'}
       lead={auditOnly ? 'Trazabilidad y cuarentena dentro de tus facultades. Consultar no concede acceso a los expedientes.' : 'TI crea cuentas y fija sus funciones con el perfil de cada cuenta, con el acto institucional como fundamento. Nadie puede otorgarse funciones a sí mismo y la función TI no concede lectura de expedientes.'}
       aside={!auditOnly && ti && <>
         <button className='primary' onClick={createUser}><Icon name='plus' size={18}/>Crear usuario</button>

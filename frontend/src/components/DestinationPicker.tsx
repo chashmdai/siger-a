@@ -6,6 +6,7 @@ import {ChipRadios} from './Choice';
 import {LabeledField} from './LabeledField';
 import {Callout} from './Primitives';
 import {Icon} from './Icon';
+import {Help} from './Help';
 
 const LEVEL_LABELS = {CENTRAL: 'Nivel central', REGIONAL: 'Sede regional'};
 
@@ -34,6 +35,7 @@ export function DestinationPicker({destinations: d, region, value: c, onChange, 
   if (!options.length) return <Callout tone="warn">No hay destinos habilitados para esta operación. Revisa con TI la estructura de ámbitos.</Callout>;
   return <fieldset className="field-group destination-picker" disabled={disabled}>
     <legend>Destino</legend>
+    <Help topic="destino"/>
     {proposal && <Callout tone="neutral">Propuesta según la región declarada: <strong>{proposedName}</strong>. Puedes elegir otro destino.</Callout>}
     {central && <Callout tone="neutral">La región declarada, <strong>{central.name}</strong>, la atiende el nivel central (Oficina Nacional), sin sede regional. Elige la unidad que corresponda; puedes elegir otro destino.</Callout>}
     {options.length > 1

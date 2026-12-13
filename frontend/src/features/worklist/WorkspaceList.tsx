@@ -25,11 +25,11 @@ type Board = {title: string; lead: string; icon: IconName; empty: string};
 const BOARDS: Record<string, Board> = {
   com: {title: 'Comunicaciones', icon: 'mail', lead: 'Todo lo recibido, tal como se registró. Las que están por distribuir esperan su clasificación.', empty: 'No hay comunicaciones para este filtro.'},
   sol: {title: 'Solicitudes', icon: 'send', lead: 'Encargos a una jefatura. Al asumir una Solicitud nace su Requerimiento.', empty: 'No hay solicitudes para este filtro.'},
-  req: {title: 'Requerimientos', icon: 'folder', lead: 'Lo que la Defensoría asumió, también desde una primera atención. Un Requerimiento puede tener varios Casos y su jefatura principal lo cierra de forma expresa.', empty: 'No hay requerimientos para este filtro.'},
+  req: {title: 'Requerimientos', icon: 'folder', lead: 'Lo que la Defensoría asumió, también desde una atención directa. Un Requerimiento puede tener varios Casos y su jefatura principal lo cierra de forma expresa.', empty: 'No hay requerimientos para este filtro.'},
   cas: {title: 'Casos', icon: 'briefcase', lead: 'Líneas de gestión profesional dentro de un Requerimiento. Las tareas pendientes impiden el cierre.', empty: 'No hay Casos para este filtro.'},
   flujos: {title: 'Colaboraciones y traslados', icon: 'flow', lead: 'Colaboraciones, derivaciones y transferencias entre unidades, y su decisión.', empty: 'No hay peticiones entre unidades para este filtro.'},
   tareas: {title: 'Mis tareas', icon: 'tasks', lead: 'Recordatorios de los Casos en que participas. Una tarea pendiente impide cerrar su Caso.', empty: 'No tienes tareas para este filtro.'},
-  avisos: {title: 'Mis avisos', icon: 'bell', lead: 'Avisos internos de SIGER. Un aviso no equivale a acuse ni a actuación.', empty: 'No tienes avisos para este filtro.'},
+  avisos: {title: 'Notificaciones', icon: 'bell', lead: 'Notificaciones internas de SIGER. Una notificación no equivale a acuse ni a actuación.', empty: 'No tienes notificaciones para este filtro.'},
 };
 /** Filtros que reconoce /api/worklist/{kind}; el primero es el predeterminado salvo en tareas. */
 const FILTERS: Record<string, [string, string][]> = {
@@ -107,9 +107,9 @@ export function columnsFor(kind: string, ctx: Context, filter = ''): Column[] {
     ];
     case 'avisos': return [
       {name: 'Fecha', sort: 'date', render: r => <span className="nowrap">{when(r.at_ms)}</span>},
-      {name: 'Aviso', render: r => <><span className={r.read_ms ? '' : 'cell-subject'}>{!r.read_ms && <span className="unread-dot" aria-hidden="true"/>}{noticeText(text(r, 'text_value'))}{!r.read_ms && <span className="sr-only"> (sin leer)</span>}</span>
+      {name: 'Notificación', render: r => <><span className={r.read_ms ? '' : 'cell-subject'}>{!r.read_ms && <span className="unread-dot" aria-hidden="true"/>}{noticeText(text(r, 'text_value'))}{!r.read_ms && <span className="sr-only"> (sin leer)</span>}</span>
         {KIND_LABELS[text(r, 'resource_type')] && <small className="cell-meta">Sobre: {KIND_LABELS[text(r, 'resource_type')]}</small>}</>},
-      {name: 'Lectura', sort: 'read', render: r => r.read_ms ? <span className="chip"><Icon name="check" size={14}/>Leído</span> : <button className="sm" onClick={() => ctx.act({title: 'Marcar aviso leído', type: 'NOTICE_READ', id: number(r, 'id'), revision: null, fields: [], after: ctx.reload})}>Marcar leído</button>},
+      {name: 'Lectura', sort: 'read', render: r => r.read_ms ? <span className="chip"><Icon name="check" size={14}/>Leída</span> : <button className="sm" onClick={() => ctx.act({title: 'Marcar notificación como leída', type: 'NOTICE_READ', id: number(r, 'id'), revision: null, fields: [], after: ctx.reload})}>Marcar leída</button>},
       {name: 'Registro', render: r => DETAIL_KINDS.includes(text(r, 'resource_type')) ? <button className="ghost sm" title="Se abre con tus permisos actuales" onClick={open(text(r, 'resource_type'), number(r, 'resource_id'))}>Abrir registro</button> : <span className="muted">{text(r, 'resource_type')}</span>},
     ];
     default: return [reference, state];
@@ -230,7 +230,7 @@ export default function WorkspaceList({kind, initialFilter, ctx, version}: {kind
   const open = previewable ? (r: Row) => setSelected(number(r, 'id')) : navigate;
   return <div className={'board' + (previewable && selected != null ? ' with-preview' : '')}>
     <div className="board-list">
-      <PageHeader title={board?.title ?? kind} lead={board?.lead}
+      <PageHeader help={kind} title={board?.title ?? kind} lead={board?.lead}
         aside={<>
           {data && <span className="result-count" aria-live="polite"><strong className="tabular">{total.toLocaleString('es-CL')}</strong> {total === 1 ? 'registro' : 'registros'}</span>}
           {/* G12: el resumen exige EXPORTACION (el servidor responde 403 sin ella) y sigue acotado a lo que la cuenta lee. */}
@@ -245,7 +245,7 @@ export default function WorkspaceList({kind, initialFilter, ctx, version}: {kind
           <label className="input-icon">
             <span className="sr-only">Buscar por folio o asunto visible</span>
             <Icon name="search" size={18}/>
-            <input type="search" maxLength={160} placeholder={kind === 'avisos' ? 'Buscar en el texto del aviso' : 'Buscar por folio o asunto'} value={q} onChange={e => setQ(e.target.value)}/>
+            <input type="search" maxLength={160} placeholder={kind === 'avisos' ? 'Buscar en el texto de la notificación' : 'Buscar por folio o asunto'} value={q} onChange={e => setQ(e.target.value)}/>
           </label>
           {kind !== 'avisos' && <label className="board-scope">
             <span className="sr-only">Ámbito</span>

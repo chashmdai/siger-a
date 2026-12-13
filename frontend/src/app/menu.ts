@@ -2,7 +2,8 @@ import type {User} from '../lib/access';
 import {has} from '../lib/access.ts';
 import type {IconName} from '../components/Icon';
 
-export type MenuItem = {path: string; label: string; icon: IconName; badge?: number; hint?: string};
+/** aliases: nombres anteriores de la vista (D104), para que la paleta la siga encontrando. */
+export type MenuItem = {path: string; label: string; icon: IconName; badge?: number; hint?: string; aliases?: string[]};
 export type MenuGroup = {title: string; items: MenuItem[]};
 
 /**
@@ -21,16 +22,16 @@ export function menuFor(user: User, unread: number): MenuGroup[] {
       // Solo cuentas que leen expedientes (can_search lo decide el servidor): la funcion TI no concede lectura, ni AUDITORIA sola.
       [{path: 'buscar', label: 'Buscar persona o folio', icon: 'search', hint: 'RUN, nombre, documento o folio'}, user.can_search === true],
       [{path: 'tareas', label: 'Mis tareas', icon: 'tasks', hint: 'Recordatorios de tus Casos'}, operative],
-      [{path: 'avisos', label: 'Mis avisos', icon: 'bell', badge: unread || undefined, hint: 'Avisos internos'}, true],
+      [{path: 'avisos', label: 'Notificaciones', icon: 'bell', badge: unread || undefined, hint: 'Notificaciones internas de SIGER', aliases: ['Mis avisos', 'Avisos internos']}, true],
     ]],
     ['Atención ciudadana', [
-      [{path: 'atencion', label: 'Nueva atención', icon: 'attention', hint: 'Registrar un primer contacto (crea COM y REQ)'}, has(user, 'ADMINISTRATIVO', 'PROFESIONAL', 'JEFATURA', 'DIRECCION')],
-      [{path: 'nuevo', label: 'Ingreso por clasificar', icon: 'inbox', hint: 'Registrar una comunicación externa (solo COM)'}, operative],
+      [{path: 'atencion', label: 'Atención directa', icon: 'attention', hint: 'Primer contacto atendido en el momento (crea COM y REQ)', aliases: ['Nueva atención', 'Primera atención']}, has(user, 'ADMINISTRATIVO', 'PROFESIONAL', 'JEFATURA', 'DIRECCION')],
+      [{path: 'nuevo', label: 'Registrar comunicación', icon: 'inbox', hint: 'Comunicación recibida para su distribución (solo COM)', aliases: ['Ingreso por clasificar']}, operative],
     ]],
     ['Expedientes', [
       [{path: 'com', label: 'Comunicaciones', icon: 'mail'}, read],
-      [{path: 'sol', label: 'Solicitudes', icon: 'send', hint: 'Solicitudes enviadas a una jefatura'}, management || institutional || has(user, 'DISTRIBUIDOR')],
-      [{path: 'req', label: 'Requerimientos', icon: 'folder', hint: 'Incluye las primeras atenciones y sus entregas'}, read],
+      [{path: 'sol', label: 'Solicitudes', icon: 'send', hint: 'Enviadas a una Jefatura, Dirección o Coordinación regional'}, management || institutional || has(user, 'DISTRIBUIDOR')],
+      [{path: 'req', label: 'Requerimientos', icon: 'folder', hint: 'Incluye las atenciones directas y sus entregas'}, read],
       [{path: 'cas', label: 'Casos', icon: 'briefcase'}, institutional || has(user, 'PROFESIONAL', 'JEFATURA', 'DIRECCION', 'LECTURA')],
       [{path: 'flujos', label: 'Colaboraciones y traslados', icon: 'flow'}, management || institutional],
     ]],

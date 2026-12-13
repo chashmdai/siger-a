@@ -80,7 +80,7 @@ export default function Search({ctx}: {ctx: Context}) {
   const readings = data ? list(data, 'readings') : [];
   const multiple = readings.length > 1;
   return <section className="search-page">
-    <PageHeader eyebrow={<><Icon name="search" size={14}/>Buscador</>} title="Buscar persona o folio"
+    <PageHeader help="buscar" eyebrow={<><Icon name="search" size={14}/>Buscador</>} title="Buscar persona o folio"
       lead="Por RUN, nombre, documento o folio. Ves solo lo que tus funciones permiten leer, y cada búsqueda queda registrada sin el término."/>
     <SearchField key={state?.q ?? ''} initial={state?.q ?? ''} onSearch={search} inputRef={input} autoFocus={!state} onArrowDown={() => focusResult(0)}/>
     {state && <div className="actions search-reset"><button type="button" className="ghost sm" onClick={clear}><Icon name="close" size={16}/>Limpiar búsqueda</button></div>}

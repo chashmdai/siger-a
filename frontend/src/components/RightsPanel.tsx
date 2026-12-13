@@ -111,7 +111,7 @@ export function RightsPanel({rights, kind, id, ctx}: {rights: Row; kind: 'REQ' |
   const vars = rightsVars(rights), special = specials(ctx.catalog);
   if (!vars.length) return null;
   const blocked = text(rights, 'blocked');
-  const open = (variable?: string) => ctx.act({title: kind === 'REQ' ? 'Clasificar derechos y contexto del REQ' : 'Clasificar derechos y contexto del Caso', type: 'RIGHTS_CLASSIFY', id,
+  const open = (variable?: string) => ctx.act({title: kind === 'REQ' ? 'Clasificar derechos y contexto del Requerimiento' : 'Clasificar derechos y contexto del Caso', type: 'RIGHTS_CLASSIFY', id,
     revision: number(rights, 'revision'), wide: true, fields: rightsFields(ctx, kind, rights, variable),
     note: 'Marca solo lo que consta en los antecedentes. Quitar un valor o reemplazar un estado pide un motivo; todo queda en el historial.'});
   const editable = bool(rights, 'can_classify') && vars.some(v => v.catalog_current);

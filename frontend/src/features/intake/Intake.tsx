@@ -117,9 +117,9 @@ export default function Intake({ctx, completed}: {ctx: Context; completed: (r: R
   }
 
   return <>
-    <PageHeader eyebrow={<><Icon name="inbox" size={14}/>Comunicación externa</>} title="Ingreso por clasificar"
-      lead="Registra lo recibido tal como llegó. Se crea solo la COM, pendiente de distribución."/>
-    <Callout title="¿Estás atendiendo directamente a una persona?">Usa <a href="#atencion">Nueva atención</a>: crea la COM y el REQ desde el primer registro y permite continuar la ficha.</Callout>
+    <PageHeader help="nuevo" eyebrow={<><Icon name="inbox" size={14}/>Comunicación externa</>} title="Registrar comunicación"
+      lead="Registra lo recibido tal como llegó. Se crea solo la Comunicación (COM), pendiente de distribución."/>
+    <Callout title="¿Estás atendiendo directamente a una persona?">Usa <a href="#atencion">Atención directa</a>: crea la Comunicación (COM) y el Requerimiento (REQ) desde el primer registro y permite continuar la ficha.</Callout>
     <div className="intake-layout">
       <nav className="intake-index" aria-label="Secciones del ingreso">
         <ol>{SECTIONS.map(([id, title], i) => <li key={id}><a href={'#ingreso-' + id} onClick={e => {e.preventDefault(); document.getElementById('ingreso-' + id)?.scrollIntoView({behavior: 'smooth', block: 'start'});}}><span className="section-number" aria-hidden="true">{i + 1}</span>{title}</a></li>)}</ol>

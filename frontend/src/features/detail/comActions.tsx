@@ -23,19 +23,19 @@ import {PICK_REQUIRED} from './linkModel';
 export function routeFields(ctx: Context, r: Row): Field[] {
   return [destinationField(ctx.catalog, 'SOL', text(r, 'suggested_region'), {matter: false})];
 }
-export const routeDialog = (ctx: Context, r: Row) => choose(ctx, 'Clasificar y enviar SOL', 'COM_ROUTE', r, routeFields(ctx, r));
+export const routeDialog = (ctx: Context, r: Row) => choose(ctx, 'Clasificar y enviar Solicitud', 'COM_ROUTE', r, routeFields(ctx, r));
 
 export const LINK_NOTE = 'La COM conserva su folio. El vínculo no crea otro REQ ni reabre Casos.';
 /** Folio exacto del REQ (0.9.1): solo para una cuenta sin el buscador (can_search). */
-export const FOLIO_FIELD: Field = {key: 'folio', label: 'Folio exacto del REQ', required: true, max: 48};
+export const FOLIO_FIELD: Field = {key: 'folio', label: 'Folio exacto del Requerimiento', required: true, max: 48};
 /** Campos de COM_LINK: el REQ elegido con el buscador (su folio) y la observacion opcional; nunca un Caso. */
 export function linkFields(ctx: Context, r: Row): Field[] {
-  const picker: Field = {key: 'folio', label: 'REQ existente', type: 'custom',
+  const picker: Field = {key: 'folio', label: 'Requerimiento existente', type: 'custom',
     render: (value, set, disabled) => <LinkPicker com={r} value={typeof value === 'string' ? value : ''} onChange={set} disabled={disabled}/>,
     validate: value => typeof value === 'string' && value ? null : PICK_REQUIRED};
   return [ctx.user.can_search === true ? picker : FOLIO_FIELD, optionalObservation];
 }
-export const linkDialog = (ctx: Context, r: Row) => choose(ctx, 'Vincular al REQ existente', 'COM_LINK', r, linkFields(ctx, r), LINK_NOTE);
+export const linkDialog = (ctx: Context, r: Row) => choose(ctx, 'Vincular al Requerimiento existente', 'COM_LINK', r, linkFields(ctx, r), LINK_NOTE);
 
 export const NOT_ROUTABLE = 'Esta comunicación ya no está por distribuir; abre su ficha.';
 /**

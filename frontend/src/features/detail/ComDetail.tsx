@@ -44,7 +44,7 @@ export function ComDetail({r, ctx}: {r: Row; ctx: Context}) {
   const acts: Record<string, Act | undefined> = {
     ROUTE: bool(r, 'can_route') ? {label: 'Distribuir', icon: 'send', run: route} : undefined,
     // Correccion de B02: con can_link del servidor (distribucion o jefatura de origen), aunque no distribuya.
-    LINK: bool(r, 'can_link') ? {label: 'Vincular a un REQ', icon: 'link', run: link} : undefined,
+    LINK: bool(r, 'can_link') ? {label: 'Vincular a un Requerimiento', icon: 'link', run: link} : undefined,
     ASSUME: bool(r, 'can_assume') ? {label: 'Asumir como jefatura', icon: 'check', run: assume} : undefined,
     DISCARD: bool(r, 'can_discard') ? {label: 'Desestimar ingreso', icon: 'close', danger: true, hint: 'Inválido o duplicado; el original se conserva.', run: discard} : undefined,
   };

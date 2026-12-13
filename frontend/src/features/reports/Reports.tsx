@@ -77,7 +77,7 @@ export default function Reports({ctx}: {ctx: Context}) {
   const age = report?.kind === 'ANTIGUEDAD';
 
   return <>
-    <PageHeader eyebrow={<><Icon name="chart" size={14}/>Reportes</>} title="Reportes de gestión"
+    <PageHeader help="reportes" eyebrow={<><Icon name="chart" size={14}/>Reportes</>} title="Reportes de gestión"
       lead="Cifras agregadas de tu alcance, sin datos de personas. Los tiempos se informan en horas corridas (h) y en días hábiles (dh): lunes a viernes, sin los feriados del calendario hábil."/>
     <Callout tone="neutral">{NOTE}</Callout>
     <Panel title="Consulta" icon="search">

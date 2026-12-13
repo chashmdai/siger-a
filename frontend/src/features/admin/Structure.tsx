@@ -86,7 +86,7 @@ export function Structure({ctx, rows, users, grants, central: centralCoverage, o
     </div>;
   };
 
-  return <Panel title="Estructura" icon="layers" count={rows.length} description="Nivel central y sedes regionales. Solo cantidades: la función TI no concede lectura de expedientes. Una sede proyectada no recibe nada, pero admite su dotación, que rige al activarla.">
+  return <Panel title="Estructura" icon="layers" count={rows.length} help="estructura" description="Nivel central y sedes regionales. Solo cantidades: la función TI no concede lectura de expedientes. Una sede proyectada no recibe nada, pero admite su dotación, que rige al activarla.">
     <h3 className="structure-title">Nivel central</h3>
     <div className="structure-coverage">
       <p><strong>Regiones que atiende el nivel central:</strong> {centralRegions.length ? centralRegions.map(code => regionName(code)).join(', ') : <span className="muted">ninguna declarada</span>}</p>

@@ -61,7 +61,7 @@ export function CaseDetail({r, ctx}: {r: Row; ctx: Context}) {
       run: () => choice('Cerrar este Caso', 'CASE_CLOSE', [reason], CLOSE_NOTE)} : undefined,
     REOPEN: closed && owner && text(r, 'closure_mode') !== 'DERIVACION' ? {label: 'Solicitar reapertura', icon: 'refresh', run: () => requestReopening(ctx, 'CAS', r, id)} : undefined,
     ASSIGN: !closed && head ? {label: 'Reasignar responsable', icon: 'user', run: () => choice('Reasignar responsable', 'CASE_ASSIGN', [person(ctx.catalog, 'responsible_id', 'Nuevo responsable del Caso', number(r, 'scope_id')), reason], ASSIGN_NOTE)} : undefined,
-    ERRONEOUS: !closed && head && bool(r, 'can_close_erroneous') ? {label: 'Cerrar por apertura errónea', icon: 'lock', danger: true, hint: 'El REQ sigue abierto.', run: () => choice('Cerrar Caso por apertura errónea', 'CASE_CLOSE', [
+    ERRONEOUS: !closed && head && bool(r, 'can_close_erroneous') ? {label: 'Cerrar por apertura errónea', icon: 'lock', danger: true, hint: 'El Requerimiento sigue abierto.', run: () => choice('Cerrar Caso por apertura errónea', 'CASE_CLOSE', [
       {...reason, label: 'Fundamento de la apertura errónea'},
       {key: 'erroneous_opening', label: 'Confirmo que el Caso se abrió por error', type: 'checkbox', required: true},
     ], 'El cierre queda registrado como apertura errónea. El REQ sigue abierto.')} : undefined,

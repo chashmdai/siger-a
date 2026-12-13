@@ -1,15 +1,17 @@
 import type {ReactNode} from 'react';
 import {Icon} from './Icon';
 import type {IconName} from './Icon';
+import {Help} from './Help';
 
 /**
  * Encabezado de pantalla: titulo, explicacion breve y acciones propias. Desde 0.9.4 no se dibuja un rotulo sobre el titulo
- * (eyebrow): el carril ya indica la seccion; la propiedad se acepta por compatibilidad y no se muestra.
+ * (eyebrow): el carril ya indica la seccion; la propiedad se acepta por compatibilidad y no se muestra. help: clave de
+ * lib/help.ts para la ayuda contextual de la vista (1.0.0, D104).
  */
-export function PageHeader({title, lead, aside}: {eyebrow?: ReactNode; title: ReactNode; lead?: ReactNode; aside?: ReactNode}) {
+export function PageHeader({title, lead, aside, help}: {eyebrow?: ReactNode; title: ReactNode; lead?: ReactNode; aside?: ReactNode; help?: string}) {
   return <header className="page-header">
     <div className="page-header-text">
-      <h1>{title}</h1>
+      {help ? <div className="title-row"><h1>{title}</h1><Help topic={help}/></div> : <h1>{title}</h1>}
       {lead && <p className="lead">{lead}</p>}
     </div>
     {aside && <div className="page-header-aside">{aside}</div>}
@@ -17,13 +19,16 @@ export function PageHeader({title, lead, aside}: {eyebrow?: ReactNode; title: Re
 }
 
 /** Bloque con titulo; "flush" deja el contenido a ras (listas y tablas). */
-export function Panel({title, icon, count, description, actions, children, className = '', flush, id}: {
+export function Panel({title, icon, count, description, actions, children, className = '', flush, id, help}: {
   title?: ReactNode; icon?: IconName; count?: number; description?: ReactNode; actions?: ReactNode; children?: ReactNode; className?: string; flush?: boolean; id?: string;
+  /** Ayuda contextual de la seccion (lib/help.ts), solo donde sus efectos no son evidentes (D104). */
+  help?: string;
 }) {
   return <section className={'panel ' + (flush ? 'flush ' : '') + className} id={id}>
     {(title || actions) && <div className="panel-head">
       <div>
-        {title && <h2>{icon && <Icon name={icon}/>}{title}{count != null && <span className="panel-count">{count}</span>}</h2>}
+        {title && (help ? <div className="title-row"><h2>{icon && <Icon name={icon}/>}{title}{count != null && <span className="panel-count">{count}</span>}</h2><Help topic={help}/></div>
+          : <h2>{icon && <Icon name={icon}/>}{title}{count != null && <span className="panel-count">{count}</span>}</h2>)}
         {description && <p>{description}</p>}
       </div>
       {actions && <div className="actions panel-actions">{actions}</div>}

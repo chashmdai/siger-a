@@ -189,8 +189,8 @@ export default function Attention({ctx, row, completed}: {ctx: Context; row?: Ro
   const originFix = correctedOrigin(obj(info, 'origin_region'), list(ctx.catalog, 'regions').map(r => ({code: text(r, 'code'), name: text(r, 'name')})));
 
   return <section className={'attention' + (isNew ? ' attention-new' : '')}>
-    {isNew && <PageHeader title="Nueva atención"
-      lead="Registra lo esencial ahora y completa el resto cuando esté disponible. Al guardar se crean la COM y el REQ, sin SOL ni Caso automático."/>}
+    {isNew && <PageHeader help="atencion" title="Atención directa"
+      lead="Primer contacto atendido en el momento, presencial, por teléfono u otro canal. Registra lo esencial ahora y completa el resto cuando esté disponible. Al guardar se crean la Comunicación (COM) y el Requerimiento (REQ), sin Solicitud ni Caso automático."/>}
     {!editing ? <section className="panel attention-record">
       <div className="attention-record-head">
         <div>

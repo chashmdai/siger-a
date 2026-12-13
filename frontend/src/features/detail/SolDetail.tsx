@@ -42,14 +42,14 @@ export function SolDetail({r, ctx}: {r: Row; ctx: Context}) {
     ], 'No elimina el original. No usar para consultas legítimas resueltas.');
   }
   // Redistribuir una SOL devuelta es distribucion (D101): solo el destino, sin materia sugerida. Redirigir (jefatura) la conserva.
-  const redistribute = choice('Redistribuir SOL devuelta', 'SOL_ROUTE', [destinationField(ctx.catalog, 'SOL', text(obj(r, 'communication'), 'suggested_region'), {matter: false})]);
+  const redistribute = choice('Redistribuir Solicitud devuelta', 'SOL_ROUTE', [destinationField(ctx.catalog, 'SOL', text(obj(r, 'communication'), 'suggested_region'), {matter: false})]);
   // Acciones con las mismas condiciones y dialogos de 0.9.3; la banda solo decide donde se muestran (decisionModel).
   const decide = bool(r, 'can_decide');
   const acts: Record<string, Act | undefined> = {
-    ASSUME_CASE: decide ? {label: 'Asumir y abrir Caso', icon: 'briefcase', run: choice('Asumir SOL y abrir el primer Caso', 'SOL_ASSUME', firstCase, 'Se crea el REQ con su complejidad y se asigna el Caso al confirmar.')} : undefined,
-    ASSUME: decide ? {label: 'Asumir sin Caso', icon: 'check', run: choice('Asumir SOL para atención sin Caso', 'SOL_ASSUME', [responsible], 'Se crea el REQ y se asigna la atención. La jefatura puede abrir un Caso si luego se requiere seguimiento.')} : undefined,
-    REDIRECT: decide ? {label: 'Redirigir', icon: 'send', hint: 'La misma SOL a otra jefatura.', run: choice('Redirigir la misma SOL', 'SOL_ROUTE', [destinationField(ctx.catalog, 'SOL', text(obj(r, 'communication'), 'suggested_region'))])} : undefined,
-    RETURN: decide ? {label: 'Devolver a Distribución', icon: 'arrowLeft', run: choice('Devolver a clasificación', 'SOL_RETURN', [optionalObservation], 'La misma SOL vuelve a su distribuidor; no se elimina ni se crea otro ingreso.')} : undefined,
+    ASSUME_CASE: decide ? {label: 'Asumir y abrir Caso', icon: 'briefcase', run: choice('Asumir Solicitud y abrir el primer Caso', 'SOL_ASSUME', firstCase, 'Se crea el Requerimiento (REQ) con su complejidad y se asigna el Caso al confirmar.')} : undefined,
+    ASSUME: decide ? {label: 'Asumir sin Caso', icon: 'check', run: choice('Asumir Solicitud sin Caso', 'SOL_ASSUME', [responsible], 'Se crea el Requerimiento (REQ) y se asigna la atención. La jefatura puede abrir un Caso si luego se requiere seguimiento.')} : undefined,
+    REDIRECT: decide ? {label: 'Redirigir', icon: 'send', hint: 'La misma Solicitud a otra jefatura.', run: choice('Redirigir la misma Solicitud', 'SOL_ROUTE', [destinationField(ctx.catalog, 'SOL', text(obj(r, 'communication'), 'suggested_region'))])} : undefined,
+    RETURN: decide ? {label: 'Devolver a Distribución', icon: 'arrowLeft', run: choice('Devolver a clasificación', 'SOL_RETURN', [optionalObservation], 'La misma Solicitud vuelve a Distribución; no se elimina ni se crea otro ingreso.')} : undefined,
     DISCARD: decide ? {label: 'Inválida o duplicada', icon: 'close', danger: true, run: discard} : undefined,
     REDISTRIBUTE: bool(r, 'can_redistribute') ? {label: 'Redistribuir', icon: 'send', run: redistribute} : undefined,
   };

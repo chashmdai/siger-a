@@ -76,7 +76,7 @@ export default function StatCatalogs({ctx, initial}: {ctx: Context; initial?: Ro
   const shown = detail ? byId.get(Number(detail.id)) ?? null : null;
   const items = detail ? itemRows(list(detail, 'items')) : [];
   return <>
-    <PageHeader eyebrow={<><Icon name="layers" size={14}/>Administración</>} title="Catálogos estadísticos"
+    <PageHeader help="catalogos" eyebrow={<><Icon name="layers" size={14}/>Administración</>} title="Catálogos estadísticos"
       lead="Listas de valores con que se clasifican los requerimientos (tipo de solicitud, vía, derechos y otros). Cada archivo se importa como propuesta y se activa solo cuando la institución lo valida; mientras un catálogo no tenga versión vigente, SIGER no lo ofrece ni lo exige."
       aside={<button className="primary" onClick={() => importInput.current?.click()}><Icon name="upload" size={18}/>Importar catálogo</button>}/>
     <input ref={importInput} type="file" accept=".json,application/json" hidden aria-hidden="true" tabIndex={-1}

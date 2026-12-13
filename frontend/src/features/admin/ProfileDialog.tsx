@@ -9,6 +9,7 @@ import type {Context} from '../../app/context';
 import {Icon} from '../../components/Icon';
 import {Busy, Callout, ErrorMessage} from '../../components/Primitives';
 import {useExit} from '../../components/useExit';
+import {Help} from '../../components/Help';
 import type {Entry, Grant, Level, Profile, RoleDef, ScopeItem, Wanted} from './profile';
 import {columnsFor, countIn, diff, needsReportes, optionalRoles, reportScopes, toggleReport, duplicates, grantOf, groupScopes, initial, keyOf, liveGrants, offered, payload, periodProblems, profileScopes, startFiltered, TI, toggle, visibleScopes} from './profile';
 
@@ -129,6 +130,7 @@ export function ProfileDialog({ctx, account, grants, close}: {ctx: Context; acco
           <p className="eyebrow">Perfil de la cuenta · {step === 'edit' ? 'paso 1 de 2' : 'paso 2 de 2'}</p>
           <h2 id="profile-title">{text(account, 'name')} <code>{text(account, 'username')}</code></h2>
         </div>
+        <Help topic="perfil"/>
         <button type="button" className="ghost icon-only" aria-label="Cerrar sin registrar" disabled={busy} onClick={leave}><Icon name="close"/></button>
       </header>
       <div className="modal-body">

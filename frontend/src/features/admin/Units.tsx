@@ -22,8 +22,8 @@ export function Units({ctx, units, scopes, readOnly}: {ctx: Context; units: Row[
       <span className="cell-strong">{s.code}</span> {s.root ? <small className="muted">raíz</small> : s.area ? <small className="muted">área {s.area}</small> : null}
       {s.state !== 'ACTIVA' && <> <span className="chip">{SCOPE_STATE_LABELS[s.state] ?? s.state}</span></>}
     </li>)}</ul>;
-  return <Panel title="Unidades" icon="layers" count={views.length}
-    description="Unidades de la institución con sus ámbitos. La recepción de una unidad rige las SOL, las colaboraciones, transferencias y derivaciones, las entregas a jefatura y el principal de Nueva atención. Las unidades no se borran y su código no cambia."
+  return <Panel title="Unidades" icon="layers" count={views.length} help="unidades"
+    description="Unidades de la institución con sus ámbitos. La recepción de una unidad rige las Solicitudes, las colaboraciones, transferencias y derivaciones, las entregas a jefatura y la jefatura principal de una Atención directa. Las unidades no se borran y su código no cambia."
     actions={!readOnly && <button className="sm" onClick={() => ctx.act(orders.create())}><Icon name="plus" size={16}/>Nueva unidad</button>}>
     <Table rows={views as unknown as Row[]} empty="No hay unidades registradas." emptyIcon="layers" columns={[
       {name: 'Unidad', render: r => <span><span className="cell-strong">{String(r.code)}</span><small className="structure-sub">{String(r.name)}</small></span>},

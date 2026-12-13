@@ -40,7 +40,7 @@ export function AttentionActions({ctx, row, info}: {ctx: Context; row: Row; info
       ...(recipient === 'PROFESIONAL' ? [fixedSelect('user_id', 'Profesional', user, nameOf(ctx.catalog, user))] : []),
       {key: 'reason', label: 'Motivo y antecedentes para la continuidad', type: 'textarea', value: reason, required: true, max: 2000},
     ];
-    ctx.act({title: 'Entregar primera atención', type: 'ATTENTION_SEND', id: number(row, 'id'), revision: number(row, 'revision'), fields, note: 'No crea una SOL ni un Caso. La persona a cargo se mantiene hasta que el destino recibe. No transfiere el principal del REQ.'});
+    ctx.act({title: 'Entregar atención directa', type: 'ATTENTION_SEND', id: number(row, 'id'), revision: number(row, 'revision'), fields, note: 'No crea una Solicitud ni un Caso. La persona a cargo se mantiene hasta que el destino recibe. No transfiere la jefatura principal del Requerimiento.'});
   }
   if (!bool(info, 'can_edit') && text(info, 'state') === 'PENDIENTE_RECEPCION') return null;
   if (!bool(info, 'can_edit')) return <Callout tone="neutral">{LOCKED_NOTICE[text(info, 'state')] ?? 'La entrega debe recibirse, devolverse o retirarse antes de seguir editando.'}</Callout>;

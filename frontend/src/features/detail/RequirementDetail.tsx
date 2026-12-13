@@ -55,14 +55,14 @@ export function RequirementDetail({r, ctx}: {r: Row; ctx: Context}) {
   // REQ de una sede: la Coordinacion registra su materia (D9); el Caso nuevo parte con ella.
   const regional = scopeRow(ctx.catalog, r.principal_scope)?.regional === true;
   const choice = (title: string, type: string, fields: Field[], note?: string) => choose(ctx, title, type, r, fields, note);
-  const classify = () => choice('Clasificar o reclasificar REQ', 'REQ_CLASSIFY', [{key: 'complexity', label: 'Complejidad del Requerimiento', type: 'select', required: true, value: text(r, 'complexity'), options: labeled(['BAJA', 'MEDIANA', 'ALTA'], COMPLEXITY_LABELS)}, reason]);
+  const classify = () => choice('Clasificar o reclasificar el Requerimiento', 'REQ_CLASSIFY', [{key: 'complexity', label: 'Complejidad del Requerimiento', type: 'select', required: true, value: text(r, 'complexity'), options: labeled(['BAJA', 'MEDIANA', 'ALTA'], COMPLEXITY_LABELS)}, reason]);
   const openCase = () => choice('Abrir Caso para seguimiento', 'REQ_CASE_CREATE', [
     objective,
     {key: 'scope_id', label: 'Área en la que se gestionará el Caso', type: 'select', required: true, options: caseScopeOptions(ctx.catalog, caseScopes)},
     {key: 'responsible_id', label: 'Profesional del área elegida', type: 'select', required: true, dependsOn: 'scope_id', options: casePersonOptions(ctx.catalog, caseScopes)},
     {...matter, value: text(r, 'matter')},
   ], 'Solo la jefatura crea y asigna. Puede seleccionarse a sí misma si tiene facultad en este ámbito.');
-  const setMatter = () => choice('Registrar o rectificar la materia del REQ', 'REQ_MATTER', [{...reqMatter, value: text(r, 'matter')}, reason], 'La Dirección nacional de esa materia podrá leer este REQ y su cadena, sin gestionarlos. La gestión sigue en la Coordinación regional.');
+  const setMatter = () => choice('Registrar o rectificar la materia del Requerimiento', 'REQ_MATTER', [{...reqMatter, value: text(r, 'matter')}, reason], 'La Dirección nacional de esa materia podrá leer este REQ y su cadena, sin gestionarlos. La gestión sigue en la Coordinación regional.');
   // Cierre (D28, E09): el dialogo resuelve en el mismo acto las variables del ingreso pendientes que el acto exige
   // (stat_completeness y la ficha); derechos y contexto de una vulneracion se clasifican en su panel.
   const characterization = characterizationOf(r), statVars = fichaVars(characterization), need = completeness(ctx.catalog);
@@ -80,7 +80,7 @@ export function RequirementDetail({r, ctx}: {r: Row; ctx: Context}) {
     {key: 'case_id', label: 'Caso pertinente (opcional; no abre un Caso cerrado)', type: 'select', options: list(r, 'case_rows').map(c => ({value: number(c, 'id'), label: text(c, 'folio')}))},
     reason,
   ], 'La decisión queda auditada. El vínculo no reabre el REQ ni reemplaza una actuación profesional.');
-  const returnLink = (l: Row) => choose(ctx, 'Devolver COM rechazada a clasificación', 'LINK_RETURN', l, [reason], 'Conserva la COM, su folio y este rechazo. No abre otro REQ ni elimina el antecedente.');
+  const returnLink = (l: Row) => choose(ctx, 'Devolver Comunicación rechazada a clasificación', 'LINK_RETURN', l, [reason], 'Conserva la COM, su folio y este rechazo. No abre otro REQ ni elimina el antecedente.');
   const continuity = list(r, 'flows').length + list(r, 'reopenings').length;
   const pending = pendingReopenings(r);
   // Acciones con las mismas condiciones y dialogos de 0.9.3; la banda solo decide donde se muestran (decisionModel).
@@ -94,7 +94,7 @@ export function RequirementDetail({r, ctx}: {r: Row; ctx: Context}) {
     CLOSE: !closed && head ? {label: 'Cerrar Requerimiento', icon: 'lock', disabled: !closeEnabled, title: closeEnabled ? undefined : 'Revisa las condiciones de cierre', run: close,
       hint: closeEnabled ? undefined : 'Disponible cuando no quedan Casos abiertos ni peticiones pendientes.'} : undefined,
     NOTE_NO_CASE: !closed && bool(r, 'can_attention_without_case') && !hasAttention ? {label: 'Registrar atención sin Caso', icon: 'file', run: () => choice('Registrar atención sin seguimiento', 'REQ_NOTE', noteFields(ctx.catalog, true))} : undefined,
-    REACTIVATE: closed && head ? {label: 'Reactivar Requerimiento', icon: 'refresh', run: () => choice('Reactivar Requerimiento', 'REOPEN_DIRECT', [reason], 'El REQ vuelve a quedar abierto. Sus Casos conservan su estado.')} : undefined,
+    REACTIVATE: closed && head ? {label: 'Reactivar Requerimiento', icon: 'refresh', run: () => choice('Reactivar Requerimiento', 'REOPEN_DIRECT', [reason], 'El Requerimiento vuelve a quedar abierto. Sus Casos conservan su estado.')} : undefined,
     RATIFY: head && r.previous_attention_user != null ? {label: 'Ratificar encargo anterior', icon: 'check', run: () => choice('Ratificar encargo de atención', 'REQ_RATIFY_ATTENTION',
       [reason], `Se restituye el encargo de atención sin Caso a ${nameOf(ctx.catalog, r.previous_attention_user)} (${scopeOf(ctx.catalog, r.previous_attention_scope)}).`)} : undefined,
   };
@@ -186,7 +186,7 @@ function Reopening({p, r, ctx}: {p: Row; r: Row; ctx: Context}) {
       : <span className="folio">{text(caseRow, 'folio')}</span>}</p>}
     <p className="preserve">{text(p, 'reason')}</p>
     {text(p, 'state') === 'PENDIENTE' && <div className="actions">
-      {canAuthorize && <button className="sm" onClick={() => choose(ctx, 'Autorizar reactivación del REQ', 'REOPEN_AUTHORIZE', p, [reason], 'La autorización sola no reabre. Se aplica al aceptar la petición.')}>Autorizar reactivación del REQ</button>}
+      {canAuthorize && <button className="sm" onClick={() => choose(ctx, 'Autorizar reactivación del Requerimiento', 'REOPEN_AUTHORIZE', p, [reason], 'La autorización sola no reabre. Se aplica al aceptar la petición.')}>Autorizar reactivación del REQ</button>}
       {canDecide && <button className="sm primary" onClick={() => choose(ctx, 'Decidir nueva gestión', 'REOPEN_DECIDE', p, [decision([['ACEPTADA', 'Aceptar'], ['RECHAZADA', 'Rechazar']]), reason])}>Decidir</button>}
     </div>}
   </section>;

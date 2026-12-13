@@ -49,7 +49,7 @@ export default function Calendar({ctx}: {ctx: Context}) {
     note: `${h.name} (${scopeLabel(h.region, regions).toLocaleLowerCase('es-CL')}). El día vuelve a contar como hábil en los reportes. La historia queda en la auditoría.`});
 
   return <>
-    <PageHeader eyebrow={<><Icon name="calendar" size={14}/>Administración</>} title="Calendario hábil"
+    <PageHeader help="calendario" eyebrow={<><Icon name="calendar" size={14}/>Administración</>} title="Calendario hábil"
       lead="Feriados que descuentan días hábiles en los reportes (lunes a viernes, hora de Chile). Los nacionales rigen para todos; los regionales, solo para los REQ y Casos de su región."
       aside={<>
         <button className="primary" onClick={add}><Icon name="plus" size={18}/>Agregar feriado</button>
