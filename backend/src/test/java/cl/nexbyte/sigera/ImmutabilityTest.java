@@ -29,7 +29,7 @@ import static cl.nexbyte.sigera.Db.*;
 class ImmutabilityTest {
     static final String HEAD="coordinacion.requerimientos",PROF="profesional",ADMIN="administrativo",DIST="distribucion",UPD="direccion.upd";
     static final Set<String> EXCEPTIONS=Set.of("CASE_ACK","COM_LINK","LINK_DECIDE","LINK_RETURN","REOPEN_REQUEST","REOPEN_AUTHORIZE","REOPEN_DECIDE","REOPEN_DIRECT");
-    static final Set<String> CREATE=Set.of("COM_CREATE","ATTENTION_CREATE","NOTICE_READ");
+    static final Set<String> CREATE=Set.of("COM_CREATE","ATTENTION_CREATE","NOTICE_READ","NOTICE_READ_ALL");
     /** Cortes y vistas del motor estadistico (E10): no actuan sobre un expediente (un corte es inmutable por si mismo: StatCutsTest). */
     static final Set<String> STATISTICS=Set.of("STAT_CUT_CREATE","STAT_CUT_ANNUL","STAT_VIEW_SAVE","STAT_VIEW_DELETE","STAT_VIEW_SHARE","STAT_SERIES_IMPORT","STAT_SERIES_ANNUL");
     /** Plantilla del aviso de cierre (0.9.2, B12, D82): administracion de TI que no actua sobre un expediente. */

@@ -176,3 +176,8 @@ Con datos sintéticos, en una instancia aislada (o en SIGER Validación cuando e
    vista del menú, el botón de ayuda junto al título abre con clic, toque, Intro o Espacio y cierra con Esc o con un clic
    fuera; pasar el mouse no lo abre. Hay ayuda también en el destino de la distribución, Unidades, Estructura y el perfil
    de funciones. Los títulos y botones de diálogos y fichas usan Comunicación, Solicitud y Requerimiento.
+8. Notificaciones (D105): en Notificaciones, hacer clic en una fila sin leer abre su registro y, al volver, figura como
+   leída y la insignia bajó de inmediato; una notificación de subrogancia se marca al hacer clic. «Marcar todas como
+   leídas» muestra la cantidad antes de confirmar; tras confirmar, la insignia y la cifra de Inicio quedan en cero, el
+   filtro «Todos» sigue mostrando las leídas con su fecha y los contadores de Inicio (por distribuir, por asumir, por
+   recibir, peticiones y tareas) no cambian.

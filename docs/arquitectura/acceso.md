@@ -35,7 +35,9 @@ operativos de REQ consideran Casos legibles y, para la jefatura principal, los e
   jefaturas), con las condiciones de la bandeja retirada y la lectura de REQ.
 - `Roles`: catalogo unico de funciones (alcance AMBITO, INSTITUCIONAL u OPCIONAL, grupo), publicado en `/api/catalog`.
 - `Workflow`: envoltorio unico de comandos transaccionales e idempotentes (lock global, actor de sesion, clave,
-  registro) y despacho por dominio.
+  registro) y despacho por dominio. `NOTICE_READ` y `NOTICE_READ_ALL` (D105: propias, sin leer y con `id <= up_to_id`;
+  resultado `AVISOS` con la cantidad) son escrituras personales permitidas a toda cuenta: no tocan expedientes, avisos ni
+  `citizen_mail`, y una notificacion leida antes del envio cancela su correo interno (`MailOutbox`, `AVISO_LEIDO`).
 
 - `Api` / `ApiErrors` / `SecurityConfig` / `Input` / `Problem`: HTTP, sesion, CSRF, validacion de entrada y errores
   sin datos ciudadanos. Actor del servidor, nunca un rol enviado por el cliente. Texto de busqueda solo en cuerpos POST.

@@ -172,7 +172,9 @@ export default function App() {
   if (user.must_change) return <PasswordChange user={user} done={() => {setS(null); reload();}}/>;
 
   const {view, filter, isDetail, kind} = parseRoute(route);
-  const ctx: Context = {user, catalog, act: setAction, go, reload, message};
+  // D105: tras leer una notificacion, la insignia se actualiza de inmediato (ademas de la consulta de cada minuto).
+  const notices = () => {void api.request<{unread: number}>('/notices/unread').then(v => setUnread(v.unread)).catch(() => {});};
+  const ctx: Context = {user, catalog, act: setAction, go, reload, message, notices};
   const groups = menuFor(user, unread);
   let content;
   if (isDetail) content = detail ? <Detail kind={kind} row={detail} ctx={ctx} reopeningId={reopeningTarget(route)}/> : error ? null : <div className="detail-loading" role="status" aria-label="Cargando ficha"><Skeleton title lines={2}/><span className="skeleton block"/><Skeleton lines={4}/></div>;

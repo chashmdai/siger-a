@@ -14,4 +14,6 @@ export type Context = {
   /** Recarga sesion, catalogo y la ficha visible. */
   reload: () => void;
   message: (s: string, tone?: ToastTone) => void;
+  /** Actualiza de inmediato la cantidad de notificaciones sin leer (GET /notices/unread; D105). */
+  notices?: () => void;
 };

@@ -22,7 +22,7 @@ export const HELP: Record<string, HelpTopic> = {
     'Los recordatorios son tu agenda personal, no un plazo institucional.']},
   avisos: {title: 'Notificaciones', sentences: [
     'Notificaciones internas de SIGER sobre tus registros, funciones y subrogancias.',
-    '«Abrir registro» abre el registro con tus permisos actuales; «Marcar leída» la quita de las pendientes.',
+    'Al abrir una notificación se marca como leída y su registro se abre con tus permisos actuales; «Marcar todas como leídas» marca las pendientes que ves.',
     'Leer no cambia el estado de ningún registro ni equivale a un acuse; el historial completo se conserva en «Todos».']},
   atencion: {title: 'Atención directa', sentences: [
     'Registra un primer contacto atendido en el momento, presencial, por teléfono u otro canal.',

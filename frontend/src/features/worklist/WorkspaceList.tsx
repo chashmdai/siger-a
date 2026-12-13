@@ -1,5 +1,5 @@
 import {useEffect, useRef, useState} from 'react';
-import {postJson, request} from '../../lib/api';
+import {command, postJson, request} from '../../lib/api';
 import {sessionStore} from '../../lib/tabStore';
 import {BOARD_SEARCH_EVENT, readBoardQuery, saveBoardQuery} from './boardSearch';
 import type {Row} from '../../lib/rows';
@@ -19,7 +19,7 @@ import type {IconName} from '../../components/Icon';
 import {ErrorMessage, PageHeader, Skeleton} from '../../components/Primitives';
 import Detail from '../detail/Detail';
 import {ageLabel, isTerminal, nextSort, worklistBody} from './boardModel';
-import {noticeText} from './noticeModel';
+import {noticeText, openNotice, readAllPlan} from './noticeModel';
 
 type Board = {title: string; lead: string; icon: IconName; empty: string};
 const BOARDS: Record<string, Board> = {
@@ -110,16 +110,36 @@ export function columnsFor(kind: string, ctx: Context, filter = ''): Column[] {
       {name: 'Notificación', render: r => <><span className={r.read_ms ? '' : 'cell-subject'}>{!r.read_ms && <span className="unread-dot" aria-hidden="true"/>}{noticeText(text(r, 'text_value'))}{!r.read_ms && <span className="sr-only"> (sin leer)</span>}</span>
         {KIND_LABELS[text(r, 'resource_type')] && <small className="cell-meta">Sobre: {KIND_LABELS[text(r, 'resource_type')]}</small>}</>},
       {name: 'Lectura', sort: 'read', render: r => r.read_ms ? <span className="chip"><Icon name="check" size={14}/>Leída</span> : <button className="sm" onClick={() => ctx.act({title: 'Marcar notificación como leída', type: 'NOTICE_READ', id: number(r, 'id'), revision: null, fields: [], after: ctx.reload})}>Marcar leída</button>},
-      {name: 'Registro', render: r => DETAIL_KINDS.includes(text(r, 'resource_type')) ? <button className="ghost sm" title="Se abre con tus permisos actuales" onClick={open(text(r, 'resource_type'), number(r, 'resource_id'))}>Abrir registro</button> : <span className="muted">{text(r, 'resource_type')}</span>},
+      {name: 'Registro', render: r => DETAIL_KINDS.includes(text(r, 'resource_type')) ? <button className="ghost sm" title="Se abre con tus permisos actuales" onClick={e => {e.stopPropagation(); void openNotice(r, noticeDeps(ctx));}}>Abrir registro</button> : <span className="muted">{text(r, 'resource_type')}</span>},
     ];
     default: return [reference, state];
   }
 }
 
+/**
+ * «Marcar todas como leídas» (D105): cantidad y tope desde la bandeja con el filtro «Sin leer»; la confirmacion muestra la
+ * cantidad y NOTICE_READ_ALL marca solo hasta ese tope (lo que llegue despues sigue sin leer).
+ */
+async function readAll(ctx: Context) {
+  try {
+    const plan = readAllPlan(await postJson('/worklist/avisos', {page: 0, size: 1, q: '', filter: 'unread'}) as {total?: unknown; items?: {id: unknown}[]});
+    if (!plan) {ctx.message('No tienes notificaciones sin leer.'); return;}
+    ctx.act({title: 'Marcar todas como leídas', type: 'NOTICE_READ_ALL', id: null, revision: null, submit: 'Marcar ' + (plan.total === 1 ? 'la notificación' : 'las ' + plan.total),
+      fields: [{key: 'up_to_id', label: 'Hasta', type: 'custom', initial: plan.upTo, render: () => null}],
+      note: (plan.total === 1 ? 'Se marcará 1 notificación sin leer' : 'Se marcarán ' + plan.total.toLocaleString('es-CL') + ' notificaciones sin leer') + ' como leídas. Las que lleguen después siguen sin leer. Leer no cambia el estado de ningún registro y el historial se conserva en «Todos».'});
+  } catch (e) {ctx.message((e as Error).message, 'error');}
+}
+
+/** Lectura de una notificacion con la API real (noticeModel.openNotice). */
+export const noticeDeps = (ctx: Context) => ({
+  read: (id: number) => command('NOTICE_READ', id, null, {}, crypto.randomUUID()),
+  go: ctx.go, refresh: () => ctx.notices?.(), reload: ctx.reload, detailKinds: DETAIL_KINDS,
+});
+
 /** Fila que abre su ficha al hacer clic en cualquier parte (el enlace de referencia sigue disponible por teclado). */
 export function opener(kind: string, ctx: Context): ((r: Row) => void) | undefined {
-  // Avisos (0.9.4): la fila abre su registro con los permisos actuales; no lo marca como leido (eso es un comando aparte).
-  if (kind === 'avisos') return r => {if (DETAIL_KINDS.includes(text(r, 'resource_type'))) ctx.go(text(r, 'resource_type'), number(r, 'resource_id'));};
+  // Notificaciones (1.0.0, D105): la fila la marca como leida (NOTICE_READ) y abre su registro con los permisos actuales.
+  if (kind === 'avisos') return r => {void openNotice(r, noticeDeps(ctx));};
   if (kind === 'tareas') return r => ctx.go('CAS', number(r, 'case_id'));
   return r => ctx.go(BOARD_DETAIL[kind] ?? 'FLUJO', number(r, 'id'));
 }
@@ -235,6 +255,7 @@ export default function WorkspaceList({kind, initialFilter, ctx, version}: {kind
           {data && <span className="result-count" aria-live="polite"><strong className="tabular">{total.toLocaleString('es-CL')}</strong> {total === 1 ? 'registro' : 'registros'}</span>}
           {/* G12: el resumen exige EXPORTACION (el servidor responde 403 sin ella) y sigue acotado a lo que la cuenta lee. */}
           {ctx.user.can_export === true && ['req', 'cas', 'com'].includes(kind) && <a className="button sm" href={'/api/export?kind=' + kind.toUpperCase()}><Icon name="download" size={16}/>Exportar CSV</a>}
+          {kind === 'avisos' && <button className="sm" onClick={() => void readAll(ctx)}><Icon name="check" size={16}/>Marcar todas como leídas</button>}
         </>}/>
       <div className="board-tools">
         <div className="segmented" role="group" aria-label="Filtrar bandeja">

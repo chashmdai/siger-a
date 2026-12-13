@@ -22,3 +22,42 @@ export function noticeText(stored: string) {
     return w[0] === w[0].toUpperCase() ? fixed[0].toUpperCase() + fixed.slice(1) : fixed;
   });
 }
+
+/** Dependencias de la lectura de una notificacion (inyectadas para probarla sin red). */
+export type NoticeDeps = {
+  /** NOTICE_READ de la notificacion (POST /api/commands). */
+  read: (id: number) => Promise<unknown>;
+  /** Abre la ficha con los permisos actuales. */
+  go: (kind: string, id: number) => void;
+  /** Vuelve a pedir la cantidad sin leer (GET /notices/unread) para la insignia y la cifra de Inicio. */
+  refresh: () => void;
+  /** Recarga la bandeja (una notificacion sin ficha queda a la vista, ahora leida). */
+  reload: () => void;
+  detailKinds: readonly string[];
+};
+type NoticeRow = {id?: unknown; read_ms?: unknown; resource_type?: unknown; resource_id?: unknown};
+
+/**
+ * Abrir una notificacion (1.0.0, D105): si no estaba leida se ejecuta NOTICE_READ y despues se abre su registro con los
+ * permisos actuales. Si el comando falla, igual se navega y no se la muestra como leida. Una notificacion sin ficha (por
+ * ejemplo, de subrogancia) solo se marca. Devuelve true si quedo marcada en este acto.
+ */
+export async function openNotice(row: NoticeRow, deps: NoticeDeps): Promise<boolean> {
+  let marked = false;
+  if (row.read_ms == null) {
+    try {await deps.read(Number(row.id)); marked = true; deps.refresh();} catch {marked = false;}
+  }
+  const kind = String(row.resource_type ?? '');
+  if (deps.detailKinds.includes(kind)) deps.go(kind, Number(row.resource_id));
+  else if (marked) deps.reload();
+  return marked;
+}
+
+/**
+ * «Marcar todas como leídas»: tope y cantidad desde la primera pagina de la bandeja con el filtro «Sin leer» (orden por id
+ * descendente). Sin pendientes no hay orden que confirmar.
+ */
+export function readAllPlan(page: {total?: unknown; items?: {id: unknown}[]}): {upTo: number; total: number} | null {
+  const total = Number(page.total ?? 0), first = page.items?.[0];
+  return total > 0 && first ? {upTo: Number(first.id), total} : null;
+}

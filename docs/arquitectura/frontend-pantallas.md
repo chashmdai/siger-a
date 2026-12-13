@@ -95,6 +95,10 @@ animación y el indicador de tiempo. Los avisos internos conservan su propia ban
   acciones»), sin estado guardado. Los textos viven solo en `lib/help.ts` (clave = ruta del menú o sección: `destino`,
   `unidades`, `estructura`, `perfil`); `PageHeader` y `Panel` reciben `help`, fuera del título. Pruebas:
   `tests/help.test.ts` (cada ruta del menú tiene ayuda) y `tests/help-render.test.mjs`.
+- Notificaciones (D105): la fila y «Abrir registro» usan `noticeModel.openNotice` (`NOTICE_READ` si no estaba leída,
+  luego `ctx.go`; si falla, igual navega; sin ficha, marca y recarga); «Marcar todas como leídas» toma tope y cantidad
+  de `POST /worklist/avisos` con `unread` (`readAllPlan`) y confirma `NOTICE_READ_ALL`. `ctx.notices` vuelve a pedir
+  `GET /notices/unread` para la insignia, además de la consulta de cada minuto. Pruebas: `tests/notices.test.ts`.
 - Administración (D100-D102): el perfil marca TI como cualquier otra función (se combina; «la función TI no concede
   lectura de expedientes»), sin panel de incompatibilidades. La pestaña Estructura trae la sección «Unidades» y
   «Cerrar» también en los ámbitos centrales; «Nuevo ámbito central» no tiene campo de sede y «Nueva sede regional»

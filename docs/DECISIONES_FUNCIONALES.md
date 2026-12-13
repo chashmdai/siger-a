@@ -1,6 +1,6 @@
 # Base funcional de esta reconstruccion
 
-## Indice de decisiones D1-D104
+## Indice de decisiones D1-D105
 
 Una fila por decision: titulo, seccion donde esta su texto completo y estado. Regla de vigencia: "D1-D74 siguen
 vigentes sin cambio salvo lo que digan D44-D49 [...] y D75-D84" (seccion "Precision 0.9.2"). El texto de cada
@@ -112,6 +112,7 @@ decision no cambia; una decision nueva agrega su fila.
 | D102 | Estructura administrable | Precisión 1.0.0 | vigente; precisa D8 y el «Organigrama representado» |
 | D103 | Parametrización fuera del producto | Precisión 1.0.0 | vigente |
 | D104 | Terminología y ayuda contextual | Precisión 1.0.0 | vigente; solo interfaz (las decisiones anteriores conservan su texto) |
+| D105 | Notificaciones | Precisión 1.0.0 | vigente |
 
 Corte de decisiones: conversacion del 7 de noviembre de 2026 con el responsable del proyecto. Los documentos de octubre son referencias, no mandatos para reproducir todas sus decisiones tecnicas. Esta lista no acredita designaciones personales, produccion o cumplimiento completo.
 
@@ -924,3 +925,13 @@ Decisiones del responsable del 2026-12-13 (encargo directo de 1.0.0). Requieren 
   con efectos no evidentes (destino de la distribución, Unidades, Estructura y cierre de ámbitos, perfil de funciones)
   tienen una ayuda contextual: un botón «Ayuda: <vista>» que abre con clic, toque o teclado y cierra con Esc o con un
   clic fuera, sin guardar estado en el navegador.
+- **D105. Notificaciones.** Corrección C4 de 1.0.0. Al abrir una notificación (la fila o «Abrir registro») la interfaz
+  ejecuta `NOTICE_READ` si no estaba leída y luego abre el registro con los permisos actuales; si el comando falla,
+  igual navega y no la muestra como leída. Una notificación sin ficha se marca al hacer clic. «Marcar todas como
+  leídas» confirma la cantidad y ejecuta `NOTICE_READ_ALL` (`{up_to_id}`, por `/api/commands`): marca solo las
+  notificaciones propias sin leer hasta ese tope, responde la cantidad y es idempotente por clave; toda cuenta puede
+  marcar las suyas. La insignia y la cifra de Inicio se actualizan de inmediato. Nada se borra: «Todos» conserva las
+  leídas con su fecha de lectura. Leer no cambia el estado de ningún registro, entrega, petición ni tarea ni rehace
+  avisos (la marca de «ya avisado» es la existencia del aviso). Se conserva la regla del correo interno: una
+  notificación leída antes del envío cancela su correo (`AVISO_LEIDO`). Los correos al requirente van por
+  `citizen_mail`, que no consulta las notificaciones, y no cambian.

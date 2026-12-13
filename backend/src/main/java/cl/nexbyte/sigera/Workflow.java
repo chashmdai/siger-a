@@ -90,6 +90,7 @@ public class Workflow {
             case "RIGHTS_CLASSIFY" -> rights.classify(a,id,expected,in);
             case "CASE_INVITE","INVITE_REVOKE" -> invitations.run(a,type,id,expected,in);
             case "NOTICE_READ" -> readNotice(a,id);
+            case "NOTICE_READ_ALL" -> readAllNotices(a,in);
             case "NOTICE_TEMPLATE_SAVE" -> notices.save(a,expected,in);
             case "STAFF_CREATE","STAFF_UPDATE","STAFF_RESET","GRANT_CREATE","GRANT_REVOKE","PROFILE_SET","SCOPE_CREATE","SCOPE_UPDATE","SCOPE_ACTIVATE","SCOPE_CLOSE","SCOPE_COVERAGE","CENTRAL_COVERAGE","DESIGNATE","SUBSTITUTE_ACTIVATE","SUBSTITUTE_END","DOC_RELEASE","DOC_REGULARIZE","INTEGRATION_PAUSE","INTEGRATION_RESUME","MAIL_RESOLVE",
                  "HOLIDAY_ADD","HOLIDAY_IMPORT","HOLIDAY_REMOVE","CATALOG_IMPORT","CATALOG_ACTIVATE","CATALOG_MAPPING_IMPORT","UNIT_CREATE","UNIT_UPDATE" -> personnel.run(a,type,id,expected,in);
@@ -165,6 +166,17 @@ public class Workflow {
     private Result readNotice(Actor a,long id){
         db.update("UPDATE inbox_notice SET read_ms=? WHERE id=? AND user_id=? AND read_ms IS NULL",Lifecycle.now(),id,a.id());
         return done("AVISO",id);
+    }
+    /**
+     * NOTICE_READ_ALL (1.0.0, D105): marca como leidas las notificaciones propias sin leer hasta up_to_id (indice
+     * ix_notice_unread, V4), de modo que las que llegan despues de mostrar la cifra siguen sin leer. Escritura personal,
+     * permitida a toda cuenta; no toca registros, avisos ni correos (un correo interno pendiente de una notificacion leida
+     * se cancela por la regla de MailOutbox). El resultado lleva la cantidad marcada.
+     */
+    private Result readAllNotices(Actor a,Input in){
+        long upTo=in.id("up_to_id");
+        int marked=db.update("UPDATE inbox_notice SET read_ms=? WHERE user_id=? AND read_ms IS NULL AND id<=?",Lifecycle.now(),a.id(),upTo);
+        return new Result("AVISOS",marked,marked==1?"Se marcó 1 notificación como leída.":"Se marcaron "+marked+" notificaciones como leídas.");
     }
     private static Object ordered(Object value){
         if(value instanceof Map<?,?> m){var sorted=new TreeMap<String,Object>();m.forEach((k,v)->sorted.put(k.toString(),ordered(v)));return sorted;}

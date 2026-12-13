@@ -409,7 +409,7 @@ class InstitutionalReaderTest {
  /** Cada intento termina en 403 y deja la base identica (filas, revisiones y auditoria). */
  void sweep(String who,Map<String,Attempt> attempts)throws Exception{
   // NOTICE_READ marca como leido un aviso propio (no es gestion); sobre un aviso ajeno no cambia nada.
-  var expected=new TreeSet<>(workflowCommands());expected.remove("NOTICE_READ");
+  var expected=new TreeSet<>(workflowCommands());expected.remove("NOTICE_READ");expected.remove("NOTICE_READ_ALL");
   assertEquals(expected,new TreeSet<>(attempts.keySet()),"el barrido cubre todos los comandos de Workflow.run");
 
   var outcomes=new TreeMap<String,Object>();
@@ -445,6 +445,12 @@ class InstitutionalReaderTest {
   var afterOwn=snapshot();
   assertEquals(beforeOwn.get("inbox_notice.leidos")+1,afterOwn.get("inbox_notice.leidos"));
   assertEquals(beforeOwn.get("command_log.filas")+1,afterOwn.get("command_log.filas"),"el exito queda en command_log; los rechazos no");
+  // D105: NOTICE_READ_ALL es la misma escritura personal: el lector marca solo las suyas.
+  long otherUnread=db.insert("INSERT INTO inbox_notice(user_id,at_ms,text_value,resource_type,resource_id) VALUES(?,?,?,?,?)",prof,System.currentTimeMillis(),"Aviso ajeno sintetico","CAS",f.caseId());
+  long ownUnread=db.insert("INSERT INTO inbox_notice(user_id,at_ms,text_value,resource_type,resource_id) VALUES(?,?,?,?,?)",user(READER),System.currentTimeMillis(),"Aviso propio sintetico 2","CAS",f.caseId());
+  run(READER,"NOTICE_READ_ALL",null,null,Map.of("up_to_id",Math.max(otherUnread,ownUnread)));
+  assertNotNull(db.one("SELECT read_ms FROM inbox_notice WHERE id=?",ownUnread).get("read_ms"));
+  assertNull(db.one("SELECT read_ms FROM inbox_notice WHERE id=?",otherUnread).get("read_ms"),"la ajena sigue sin leer");
  }
 
  /**
@@ -578,7 +584,7 @@ class InstitutionalReaderTest {
   */
  @Test void tiCombinadaPuedeLaUnionDeTiYDeLaOtraFuncion()throws Exception{
   var f=fixture();var attempts=attempts(f,CENTRAL);long upr=scope("UPR-REQ");
-  var commands=new TreeSet<>(workflowCommands());commands.remove("NOTICE_READ");
+  var commands=new TreeSet<>(workflowCommands());commands.remove("NOTICE_READ");commands.remove("NOTICE_READ_ALL");
   assertEquals(commands,new TreeSet<>(attempts.keySet()),"el barrido cubre todos los comandos de Workflow.run");
   fresh("d100.ti");if(!access.actor("d100.ti").role(Roles.TI))grantBy("d100.ti",Roles.TI,null);
   var ti=allowed(outcomes("d100.ti",attempts));
