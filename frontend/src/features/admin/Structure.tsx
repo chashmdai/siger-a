@@ -72,7 +72,7 @@ export function Structure({ctx, rows, users, grants, central: centralCoverage, o
         {a.close && <button className="sm" disabled={a.closeBlocked.length > 0} aria-describedby={a.closeBlocked.length ? reasonId : undefined} onClick={() => close(r)}>Cerrar</button>}
       </div>
       {a.activateBlocked && <small id={activateId} className="muted">{a.activateBlocked}</small>}
-      {a.closeBlocked.length > 0 && <small id={reasonId} className="structure-blockers">{r.level === 'REGIONAL' ? 'Para cerrarla' : 'Para cerrarlo'} no deben quedar: {a.closeBlocked.join('; ')}.</small>}
+      {a.closeBlocked.length > 0 && <small id={reasonId} className="structure-blockers">{r.level === 'REGIONAL' ? 'Para cerrarla no deben quedar: ' : 'No se puede cerrar: '}{a.closeBlocked.join('; ')}.</small>}
     </div>;
   };
   const scopeCell = (r: ScopeRow) => <span><span className="cell-strong">{r.code}</span><small className="structure-sub">{text(r, 'name')}</small></span>;

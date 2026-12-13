@@ -54,9 +54,13 @@ proyectadas y cerradas) y `regions`. `NATIONAL_MATTERS` (UPR, UPD y UEP) y UPR-R
 - Sede (D8): `Personnel.closeBlockers` (REQ y Casos abiertos, SOL pendientes, COM sin encaminar, SOL devueltas,
   peticiones, entregas, reaperturas y vinculaciones pendientes, funciones vigentes o programadas y cuentas adscritas)
   y efecto territorial con vista previa (`territorio.md`).
-- Ámbito central (D102): `Personnel.centralCloseBlockers` = los de la sede más SOL pendientes con el ámbito como área
-  propuesta (`SOL_ASSUME` la usa), REQ abiertos con la atención en el ámbito, subrogancias activas o programadas en él
-  y, para una raíz, áreas habilitadas de su unidad. Sin efecto territorial ni vista previa.
+- Ámbito central (D102): `Personnel.centralCloseBlockers` = UPR-REQ (reglas propias en `Access` y en
+  `lib/catalog.ts`), el ámbito receptor del Formulario si `siger.formulario.pull.scope` está configurado
+  (`FormularioPull` lo exige habilitado; código comparado en Java, exacto; vacío o en blanco no bloquea), los de la sede
+  y, además, SOL pendientes con el ámbito como área propuesta (`SOL_ASSUME` la usa), REQ abiertos con la atención en el
+  ámbito, subrogancias activas o programadas en él y, para una raíz, áreas habilitadas de su unidad. Sin efecto
+  territorial ni vista previa. `Personnel` y `Queries.structure` leen la misma propiedad: el panel informa los mismos
+  bloqueos que aplica `SCOPE_CLOSE` («No se puede cerrar: …» en un ámbito central).
 - Un ámbito cerrado deja de ser destino y de recibir cuentas y funciones, y sigue legible: las lecturas no usan
   `access.scope` (que exige `enabled`); sus registros siguen en reportes y estadística.
 
@@ -83,6 +87,8 @@ Pestaña Estructura de Administración (solo TI):
 - «Nuevo ámbito central» crea un ámbito sin campo de sede (el servidor usa CENTRAL; sin área es la raíz) y «Nueva sede
   regional», una sede en la unidad REG con su sede física, región y estado.
 
-Pruebas: `UnitStructureTest` (comandos, recepción en los cinco usos sin escrituras, concurrencia en H2 y MySQL,
+Pruebas: `CentralCloseGuardsTest` (UPR-REQ y el receptor del Formulario, cada uno por su regla y sin funciones ni
+adscripciones; raíz rechazada solo por su área; panel igual al comando), `UnitStructureTest` (configuración vacía,
+comandos, recepción en los cinco usos sin escrituras, concurrencia en H2 y MySQL,
 cierre central, reportes, dimensión UNIDAD y cortes), `MySql84Upgrade091Test.receptionAsBeforeV31` (equivalencia tras
 V31, también en H2) y `RegionalSitesTest`.

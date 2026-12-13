@@ -14,7 +14,10 @@ public class Queries {
     private final StatCompleteness completeness;
     private final Invitations invitations;
     private final CloseNotices notices;
-    public Queries(Db db,Access access,Attention attention,Integrations integrations,Documents documents,OriginRelease origin,StatCatalogs catalogs,IntakeRecord intake,StatValues stats,Rights rights,Lifecycle life,StatCompleteness completeness,StatEngine engine,Invitations invitations,CloseNotices notices){this.notices=notices;this.invitations=invitations;this.completeness=completeness;this.engine=engine;this.intake=intake;this.stats=stats;this.rights=rights;this.life=life;this.db=db;this.access=access;this.attention=attention;this.integrations=integrations;this.documents=documents;this.origin=origin;this.catalogs=catalogs;}
+    /** Ambito receptor del Formulario (siger.formulario.pull.scope): no se cierra (Personnel.centralCloseBlockers). */
+    private final String formularioScope;
+    public Queries(Db db,Access access,Attention attention,Integrations integrations,Documents documents,OriginRelease origin,StatCatalogs catalogs,IntakeRecord intake,StatValues stats,Rights rights,Lifecycle life,StatCompleteness completeness,StatEngine engine,Invitations invitations,CloseNotices notices,
+                   @org.springframework.beans.factory.annotation.Value("${siger.formulario.pull.scope:}")String formularioScope){this.formularioScope=formularioScope;this.notices=notices;this.invitations=invitations;this.completeness=completeness;this.engine=engine;this.intake=intake;this.stats=stats;this.rights=rights;this.life=life;this.db=db;this.access=access;this.attention=attention;this.integrations=integrations;this.documents=documents;this.origin=origin;this.catalogs=catalogs;}
     public Map<String,Object> workspace(Actor a){
         // Las carteras se consultan por /worklist. Aqui solo contexto acotado de funciones temporales:
         // TI administra todas las subrogancias (D1); titular y subrogante ven las propias.
@@ -429,7 +432,7 @@ public class Queries {
             row.put("head_id",heads.get(id));row.put("head_role",headRoles.get(id));row.put("substitution",subs.get(id));
             row.put("staff",staffed.getOrDefault(id,0L));
             row.put("open_req",req.getOrDefault(id,0L));row.put("open_cases",cases.getOrDefault(id,0L));row.put("pending_sol",sol.getOrDefault(id,0L));
-            row.put("close_blockers",!s(x,"state").equals(Access.ACTIVE)?List.of():b(x,"regional")?Personnel.closeBlockers(db,id):Personnel.centralCloseBlockers(db,x));
+            row.put("close_blockers",!s(x,"state").equals(Access.ACTIVE)?List.of():b(x,"regional")?Personnel.closeBlockers(db,id):Personnel.centralCloseBlockers(db,x,formularioScope));
             // Cobertura adicional vigente, historia de periodos y efecto territorial de cerrar la sede (el mismo que SCOPE_CLOSE confirma).
             row.put("coverage",territory.coverage(id));row.put("coverage_history",periods.getOrDefault(id,List.of()));
             row.put("territorial_effect",b(x,"regional")&&s(x,"state").equals(Access.ACTIVE)?Territory.effect(territory,territory.closing(id),id):List.of());

@@ -240,6 +240,7 @@ class UnitStructureTest {
         cmd(TI,"SUBSTITUTE_ACTIVATE",designation,null,map("from_at",Instant.now().plusSeconds(864000).toString(),"until_at",Instant.now().plusSeconds(950400).toString(),"reason","Feriado sintetico"));
         p=refuse(TI,"SCOPE_CLOSE",area,rev("org_scope",area),map("reason","Cierre"));
         for(String part:List.of("1 REQ abierto con la atención en el ámbito","1 subrogancia activa o programada","funciones vigentes o programadas"))assertTrue(p.getMessage().contains(part),p.getMessage());
+        assertEquals("No se puede cerrar el ámbito: "+String.join("; ",panelBlockers("CIE-A"))+".",p.getMessage(),"el panel informa lo que aplica SCOPE_CLOSE");
         assertFalse(p.getMessage().contains("área propuesta"),p.getMessage());
         // Sin bloqueos (REQ cerrado por su jefatura, subrogancia terminada y funciones revocadas), el area y luego la raiz se cierran.
         on(dir,"REQ_CLOSE","requirement",req,map("reason","Cierre sintetico del REQ"));
@@ -263,6 +264,27 @@ class UnitStructureTest {
         var byUnit=byUnit("reportes.cie");
         assertTrue(byUnit.contains("CIE"),"reportes por unidad: "+byUnit);
         assertTrue(unitLabels(engine.query(access.actor("reportes.cie"),month())).containsKey("CIE"),"dimension UNIDAD");
+    }
+
+    /** close_blockers que publica el panel Estructura para el ambito. */
+    @SuppressWarnings("unchecked") List<String> panelBlockers(String code){
+        var rows=(List<Map<String,Object>>)queries.administration(access.actor(TI)).get("structure");
+        return ((List<Object>)rows.stream().filter(r->s(r,"code").equals(code)).findFirst().orElseThrow().get("close_blockers")).stream().map(String::valueOf).toList();
+    }
+    /**
+     * Correccion 1: sin siger.formulario.pull.scope (este contexto) no hay bloqueo del Formulario en ningun ambito, ni con
+     * un valor en blanco; UPR-REQ sigue protegido por su propia regla y un ambito central sin pendientes se cierra.
+     */
+    @Test void configuracionVaciaDelFormularioNoAgregaBloqueos(){
+        var rows=db.rows("SELECT * FROM org_scope WHERE regional=FALSE");
+        for(var x:rows)for(String config:Arrays.asList(null,""," "))
+            assertFalse(Personnel.centralCloseBlockers(db,x,config).contains(Personnel.FORMULARIO_BLOCKER),s(x,"code"));
+        for(var x:rows)assertFalse(panelBlockers(s(x,"code")).contains(Personnel.FORMULARIO_BLOCKER),s(x,"code"));
+        assertEquals(Personnel.UPR_REQ_BLOCKER,panelBlockers("UPR-REQ").getFirst());
+        createUnit("VAC","Sin bloqueos",false);long root=createScope("VAC","VAC","");
+        assertEquals(List.of(),panelBlockers("VAC"));
+        on(TI,"SCOPE_CLOSE","org_scope",root,map("reason","Cierre sin bloqueos"));
+        assertEquals(Access.CLOSED,s(db.one("SELECT state FROM org_scope WHERE id=?",root),"state"));
     }
 
     // --- Reportes, dimension UNIDAD y cortes ---------------------------------------------------------------------------

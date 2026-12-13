@@ -18,7 +18,10 @@ public class Personnel {
     private final Db db;private final Access access;private final PasswordEncoder passwords;private final Integrations integrations;private final MailOutbox mail;
     private final CitizenMail citizen;
     private final Documents documents;private final Holidays holidays;private final StatCatalogs catalogs;private final Units units;
-    public Personnel(Db db,Access access,PasswordEncoder passwords,Integrations integrations,MailOutbox mail,Documents documents,Holidays holidays,StatCatalogs catalogs,CitizenMail citizen,Units units){this.db=db;this.access=access;this.passwords=passwords;this.integrations=integrations;this.mail=mail;this.documents=documents;this.holidays=holidays;this.catalogs=catalogs;this.citizen=citizen;this.units=units;}
+    /** Codigo del ambito receptor del Formulario (siger.formulario.pull.scope; vacio = sin consumidor configurado). */
+    private final String formularioScope;
+    public Personnel(Db db,Access access,PasswordEncoder passwords,Integrations integrations,MailOutbox mail,Documents documents,Holidays holidays,StatCatalogs catalogs,CitizenMail citizen,Units units,
+                     @org.springframework.beans.factory.annotation.Value("${siger.formulario.pull.scope:}")String formularioScope){this.db=db;this.access=access;this.passwords=passwords;this.integrations=integrations;this.mail=mail;this.documents=documents;this.holidays=holidays;this.catalogs=catalogs;this.citizen=citizen;this.units=units;this.formularioScope=formularioScope;}
     public Workflow.Result run(Actor a,String type,long id,Long revision,Input in){
         switch(type){
             case "STAFF_CREATE" -> {
@@ -129,7 +132,7 @@ public class Personnel {
                 if(!b(s,"regional")){
                     // Ambito central (1.0.0, D102): bloqueos de la sede mas los propios, sin efecto territorial ni vista previa.
                     require(s(s,"state").equals(Access.ACTIVE),"Solo un ámbito activo se cierra.");
-                    var blockers=centralCloseBlockers(db,s);
+                    var blockers=centralCloseBlockers(db,s,formularioScope);
                     require(blockers.isEmpty(),"No se puede cerrar el ámbito: "+String.join("; ",blockers)+".");
                     String reason=in.reason();
                     db.update("UPDATE org_scope SET state=?,enabled=FALSE,revision=revision+1 WHERE id=?",Access.CLOSED,id);
@@ -342,13 +345,20 @@ public class Personnel {
         blocker(out,"cuenta con adscripción principal en la sede","cuentas con adscripción principal en la sede",db.count("SELECT COUNT(*) FROM staff WHERE home_scope=? AND technical=FALSE",scope));
         return out;
     }
+    static final String UPR_REQ_BLOCKER="es UPR-REQ, la Coordinación de Requerimientos, con reglas propias del producto";
+    static final String FORMULARIO_BLOCKER="es el ámbito receptor del Formulario (siger.formulario.pull.scope)";
     /**
-     * Lo que impide cerrar un ambito central (1.0.0, D102): lo de una sede (closeBlockers) y, ademas, SOL pendientes con
-     * el ambito como area propuesta (SOL_ASSUME la usa), REQ abiertos con la atencion en el ambito, subrogancias activas
-     * o programadas en el y, si es la raiz de su unidad, areas habilitadas de la unidad. Solo cantidades.
+     * Lo que impide cerrar un ambito central (1.0.0, D102): UPR-REQ (reglas propias en Access y en el frontend) y el
+     * ambito receptor del Formulario configurado (FormularioPull lo exige habilitado; codigo comparado en Java, exacto;
+     * vacio = sin bloqueo), lo de una sede (closeBlockers) y, ademas, SOL pendientes con el ambito como area propuesta
+     * (SOL_ASSUME la usa), REQ abiertos con la atencion en el ambito, subrogancias activas o programadas en el y, si es la
+     * raiz de su unidad, areas habilitadas de la unidad. Misma lista para SCOPE_CLOSE y el panel Estructura.
      */
-    static List<String> centralCloseBlockers(Db db,Map<String,Object> s){
-        long id=n(s,"id"),now=System.currentTimeMillis();var out=new ArrayList<>(closeBlockers(db,id));
+    static List<String> centralCloseBlockers(Db db,Map<String,Object> s,String formularioScope){
+        long id=n(s,"id"),now=System.currentTimeMillis();var out=new ArrayList<String>();
+        if(s(s,"code").equals("UPR-REQ"))out.add(UPR_REQ_BLOCKER);
+        if(formularioScope!=null&&!formularioScope.isBlank()&&s(s,"code").equals(formularioScope.strip()))out.add(FORMULARIO_BLOCKER);
+        out.addAll(closeBlockers(db,id));
         blocker(out,"SOL pendiente con el ámbito como área propuesta","SOL pendientes con el ámbito como área propuesta",db.count("SELECT COUNT(*) FROM solicitation WHERE requested_area_scope=? AND state='PENDIENTE'",id));
         blocker(out,"REQ abierto con la atención en el ámbito","REQ abiertos con la atención en el ámbito",db.count("SELECT COUNT(*) FROM requirement WHERE attention_scope=? AND state<>'CERRADO'",id));
         blocker(out,"subrogancia activa o programada","subrogancias activas o programadas",db.count("SELECT COUNT(DISTINCT x.id) FROM substitution x JOIN substitution_designation d ON d.id=x.designation_id WHERE x.ended_ms IS NULL AND x.until_ms>? AND (d.scope_id=? OR EXISTS(SELECT 1 FROM substitution_scope ss WHERE ss.substitution_id=x.id AND ss.scope_id=?))",now,id,id));

@@ -895,9 +895,12 @@ Decisiones del responsable del 2026-12-13 (encargo directo de 1.0.0). Requieren 
   (`UNIT_CREATE`: código inmutable de 2 a 12 caracteres, nunca REG, COM, SOL, REQ ni CAS) y cambia su nombre y su
   recepción (`UNIT_UPDATE`), con fundamento; desactivar la recepción se rechaza mientras queden SOL, peticiones entre
   unidades o entregas pendientes hacia la unidad. Las unidades no se borran. Un ámbito del nivel central usa la sede
-  CENTRAL y cada unidad tiene una sola raíz central habilitada. `SCOPE_CLOSE` cierra también ámbitos centrales con los
-  bloqueos de D8 más SOL pendientes con el ámbito como área propuesta, REQ abiertos con la atención en el ámbito,
-  subrogancias activas o programadas en él y, para una raíz, áreas habilitadas de su unidad; sin efecto territorial.
+  CENTRAL y cada unidad tiene una sola raíz central habilitada. `SCOPE_CLOSE` cierra también ámbitos centrales, salvo
+  UPR-REQ (reglas propias del producto) y el ámbito receptor del Formulario configurado (`siger.formulario.pull.scope`,
+  que el consumidor exige habilitado), con los bloqueos de D8 más SOL pendientes con el ámbito como área propuesta, REQ
+  abiertos con la atención en el ámbito, subrogancias activas o programadas en él y, para una raíz, áreas habilitadas
+  de su unidad; sin efecto territorial. El panel Estructura informa los mismos bloqueos que aplica el comando
+  (corrección 1 de 1.0.0).
   Un ámbito cerrado sigue legible y conserva su historia.
 - **D103. Parametrización fuera del producto.** La estructura institucional se carga con actos de TI o con el archivo
   de inicialización, nunca con semillas ni migraciones. Su fuente es el levantamiento declarado por el responsable,
