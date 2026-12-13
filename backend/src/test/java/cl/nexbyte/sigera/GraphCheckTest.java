@@ -33,7 +33,7 @@ class GraphCheckTest {
         dir=Files.createDirectories(Path.of("target","graph-check-"+UUID.randomUUID()));
         service=app(null).run("--spring.datasource.url="+DB,"--siger.data="+dir.resolve("data"));
         db=service.getBean(Db.class);
-        db.update("INSERT INTO org_unit VALUES('GCU','Unidad de prueba de Graph')");
+        db.update("INSERT INTO org_unit(code,name) VALUES('GCU','Unidad de prueba de Graph')");
         long scope=db.insert("INSERT INTO org_scope(code,name,unit_code,area_code,site_code) VALUES('GCU-1','Prueba Graph','GCU','A','CENTRAL')");
         long user=db.insert("INSERT INTO staff(username,name,email,password_hash,enabled,home_scope,must_change) VALUES('ana.graph','Ana Graph',?,'test-non-login',TRUE,?,FALSE)","ana.graph@defensorianinez.cl",scope);
         long now=System.currentTimeMillis();

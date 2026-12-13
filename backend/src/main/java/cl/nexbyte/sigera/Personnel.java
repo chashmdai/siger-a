@@ -17,8 +17,8 @@ import static cl.nexbyte.sigera.Problem.require;
 public class Personnel {
     private final Db db;private final Access access;private final PasswordEncoder passwords;private final Integrations integrations;private final MailOutbox mail;
     private final CitizenMail citizen;
-    private final Documents documents;private final Holidays holidays;private final StatCatalogs catalogs;
-    public Personnel(Db db,Access access,PasswordEncoder passwords,Integrations integrations,MailOutbox mail,Documents documents,Holidays holidays,StatCatalogs catalogs,CitizenMail citizen){this.db=db;this.access=access;this.passwords=passwords;this.integrations=integrations;this.mail=mail;this.documents=documents;this.holidays=holidays;this.catalogs=catalogs;this.citizen=citizen;}
+    private final Documents documents;private final Holidays holidays;private final StatCatalogs catalogs;private final Units units;
+    public Personnel(Db db,Access access,PasswordEncoder passwords,Integrations integrations,MailOutbox mail,Documents documents,Holidays holidays,StatCatalogs catalogs,CitizenMail citizen,Units units){this.db=db;this.access=access;this.passwords=passwords;this.integrations=integrations;this.mail=mail;this.documents=documents;this.holidays=holidays;this.catalogs=catalogs;this.citizen=citizen;this.units=units;}
     public Workflow.Result run(Actor a,String type,long id,Long revision,Input in){
         switch(type){
             case "STAFF_CREATE" -> {
@@ -67,10 +67,20 @@ public class Personnel {
                 audit(a,"FUNCION_REVOCADA","USUARIO",n(grant,"user_id"),nullableId(grant,"scope_id"),s(grant,"role_code")+". "+in.reason());return Workflow.done("PERMISO",id);
             }
             case "SCOPE_CREATE" -> {
-                ti(a);String unit=in.choice("unit_code","UPR","UPD","UEP","UGI","REG","DAI","GAB","DEF","AUD");String code=in.text("code",48,true).toUpperCase(Locale.ROOT);
+                // 1.0.0 (D102): la unidad es una de org_unit (base o creada con UNIT_CREATE).
+                ti(a);String unit=in.text("unit_code",24,true).strip().toUpperCase(Locale.ROOT);
+                require(units.find(unit)!=null,"La unidad "+unit+" no existe: créala antes en Unidades.");
+                String code=in.text("code",48,true).toUpperCase(Locale.ROOT);
                 require(code.matches("[A-Z0-9_-]{2,48}"),"Codigo de ambito invalido.");
                 require(db.count("SELECT COUNT(*) FROM org_scope WHERE code=?",code)==0,"Ya existe un ambito con ese codigo.");
                 boolean regional=in.flag("regional");String region=region(in,regional);
+                // Un ambito del nivel central usa la sede CENTRAL y la unidad tiene una sola raiz central habilitada, la
+                // que recibe (Access.receiverOf exige una). Se comprueba dentro del comando, bajo el lock global.
+                String site=in.text("site_code",48,regional),area=in.text("area_code",48,false);
+                if(!regional){
+                    require(site.isEmpty()||site.equals(CENTRAL),"Un ámbito del nivel central usa la sede CENTRAL.");site=CENTRAL;
+                    if(area.isEmpty())require(db.count(ROOTS,unit)==0,"La unidad "+unit+" ya tiene su raíz central habilitada: crea un área o cierra antes la raíz vigente.");
+                }
                 String state=in.text("state",12,false);if(state.isEmpty())state=Access.ACTIVE;
                 require(state.equals(Access.ACTIVE)||state.equals(Access.PROJECTED),"Estado inicial invalido: ACTIVA o PROYECTADA.");
                 require(regional||state.equals(Access.ACTIVE),"Solo una sede regional puede crearse proyectada.");
@@ -79,7 +89,7 @@ public class Personnel {
                 // P4 de B03: una sede creada ACTIVA queda activada y abierta hoy; la creacion no acepta otra fecha efectiva.
                 if(!in.text("opened_day",10,false).isEmpty())throw new Problem(400,"La apertura efectiva se declara al activar una sede proyectada; una sede creada activa abre hoy.");
                 long scope=db.insert("INSERT INTO org_scope(code,name,unit_code,area_code,site_code,regional,region_code,state,enabled,opens_ms) VALUES(?,?,?,?,?,?,?,?,?,?)",
-                    code,in.text("name",160,true),unit,in.text("area_code",48,false),in.text("site_code",48,true),regional,region,state,state.equals(Access.ACTIVE),opensMs);
+                    code,in.text("name",160,true),unit,area,site,regional,region,state,state.equals(Access.ACTIVE),opensMs);
                 if(regional&&state.equals(Access.ACTIVE))activated(scope,today(),a.id());
                 audit(a,"AMBITO_CREADO","AMBITO",scope,scope,(regional?"Sede "+state+", region "+region+". ":"")+in.reason());return Workflow.done("AMBITO",scope);
             }
@@ -115,7 +125,16 @@ public class Personnel {
                 audit(a,"AMBITO_ACTIVADO","AMBITO",id,id,in.reason());return Workflow.done("AMBITO",id);
             }
             case "SCOPE_CLOSE" -> {
-                ti(a);var s=site(id,revision);
+                ti(a);var s=db.one("SELECT * FROM org_scope WHERE id=?",id);Db.revision(s,revision);
+                if(!b(s,"regional")){
+                    // Ambito central (1.0.0, D102): bloqueos de la sede mas los propios, sin efecto territorial ni vista previa.
+                    require(s(s,"state").equals(Access.ACTIVE),"Solo un ámbito activo se cierra.");
+                    var blockers=centralCloseBlockers(db,s);
+                    require(blockers.isEmpty(),"No se puede cerrar el ámbito: "+String.join("; ",blockers)+".");
+                    String reason=in.reason();
+                    db.update("UPDATE org_scope SET state=?,enabled=FALSE,revision=revision+1 WHERE id=?",Access.CLOSED,id);
+                    audit(a,"AMBITO_CERRADO","AMBITO",id,id,reason);return Workflow.done("AMBITO",id);
+                }
                 require(s(s,"state").equals(Access.ACTIVE),"Solo una sede activa se cierra.");
                 var blockers=closeBlockers(db,id);
                 require(blockers.isEmpty(),"No se puede cerrar la sede: "+String.join("; ",blockers)+".");
@@ -189,10 +208,15 @@ public class Personnel {
             case "HOLIDAY_ADD","HOLIDAY_IMPORT","HOLIDAY_REMOVE" -> {return holidays.run(a,type,id,in);}
             // Catalogos estadisticos versionados (0.8.0, D27, E01): importar, activar y correspondencias, con fundamento.
             case "CATALOG_IMPORT","CATALOG_ACTIVATE","CATALOG_MAPPING_IMPORT" -> {return catalogs.run(a,type,id,revision,in);}
+            // Unidades administrables (1.0.0, D102): crear y cambiar nombre y recepcion, con fundamento.
+            case "UNIT_CREATE","UNIT_UPDATE" -> {return units.run(a,type,revision,in);}
             default -> throw new Problem(400,"Operación de administración desconocida.");
         }
     }
     static final Set<String> HEADS=Set.of("JEFATURA","DIRECCION");
+    static final String CENTRAL="CENTRAL";
+    /** Raices centrales habilitadas de una unidad (misma condicion que Access.receiverOf). */
+    static final String ROOTS="SELECT COUNT(*) FROM org_scope WHERE unit_code=? AND site_code='CENTRAL' AND COALESCE(area_code,'')='' AND enabled=TRUE";
     static final String REPORT_PEOPLE_REQUIRES="Reportes por persona exige la funcion Reportes en el mismo alcance.";
     static final String EXPORT_REQUIRES="Exportacion exige la funcion Reportes en el mismo alcance.";
     static final String STATS_REQUIRES="Gestion estadistica exige la funcion Reportes en el mismo alcance.";
@@ -232,10 +256,10 @@ public class Personnel {
     private void activated(long scope,String opened,long actor){
         db.update("UPDATE org_scope SET opened_day=?,activated_ms=?,activated_by=?,activation_reconstructed=FALSE WHERE id=?",opened,System.currentTimeMillis(),actor,scope);
     }
-    /** Sede regional con revision vigente: activar y cerrar solo aplican a sedes (D8). */
+    /** Sede regional con revision vigente: activar solo aplica a sedes (D8); cerrar admite tambien ambitos centrales (D102). */
     private Map<String,Object> site(long id,Long revision){
         var s=db.one("SELECT * FROM org_scope WHERE id=?",id);Db.revision(s,revision);
-        require(b(s,"regional"),"Solo las sedes regionales se activan o cierran.");
+        require(b(s,"regional"),"Solo las sedes regionales se activan.");
         return s;
     }
     // --- Cobertura territorial (0.7.0, D18-D19) -------------------------------------------------------
@@ -282,7 +306,7 @@ public class Personnel {
         else{
             var s=db.one("SELECT * FROM org_scope WHERE id=?",in.id("scope_id"));long id=n(s,"id");
             switch(kind){
-                case "CIERRE" -> {require(b(s,"regional"),"Solo las sedes regionales se activan o cierran.");require(s(s,"state").equals(Access.ACTIVE),"Solo una sede activa se cierra.");effect=closeChange(id).effect();}
+                case "CIERRE" -> {require(b(s,"regional"),"La vista previa del cierre solo aplica a sedes regionales: un ámbito central se cierra sin efecto territorial.");require(s(s,"state").equals(Access.ACTIVE),"Solo una sede activa se cierra.");effect=closeChange(id).effect();}
                 case "COBERTURA" -> effect=coverageChange(s,Territory.regions(in,"regions")).effect();
                 default -> {
                     require(!s(s,"state").equals(Access.CLOSED),"El ambito esta cerrado: no se edita.");
@@ -318,8 +342,21 @@ public class Personnel {
         blocker(out,"cuenta con adscripción principal en la sede","cuentas con adscripción principal en la sede",db.count("SELECT COUNT(*) FROM staff WHERE home_scope=? AND technical=FALSE",scope));
         return out;
     }
+    /**
+     * Lo que impide cerrar un ambito central (1.0.0, D102): lo de una sede (closeBlockers) y, ademas, SOL pendientes con
+     * el ambito como area propuesta (SOL_ASSUME la usa), REQ abiertos con la atencion en el ambito, subrogancias activas
+     * o programadas en el y, si es la raiz de su unidad, areas habilitadas de la unidad. Solo cantidades.
+     */
+    static List<String> centralCloseBlockers(Db db,Map<String,Object> s){
+        long id=n(s,"id"),now=System.currentTimeMillis();var out=new ArrayList<>(closeBlockers(db,id));
+        blocker(out,"SOL pendiente con el ámbito como área propuesta","SOL pendientes con el ámbito como área propuesta",db.count("SELECT COUNT(*) FROM solicitation WHERE requested_area_scope=? AND state='PENDIENTE'",id));
+        blocker(out,"REQ abierto con la atención en el ámbito","REQ abiertos con la atención en el ámbito",db.count("SELECT COUNT(*) FROM requirement WHERE attention_scope=? AND state<>'CERRADO'",id));
+        blocker(out,"subrogancia activa o programada","subrogancias activas o programadas",db.count("SELECT COUNT(DISTINCT x.id) FROM substitution x JOIN substitution_designation d ON d.id=x.designation_id WHERE x.ended_ms IS NULL AND x.until_ms>? AND (d.scope_id=? OR EXISTS(SELECT 1 FROM substitution_scope ss WHERE ss.substitution_id=x.id AND ss.scope_id=?))",now,id,id));
+        if(s(s,"area_code").isBlank())blocker(out,"área habilitada de la unidad","áreas habilitadas de la unidad",db.count("SELECT COUNT(*) FROM org_scope WHERE unit_code=? AND site_code=? AND regional=FALSE AND COALESCE(area_code,'')<>'' AND enabled=TRUE",s(s,"unit_code"),s(s,"site_code")));
+        return out;
+    }
     /** Cantidad con el texto en singular o plural ("1 REQ abierto", "2 REQ abiertos"). */
-    private static void blocker(List<String> out,String one,String many,long count){if(count>0)out.add(count+" "+(count==1?one:many));}
+    static void blocker(List<String> out,String one,String many,long count){if(count>0)out.add(count+" "+(count==1?one:many));}
     private record Wanted(Roles.Role role,Long scope,long from,Long until){ }
 
     /**

@@ -113,8 +113,11 @@ public class Access {
         return r;
     }
     public static final String PROJECTED="PROYECTADA",ACTIVE="ACTIVA",CLOSED="CERRADA";
-    /** Unidades centrales cuya Direccion recibe SOL, flujos y entregas a jefatura. */
-    static final Set<String> RECEIVING_UNITS=Set.of("UPR","UPD","UEP","UGI");
+    /**
+     * Unidad central cuya Direccion recibe SOL, flujos y entregas a jefatura: org_unit.receives (1.0.0, D102, V31; antes la
+     * lista fija UPR, UPD, UEP y UGI). TI la administra con UNIT_CREATE y UNIT_UPDATE.
+     */
+    boolean receives(String unit){return db.count("SELECT COUNT(*) FROM org_unit WHERE code=? AND receives=TRUE",unit)>0;}
     /**
      * Ambito que recibe lo enviado a s (SOL, colaboracion, transferencia, derivacion y entrega a jefatura), o null si
      * no recibe. Misma regla para validar cada comando (solDestination) y para publicar destinos en el catalogo:
@@ -123,7 +126,7 @@ public class Access {
     Long receiverOf(Map<String,Object> s){
         if(!b(s,"enabled"))return null;
         if(b(s,"regional"))return n(s,"id");
-        if(!RECEIVING_UNITS.contains(s(s,"unit_code")))return null;
+        if(!receives(s(s,"unit_code")))return null;
         if("UPR-REQ".equals(s(s,"code")))return n(s,"id");
         var roots=db.rows("SELECT id FROM org_scope WHERE unit_code=? AND site_code='CENTRAL' AND COALESCE(area_code,'')='' AND enabled=TRUE",s(s,"unit_code"));
         return roots.size()==1?n(roots.getFirst(),"id"):null;
@@ -163,7 +166,7 @@ public class Access {
         }
         if(b(selected,"regional"))return new SolDestination(n(selected,"id"),null);
         String unit=s(selected,"unit_code");
-        Problem.require(RECEIVING_UNITS.contains(unit),"La dependencia no tiene recepción de SOL habilitada.");
+        Problem.require(receives(unit),"La dependencia no tiene recepción de SOL habilitada.");
         if(proposed!=null&&"UPR-REQ".equals(s(scope(proposed),"code")))return new SolDestination(proposed,proposed);
         Long target=receiverOf(selected);
         Problem.require(target!=null,"Falta habilitar la Dirección destinataria de "+unit+".");

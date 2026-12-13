@@ -12,6 +12,8 @@ import {Callout, ErrorMessage, PageHeader, Panel} from '../../components/Primiti
 import {humanize, ROLE_LABELS} from '../../lib/labels';
 import {ProfileDialog} from './ProfileDialog';
 import {Structure} from './Structure';
+import {Units, unitScopes} from './Units';
+import {unitOrders, unitsOf} from './unitsModel';
 import {CloseNoticeTemplate} from './CloseNoticeTemplate';
 import {grantOf, grantState} from './profile';
 import {countsText, INTEGRATIONS, integrationStatus, invitationIncident} from './integrationModel';
@@ -53,17 +55,10 @@ export default function Administration({ctx, auditOnly}: {ctx: Context; auditOnl
     {key: 'password', label: 'Clave temporal individual (14 a 72 bytes)', type: 'password', required: true, max: 72},
     reason,
   ], note: 'No recibe funciones operativas automaticamente. Entrega la clave por un canal seguro.'});
-  const createScope = () => ctx.act({title: 'Crear ámbito operativo', type: 'SCOPE_CREATE', id: null, revision: null, fields: [
-    {key: 'code', label: 'Código único', required: true, max: 48},
-    {key: 'name', label: 'Nombre del ámbito', required: true, max: 160},
-    {key: 'unit_code', label: 'Unidad', type: 'select', required: true, options: list(ctx.catalog, 'units').map(u => ({value: text(u, 'code'), label: text(u, 'name')}))},
-    {key: 'area_code', label: 'Área (opcional)', max: 48},
-    {key: 'site_code', label: 'Sede / CENTRAL', required: true, max: 48},
-    {key: 'regional', label: 'Es sede regional', type: 'checkbox'},
-    {key: 'region_code', label: 'Región (obligatoria en sedes regionales)', type: 'select', options: list(ctx.catalog, 'regions').map(r => ({value: text(r, 'code'), label: text(r, 'name')}))},
-    {key: 'state', label: 'Estado inicial', type: 'select', required: true, value: 'ACTIVA', options: [{value: 'ACTIVA', label: 'Activa'}, {value: 'PROYECTADA', label: 'Proyectada (solo sedes regionales)'}]},
-    reason,
-  ], note: 'Una sede proyectada no recibe comunicaciones ni solicitudes; puedes preparar sus cuentas y funciones, que rigen al activarla.'});
+  // 1.0.0 (D102): un ambito del nivel central se crea sin campo de sede (CENTRAL) y una sede regional, en la unidad REG.
+  const scopeOrders = unitOrders(reason);
+  const createCentral = () => ctx.act(scopeOrders.central(unitsOf(list(data, 'units'), list(data, 'structure'))));
+  const createSite = () => ctx.act(scopeOrders.site(list(ctx.catalog, 'regions').map(r => ({code: text(r, 'code'), name: text(r, 'name')}))));
   const accountActions = (r: Row) => <div className="actions compact">
     {number(r, 'id') !== ctx.user.id && <button className="sm" onClick={() => setProfile(r)}><Icon name="shield" size={16}/>Perfil</button>}
     <button className="sm" onClick={() => choose(ctx, 'Actualizar cuenta', 'STAFF_UPDATE', r, [{key: 'name', label: 'Nombre', required: true, value: text(r, 'name'), max: 160}, {key: 'email', label: 'Correo', value: text(r, 'email'), max: 200}, {key: 'enabled', label: 'Habilitada', type: 'checkbox', value: bool(r, 'enabled')}, staffScopeField(ctx.catalog, 'Adscripción principal', number(r, 'home_scope')), reason])}>Editar o desactivar</button>
@@ -118,10 +113,11 @@ export default function Administration({ctx, auditOnly}: {ctx: Context; auditOnl
 
   return <>
     <PageHeader eyebrow={<><Icon name={auditOnly ? 'activity' : 'shield'} size={14}/>Administración</>} title={auditOnly ? 'Auditoría y operación' : 'Personas y funciones'}
-      lead={auditOnly ? 'Trazabilidad y cuarentena dentro de tus facultades. Consultar no concede acceso a los expedientes.' : 'TI crea cuentas y fija sus funciones con el perfil de cada cuenta, con el acto institucional como fundamento. Nadie puede otorgarse funciones a sí mismo y TI no tiene acceso a los expedientes.'}
+      lead={auditOnly ? 'Trazabilidad y cuarentena dentro de tus facultades. Consultar no concede acceso a los expedientes.' : 'TI crea cuentas y fija sus funciones con el perfil de cada cuenta, con el acto institucional como fundamento. Nadie puede otorgarse funciones a sí mismo y la función TI no concede lectura de expedientes.'}
       aside={!auditOnly && ti && <>
         <button className='primary' onClick={createUser}><Icon name='plus' size={18}/>Crear usuario</button>
-        <button onClick={createScope}><Icon name='layers' size={18}/>Nuevo ámbito</button>
+        <button onClick={createCentral}><Icon name='layers' size={18}/>Nuevo ámbito central</button>
+        <button onClick={createSite}><Icon name='layers' size={18}/>Nueva sede regional</button>
       </>}/>
     {error && <ErrorMessage>{error}</ErrorMessage>}
     {list(data, 'warnings').map(w => <Callout key={text(w, 'code')} tone='warn' role='status' title={WARNING_TITLES[text(w, 'code')] ?? 'Aviso de administración'}>{text(w, 'message')}</Callout>)}
@@ -141,6 +137,7 @@ export default function Administration({ctx, auditOnly}: {ctx: Context; auditOnl
           {name: 'Acciones TI', render: r => ti ? accountActions(r) : <span className='muted'>Consulta</span>},
         ]}/>
       </Panel>}
+      {ti && tab === 'estructura' && <Units ctx={ctx} units={list(data, 'units')} scopes={list(data, 'structure')}/>}
       {ti && tab === 'estructura' && <Structure ctx={ctx} rows={list(data, 'structure')} users={list(data, 'users')} grants={list(data, 'grants')} central={obj(data, 'central_coverage')} openProfile={setProfile}/>}
       {ti && tab === 'funciones' && <Panel title='Funciones otorgadas' icon='shield' count={list(data, 'grants').length} description='Vigentes, programadas e historia. Para cambiar las funciones de una cuenta usa su perfil; Revocar retira una sola concesión.'>
         <Table rows={list(data, 'grants')} columns={[
@@ -154,6 +151,7 @@ export default function Administration({ctx, auditOnly}: {ctx: Context; auditOnl
         ]}/>
       </Panel>}
     </>}
+    {auditOnly && list(data, 'units').length > 0 && <Units ctx={ctx} units={list(data, 'units')} scopes={unitScopes(list(data, 'structure'), ctx.catalog)} readOnly/>}
     {auditOnly && ti && Object.keys(integrations).length > 0 && <Panel title='Integraciones permanentes' icon='activity' description='Estado técnico sin datos de expedientes. Un ciclo con incidentes reintenta con espera creciente; un correo ambiguo nunca se reenvía sin tu decisión.'>
       <Table rows={INTEGRATIONS.filter(([key]) => key in integrations).map(([key, label]) => ({...obj(integrations, key), key, label}))} columns={[
         {name: 'Integración', render: r => <span className='cell-strong'>{text(r, 'label')}</span>},

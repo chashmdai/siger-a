@@ -29,7 +29,7 @@ class ExternalComIntegrationTest {
     long count(String table){return db.count("SELECT COUNT(*) FROM "+table);}
 
     @Test void persisteNormalizacionUnicodeTreintaPersonasYFichaAutorizada(){
-        db.update("INSERT INTO org_unit VALUES('EXC','Unidad externa COM')");
+        db.update("INSERT INTO org_unit(code,name) VALUES('EXC','Unidad externa COM')");
         long scope=db.insert("INSERT INTO org_scope(code,name,unit_code,area_code,site_code) VALUES('EXC-A','Area externa A','EXC','A','CENTRAL')");
         long other=db.insert("INSERT INTO org_scope(code,name,unit_code,area_code,site_code) VALUES('EXC-B','Area externa B','EXC','B','CENTRAL')");
         staff("receptor.exc",scope,"ADMINISTRATIVO");

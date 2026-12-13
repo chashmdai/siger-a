@@ -377,6 +377,8 @@ public class Queries {
         var warnings=new ArrayList<>(Personnel.warnings(db));warnings.addAll(origin.warnings());
         result.put("warnings",warnings);
         result.put("structure",ti?structure():List.of());
+        // Unidades (1.0.0, D102): codigo, nombre, recepcion y revision; las administra TI y las consulta AUDITORIA.
+        result.put("units",db.rows("SELECT code,name,receives,revision FROM org_unit ORDER BY code"));
         // Cobertura del nivel central (D18): regiones vigentes, historia de periodos y revision para la concurrencia optimista.
         if(ti){var central=new LinkedHashMap<String,Object>();central.put("regions",Territory.load(db).central());central.put("history",Territory.history(db,null));central.put("revision",Territory.centralRevision(db));result.put("central_coverage",central);}
         else result.put("central_coverage",Map.of());
@@ -392,7 +394,7 @@ public class Queries {
         if(ti){var policy=new LinkedHashMap<String,Object>(documents.releasePolicy());policy.put("origin_release",origin.policy());result.put("document_policy",policy);}
         else result.put("document_policy",Map.of());
         // Auditoria: eventos de su alcance mas toda la administracion de cuentas, ambitos, subrogancias y calendario habil. TI: administracion y sistema.
-        String administrative=(auditor?"'USUARIO','AMBITO','SUBROGANCIA','CALENDARIO','CATALOGO_ESTADISTICO'":"")+(auditor&&ti?",":"")+(ti?"'USUARIO','SISTEMA','AMBITO','SUBROGANCIA','CALENDARIO','CATALOGO_ESTADISTICO'":"");
+        String administrative=(auditor?"'USUARIO','AMBITO','UNIDAD','SUBROGANCIA','CALENDARIO','CATALOGO_ESTADISTICO'":"")+(auditor&&ti?",":"")+(ti?"'USUARIO','SISTEMA','AMBITO','UNIDAD','SUBROGANCIA','CALENDARIO','CATALOGO_ESTADISTICO'":"");
         result.put("audit",db.rows("SELECT e.*,u.name AS actor FROM audit_event e JOIN staff u ON u.id=e.actor_id WHERE e.scope_id IN ("+BoardQueries.ids(BoardQueries.grants(a,"AUDITORIA"))+") OR e.resource_type IN ("+administrative+") ORDER BY e.id DESC LIMIT 300"));
         return result;
     }
@@ -427,7 +429,7 @@ public class Queries {
             row.put("head_id",heads.get(id));row.put("head_role",headRoles.get(id));row.put("substitution",subs.get(id));
             row.put("staff",staffed.getOrDefault(id,0L));
             row.put("open_req",req.getOrDefault(id,0L));row.put("open_cases",cases.getOrDefault(id,0L));row.put("pending_sol",sol.getOrDefault(id,0L));
-            row.put("close_blockers",b(x,"regional")&&s(x,"state").equals(Access.ACTIVE)?Personnel.closeBlockers(db,id):List.of());
+            row.put("close_blockers",!s(x,"state").equals(Access.ACTIVE)?List.of():b(x,"regional")?Personnel.closeBlockers(db,id):Personnel.centralCloseBlockers(db,x));
             // Cobertura adicional vigente, historia de periodos y efecto territorial de cerrar la sede (el mismo que SCOPE_CLOSE confirma).
             row.put("coverage",territory.coverage(id));row.put("coverage_history",periods.getOrDefault(id,List.of()));
             row.put("territorial_effect",b(x,"regional")&&s(x,"state").equals(Access.ACTIVE)?Territory.effect(territory,territory.closing(id),id):List.of());

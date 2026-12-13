@@ -117,7 +117,7 @@ class ExternalOriginalTest {
     }
 
     @Test void conservaOriginalIntegroIdempotenteSinSolReqNiCaso()throws Exception{
-        db.update("INSERT INTO org_unit VALUES('EXT','Unidad externa de prueba')");
+        db.update("INSERT INTO org_unit(code,name) VALUES('EXT','Unidad externa de prueba')");
         long scope=db.insert("INSERT INTO org_scope(code,name,unit_code,area_code,site_code) VALUES('EXT-TEST','Area externa prueba','EXT','TEST','CENTRAL')");
         long registrar=staff("registro.ext",scope);
         grant(registrar,"ADMINISTRATIVO",scope);

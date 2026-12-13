@@ -60,6 +60,8 @@ class InstitutionalReaderTest {
   if(table.equals("stat_event"))return db.count("SELECT COUNT(*) FROM stat_event WHERE communication_id=?",id);
   // RIGHTS_CLASSIFY (E06): la revision es la cantidad de eventos de clasificacion del REQ.
   if(table.equals("stat_event_req"))return db.count("SELECT COUNT(*) FROM stat_event WHERE record_type='REQ' AND record_id=?",id);
+  // UNIT_UPDATE (1.0.0, D102): la revision es la de la unidad UPR (las unidades tienen clave de texto).
+  if(table.equals("org_unit"))return n(db.one("SELECT revision FROM org_unit WHERE code='UPR'"),"revision");
   return n(db.one("SELECT revision FROM "+table+" WHERE id=?",id),"revision");
  }
  String ago(long seconds){return Instant.now().minusSeconds(seconds).toString();}
@@ -372,6 +374,9 @@ class InstitutionalReaderTest {
   attempts.put("SCOPE_CLOSE",new Attempt("org_scope",upr,anyReason));
   attempts.put("SCOPE_COVERAGE",new Attempt("org_scope",upr,Map.of("regions",List.of("03"),"reason","Intento")));
   attempts.put("CENTRAL_COVERAGE",new Attempt(null,0L,Map.of("regions",List.of("13"),"reason","Intento")));
+  // Unidades (1.0.0, D102): solo TI; datos validos para que la unica causa de rechazo sea la funcion.
+  attempts.put("UNIT_CREATE",new Attempt(null,null,Map.of("code","INTENTO","name","Intento","receives",false,"reason","Intento")));
+  attempts.put("UNIT_UPDATE",new Attempt("org_unit",0L,Map.of("code","UPR","name","Intento","receives",true,"reason","Intento")));
   attempts.put("DESIGNATE",new Attempt(null,null,Map.of("scope_id",upr,"titular_id",user(HEAD),"substitute_id",prof,"reason","Intento")));
   attempts.put("SUBSTITUTE_ACTIVATE",new Attempt(null,f.designation(),Map.of("from_at",ago(0),"until_at",Instant.now().plusSeconds(3600).toString(),"reason","Intento")));
   attempts.put("SUBSTITUTE_END",new Attempt("substitution",f.substitution(),anyReason));

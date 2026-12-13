@@ -107,8 +107,9 @@ class RegionalSitesTest {
         // Region obligatoria y valida en las sedes; ausente en el nivel central; solo una sede se crea proyectada.
         assertTrue(refusal("ti","SCOPE_CREATE",null,null,Map.of("unit_code","REG","code","REG-X","name","Sin region","site_code","SEDE-X","regional",true,"reason",BASIS)).contains("region"));
         assertTrue(refusal("ti","SCOPE_CREATE",null,null,Map.of("unit_code","REG","code","REG-X","name","Region","site_code","SEDE-X","regional",true,"region_code","99","reason",BASIS)).contains("region"));
-        assertTrue(refusal("ti","SCOPE_CREATE",null,null,Map.of("unit_code","UPR","code","UPR-X","name","Central","site_code","CENTRAL","region_code","05","reason",BASIS)).contains("region"));
-        assertTrue(refusal("ti","SCOPE_CREATE",null,null,Map.of("unit_code","UPR","code","UPR-X","name","Central","site_code","CENTRAL","state","PROYECTADA","reason",BASIS)).contains("proyectada"));
+        // Un area (1.0.0, D102: la unidad UPR ya tiene su raiz central habilitada), para que la unica causa sea la region o el estado.
+        assertTrue(refusal("ti","SCOPE_CREATE",null,null,Map.of("unit_code","UPR","code","UPR-X","name","Central","area_code","X","site_code","CENTRAL","region_code","05","reason",BASIS)).contains("region"));
+        assertTrue(refusal("ti","SCOPE_CREATE",null,null,Map.of("unit_code","UPR","code","UPR-X","name","Central","area_code","X","site_code","CENTRAL","state","PROYECTADA","reason",BASIS)).contains("proyectada"));
         assertTrue(refusal("ti","SCOPE_CREATE",null,null,Map.of("unit_code","REG","code","REG-DEMO","name","Repetido","site_code","SEDE-X","regional",true,"region_code","05","reason",BASIS)).contains("codigo"));
 
         long sur=site("REG-SUR","10","PROYECTADA");
@@ -265,7 +266,8 @@ class RegionalSitesTest {
         assertEquals(y,n(substitution,"substitute_id"));assertEquals(x,n(substitution,"titular_id"));assertEquals("ACTIVA",s(substitution,"state"));
         assertEquals(x,n(panel,"head_id"));assertEquals("DIRECCION",s(panel,"head_role"));assertEquals("04",s(panel,"region_code"));
         assertNull(structure(scope("UPR")).get("substitution"));assertEquals("CENTRAL",s(structure(scope("UPR")),"level"));
-        assertTrue(((List<?>)structure(scope("UPR")).get("close_blockers")).isEmpty(),"el nivel central no se cierra");
+        // 1.0.0 (D102): un ambito central activo tambien informa lo que impide cerrarlo (la raiz UPR, sus areas habilitadas).
+        assertTrue(((List<?>)structure(scope("UPR")).get("close_blockers")).stream().anyMatch(blocker->blocker.toString().endsWith("áreas habilitadas de la unidad")),"cierre central con sus bloqueos");
         assertEquals(List.of(),queries.administration(access.actor("auditoria")).get("structure"));
         assertEquals(db.count("SELECT COUNT(*) FROM org_scope"),((List<?>)queries.administration(access.actor("ti")).get("structure")).size());
 

@@ -43,7 +43,7 @@ class FormularioSrceiReceptionTest {
         var descriptor=JSON.readTree(vector("formulario-nna-srcei-v1.1.json")).path("comunicacion").path("adjuntos").get(0);
         assertEquals(ExternalOriginal.sha256(ORIGINAL),descriptor.path("sha256").asString());assertEquals(45,descriptor.path("tamanio").asInt());
 
-        db.update("INSERT INTO org_unit VALUES('SRR','Unidad receptora SRCeI PULL')");
+        db.update("INSERT INTO org_unit(code,name) VALUES('SRR','Unidad receptora SRCeI PULL')");
         long scope=db.insert("INSERT INTO org_scope(code,name,unit_code,area_code,site_code) VALUES('SRR-REC','Recepcion SRCeI PULL','SRR','REC','CENTRAL')");
         var ackKeys=KeyPairGenerator.getInstance("Ed25519").generateKeyPair();
         var ack=new FormularioAck("SIGER_A_PRUEBA",ackKeys.getPrivate(),ackKeys.getPublic());

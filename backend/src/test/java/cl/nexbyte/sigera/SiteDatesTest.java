@@ -112,7 +112,7 @@ class SiteDatesTest {
         assertFalse(b(r,"activation_reconstructed"));
         var d=data("unit_code","REG","code","REG-FX","name","Sede sintetica X","site_code","SEDE-FX","regional",true,"region_code","07","state","ACTIVA","opened_day","2026-11-01");
         assertEquals(400,refuse("ti","SCOPE_CREATE",null,null,d).status,"la creacion no acepta otra fecha efectiva");
-        long central=run("ti","SCOPE_CREATE",null,null,data("unit_code","UGI","code","UGI-F","name","Ambito central sintetico","site_code","CENTRAL")).id();
+        long central=run("ti","SCOPE_CREATE",null,null,data("unit_code","UGI","code","UGI-F","name","Ambito central sintetico","area_code","F","site_code","CENTRAL")).id();
         assertNull(row(central).get("opened_day"));assertNull(row(central).get("activated_ms"));
     }
 

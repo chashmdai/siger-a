@@ -56,7 +56,7 @@ class FormularioSrceiContractTest {
 
     void setup(){
         if(scope!=0)return;
-        db.update("INSERT INTO org_unit VALUES('SRC','Unidad receptora SRCeI')");
+        db.update("INSERT INTO org_unit(code,name) VALUES('SRC','Unidad receptora SRCeI')");
         scope=db.insert("INSERT INTO org_scope(code,name,unit_code,area_code,site_code) VALUES('SRC-REC','Recepcion SRCeI','SRC','REC','CENTRAL')");
         long id=db.insert("INSERT INTO staff(username,name,password_hash,home_scope,must_change) VALUES('receptor.srcei','receptor.srcei','test-non-login',?,FALSE)",scope);
         db.update("INSERT INTO role_assignment(user_id,role_code,scope_id,valid_from,basis) VALUES(?,'ADMINISTRATIVO',?,0,'PRUEBA AUTOMATICA')",id,scope);

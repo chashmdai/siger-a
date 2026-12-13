@@ -28,8 +28,8 @@ export const missingRegion = (r: ScopeRow) => r.level === 'REGIONAL' && r.region
 export const blockersOf = (r: Record<string, unknown>) => ((r.close_blockers ?? []) as unknown[]).map(String);
 
 /**
- * Acciones de una fila. Editar: todo ambito no cerrado. Activar: sede PROYECTADA (exige region). Cerrar: sede ACTIVA,
- * deshabilitado mientras el servidor informe bloqueos.
+ * Acciones de una fila. Editar: todo ambito no cerrado. Activar: sede PROYECTADA (exige region). Cerrar: sede o ambito
+ * central ACTIVO (1.0.0, D102), deshabilitado mientras el servidor informe bloqueos.
  */
 export function actionsFor(r: ScopeRow) {
   const site = r.level === 'REGIONAL';
@@ -37,8 +37,8 @@ export function actionsFor(r: ScopeRow) {
     edit: r.state !== 'CERRADA',
     activate: site && r.state === 'PROYECTADA',
     activateBlocked: site && r.state === 'PROYECTADA' && missingRegion(r) ? 'Asigna la región de la sede con Editar antes de activarla.' : '',
-    close: site && r.state === 'ACTIVA',
-    closeBlocked: site && r.state === 'ACTIVA' ? blockersOf(r) : [],
+    close: r.state === 'ACTIVA',
+    closeBlocked: r.state === 'ACTIVA' ? blockersOf(r) : [],
   };
 }
 
@@ -186,9 +186,14 @@ export function territorialOrders({regions, central, reason, reviewer, failed}: 
         help: 'Día en que la sede empieza a atender. Por defecto, hoy; puede ser anterior, nunca futuro. Si lo dejas vacío, se registra hoy.'},
       reason,
     ], note: `La sede pasa a recibir SOL, peticiones entre unidades y entregas. Su dotación preparada (${num(r, 'staff')} ${num(r, 'staff') === 1 ? 'cuenta' : 'cuentas'}) empieza a regir y esas sesiones se renuevan. SIGER registra además el instante de la activación y quién la hizo; la apertura proyectada no cambia.`}),
-    close: (r: ScopeRow): Action => ({title: 'Cerrar sede ' + r.code, type: 'SCOPE_CLOSE', id: r.id, revision: num(r, 'revision'), fields: [reason],
-      note: 'La sede deja de recibir comunicaciones, cuentas y funciones. Sus expedientes siguen legibles. Su cobertura adicional termina en el mismo acto; antes de confirmar se muestra el efecto territorial.',
-      review: reviewer('CIERRE', r.id), failed}),
+    close: (r: ScopeRow): Action => r.level === 'REGIONAL'
+      ? {title: 'Cerrar sede ' + r.code, type: 'SCOPE_CLOSE', id: r.id, revision: num(r, 'revision'), fields: [reason],
+        note: 'La sede deja de recibir comunicaciones, cuentas y funciones. Sus expedientes siguen legibles. Su cobertura adicional termina en el mismo acto; antes de confirmar se muestra el efecto territorial.',
+        review: reviewer('CIERRE', r.id), failed}
+      // Ambito central (D102): sin efecto territorial ni vista previa.
+      : {title: 'Cerrar ámbito ' + r.code, type: 'SCOPE_CLOSE', id: r.id, revision: num(r, 'revision'), fields: [reason],
+        note: 'El ámbito deja de ser destino y de recibir cuentas y funciones. Sus fichas y registros siguen legibles y en los reportes y la estadística. No tiene efecto territorial.',
+        failed},
     coverage: (r: ScopeRow): Action => ({title: 'Cobertura de la sede ' + r.code, type: 'SCOPE_COVERAGE', id: r.id, revision: num(r, 'revision'), fields: [
       {key: 'regions', label: 'Regiones que atiende además de su región física', type: 'checklist', value: coverageOf(r), options: options(coverageOptions(r, regions))},
       reason,

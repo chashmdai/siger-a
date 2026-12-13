@@ -22,7 +22,7 @@ class WorkflowTest {
     void grant(long id,String role,Long scope){db.update("INSERT INTO role_assignment(user_id,role_code,scope_id,valid_from,basis) VALUES(?,?,?,?,?)",id,role,scope,0,"PRUEBA AUTOMATICA");}
     Workflow.Result run(String user,String type,long id,Long rev,Map<String,Object> data){return flow.run(user,new Workflow.Command(UUID.randomUUID(),type,id==0?null:id,rev,data));}
     @Test void recorridoPersistentePermisosIdempotenciaYCierreDerivacionAtomico(){
-        db.update("INSERT INTO org_unit VALUES('UPR','Proteccion de prueba')");db.update("INSERT INTO org_unit VALUES('UPD','Promocion de prueba')");
+        db.update("INSERT INTO org_unit(code,name,receives) VALUES('UPR','Proteccion de prueba',TRUE)");db.update("INSERT INTO org_unit(code,name,receives) VALUES('UPD','Promocion de prueba',TRUE)");
         long uprRoot=db.insert("INSERT INTO org_scope(code,name,unit_code,site_code) VALUES('UPR','Direccion UPR','UPR','CENTRAL')");
         long updRoot=db.insert("INSERT INTO org_scope(code,name,unit_code,site_code) VALUES('UPD','Direccion UPD','UPD','CENTRAL')");
         scope1=db.insert("INSERT INTO org_scope(code,name,unit_code,area_code,site_code) VALUES('UPR-TEST','Area UPR prueba','UPR','TEST','CENTRAL')");

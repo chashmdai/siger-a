@@ -64,7 +64,7 @@ class NoticeIndexMeasureTest {
 
     void populate(StringBuilder out){
         long t=System.nanoTime();
-        db.update("INSERT INTO org_unit VALUES('B4U','Unidad de medicion')");
+        db.update("INSERT INTO org_unit(code,name) VALUES('B4U','Unidad de medicion')");
         long scope=db.insert("INSERT INTO org_scope(code,name,unit_code,area_code,site_code) VALUES('B4U-1','Medicion','B4U','A','CENTRAL')");
         long user=db.insert("INSERT INTO staff(username,name,email,password_hash,enabled,home_scope,must_change) VALUES('medicion.avisos','Medicion','medicion@defensorianinez.cl','test-non-login',TRUE,?,FALSE)",scope);
         db.update("CREATE TABLE b04_num(n BIGINT PRIMARY KEY)");

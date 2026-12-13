@@ -59,7 +59,7 @@ class DocumentReleaseTest {
     @BeforeEach void setup(){
         VERSION.set(freshVersion());EXIT.set(0);OUTPUT.set("");DURING.set(c->{});COMMANDS.clear();
         if(scope==0){
-            db.update("INSERT INTO org_unit VALUES('DOC','Unidad documental')");
+            db.update("INSERT INTO org_unit(code,name) VALUES('DOC','Unidad documental')");
             scope=db.insert("INSERT INTO org_scope(code,name,unit_code,area_code,site_code) VALUES('DOC-1','Documentos','DOC','A','CENTRAL')");
             ti=db.insert("INSERT INTO staff(username,name,password_hash,home_scope,must_change) VALUES('ti.doc','TI','x',?,FALSE)",scope);
             db.update("INSERT INTO role_assignment(user_id,role_code,scope_id,valid_from,basis) VALUES(?,'TI',NULL,0,'PRUEBA AUTOMATICA')",ti);

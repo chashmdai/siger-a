@@ -85,7 +85,7 @@ class MailSubjectsTest {
 
     @BeforeEach void setup(){
         if(scope==0){
-            db.update("INSERT INTO org_unit VALUES('MSU','Unidad de asuntos')");
+            db.update("INSERT INTO org_unit(code,name) VALUES('MSU','Unidad de asuntos')");
             scope=db.insert("INSERT INTO org_scope(code,name,unit_code,area_code,site_code) VALUES('MSU-1','Asuntos','MSU','A','CENTRAL')");
             ana=db.insert("INSERT INTO staff(username,name,email,password_hash,enabled,home_scope,must_change) VALUES('ana.asuntos','Ana Asuntos','ana.asuntos@defensorianinez.cl','test-non-login',TRUE,?,FALSE)",scope);
             // Distribuye: los avisos del Formulario solo salen a quien aun puede distribuir la COM (D97).

@@ -33,7 +33,7 @@ class MailOutboxTest {
     }
     @BeforeEach void setup(){
         if(scope==0){
-            db.update("INSERT INTO org_unit VALUES('MLU','Unidad de correo')");
+            db.update("INSERT INTO org_unit(code,name) VALUES('MLU','Unidad de correo')");
             scope=db.insert("INSERT INTO org_scope(code,name,unit_code,area_code,site_code) VALUES('MLU-1','Correo','MLU','A','CENTRAL')");
             ti=staff("ti.correo","ti@defensorianinez.cl",true);
             db.update("INSERT INTO role_assignment(user_id,role_code,scope_id,valid_from,basis) VALUES(?,'TI',NULL,0,'PRUEBA AUTOMATICA')",ti);

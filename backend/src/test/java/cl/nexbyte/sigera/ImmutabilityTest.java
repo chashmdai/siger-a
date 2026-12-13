@@ -66,6 +66,8 @@ class ImmutabilityTest {
         var out=new TreeSet<String>();var m=java.util.regex.Pattern.compile("\"([A-Z_]+)\"").matcher(source.substring(start,end));
         while(m.find())out.add(m.group(1));
         assertTrue(out.contains("STAFF_CREATE")&&out.contains("CATALOG_IMPORT"),"lista de administracion");
+        // Unidades (1.0.0, D102): administracion de TI que no actua sobre un expediente.
+        assertTrue(out.containsAll(List.of("UNIT_CREATE","UNIT_UPDATE")),"unidades en la administracion");
         return out;
     }
 

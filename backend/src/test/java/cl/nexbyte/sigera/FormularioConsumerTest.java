@@ -52,7 +52,7 @@ class FormularioConsumerTest {
     @BeforeAll static void keys()throws Exception{ackKeys=KeyPairGenerator.getInstance("Ed25519").generateKeyPair();ack=new FormularioAck("SIGER_A_PRUEBA",ackKeys.getPrivate(),ackKeys.getPublic());}
     @BeforeEach void start()throws IOException{
         if(scope==0){
-            db.update("INSERT INTO org_unit VALUES('FRM','Unidad receptora Formulario')");
+            db.update("INSERT INTO org_unit(code,name) VALUES('FRM','Unidad receptora Formulario')");
             scope=db.insert("INSERT INTO org_scope(code,name,unit_code,area_code,site_code) VALUES('FRM-REC','Recepcion Formulario','FRM','REC','CENTRAL')");
         }
         producer=new Producer(ackKeys.getPublic());

@@ -75,7 +75,8 @@ public class Bootstrap implements ApplicationRunner {
         tx.executeWithoutResult(status->{
             db.lock();if(db.count("SELECT COUNT(*) FROM staff WHERE technical=FALSE")>0)return;
             String[][] units={{"UPR","Proteccion de Derechos y Representacion Judicial"},{"UPD","Promocion y Difusion de Derechos"},{"UEP","Estudios Publicaciones y Estadisticas"},{"UGI","Gestion Institucional"},{"REG","Sedes Regionales"},{"DAI","Desarrollo y Analisis Institucional"},{"GAB","Gabinete"},{"DEF","Defensoria"},{"AUD","Auditoria"}};
-            for(var u:units)db.update("INSERT INTO org_unit(code,name) VALUES(?,?)",u[0],u[1]);
+            // V31 (D102): las cuatro unidades base reciben, como en la instancia institucional.
+            for(var u:units)db.update("INSERT INTO org_unit(code,name,receives) VALUES(?,?,?)",u[0],u[1],RECEIVING.contains(u[0]));
             String[][] scopes={{"UPR","Direccion UPR","UPR",""},{"UPD","Direccion UPD","UPD",""},{"UEP","Direccion UEP","UEP",""},{"UPR-REQ","Requerimientos / Atencion de Personas","UPR","REQ"},{"UPR-NCE","NNA bajo cuidado del Estado","UPR","NCE"},{"UPR-RJ","Representacion Judicial","UPR","RJ"},{"UPR-PD","Proteccion de Derechos","UPR","PD"},{"UPD-EDU","Educacion","UPD","EDU"},{"UPD-DIF","Difusion","UPD","DIF"},{"UPD-PAR","Participacion","UPD","PAR"},{"UEP-EST","Estudios","UEP","EST"},{"UEP-OBS","Observatorio de Derechos","UEP","OBS"},{"UGI","Gestion Institucional","UGI",""},{"REG-DEMO","Sede sintetica - no oficial","REG",""}};
             Map<String,Long> ids=new LinkedHashMap<>();
             for(var s:scopes){boolean regional=s[0].equals("REG-DEMO");long id=db.insert("INSERT INTO org_scope(code,name,unit_code,area_code,site_code,regional,region_code) VALUES(?,?,?,?,?,?,?)",s[0],s[1],s[2],s[3].isBlank()?null:s[3],regional?"SEDE-DEMO":"CENTRAL",regional,regional?DEMO_REGION:null);ids.put(s[0],id);}
@@ -187,8 +188,15 @@ public class Bootstrap implements ApplicationRunner {
         });
     }
     // --- Inicializacion institucional --------------------------------------------------------------
-    /** Codigos de unidad que reconoce el producto (SCOPE_CREATE) con su denominacion institucional. */
+    /**
+     * Unidades base del producto con su denominacion: las que crea la inicializacion si faltan. Desde 1.0.0 (D102) TI crea
+     * otras con UNIT_CREATE y el archivo puede declarar "unidades"; SCOPE_CREATE acepta cualquier unidad de org_unit.
+     */
     static final Map<String,String> UNITS=new LinkedHashMap<>();
+    /** Unidades base cuya Direccion recibe (org_unit.receives, V31): la regla fija de Access hasta 0.9.9. */
+    static final Set<String> RECEIVING=Set.of("UPR","UPD","UEP","UGI");
+    /** Unidad del archivo de inicializacion: nombre y recepcion. */
+    private record Unit(String name,boolean receives){ }
     static{
         UNITS.put("UPR","Proteccion de Derechos y Representacion Judicial");UNITS.put("UPD","Promocion y Difusion de Derechos");
         UNITS.put("UEP","Estudios Publicaciones y Estadisticas");UNITS.put("UGI","Gestion Institucional");UNITS.put("REG","Sedes Regionales");
@@ -212,14 +220,33 @@ public class Bootstrap implements ApplicationRunner {
         // AUTORIDAD fue suprimida (D1): un archivo preparado para 0.4.0 se rechaza entero, nunca se ignora en silencio.
         if(!root.path("autoridad").isMissingNode())throw invalid("desde 0.5.0 TI administra funciones; retira la entrada autoridad");
         String basis=text(root,"fundamento",1000,true);
+        // Unidades (1.0.0, D102): las base y, opcionalmente, las del archivo. Un codigo base actualiza nombre y recepcion;
+        // uno nuevo sigue las reglas de UNIT_CREATE. Todo ambito usa una unidad base o declarada.
+        var units=new LinkedHashMap<String,Unit>();UNITS.forEach((code,name)->units.put(code,new Unit(name,RECEIVING.contains(code))));
+        var declared=new LinkedHashSet<String>();var unitNodes=root.path("unidades");
+        if(!unitNodes.isMissingNode()&&(!unitNodes.isArray()||unitNodes.size()>100))throw invalid("unidades (hasta 100)");
+        for(var un:unitNodes.isArray()?unitNodes:List.<tools.jackson.databind.JsonNode>of()){
+            if(!un.isObject())throw invalid("unidad");
+            String code=text(un,"codigo",24,true);
+            if(!declared.add(code))throw invalid("unidad "+code+" repetida");
+            if(!UNITS.containsKey(code)&&!Units.creatable(code))throw invalid("codigo de unidad "+code+" (mayuscula inicial, 2 a 12 mayusculas o digitos; REG, COM, SOL, REQ y CAS reservados)");
+            if(!un.path("recibe").isBoolean())throw invalid("recibe de la unidad "+code+" (true o false)");
+            boolean receives=un.path("recibe").asBoolean();
+            if(code.equals("REG")&&receives)throw invalid("la unidad REG no cambia su recepcion: las sedes reciben por si mismas");
+            units.put(code,new Unit(text(un,"nombre",160,true),receives));
+        }
         var scopes=root.path("ambitos");if(!scopes.isArray()||scopes.isEmpty()||scopes.size()>500)throw invalid("ambitos (1 a 500)");
-        var codes=new LinkedHashSet<String>();var regionalCodes=new HashSet<String>();
+        var codes=new LinkedHashSet<String>();var regionalCodes=new HashSet<String>();var centralRoots=new HashSet<String>();
         for(var sc:scopes){
             String code=text(sc,"codigo",48,true);
             if(!code.matches("[A-Z0-9_-]{2,48}")||!codes.add(code))throw invalid("codigo de ambito "+code);
-            if(!UNITS.containsKey(text(sc,"unidad",24,true)))throw invalid("unidad del ambito "+code);
-            text(sc,"nombre",160,true);text(sc,"sede",48,true);text(sc,"area",48,false);
-            coverage(sc,site(sc,code),code);
+            String unit=text(sc,"unidad",24,true);
+            if(!units.containsKey(unit))throw invalid("unidad del ambito "+code);
+            text(sc,"nombre",160,true);String siteCode=text(sc,"sede",48,true),area=text(sc,"area",48,false);
+            var siteData=site(sc,code);coverage(sc,siteData,code);
+            // Como SCOPE_CREATE: un ambito del nivel central usa la sede CENTRAL y cada unidad tiene una sola raiz central.
+            if(!siteData.regional()&&!siteCode.equals(Personnel.CENTRAL))throw invalid("sede del ambito central "+code+" (CENTRAL)");
+            if(!siteData.regional()&&area.isEmpty()&&!centralRoots.add(unit))throw invalid("mas de una raiz central de la unidad "+unit);
             if(sc.path("regional").asBoolean(false))regionalCodes.add(code);
         }
         var centralCoverage=coverage(root.path("coberturaNivelCentral"),"coberturaNivelCentral");
@@ -252,7 +279,10 @@ public class Bootstrap implements ApplicationRunner {
         var csv=new StringBuilder("usuario,nombre,clave_temporal\n");
         tx.executeWithoutResult(status->{
             db.lock();if(db.count("SELECT COUNT(*) FROM staff WHERE technical=FALSE")>0)return;
-            for(var u:UNITS.entrySet())if(db.count("SELECT COUNT(*) FROM org_unit WHERE code=?",u.getKey())==0)db.update("INSERT INTO org_unit(code,name) VALUES(?,?)",u.getKey(),u.getValue());
+            for(var u:units.entrySet()){
+                if(db.count("SELECT COUNT(*) FROM org_unit WHERE code=?",u.getKey())==0)db.update("INSERT INTO org_unit(code,name,receives) VALUES(?,?,?)",u.getKey(),u.getValue().name(),u.getValue().receives());
+                else if(declared.contains(u.getKey()))db.update("UPDATE org_unit SET name=?,receives=?,revision=revision+1 WHERE code=?",u.getValue().name(),u.getValue().receives(),u.getKey());
+            }
             Map<String,Long> ids=new HashMap<>();
             for(var sc:scopes){
                 String area=text(sc,"area",48,false),code=text(sc,"codigo",48,true);var site=site(sc,code);

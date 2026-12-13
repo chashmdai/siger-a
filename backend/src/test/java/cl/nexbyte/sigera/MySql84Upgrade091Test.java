@@ -99,10 +99,41 @@ class MySql84Upgrade091Test {
             scenario(db);
             assertEquals(0,db.count("SELECT COUNT(*) FROM citizen_mail WHERE requirement_id IS NOT NULL OR closure_id IS NOT NULL OR notice_template_id IS NOT NULL OR notice_codes IS NOT NULL"),
                 "las columnas de V29 quedan nulas en los correos migrados");
+            receptionAsBeforeV31(ctx);
         }
         assertEquals(loaded,MySql84Upgrade080Test.counts(source,unchanged),"el arranque normal no cambia nada");
         assertEquals(prints,fingerprints(source));
         try(var c=source.open()){assertEquals(status,MySql84Upgrade080Test.statusRows(c));}
+    }
+
+    /** Receptor segun la regla fija anterior a V31 (Access.receiverOf de 0.9.9, con la lista UPR, UPD, UEP y UGI). */
+    static Long receiverBeforeV31(Db db,Map<String,Object> s){
+        if(!b(s,"enabled"))return null;
+        if(b(s,"regional"))return n(s,"id");
+        if(!Set.of("UPR","UPD","UEP","UGI").contains(s(s,"unit_code")))return null;
+        if("UPR-REQ".equals(s(s,"code")))return n(s,"id");
+        var roots=db.rows("SELECT id FROM org_scope WHERE unit_code=? AND site_code='CENTRAL' AND COALESCE(area_code,'')='' AND enabled=TRUE",s(s,"unit_code"));
+        return roots.size()==1?n(roots.getFirst(),"id"):null;
+    }
+    /**
+     * V31 (1.0.0, D102) traslada la recepcion a org_unit.receives sin cambiar el comportamiento: TRUE exactamente en UPR,
+     * UPD, UEP y UGI, y el receptor de cada ambito (Access.receiverOf) y los destinos que publica /api/catalog son los de la
+     * regla fija anterior.
+     */
+    static void receptionAsBeforeV31(org.springframework.context.ConfigurableApplicationContext ctx){
+        var db=ctx.getBean(Db.class);var access=ctx.getBean(Access.class);
+        assertEquals(new TreeSet<>(List.of("UEP","UGI","UPD","UPR")),new TreeSet<>(db.rows("SELECT code FROM org_unit WHERE receives=TRUE").stream().map(r->s(r,"code")).toList()),"receives en las cuatro");
+        assertTrue(db.count("SELECT COUNT(*) FROM org_unit WHERE receives=FALSE")>0,"y en ninguna otra");
+        var scopes=db.rows("SELECT * FROM org_scope ORDER BY id");long receiving=0;
+        for(var x:scopes){
+            assertEquals(receiverBeforeV31(db,x),access.receiverOf(x),"receptor de "+s(x,"code"));
+            if(Objects.equals(receiverBeforeV31(db,x),n(x,"id")))receiving++;
+        }
+        assertTrue(receiving>0,"el volcado tiene destinos");
+        var actor=access.enabledActors().getFirst();
+        @SuppressWarnings("unchecked") var published=(List<Map<String,Object>>)ctx.getBean(Queries.class).catalog(actor).get("scopes");
+        assertEquals(scopes.size(),published.size());
+        for(var x:published)assertEquals(Objects.equals(receiverBeforeV31(db,x),n(x,"id")),!((List<?>)x.get("receives")).isEmpty(),"destino publicado "+s(x,"code"));
     }
 
     @Test void actualizacionDesdeUnVolcadoSintetico091()throws Exception{

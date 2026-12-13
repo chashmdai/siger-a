@@ -92,7 +92,7 @@ public class Workflow {
             case "NOTICE_READ" -> readNotice(a,id);
             case "NOTICE_TEMPLATE_SAVE" -> notices.save(a,expected,in);
             case "STAFF_CREATE","STAFF_UPDATE","STAFF_RESET","GRANT_CREATE","GRANT_REVOKE","PROFILE_SET","SCOPE_CREATE","SCOPE_UPDATE","SCOPE_ACTIVATE","SCOPE_CLOSE","SCOPE_COVERAGE","CENTRAL_COVERAGE","DESIGNATE","SUBSTITUTE_ACTIVATE","SUBSTITUTE_END","DOC_RELEASE","DOC_REGULARIZE","INTEGRATION_PAUSE","INTEGRATION_RESUME","MAIL_RESOLVE",
-                 "HOLIDAY_ADD","HOLIDAY_IMPORT","HOLIDAY_REMOVE","CATALOG_IMPORT","CATALOG_ACTIVATE","CATALOG_MAPPING_IMPORT" -> personnel.run(a,type,id,expected,in);
+                 "HOLIDAY_ADD","HOLIDAY_IMPORT","HOLIDAY_REMOVE","CATALOG_IMPORT","CATALOG_ACTIVATE","CATALOG_MAPPING_IMPORT","UNIT_CREATE","UNIT_UPDATE" -> personnel.run(a,type,id,expected,in);
             case "STAT_CUT_CREATE","STAT_CUT_ANNUL" -> cuts.run(a,type,id,expected,in);
             case "STAT_VIEW_SAVE","STAT_VIEW_DELETE","STAT_VIEW_SHARE" -> views.run(a,type,id,expected,in);
             case "STAT_SERIES_IMPORT","STAT_SERIES_ANNUL" -> series.run(a,type,id,expected,in);

@@ -28,7 +28,8 @@ test('nivel central en el orden del servidor y sedes de norte a sur, sin region 
 
 test('acciones por estado: activar la proyectada con region, cerrar la activa sin bloqueos', () => {
   const by = (code: string) => actionsFor(scopeRow(rows.find(r => r.code === code)!));
-  assert.deepEqual(by('UPR'), {edit: true, activate: false, activateBlocked: '', close: false, closeBlocked: []});
+  // 1.0.0 (D102): un ambito central activo tambien se cierra, con los bloqueos que informa el servidor.
+  assert.deepEqual(by('UPR'), {edit: true, activate: false, activateBlocked: '', close: true, closeBlocked: []});
   assert.deepEqual(by('REG-MAG').closeBlocked, ['1 REQ abiertos', '2 funciones vigentes o programadas']);
   assert.ok(by('REG-MAG').close && !by('REG-MAG').activate);
   assert.deepEqual(by('REG-VIEJA').closeBlocked, []);
@@ -147,6 +148,10 @@ test('las órdenes con efecto territorial pasan por la revisión: CIERRE, COBERT
   const close = orders.close(coq);
   assert.deepEqual([close.type, close.id, close.revision], ['SCOPE_CLOSE', 9, 4]);
   await close.review!({reason: 'x'});
+  // Ambito central (D102): Cerrar sin revision territorial.
+  const centralClose = orders.close(scopeRow({id: 3, code: 'FIS-AR', name: 'Area', level: 'CENTRAL', state: 'ACTIVA', revision: 2}));
+  assert.deepEqual([centralClose.type, centralClose.id, centralClose.revision, centralClose.review], ['SCOPE_CLOSE', 3, 2, undefined]);
+  assert.match(String(centralClose.note), /No tiene efecto territorial/);
   const coverage = orders.coverage(coq);
   assert.deepEqual([coverage.type, coverage.id, coverage.revision], ['SCOPE_COVERAGE', 9, 4]);
   assert.deepEqual(coverage.fields[0].value, ['03'], 'parte de la cobertura vigente');
