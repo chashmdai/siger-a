@@ -34,9 +34,12 @@ export const fixedSelect = (key: string, label: string, value: string | number, 
 export const decision = (options: [string, string][], key = 'decision'): Field =>
   ({key, label: 'Decisión', type: 'select', required: true, options: options.map(([value, label]) => ({value, label}))});
 
-/** Destino de COM_ROUTE/SOL_ROUTE (SOL), FLOW_REQUEST y entregas en dos pasos (lib/destination.ts); region = propuesta del servidor. */
-export const destinationField = (catalog: Row, operation: Operation, region?: string | null): Field =>
-  ({key: 'destination', label: 'Destino', type: 'destination', required: true, destination: {destinations: destinations(catalog, operation), region}});
+/**
+ * Destino de COM_ROUTE/SOL_ROUTE (SOL), FLOW_REQUEST y entregas en dos pasos (lib/destination.ts); region = propuesta del
+ * servidor. matter: false oculta la materia sugerida de una SOL a una sede y no la envia (D101, distribucion minima).
+ */
+export const destinationField = (catalog: Row, operation: Operation, region?: string | null, options: {matter?: boolean} = {}): Field =>
+  ({key: 'destination', label: 'Destino', type: 'destination', required: true, destination: {destinations: destinations(catalog, operation), region, ...(options.matter === false ? {matter: false} : {})}});
 
 /** Abre el dialogo de un comando sobre una fila con id y revision. */
 export function choose(ctx: Context, title: string, type: string, row: Row, fields: Field[], note?: string) {

@@ -24,8 +24,8 @@ export type Field = {
   rows?: number;
   /** datetime-local: instante exacto (ms) del valor inicial; si no se cambia, se reenvia sin redondear a minutos. */
   exact?: number | null;
-  /** Selector de destino (type 'destination'): sus datos se envian con las claves de cada comando (payloadFor). */
-  destination?: {destinations: Destinations; region?: string | null};
+  /** Selector de destino (type 'destination'): sus datos se envian con las claves de cada comando (payloadFor). matter: false oculta la materia sugerida (D101). */
+  destination?: {destinations: Destinations; region?: string | null; matter?: boolean};
   /**
    * Campo propio (type 'custom', 0.8.0, E09): dibuja su control y guarda en los datos un valor ya listo para enviar (un
    * objeto o una lista; undefined = no se envia). Entra en la revision previa y en el envio como cualquier otro dato.
@@ -204,7 +204,7 @@ export function ActionDialog({action, close, completed}: {action: Action; close:
         {action.fields.map(f => f.type === 'custom'
           ? <div key={f.key} className="field-custom">{f.render?.(data[f.key], v => setData(previous => ({...previous, [f.key]: v})), busy, data)}</div>
           : f.destination
-          ? <DestinationPicker key={f.key} destinations={f.destination.destinations} region={f.destination.region} value={data[f.key] as Choice} disabled={busy} onChange={c => setData(previous => ({...previous, [f.key]: c}))}/>
+          ? <DestinationPicker key={f.key} destinations={f.destination.destinations} region={f.destination.region} matter={f.destination.matter !== false} value={data[f.key] as Choice} disabled={busy} onChange={c => setData(previous => ({...previous, [f.key]: c}))}/>
           : f.type === 'checklist' ? <fieldset key={f.key} className="field-group" disabled={busy}>
             <legend>{f.label}</legend>
             {control(f)}

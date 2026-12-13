@@ -120,14 +120,17 @@ test('cada resultado es un REQ con sus Casos y estados; el elegido queda marcado
   assert.equal((html.match(/checked=""/g) ?? []).length, 1);
 });
 
-test('el dialogo de distribucion de la ficha ofrece "Usar todas las propuestas"', () => {
+test('D101: el dialogo de distribucion de la ficha lleva solo el destino; la caracterizacion sigue en la ficha', () => {
   const {action, html} = open({...com, can_route: true}, 'Distribuir');
   assert.equal(action.type, 'COM_ROUTE');
   assert.equal(action.title, 'Clasificar y enviar SOL');
-  assert.deepEqual(action.fields.map(f => f.key), ['destination', 'stat']);
-  assert.match(html, /Usar todas las propuestas/);
-  assert.match(html, /Usar propuesta/);
-  // Asumir conserva el bloque de caracterizacion sin el boton de todas las propuestas (solo en la distribucion).
+  // 1.0.0 (D101, precisa D77): sin caracterizacion, fundamento, observacion ni materia sugerida.
+  assert.deepEqual(action.fields.map(f => f.key), ['destination']);
+  assert.doesNotMatch(html, /Usar todas las propuestas|Usar propuesta|Tipo de solicitud|Observación|Fundamento|Materia sugerida/);
+  // La caracterizacion del ingreso sigue disponible en el panel de la ficha.
+  const ficha = renderToStaticMarkup(createElement(ComDetail, {r: {...com, can_route: true}, ctx: ctxOf()}));
+  assert.match(ficha, /Tipo de solicitud/);
+  // Asumir conserva el bloque de caracterizacion sin el boton de todas las propuestas.
   const assume = open({...com, can_assume: true}, 'Asumir como jefatura');
   assert.match(assume.html, /Usar propuesta/);
   assert.doesNotMatch(assume.html, /Usar todas las propuestas/);

@@ -14,7 +14,11 @@ export function payloadOf(fields: Field[], data: Row): Row {
   const payload = {...data};
   for (const f of fields) if (f.type === 'datetime-local') payload[f.key] = f.exact != null && f.exact > 0 && data[f.key] === f.value ? new Date(f.exact).toISOString()
     : data[f.key] ? new Date(String(data[f.key])).toISOString() : null;
-  for (const f of fields) if (f.destination) {delete payload[f.key]; Object.assign(payload, payloadFor(f.destination.destinations.operation, data[f.key] as Choice));}
+  // Sin materia en el selector (D101), la eleccion se envia sin materia sugerida aunque la tuviera.
+  for (const f of fields) if (f.destination) {
+    const choice = data[f.key] as Choice;
+    delete payload[f.key]; Object.assign(payload, payloadFor(f.destination.destinations.operation, f.destination.matter === false && choice ? {...choice, matter: ''} : choice));
+  }
   // Una lista marcada se envia en el orden de sus opciones, no en el orden en que se marco.
   for (const f of fields) if (f.type === 'checklist') {const marked = (data[f.key] as string[] | undefined) ?? []; payload[f.key] = (f.options ?? []).map(o => String(o.value)).filter(v => marked.includes(v));}
   return payload;

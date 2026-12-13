@@ -6,8 +6,6 @@ import {Icon} from '../../components/Icon';
 import {choose, destinationField, optionalObservation} from '../../lib/fields';
 import type {Field} from '../../components/ActionDialog';
 import type {Context} from '../../app/context';
-import {characterizationOf, statField} from './Characterization';
-import {fichaVars} from './characterizationModel.ts';
 import {LinkPicker} from './LinkPicker';
 import {PICK_REQUIRED} from './linkModel';
 
@@ -16,12 +14,14 @@ import {PICK_REQUIRED} from './linkModel';
  * (0.9.2, D75 y D77, B02): un solo componente (ActionDialog) y el mismo comando, con la revision de la ficha leida.
  */
 
-/** Campos de "Clasificar y enviar SOL" (COM_ROUTE): destino y, si la clasificacion no esta cerrada, la caracterizacion. */
+/**
+ * Campos de "Clasificar y enviar SOL" (COM_ROUTE), distribucion minima (1.0.0, D101): solo el destino (nivel; unidad y
+ * area, o region y sede), sin caracterizacion, fundamento, observacion ni materia sugerida. La caracterizacion sigue en
+ * el panel de la ficha; el servidor conserva stat, reason y suggested_matter (y StatFields, "Usar todas las
+ * propuestas") para una reincorporacion futura.
+ */
 export function routeFields(ctx: Context, r: Row): Field[] {
-  // Caracterizacion del ingreso (E09): opcional al distribuir; las propuestas solo se usan si se eligen (una a una o todas).
-  const characterization = characterizationOf(r), statVars = fichaVars(characterization);
-  const stat = !text(characterization, 'blocked') && statVars.length ? [statField(ctx.catalog, statVars, {allProposals: true})] : [];
-  return [destinationField(ctx.catalog, 'SOL', text(r, 'suggested_region')), ...stat];
+  return [destinationField(ctx.catalog, 'SOL', text(r, 'suggested_region'), {matter: false})];
 }
 export const routeDialog = (ctx: Context, r: Row) => choose(ctx, 'Clasificar y enviar SOL', 'COM_ROUTE', r, routeFields(ctx, r));
 

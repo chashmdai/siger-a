@@ -15,9 +15,10 @@ const LEVEL_LABELS = {CENTRAL: 'Nivel central', REGIONAL: 'Sede regional'};
  * el catalogo publica para la operacion (lib/destination.ts). Los selects son nativos y obligatorios donde corresponde.
  * Una sede aparece tambien bajo las regiones de su cobertura adicional (marcada); si la region declarada la atiende el
  * nivel central y ninguna sede, parte en el nivel central con un aviso y sin proponer unidad (D20).
+ * matter = false oculta la materia sugerida (D101: la distribucion y la redistribucion de una SOL devuelta no la piden).
  */
-export function DestinationPicker({destinations: d, region, value: c, onChange, disabled}: {
-  destinations: Destinations; region?: string | null; value: Choice; onChange: (c: Choice) => void; disabled?: boolean;
+export function DestinationPicker({destinations: d, region, value: c, onChange, disabled, matter = true}: {
+  destinations: Destinations; region?: string | null; value: Choice; onChange: (c: Choice) => void; disabled?: boolean; matter?: boolean;
 }) {
   const [query, setQuery] = useState('');
   const sol = d.operation === 'SOL';
@@ -69,7 +70,7 @@ export function DestinationPicker({destinations: d, region, value: c, onChange, 
           {selectedRegion.sites.map(s => <option key={s.id} value={s.id}>{s.name}{s.covering ? ' · cubre esta región' : ''}</option>)}
         </select>
       </LabeledField>}
-      {sol && <ChipRadios legend="Materia sugerida (opcional)" value={c.matter} onChange={v => onChange({...c, matter: v})}
+      {sol && matter && <ChipRadios legend="Materia sugerida (opcional)" value={c.matter} onChange={v => onChange({...c, matter: v})}
         options={[{value: '', label: 'Sin materia'}, ...REGIONAL_MATTERS.map(m => ({value: m, label: m}))]}
         help={c.matter ? MATTER_LABELS[c.matter] + ': su Dirección nacional podrá leer la SOL y el REQ, sin gestionarlos. El REQ la hereda al asumirse.' : 'La Dirección nacional de la materia podrá leer la SOL y el REQ, sin gestionarlos.'}/>}
     </div>}

@@ -41,7 +41,8 @@ export function SolDetail({r, ctx}: {r: Row; ctx: Context}) {
         render: () => <Callout tone="warn" title="Para declararla duplicada">{pending.join(' ')}</Callout>}] : []),
     ], 'No elimina el original. No usar para consultas legítimas resueltas.');
   }
-  const redistribute = choice('Redistribuir SOL devuelta', 'SOL_ROUTE', [destinationField(ctx.catalog, 'SOL', text(obj(r, 'communication'), 'suggested_region'))]);
+  // Redistribuir una SOL devuelta es distribucion (D101): solo el destino, sin materia sugerida. Redirigir (jefatura) la conserva.
+  const redistribute = choice('Redistribuir SOL devuelta', 'SOL_ROUTE', [destinationField(ctx.catalog, 'SOL', text(obj(r, 'communication'), 'suggested_region'), {matter: false})]);
   // Acciones con las mismas condiciones y dialogos de 0.9.3; la banda solo decide donde se muestran (decisionModel).
   const decide = bool(r, 'can_decide');
   const acts: Record<string, Act | undefined> = {

@@ -81,3 +81,43 @@ test('sin can_route no abre el dialogo y lo explica', async () => {
   assert.equal(action, null);
   assert.equal(message, 'Registro no disponible.');
 });
+
+// Distribucion minima (1.0.0, D101): el dialogo de COM_ROUTE y el de "Redistribuir SOL devuelta" llevan solo el destino,
+// sin caracterizacion, fundamento, observacion ni materia; el cuerpo enviado trae solo scope_id y el area opcional.
+const D101_CATALOG = {
+  regions: [{code: '07', name: 'Maule'}], people: [], central_coverage: [],
+  units: [{code: 'UPR', name: 'Protección'}],
+  scopes: [
+    {id: 1, code: 'UPR', name: 'Dirección UPR', unit_code: 'UPR', site_code: 'CENTRAL', level: 'CENTRAL', receives: ['SOL']},
+    {id: 2, code: 'UPR-PD', name: 'Protección de Derechos', unit_code: 'UPR', area_code: 'PD', site_code: 'CENTRAL', level: 'CENTRAL', receives: []},
+    {id: 3, code: 'REG-MA', name: 'Sede Maule', unit_code: 'REG', site_code: 'SEDE-TALCA', level: 'REGIONAL', regional: true, region_code: '07', receives: ['SOL']},
+  ],
+};
+
+test('D101: COM_ROUTE solo con destino, aunque la ficha traiga caracterizacion con propuestas', async () => {
+  const seen = [];
+  globalThis.fetch = fetchReturning({id: 5, revision: 7, state: 'NUEVA', can_route: true, suggested_region: '07',
+    characterization: {variables: [{code: 'TIPO_SOLICITUD', status: 'PENDIENTE', proposal: {value: 'A'}}]}}, seen);
+  let action = null;
+  await actions.distributeFromRow({...ctx, catalog: D101_CATALOG, act: a => {action = a;}}, 5);
+  assert.deepEqual(action.fields.map(f => f.key), ['destination']);
+  assert.equal(action.fields[0].destination.matter, false, 'sin materia sugerida');
+  assert.equal(action.note, undefined);
+});
+
+test('D101: sin materia el selector no la ofrece y el cuerpo lleva solo scope_id y el area opcional', async () => {
+  const picker = await vite.ssrLoadModule('/src/components/DestinationPicker.tsx');
+  const fields = await vite.ssrLoadModule('/src/lib/fields.ts');
+  const data = await vite.ssrLoadModule('/src/lib/actionData.ts');
+  const hidden = fields.destinationField(D101_CATALOG, 'SOL', '07', {matter: false});
+  const shown = fields.destinationField(D101_CATALOG, 'SOL', '07');
+  const regional = {level: 'REGIONAL', region: '07', scope: 3, area: null, matter: 'UPD'};
+  const html = f => renderToStaticMarkup(createElement(picker.DestinationPicker, {destinations: f.destination.destinations, region: '07', matter: f.destination.matter !== false, value: regional, onChange() {}}));
+  assert.doesNotMatch(html(hidden), /Materia sugerida/);
+  assert.match(html(shown), /Materia sugerida/, 'Redirigir (jefatura) conserva la materia');
+  assert.deepEqual(data.payloadOf([hidden], {destination: regional}), {scope_id: 3});
+  assert.deepEqual(data.payloadOf([shown], {destination: regional}), {scope_id: 3, suggested_matter: 'UPD'});
+  const central = {level: 'CENTRAL', region: '', scope: 1, area: 2, matter: ''};
+  assert.deepEqual(data.payloadOf([hidden], {destination: central}), {scope_id: 1, area_scope_id: 2});
+  assert.deepEqual(data.payloadOf([hidden], {destination: {...central, area: null}}), {scope_id: 1});
+});
