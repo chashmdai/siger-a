@@ -183,8 +183,10 @@ class StatRecordsTest extends StatFixture {
             assertEquals(409,assertThrows(Problem.class,()->list(GEST,ok,p[0],p[1])).status,Arrays.toString(p));
         assertEquals(400,assertThrows(Problem.class,()->records.list(access.actor(GEST),map("query",ok,"q","texto"))).status,"campo ajeno");
         assertEquals(400,assertThrows(Problem.class,()->records.list(access.actor(GEST),map("page",0))).status,"sin consulta");
-        for(String who:List.of(TI,TI_MIXTA))assertEquals(403,assertThrows(Problem.class,()->list(who,ok,0,25)).status,who);
+        assertEquals(403,assertThrows(Problem.class,()->list(TI,ok,0,25)).status,"TI sola");
         assertEquals(audited,db.count("SELECT COUNT(*) FROM audit_event WHERE action='STAT_CONSULTA'"),"ningun rechazo audita");
+        // D100 (1.0.0): TI combinada con REPORTES cuenta lo mismo que REPORTES institucional.
+        assertEquals(n(list(GEST,ok,0,25),"counted"),n(list(TI_MIXTA,ok,0,25),"counted"),"TI con REPORTES");
     }
 
     /** Auditoria: STAT_CONSULTA con los nombres de la consulta y el sufijo, sin ids, folios ni valores. */

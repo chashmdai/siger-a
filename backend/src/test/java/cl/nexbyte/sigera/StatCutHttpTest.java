@@ -18,7 +18,7 @@ import static org.junit.jupiter.api.Assertions.*;
 /**
  * Cortes y vistas por HTTP real (0.8.0, gate E10): se crean, anulan y comparten por POST /api/commands (CSRF); las
  * lecturas GET /api/stats/cuts, /cuts/{id} y /views y la verificacion POST /api/stats/cuts/{id}/verify (CSRF, GET 405)
- * exigen REPORTES y nunca TI; la consulta sobre un corte va por POST /api/stats/query con cut_id.
+ * exigen REPORTES (la funcion TI no lo concede); la consulta sobre un corte va por POST /api/stats/query con cut_id.
  */
 @SpringBootTest(webEnvironment=SpringBootTest.WebEnvironment.RANDOM_PORT,properties={
     "spring.datasource.url=jdbc:h2:mem:sigera_cortes_http;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1",

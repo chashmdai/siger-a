@@ -25,7 +25,7 @@ import static cl.nexbyte.sigera.Problem.require;
  * filas. Un corte no se modifica ni se borra: STAT_CUT_ANNUL solo marca la cabecera como anulada.
  *
  * Lo ven, consultan y verifican las cuentas con REPORTES cuyo alcance cubre el del corte (el que da en vivo la concesion
- * en su scope_id, incluida su materia). TI nunca (D2). Lo congelado tiene una lista cerrada de columnas sin datos
+ * en su scope_id, incluida su materia). La funcion TI no la concede (D100). Lo congelado tiene una lista cerrada de columnas sin datos
  * personales ni texto libre; las constancias reservadas nunca entran.
  */
 @Service

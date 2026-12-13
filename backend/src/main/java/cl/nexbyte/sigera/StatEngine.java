@@ -14,7 +14,7 @@ import static cl.nexbyte.sigera.Db.*;
 /**
  * Motor estadistico (0.8.0, D25-D41, gate E08; contrato en docs/CONTRATO_STATS_0_8_0.md). POST /api/stats/query: valida
  * la peticion contra listas cerradas, agrega en SQL sobre StatSource y calcula en Java porcentajes y comparaciones. Solo
- * cuentas con REPORTES, en su alcance vigente (Reports.reach); TI nunca (D2). Una consulta, con su comparacion, se lee en
+ * cuentas con REPORTES, en su alcance vigente (Reports.reach); la funcion TI no lo concede (D100). Una consulta, con su comparacion, se lee en
  * una sola transaccion REPEATABLE READ, dentro de las guardas de StatGuard (E08b: concurrencia, tiempo maximo comun y
  * confinamiento de los archivos de MySQL).
  *

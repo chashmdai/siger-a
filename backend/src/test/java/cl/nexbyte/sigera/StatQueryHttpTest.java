@@ -16,8 +16,8 @@ import static cl.nexbyte.sigera.Db.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * POST /api/stats/query por HTTP real (0.8.0, gate E08): solo cuentas con REPORTES (nunca TI, ni con una concesion
- * inconsistente), CSRF como todo POST, GET 405 con Allow, 400 y 409 legibles, y ninguna consulta auditada en un rechazo.
+ * POST /api/stats/query por HTTP real (0.8.0, gate E08): solo cuentas con REPORTES (TI sola nunca; combinada con REPORTES,
+ * como REPORTES: D100), CSRF como todo POST, GET 405 con Allow, 400 y 409 legibles, y ninguna consulta auditada en un rechazo.
  * El catalogo publica las medidas y dimensiones solo a quien puede consultar. E08b: sin cupo 429 y motor deshabilitado 503.
  */
 @SpringBootTest(webEnvironment=SpringBootTest.WebEnvironment.RANDOM_PORT,properties={
@@ -74,14 +74,17 @@ class StatQueryHttpTest {
         assertEquals(403,new Browser(account("solo.exporta","EXPORTACION")).query(QUERY).statusCode());
         assertEquals(before,consulted());
     }
-    @Test void tiNunca()throws Exception{
+    @Test void tiSolaNuncaYCombinadaComoReportes()throws Exception{
         long before=consulted();
-        assertEquals(403,new Browser(account("ti.sola","TI")).query(QUERY).statusCode());
-        // Concesion inconsistente (TI no combina con otras funciones): tampoco consulta ni ve el catalogo.
-        var mixed=new Browser(account("ti.mixta","TI","REPORTES"));
-        assertEquals(403,mixed.query(QUERY).statusCode());
-        assertFalse(mapper.readTree(mixed.send("GET","/catalog",null,null,false).body()).has("stats"));
+        var ti=new Browser(account("ti.sola","TI"));
+        assertEquals(403,ti.query(QUERY).statusCode());
+        assertFalse(mapper.readTree(ti.send("GET","/catalog",null,null,false).body()).has("stats"));
         assertEquals(before,consulted());
+        // D100 (1.0.0): TI combinada con REPORTES consulta como REPORTES (la funcion TI no agrega ni quita nada).
+        var mixed=new Browser(account("ti.mixta","TI","REPORTES"));
+        assertEquals(200,mixed.query(QUERY).statusCode());
+        assertTrue(mapper.readTree(mixed.send("GET","/catalog",null,null,false).body()).has("stats"));
+        assertEquals(before+1,consulted());
     }
     @Test void csrfObligatorio()throws Exception{
         long before=consulted();

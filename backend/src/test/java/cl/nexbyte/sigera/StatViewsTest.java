@@ -34,7 +34,7 @@ class StatViewsTest extends StatFixture {
         staff(RI,"REPORTES");staff(GI,"REPORTES","GESTION_ESTADISTICA");staff(R6,"REPORTES@V06");
         db.update("UPDATE staff SET must_change=FALSE");
         long views0=db.count("SELECT COUNT(*) FROM stat_view");
-        // Solo cuentas con REPORTES; nunca TI.
+        // Solo cuentas con REPORTES; TI sola no.
         for(String who:List.of("ti","profesional"))assertEquals(403,assertThrows(Problem.class,()->save(who,null,null,"Vista",definition())).status,who);
         for(String who:List.of("ti","profesional"))assertEquals(403,assertThrows(Problem.class,()->views.list(access.actor(who))).status,who);
         // Definicion validada como consulta; campos cerrados.
