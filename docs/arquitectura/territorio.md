@@ -18,7 +18,7 @@ Leer si el gate toca: sedes, cobertura, region de origen, feriados o la marca de
 
 - `Territory`: regla unica de "quien atiende hoy una region": sede ACTIVA por su region fisica o por cobertura abierta,
   y nivel central por su cobertura; una sede PROYECTADA solo se informa y una CERRADA no atiende. Calcula el efecto
-  territorial con la confirmacion `regiones_sin_sede` en `SCOPE_COVERAGE`, `CENTRAL_COVERAGE`, `SCOPE_CLOSE` y
+  territorial con la confirmacion `regiones_sin_sede` en `SCOPE_COVERAGE`, `CENTRAL_COVERAGE`, `SCOPE_CLOSE` de una sede y
   `SCOPE_UPDATE` con cambio de region, y el aviso permanente `REGION_SIN_SEDE`. Vista previa sin escrituras ni
   auditoria: `POST /api/administration/territorial-effect` (`Personnel.territorialPreview`, solo TI).
 - `OriginRegion`: regla unica, en Java y en SQL portable, de la region de origen de la persona: registrada, vigente y

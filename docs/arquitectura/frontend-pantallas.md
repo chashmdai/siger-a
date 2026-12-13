@@ -86,7 +86,13 @@ animación y el indicador de tiempo. Los avisos internos conservan su propia ban
   ofrece la entrega, y el ingreso manual solo registra la COM pendiente.
 - `components/ActionDialog.tsx`: formulario `noValidate` que informa las mismas restricciones de los controles junto
   a cada campo y en un resumen enfocable; el botón nombra la acción si el título es breve; la nota de reintento con la
-  misma clave aparece solo si el resultado quedó incierto.
+  misma clave aparece solo si el resultado quedó incierto. Un campo de destino puede ocultar la materia sugerida
+  (`destination.matter: false`, D101): el diálogo de distribución y el de «Redistribuir SOL devuelta» quedan solo con
+  el destino; un campo propio sin control (`custom` con `initial`) envía un dato fijo, como el código de la unidad.
+- Administración (D100-D102): el perfil marca TI como cualquier otra función (se combina; «la función TI no concede
+  lectura de expedientes»), sin panel de incompatibilidades. La pestaña Estructura trae la sección «Unidades» y
+  «Cerrar» también en los ámbitos centrales; «Nuevo ámbito central» no tiene campo de sede y «Nueva sede regional»
+  crea la sede en la unidad REG (`estructura.md`). AUDITORIA ve las unidades sin acciones en «Auditoría y operación».
 - `RightsEditor` separa la descripción de cada rótulo y presenta las ramas en una región desplazable por teclado de
   altura estable. El encabezado y las acciones del diálogo quedan fuera de esa región. El selector de instituciones
   actualiza región y comuna juntas al cambiar de región y conserva las otras instituciones y los valores vigentes al

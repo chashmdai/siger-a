@@ -149,3 +149,25 @@ Con datos sintéticos, en SIGER Validación (UV-0.9.9) o en una instancia local.
    asunto no lleva datos de personas y no queda copia en Enviados del remitente.
 7. Distribuir esa COM antes del envío (o retirar la función de distribución del destinatario): el correo no sale
    (estado SUPRIMIDO en Auditoría y operación).
+
+## 16. Revisión específica 1.0.0
+
+Con datos sintéticos, en una instancia aislada (o en SIGER Validación cuando el responsable la actualice), en
+390×844 y 1366×900 y en los cuatro temas.
+
+1. TI combinable (D100): con `ti`, abrir el perfil de otra cuenta y marcar TI junto con Profesional en un ámbito: se
+   guarda; la ayuda dice que la función TI no concede lectura de expedientes. En el perfil propio no hay botón de
+   perfil. Administración no muestra «Incompatibilidades por resolver» ni el aviso de TI incompatible.
+2. Ingresar con la cuenta TI+Profesional: ve Administración y, además, solo lo de Profesional (bandejas, buscador,
+   Nueva atención). Una cuenta solo TI no ve buscador, reportes ni explorador.
+3. Distribución mínima (D101): con distribucion, «Distribuir» desde Inicio, desde Comunicaciones › Por distribuir y
+   desde la ficha abre el mismo diálogo, solo con el destino (nivel; unidad y área, o región y sede), sin
+   caracterización, observación ni materia sugerida. La ficha de la COM conserva el panel de caracterización.
+   «Redistribuir» una SOL devuelta tampoco pide materia; «Redirigir» de la jefatura sí la ofrece hacia una sede.
+4. Unidades (D102): con `ti`, Administración › Estructura › Unidades: crear una unidad sin recepción, crear su ámbito
+   raíz con «Nuevo ámbito central» (sin campo de sede) y un área. Distribuir hacia ella se rechaza con «La dependencia
+   no tiene recepción de SOL habilitada.»; activar la recepción con «Nombre y recepción» y distribuir: la SOL llega a
+   su Dirección. Con la SOL pendiente, desactivar la recepción se rechaza con la cantidad.
+5. Cerrar el área sin pendientes con «Cerrar» (sin vista previa territorial) y luego la raíz: dejan de aparecer como
+   destino; sus registros siguen legibles con Consulta institucional y en Reportes.
+6. Con auditoria, «Auditoría y operación» lista las unidades sin acciones y los eventos de unidad.

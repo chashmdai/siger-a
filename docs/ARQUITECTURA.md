@@ -12,6 +12,7 @@ bitacoras). Cada modulo trae el texto que antes estaba en `CLAUDE.md` y en este 
 | Modulo | Contenido | Leer si el gate toca |
 |---|---|---|
 | `docs/arquitectura/acceso.md` | Acceso, permisos y errores | permisos, roles, visibilidad, bandejas, errores o validacion de entrada |
+| `docs/arquitectura/estructura.md` | Estructura: unidades, ambitos y recepcion | unidades, ambitos, sedes, recepcion de SOL y flujos, cierre de ambitos o el panel Estructura |
 | `docs/arquitectura/flujo.md` | Flujo de expedientes, primera atencion y arranque | comandos COM/SOL/REQ/Caso, primera atencion, desestimacion, Bootstrap o tareas programadas |
 | `docs/arquitectura/formulario.md` | Formulario Publico: recepcion, PULL/ACK y operacion continua | recepcion del Formulario, consumidor PULL/ACK, Graph, integraciones o avisos a distribucion |
 | `docs/arquitectura/antecedentes.md` | Antecedentes complementarios | invitaciones, entregas ANT-1.0, admision o su ensayo |

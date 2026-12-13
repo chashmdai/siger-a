@@ -1,6 +1,6 @@
 # Base funcional de esta reconstruccion
 
-## Indice de decisiones D1-D99
+## Indice de decisiones D1-D103
 
 Una fila por decision: titulo, seccion donde esta su texto completo y estado. Regla de vigencia: "D1-D74 siguen
 vigentes sin cambio salvo lo que digan D44-D49 [...] y D75-D84" (seccion "Precision 0.9.2"). El texto de cada
@@ -9,14 +9,14 @@ decision no cambia; una decision nueva agrega su fila.
 | D | Titulo | Seccion | Estado |
 |---|---|---|---|
 | D1 | TI administra el sistema completo | Precision 0.5.0 - administracion en TI, consulta institucional, buscador y reportes | vigente |
-| D2 | TI no tiene funciones operativas ni de lectura | Precision 0.5.0 - administracion en TI, consulta institucional, buscador y reportes | vigente |
+| D2 | TI no tiene funciones operativas ni de lectura | Precision 0.5.0 - administracion en TI, consulta institucional, buscador y reportes | modificada por D100 (TI combinable) |
 | D3 | Funciones combinables | Precision 0.5.0 - administracion en TI, consulta institucional, buscador y reportes | vigente |
 | D4 | Consulta institucional | Precision 0.5.0 - administracion en TI, consulta institucional, buscador y reportes | vigente |
 | D5 | Buscador de personas y folios | Precision 0.5.0 - administracion en TI, consulta institucional, buscador y reportes | vigente |
-| D6 | Reportes | Precision 0.5.0 - administracion en TI, consulta institucional, buscador y reportes | vigente |
+| D6 | Reportes | Precision 0.5.0 - administracion en TI, consulta institucional, buscador y reportes | vigente; D100 modifica la frase sobre TI y reportes |
 | D7 | Sede regional = un ambito por sede | Precision 0.5.0 - administracion en TI, consulta institucional, buscador y reportes | vigente |
-| D8 | Ciclo de vida de la sede | Precision 0.5.0 - administracion en TI, consulta institucional, buscador y reportes | vigente |
-| D9 | Lectura nacional por materia | Precision 0.5.0 - administracion en TI, consulta institucional, buscador y reportes | vigente |
+| D8 | Ciclo de vida de la sede | Precision 0.5.0 - administracion en TI, consulta institucional, buscador y reportes | vigente con la precisión de D102 |
+| D9 | Lectura nacional por materia | Precision 0.5.0 - administracion en TI, consulta institucional, buscador y reportes | vigente con la precisión de D101 |
 | D10 | Produccion reemplaza a la validacion; no conviven | Precision 0.6.0 - salida a produccion y fin de la validacion | vigente; con precisión del responsable del 2026-12-02 (SIGER Validación) |
 | D11 | Recepciones de prueba autorizadas | Precision 0.6.0 - salida a produccion y fin de la validacion | vigente |
 | D12 | Eliminacion de la validacion cerrada, con constancia | Precision 0.6.0 - salida a produccion y fin de la validacion | vigente; con precisión del responsable del 2026-12-02 (SIGER Validación) |
@@ -50,7 +50,7 @@ decision no cambia; una decision nueva agrega su fila.
 | D40 | Exportaciones | Precision 0.8.0 - normalizacion integral e inteligencia de negocios para Estudios | vigente |
 | D41 | Cifras exactas y proteccion de datos | Precision 0.8.0 - normalizacion integral e inteligencia de negocios para Estudios | vigente |
 | D42 | Series historicas y clasificacion retrospectiva | Precision 0.8.0 - normalizacion integral e inteligencia de negocios para Estudios | vigente |
-| D43 | Facultades estadisticas | Precision 0.8.0 - normalizacion integral e inteligencia de negocios para Estudios | vigente |
+| D43 | Facultades estadisticas | Precision 0.8.0 - normalizacion integral e inteligencia de negocios para Estudios | vigente; D100 retira la incompatibilidad con TI |
 | D44 | Fechas de las sedes | Precision 0.8.0 - normalizacion integral e inteligencia de negocios para Estudios | heredada de 0.8.0; vigente en 0.9.2 |
 | D45 | Distribucion territorial del Formulario | Precision 0.8.0 - normalizacion integral e inteligencia de negocios para Estudios | heredada de 0.8.0; vigente en 0.9.2 |
 | D46 | Correo de avisos | Precision 0.8.0 - normalizacion integral e inteligencia de negocios para Estudios | heredada de 0.8.0; vigente con la modificación de D97 (DI-09) |
@@ -84,8 +84,8 @@ decision no cambia; una decision nueva agrega su fila.
 | D74 | Confianza | Precisión 0.9.1 - antecedentes complementarios y aviso de cierre de gestión | vigente |
 | D75 | Selector de antecedentes (P-001) | Precisión 0.9.2 - operación y pendientes | vigente |
 | D76 | Seguimiento por folio (P-008), como ajuste de la lectura existente | Precisión 0.9.2 - operación y pendientes | vigente |
-| D77 | Distribución ágil (P-007.1 y P-007.3) | Precisión 0.9.2 - operación y pendientes | vigente |
-| D78 | Reportes sin TI inconsistente (hallazgo de E14) | Precisión 0.9.2 - operación y pendientes | vigente |
+| D77 | Distribución ágil (P-007.1 y P-007.3) | Precisión 0.9.2 - operación y pendientes | vigente con la precisión de D101 |
+| D78 | Reportes sin TI inconsistente (hallazgo de E14) | Precisión 0.9.2 - operación y pendientes | retirada por D100 |
 | D79 | Consulta rápida del Explorador | Precisión 0.9.2 - operación y pendientes | vigente |
 | D80 | Periodo de consulta | Precisión 0.9.2 - operación y pendientes | vigente |
 | D81 | Aviso de cierre del REQ | Precisión 0.9.2 - operación y pendientes | vigente con la precisión de D98 |
@@ -107,6 +107,10 @@ decision no cambia; una decision nueva agrega su fila.
 | D97 | El correo del Formulario lleva la comunicación completa | Precisión 0.9.9 | vigente; modifica D24 y D46 (DI-09); su despliegue exige el respaldo escrito de la Defensoría |
 | D98 | Sin resolución en el acto | Precisión 0.9.9 | vigente; precisa D81 |
 | D99 | Las primeras atenciones se gestionan en Requerimientos | Precisión 0.9.9 | vigente |
+| D100 | TI combinable | Precisión 1.0.0 | vigente; modifica D2, el punto 14, D6 y D43 y retira D78 |
+| D101 | Distribución mínima | Precisión 1.0.0 | vigente; precisa D77 y D9 |
+| D102 | Estructura administrable | Precisión 1.0.0 | vigente; precisa D8 y el «Organigrama representado» |
+| D103 | Parametrización fuera del producto | Precisión 1.0.0 | vigente |
 
 Corte de decisiones: conversacion del 7 de noviembre de 2026 con el responsable del proyecto. Los documentos de octubre son referencias, no mandatos para reproducir todas sus decisiones tecnicas. Esta lista no acredita designaciones personales, produccion o cumplimiento completo.
 
@@ -867,3 +871,36 @@ qué.
   condiciones de la bandeja retirada; el último (REQ abierto, ficha que requiere seguimiento, sin Caso y con la jefatura
   principal entre las de la cuenta) vuelve con su cifra a Inicio de las jefaturas. Inicio y los enlaces guardados
   `#atenciones` llevan ahí. No cambia quién ve qué.
+
+## Precisión 1.0.0
+
+Decisiones del responsable del 2026-12-13 (encargo directo de 1.0.0). Requieren la migración V31 (D102).
+
+- **D100. TI combinable.** Modifica D2, el punto 14, la frase de D6 sobre TI y reportes y la incompatibilidad con TI de
+  D43, y retira D78. Una cuenta puede tener TI y otras funciones (por perfil, por concesión en ambos sentidos, por el
+  archivo de inicialización y por la recuperación de TI, que conserva las demás). TI conserva D1. Por sí sola no lee
+  expedientes ni reportes y no da permisos operativos ni de lectura adicionales: lo demás viene solo de las otras
+  funciones de la cuenta. Nadie se otorga ni modifica sus propias funciones, y TI no registra subrogancias en que es
+  titular o subrogante. Desaparecen el aviso `TI_INCOMPATIBLE` y el panel de incompatibilidades. Motivo: cultura
+  operativa del SIGER legado (responsable, 2026-12-13).
+- **D101. Distribución mínima.** Precisa D77 y D9. El diálogo de distribución (`COM_ROUTE`, desde Inicio, Comunicaciones
+  y la ficha) y el de «Redistribuir SOL devuelta» llevan solo el destino (nivel; unidad y área, o región y sede) y la
+  confirmación: sin caracterización, fundamento, observación ni materia sugerida. «Redirigir» de la jefatura conserva
+  la materia. La caracterización sigue en el panel de la ficha. `COM_ROUTE` y `SOL_ROUTE` conservan en el servidor
+  `stat`, `reason` y `suggested_matter`. La materia del REQ regional la registra la Coordinación regional
+  (`REQ_MATTER`) o la jefatura al redirigir.
+- **D102. Estructura administrable.** Precisa D8 y el «Organigrama representado». La recepción de una unidad
+  (`org_unit.receives`, V31; antes la lista fija UPR, UPD, UEP y UGI) rige las SOL, las colaboraciones,
+  transferencias y derivaciones, las entregas a jefatura y el principal de Nueva atención. TI crea unidades
+  (`UNIT_CREATE`: código inmutable de 2 a 12 caracteres, nunca REG, COM, SOL, REQ ni CAS) y cambia su nombre y su
+  recepción (`UNIT_UPDATE`), con fundamento; desactivar la recepción se rechaza mientras queden SOL, peticiones entre
+  unidades o entregas pendientes hacia la unidad. Las unidades no se borran. Un ámbito del nivel central usa la sede
+  CENTRAL y cada unidad tiene una sola raíz central habilitada. `SCOPE_CLOSE` cierra también ámbitos centrales con los
+  bloqueos de D8 más SOL pendientes con el ámbito como área propuesta, REQ abiertos con la atención en el ámbito,
+  subrogancias activas o programadas en él y, para una raíz, áreas habilitadas de su unidad; sin efecto territorial.
+  Un ámbito cerrado sigue legible y conserva su historia.
+- **D103. Parametrización fuera del producto.** La estructura institucional se carga con actos de TI o con el archivo
+  de inicialización, nunca con semillas ni migraciones. Su fuente es el levantamiento declarado por el responsable,
+  con respaldo pendiente del acto de Gestión Institucional (ni el organigrama público ni Sandbox lo sustituyen). No
+  incluye funcionarios, funciones, expedientes ni fechas de prueba. Las fechas que una inicialización o un ensayo
+  registran de forma automática no son antecedentes institucionales. Las aperturas se declaran solo al confirmarse.

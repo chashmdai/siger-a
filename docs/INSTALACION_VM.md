@@ -238,7 +238,7 @@ catalogos por TI. Los scripts son los mismos de 0.6.0 y 0.7.0. Recorridos de 0.8
 
 Al primer arranque de 0.5.0 (tambien con `Update.ps1`, que migra con el JAR candidato) una rutina revoca las funciones AUTORIDAD vigentes o programadas. No borra filas: conserva la historia y registra un evento `FUNCION_REVOCADA` por cada una, con el fundamento "Rol suprimido en 0.5.0 (D1)", a nombre de la identidad tecnica `sistema:actualizacion` (sin sesion, sin funciones y fuera de las listas). Se aplica una sola vez (marcador `ROL_AUTORIDAD_SUPRIMIDO_050`). La cuenta que tenia la autoridad sigue existiendo, sin esa funcion.
 
-La rutina no quita funciones a las cuentas que combinen TI con otras: quedan en Administracion como "Incompatibilidades por resolver". En cada arranque, si no hay una TI permanente o hay cuentas incompatibles, el log del servicio registra un aviso `Administracion: SIN_TI_PERMANENTE` o `Administracion: TI_INCOMPATIBLE` (solo codigo y cantidad, sin nombres), y Administracion muestra el mismo aviso.
+La rutina no quita funciones a las cuentas que combinen TI con otras: desde 1.0.0 (D100) esa combinacion es valida. En cada arranque, si no hay una TI permanente, el log del servicio registra el aviso `Administracion: SIN_TI_PERMANENTE` (solo codigo y cantidad, sin nombres), y Administracion muestra el mismo aviso.
 
 ### Recuperacion cuando no queda ninguna TI vigente
 

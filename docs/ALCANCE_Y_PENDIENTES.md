@@ -256,7 +256,7 @@ decisiones y definiciones ya aprobadas se conservan como base de su planificacio
 | Microdatos a nivel de actuacion y de Caso en el paquete estadistico (resuelto en 0.9.2, B06) | - | GO de E11 |
 | Paquete ZIP escrito por flujo a un temporal (menos memoria; opcion 4 de la detencion de E11) (resuelto en 0.9.2, B06) | - | detencion de E11 |
 | Figura 1 en un solo libro XLSX (cuatro hojas) (resuelto en 0.9.2, B06) | - | GO de E12 |
-| Reportes de gestion y su exportacion (`Reports`) que excluyan a una cuenta TI con una concesion inconsistente (TI con REPORTES insertada por SQL; la aplicacion no permite crearla y Administracion avisa `TI_INCOMPATIBLE`); en 0.8.0 queda como excepcion explicita de `PermisosFinalesTest` (resuelto en 0.9.2, B04, D78) | - | hallazgo de E14 (preexistente desde 0.5.0) |
+| Reportes de gestion y su exportacion (`Reports`) que excluyan a una cuenta TI con una concesion inconsistente (TI con REPORTES insertada por SQL; la aplicacion no permite crearla y Administracion avisa `TI_INCOMPATIBLE`); en 0.8.0 queda como excepcion explicita de `PermisosFinalesTest` (resuelto en 0.9.2, B04, D78; desde 1.0.0, D100, TI se combina y la regla es la de la funcion REPORTES) | - | hallazgo de E14 (preexistente desde 0.5.0) |
 | Retencion y borrado del esquema siger_a_restore_* que deja el paso U en produccion | - | auditoria E16 |
 | Division del codigo del frontend (code splitting; 508 kB) | - | auditoria E16 |
 | Otras mejoras operacionales sin relacion directa con los objetivos de 0.8.0 | - | - |

@@ -3,8 +3,8 @@
 Única fuente del estado. Lo actualiza el commit de entrega de cada versión o un cambio de documentación autorizado por
 el responsable. Para versiones trabajadas por gates, el estado de los gates está en la bitácora de su versión.
 
-Actualizado: 2026-12-11 (SIGER 0.9.9 integrada en `main`, sin etiqueta ni paquete propios: se entrega con 1.0.0; producción
-en 0.9.8 confirmada por el responsable).
+Actualizado: 2026-12-13 (SIGER 1.0.0 en desarrollo en `feat/1.0.0`, pendiente de auditoría independiente; 0.9.9 integrada
+en `main`, sin etiqueta ni paquete propios: se entrega con 1.0.0; producción en 0.9.8 confirmada por el responsable).
 
 ## Serie 0.9.x (plazo 31/12/2026; hoja de ruta `docs/PLAN_0_9_0.md`)
 
@@ -19,10 +19,11 @@ en 0.9.8 confirmada por el responsable).
 | 0.9.7 | **INTEGRADA EN 0.9.8** (pendientes de UX/UI de 0.9.5, `74e5930`) | Encargo directo | - | `docs/arquitectura/frontend-diseno.md` |
 | 0.9.8 | **INTEGRADA EN `main`** (0.9.8.B, `4fdc3d3`; aceptación cerrada e integración autorizada por Gerencia General de Nexbyte. Paquete de la etiqueta `v0.9.8`, en producción según confirmación del responsable del 2026-12-10) | Encargo directo | - | `docs/arquitectura/frontend-diseno.md` |
 | 0.9.9 | **INTEGRADA EN `main`** (fast-forward de `feat/0.9.9`, `a644f4b`; sin etiqueta ni paquete propios: se entrega con 1.0.0. D97-D99: sin resolución en el acto, primeras atenciones en Requerimientos y correo del Formulario con la comunicación completa; sin migraciones; despliegue sujeto al respaldo escrito de la Defensoría, D97) | Encargo directo | - | - |
+| 1.0.0 | **EN DESARROLLO** en `feat/1.0.0` (desde `8fd04f1`), pendiente de auditoría independiente antes de fusionarse; sin etiqueta, paquete ni `SOURCE_SHA256.txt`. D100-D103: TI combinable, distribución mínima, estructura administrable (V31) y parametrización fuera del producto | Encargo directo | - | - |
 | SMS (siguiente número libre) | BLOQUEADA (insumos institucionales) | `docs/PLAN_0_9_X_PDF_SMS.md` | - | - |
 
-Versión declarada en el código (`backend/pom.xml`, `frontend/package.json`): 0.9.9 en `main`.
-Última migración: V30 (esquema 30).
+Versión declarada en el código (`backend/pom.xml`, `frontend/package.json`): 0.9.9 en `main`; 1.0.0 en `feat/1.0.0`.
+Última migración: V30 (esquema 30) en `main`; V31 (esquema 31) en `feat/1.0.0`.
 
 ## Producción y SIGER Validación
 
@@ -63,6 +64,7 @@ Nombre, tamaño y SHA-256 de cada paquete: en su registro.
 | U7: activación de los catálogos estadísticos, con UEP | 0.8.0 | PENDIENTE: aprobado por el responsable el 2026-12-04 (condición para los mensajes de gestiones de D81) | `DESPLIEGUE_VM.md` §5; decisiones del responsable de `BITACORA_0_9_2.md` |
 | U81: actualización a 0.8.1 | 0.8.1 | SUPERADO (cierre administrativo del responsable, 2026-12-02): producción pasó a 0.9.1 con U-0.9.1 (DI-23), que contiene 0.8.1; sin registro individual de ejecución | `BITACORA_0_8_1.md`, DI-23 |
 | V0-V6: salida a producción de 0.6.0 | 0.6.0 | SUPERADOS (cierre administrativo del responsable, 2026-12-02): producción opera desde 0.6.0 (DI-15 de 0.8.0) y está en 0.9.1 (DI-23); sin registro individual de ejecución | hallazgo (d) de E17 en `BITACORA_0_8_0.md` |
+| P-1.0.0: conciliación y carga de la estructura institucional en producción (UNIT_UPDATE, UNIT_CREATE, SCOPE_CREATE, SCOPE_UPDATE y coberturas, con el acto de Gestión Institucional como fundamento; códigos de producción desde Administración › Estructura) | 1.0.0 | PENDIENTE: tras desplegar 1.0.0; insumos fuera del repositorio (`D:\Parametrizacion-SIGER\1.0.0\`); las fechas de apertura siguen pendientes de confirmación (D103) | encargo de 1.0.0, bloque 4 |
 | Retiro del acceso temporal del Formulario (REINSTALACION_LIMPIA_FORMULARIO.md §13, cambio-autorizado) | Formulario siger-v0.9.2 | PENDIENTE: 15/12/2026; requisito de H-0.9.1 | registro de BF1 |
 
 Pendientes fuera de la serie, sin gate: `PLAN_0_9_0.md` §7.

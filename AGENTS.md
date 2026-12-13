@@ -86,6 +86,7 @@ de cada gate según su plan.
 | Si el encargo toca | Leer |
 |---|---|
 | permisos, roles, visibilidad, bandejas, errores | `docs/arquitectura/acceso.md` |
+| unidades, ámbitos, recepción, cierre de ámbitos, panel Estructura | `docs/arquitectura/estructura.md` |
 | comandos COM/SOL/REQ/Caso, primera atención, desestimación, arranque | `docs/arquitectura/flujo.md` |
 | recepción del Formulario, PULL/ACK, Graph, integraciones, avisos a distribución | `docs/arquitectura/formulario.md` |
 | antecedentes complementarios (invitaciones, `ANT-1.0`) | `docs/arquitectura/antecedentes.md` |
