@@ -80,7 +80,13 @@ class CentralCloseGuardsTest {
         var s=row("LIB");
         flow.run("ti.cierre",new Workflow.Command(UUID.randomUUID(),"SCOPE_CLOSE",n(s,"id"),n(s,"revision"),Map.of("reason","Cierre sintetico")));
         assertEquals(Access.CLOSED,s(row("LIB"),"state"));
-        // El codigo se compara exacto en Java: otra escritura del mismo codigo no bloquea.
-        assertEquals(List.of(),Personnel.centralCloseBlockers(db,Map.of("id",n(s,"id"),"code","frm-rec","area_code",""),"FRM-REC"));
+        // Correccion 2: el codigo se compara sin distinguir mayusculas ni espacios de los extremos, como lo encuentra
+        // FormularioPull en MySQL; otra escritura del mismo codigo bloquea. Vacio o en blanco no bloquea.
+        var receptor=db.one("SELECT * FROM org_scope WHERE code='FRM-REC'");
+        for(String config:List.of("frm-rec"," FRM-REC ","FRM-REC","Frm-Rec"))
+            assertEquals(List.of(Personnel.FORMULARIO_BLOCKER),Personnel.centralCloseBlockers(db,receptor,config),"configuracion «"+config+"»");
+        assertEquals(List.of(Personnel.FORMULARIO_BLOCKER),Personnel.centralCloseBlockers(db,Map.of("id",n(s,"id"),"code","frm-rec","area_code",""),"FRM-REC"),"codigo en otra escritura");
+        for(String config:Arrays.asList(null,""," "))
+            assertEquals(List.of(),Personnel.centralCloseBlockers(db,receptor,config),"configuracion vacia «"+config+"»");
     }
 }

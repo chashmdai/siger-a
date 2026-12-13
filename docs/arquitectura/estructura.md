@@ -56,7 +56,7 @@ proyectadas y cerradas) y `regions`. `NATIONAL_MATTERS` (UPR, UPD y UEP) y UPR-R
   y efecto territorial con vista previa (`territorio.md`).
 - Ámbito central (D102): `Personnel.centralCloseBlockers` = UPR-REQ (reglas propias en `Access` y en
   `lib/catalog.ts`), el ámbito receptor del Formulario si `siger.formulario.pull.scope` está configurado
-  (`FormularioPull` lo exige habilitado; código comparado en Java, exacto; vacío o en blanco no bloquea), los de la sede
+  (`FormularioPull` lo exige habilitado; código comparado sin distinguir mayúsculas ni espacios de los extremos, como lo encuentra `FormularioPull` en MySQL; vacío o en blanco no bloquea), los de la sede
   y, además, SOL pendientes con el ámbito como área propuesta (`SOL_ASSUME` la usa), REQ abiertos con la atención en el
   ámbito, subrogancias activas o programadas en él y, para una raíz, áreas habilitadas de su unidad. Sin efecto
   territorial ni vista previa. `Personnel` y `Queries.structure` leen la misma propiedad: el panel informa los mismos

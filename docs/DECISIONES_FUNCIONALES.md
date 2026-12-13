@@ -897,7 +897,7 @@ Decisiones del responsable del 2026-12-13 (encargo directo de 1.0.0). Requieren 
   unidades o entregas pendientes hacia la unidad. Las unidades no se borran. Un ámbito del nivel central usa la sede
   CENTRAL y cada unidad tiene una sola raíz central habilitada. `SCOPE_CLOSE` cierra también ámbitos centrales, salvo
   UPR-REQ (reglas propias del producto) y el ámbito receptor del Formulario configurado (`siger.formulario.pull.scope`,
-  que el consumidor exige habilitado), con los bloqueos de D8 más SOL pendientes con el ámbito como área propuesta, REQ
+  que el consumidor exige habilitado; el código se compara sin distinguir mayúsculas, corrección 2), con los bloqueos de D8 más SOL pendientes con el ámbito como área propuesta, REQ
   abiertos con la atención en el ámbito, subrogancias activas o programadas en él y, para una raíz, áreas habilitadas
   de su unidad; sin efecto territorial. El panel Estructura informa los mismos bloqueos que aplica el comando
   (corrección 1 de 1.0.0).

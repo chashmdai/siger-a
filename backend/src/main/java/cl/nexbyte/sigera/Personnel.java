@@ -349,7 +349,8 @@ public class Personnel {
     static final String FORMULARIO_BLOCKER="es el ámbito receptor del Formulario (siger.formulario.pull.scope)";
     /**
      * Lo que impide cerrar un ambito central (1.0.0, D102): UPR-REQ (reglas propias en Access y en el frontend) y el
-     * ambito receptor del Formulario configurado (FormularioPull lo exige habilitado; codigo comparado en Java, exacto;
+     * ambito receptor del Formulario configurado (FormularioPull lo exige habilitado y lo busca con code=?, que en MySQL no
+     * distingue mayusculas: aqui se compara sin distinguirlas, porque bloquear de mas es seguro;
      * vacio = sin bloqueo), lo de una sede (closeBlockers) y, ademas, SOL pendientes con el ambito como area propuesta
      * (SOL_ASSUME la usa), REQ abiertos con la atencion en el ambito, subrogancias activas o programadas en el y, si es la
      * raiz de su unidad, areas habilitadas de la unidad. Misma lista para SCOPE_CLOSE y el panel Estructura.
@@ -357,7 +358,7 @@ public class Personnel {
     static List<String> centralCloseBlockers(Db db,Map<String,Object> s,String formularioScope){
         long id=n(s,"id"),now=System.currentTimeMillis();var out=new ArrayList<String>();
         if(s(s,"code").equals("UPR-REQ"))out.add(UPR_REQ_BLOCKER);
-        if(formularioScope!=null&&!formularioScope.isBlank()&&s(s,"code").equals(formularioScope.strip()))out.add(FORMULARIO_BLOCKER);
+        if(formularioScope!=null&&!formularioScope.isBlank()&&s(s,"code").strip().equalsIgnoreCase(formularioScope.strip()))out.add(FORMULARIO_BLOCKER);
         out.addAll(closeBlockers(db,id));
         blocker(out,"SOL pendiente con el ámbito como área propuesta","SOL pendientes con el ámbito como área propuesta",db.count("SELECT COUNT(*) FROM solicitation WHERE requested_area_scope=? AND state='PENDIENTE'",id));
         blocker(out,"REQ abierto con la atención en el ámbito","REQ abiertos con la atención en el ámbito",db.count("SELECT COUNT(*) FROM requirement WHERE attention_scope=? AND state<>'CERRADO'",id));
