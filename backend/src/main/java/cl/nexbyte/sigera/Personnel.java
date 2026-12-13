@@ -10,7 +10,8 @@ import static cl.nexbyte.sigera.Problem.require;
 
 /**
  * TI administra el sistema (0.5.0, D1): cuentas, ambitos, concesion y revocacion de funciones, predesignacion y
- * subrogancias, con el acto institucional como fundamento obligatorio. TI no tiene otras funciones (D2).
+ * subrogancias, con el acto institucional como fundamento obligatorio. Desde 1.0.0 (D100) TI se combina con otras
+ * funciones, pero por si sola no concede lectura ni gestion; nadie se otorga ni modifica sus propias funciones.
  */
 @Service
 public class Personnel {
@@ -50,7 +51,6 @@ public class Personnel {
                 require(until==0||until>Math.max(from,System.currentTimeMillis()),"Periodo invalido para "+role.code()+": el termino debe ser posterior al inicio y a la fecha actual.");
                 List<Object> same=new ArrayList<>(List.of(user,role.code()));if(scope!=null)same.add(scope);same.add(end);same.add(from);
                 require(db.count("SELECT COUNT(*) FROM role_assignment WHERE user_id=? AND role_code=? AND "+(scope==null?"scope_id IS NULL":"scope_id=?")+" AND revoked_at IS NULL AND valid_from<? AND (valid_until IS NULL OR valid_until>?)",same.toArray())==0,"La persona ya tiene esa funcion en un periodo superpuesto.");
-                tiCompatible(user,role.code());
                 if(Roles.NEEDS_REPORTES.contains(role.code()))require(liveIn(user,Roles.REPORTES,scope)>0,needsReportes(role.code()));
                 if(HEADS.contains(role.code()))headFree(scope,user,from,end);
                 long grant=insertGrant(a,user,role.code(),scope,from,until==0?null:until,in.text("reason",1000,true));
@@ -326,7 +326,8 @@ public class Personnel {
      * PROFILE_SET (0.5.0, D3): fija en un acto todas las funciones de una cuenta. Compara por (rol, ambito) con las
      * funciones vigentes o programadas: una entrada coincide si tiene el mismo termino (sin until_at = sin termino) y,
      * si trae from_at, el mismo inicio; lo que coincide se conserva, lo demas se revoca (nunca se borra) y lo nuevo
-     * se otorga. D2 y la jefatura unica se evaluan sobre el estado final. Todo se valida antes de escribir; un solo epoch.
+     * se otorga. La jefatura unica y la dependencia de REPORTES se evaluan sobre el estado final; TI se combina con las
+     * demas (D100). Todo se valida antes de escribir; un solo epoch.
      * Una cuenta deshabilitada admite solo revocaciones.
      */
     private Workflow.Result profile(Actor a,long user,Long revision,Input in){
@@ -351,8 +352,6 @@ public class Personnel {
         }
         require(!revoke.isEmpty()||!create.isEmpty(),"El perfil no tiene cambios.");
         require(create.isEmpty()||b(account,"enabled"),"La cuenta esta deshabilitada: su perfil solo admite revocaciones. Habilitala antes de otorgar funciones.");
-        var finalRoles=new ArrayList<String>();kept.forEach(g->finalRoles.add(s(g,"role_code")));create.forEach(w->finalRoles.add(w.role().code()));
-        require(!finalRoles.contains(Roles.TI)||finalRoles.size()==1,"TI es incompatible con cualquier otra funcion: el perfil no puede combinarla con otras.");
         // G11/G12: Reportes por persona y Exportacion exigen Reportes en el mismo alcance, sobre el estado final.
         var finalKeys=new HashSet<String>();kept.forEach(g->finalKeys.add(s(g,"role_code")+"@"+nullableId(g,"scope_id")));create.forEach(w->finalKeys.add(w.role().code()+"@"+w.scope()));
         for(var k:finalKeys){String role=k.substring(0,k.indexOf('@'));
@@ -379,12 +378,6 @@ public class Personnel {
     }
     void epoch(long id){db.update("UPDATE staff SET security_version=security_version+1 WHERE id=?",id);}
     void ti(Actor a){if(!a.role(Roles.TI))Problem.denied();}
-    /** D2: TI no se combina con ninguna otra funcion vigente o programada, en ningun sentido. */
-    void tiCompatible(long user,String role){
-        long now=System.currentTimeMillis();String live="SELECT COUNT(*) FROM role_assignment WHERE user_id=? AND revoked_at IS NULL AND (valid_until IS NULL OR valid_until>?) AND role_code";
-        if(role.equals(Roles.TI))require(db.count(live+"<>'TI'",user,now)==0,"TI es incompatible con cualquier otra funcion: revoca primero las funciones vigentes o programadas de la cuenta.");
-        else require(db.count(live+"='TI'",user,now)==0,"Una cuenta con TI no puede recibir otras funciones.");
-    }
     /** La instancia nunca queda sin administracion: al menos una cuenta TI habilitada, vigente y sin termino. */
     void keepTi(){
         require(permanentTi(db)>0,"La instancia debe conservar al menos una cuenta TI habilitada, vigente y sin fecha de termino.");
@@ -394,8 +387,8 @@ public class Personnel {
         return db.count("SELECT COUNT(DISTINCT u.id) FROM role_assignment g JOIN staff u ON u.id=g.user_id WHERE g.role_code='TI' AND g.scope_id IS NULL AND g.revoked_at IS NULL AND g.valid_from<=? AND g.valid_until IS NULL AND u.enabled=TRUE AND u.technical=FALSE",System.currentTimeMillis());
     }
     /**
-     * Avisos de administracion sin datos de personas (codigo, cantidad y texto visible): instancia sin TI permanente o
-     * con cuentas que combinan TI con otras funciones, y eventos historicos que la carga de hitos (V14) no reconocio.
+     * Avisos de administracion sin datos de personas (codigo, cantidad y texto visible): instancia sin TI permanente,
+     * Jefaturas en sedes, regiones sin sede que las atienda y eventos historicos que la carga de hitos (V14) no reconocio.
      * Los mismos codigos se registran en el log al arrancar.
      */
     static List<Map<String,Object>> warnings(Db db){
@@ -405,9 +398,6 @@ public class Personnel {
         long heads=regionalHeads(db);
         if(heads>0)out.add(Map.of("code","JEFATURA_EN_SEDE","count",heads,
             "message","Hay "+heads+(heads==1?" función Jefatura vigente o programada":" funciones Jefatura vigentes o programadas")+" en sedes regionales. La Coordinación regional se registra como Dirección: revísalo en el perfil de cada cuenta."));
-        long conflicts=tiConflicts(db).size();
-        if(conflicts>0)out.add(Map.of("code","TI_INCOMPATIBLE","count",conflicts,
-            "message","Hay "+conflicts+(conflicts==1?" cuenta que combina":" cuentas que combinan")+" TI con otras funciones. TI no puede tener otras funciones: resuélvelo en el perfil de cada cuenta."));
         // D19: regiones del catalogo que hoy no atiende ninguna sede ACTIVA ni el nivel central.
         Territory.warning(db).ifPresent(out::add);
         long omitted=Milestones.omitted(db);
@@ -418,20 +408,6 @@ public class Personnel {
     /** JEFATURA vigentes o programadas en sedes regionales (D7): las que la conversion de arranque no pudo convertir. */
     static long regionalHeads(Db db){
         return db.count("SELECT COUNT(*) FROM role_assignment g JOIN org_scope s ON s.id=g.scope_id WHERE g.role_code='JEFATURA' AND s.regional=TRUE AND g.revoked_at IS NULL AND (g.valid_until IS NULL OR g.valid_until>?)",System.currentTimeMillis());
-    }
-    /**
-     * Cuentas que combinan TI con otra funcion vigente o programada (D2): heredadas de versiones anteriores, nunca se
-     * corrigen solas. TI las resuelve en Administracion; aqui solo se listan (cuenta y codigos de funcion).
-     */
-    static List<Map<String,Object>> tiConflicts(Db db){
-        long now=System.currentTimeMillis();String live="g.revoked_at IS NULL AND (g.valid_until IS NULL OR g.valid_until>?)";
-        var out=new ArrayList<Map<String,Object>>();
-        for(var u:db.rows("SELECT u.id,u.username,u.name FROM staff u WHERE u.technical=FALSE AND EXISTS(SELECT 1 FROM role_assignment g WHERE g.user_id=u.id AND g.role_code='TI' AND "+live+")"
-            +" AND EXISTS(SELECT 1 FROM role_assignment g WHERE g.user_id=u.id AND g.role_code<>'TI' AND "+live+") ORDER BY u.id",now,now)){
-            var roles=db.rows("SELECT DISTINCT g.role_code FROM role_assignment g WHERE g.user_id=? AND "+live+" ORDER BY g.role_code",n(u,"id"),now).stream().map(r->s(r,"role_code")).toList();
-            var row=new LinkedHashMap<String,Object>(u);row.put("roles",roles);out.add(row);
-        }
-        return out;
     }
     void audit(Actor a,String action,String kind,long id,Long scope,String reason){db.audit(a.id(),action,kind,id,scope,reason);}
     static String password(String p){require(p.length()>=14&&p.getBytes(java.nio.charset.StandardCharsets.UTF_8).length<=72,"La clave necesita al menos 14 caracteres y un maximo de 72 bytes.");return p;}

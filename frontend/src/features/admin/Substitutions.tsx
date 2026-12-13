@@ -46,6 +46,6 @@ export default function Substitutions({ctx, workspace}: {ctx: Context; workspace
         {name: 'Acción', render: d => canEnd(d) ? <button className='sm' onClick={() => end(d)}>Terminar</button> : <span className='muted'>Histórico</span>},
       ]}/>
     </Panel>
-    <Callout tone='neutral'>El Caso propio del subrogante conserva la restricción de autocierre. Administrar subrogancias no concede a TI acceso a los expedientes.</Callout>
+    <Callout tone='neutral'>El Caso propio del subrogante conserva la restricción de autocierre. Administrar subrogancias no concede lectura de expedientes: la función TI no concede lectura.</Callout>
   </>;
 }

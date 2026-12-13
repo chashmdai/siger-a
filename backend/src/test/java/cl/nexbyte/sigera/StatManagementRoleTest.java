@@ -12,7 +12,7 @@ import static cl.nexbyte.sigera.Db.*;
 
 /**
  * Funcion GESTION_ESTADISTICA (0.8.0, D43, gate E02): ambito opcional del grupo REPORTES, exige REPORTES en el mismo
- * alcance (GRANT_CREATE, PROFILE_SET sobre el estado final y GRANT_REVOKE de REPORTES) y es incompatible con TI en
+ * alcance (GRANT_CREATE, PROFILE_SET sobre el estado final y GRANT_REVOKE de REPORTES) y, desde 1.0.0 (D100), se combina con TI en
  * ambos sentidos. La regla de la sesion es Roles.ruling. Todavia no habilita nada (E10 y E11).
  */
 @SpringBootTest(webEnvironment=SpringBootTest.WebEnvironment.NONE,properties={
@@ -87,18 +87,23 @@ class StatManagementRoleTest {
         assertEquals(List.of(uep),Roles.ruling(access.actor("estudios.perfil"),ROLE).stream().map(Access.Grant::scope).toList());
     }
 
-    @Test void incompatibleConTi(){
+    @Test void combinableConTi(){
         long ti=user("ti"),id=account("estudios.ti");
         var self=refused("GRANT_CREATE",null,create(ti,ROLE,null));assertEquals(409,self.status);
+        assertEquals("No puedes otorgarte funciones.",self.getMessage());
+        // D100: una cuenta con TI recibe la funcion (con REPORTES en el mismo alcance, como cualquier otra) ...
         long other=account("ti.segunda");
         run("GRANT_CREATE",null,create(other,Roles.TI,null));
-        // D2: el rechazo es por TI, antes de considerar REPORTES.
-        assertEquals("Una cuenta con TI no puede recibir otras funciones.",refused("GRANT_CREATE",null,create(other,ROLE,null)).getMessage());
-        // Y en sentido inverso: una cuenta con la funcion no recibe TI.
+        assertEquals(Personnel.STATS_REQUIRES,refused("GRANT_CREATE",null,create(other,ROLE,null)).getMessage());
+        run("GRANT_CREATE",null,create(other,Roles.REPORTES,null));run("GRANT_CREATE",null,create(other,ROLE,null));
+        // ... y en sentido inverso una cuenta con la funcion recibe TI, por GRANT_CREATE o por el perfil.
         run("GRANT_CREATE",null,create(id,Roles.REPORTES,null));run("GRANT_CREATE",null,create(id,ROLE,null));
-        assertTrue(refused("GRANT_CREATE",null,create(id,Roles.TI,null)).getMessage().startsWith("TI es incompatible"));
-        var mixed=refused("PROFILE_SET",id,Map.of("grants",List.of(grant(Roles.TI,null),grant(Roles.REPORTES,null),grant(ROLE,null)),"reason","Mezcla"));
-        assertTrue(mixed.getMessage().startsWith("TI es incompatible"),mixed.getMessage());
-        assertEquals(0,grants(ti,ROLE)+grants(other,ROLE)+grants(id,Roles.TI));
+        run("GRANT_CREATE",null,create(id,Roles.TI,null));
+        long profiled=account("estudios.ti.perfil");
+        run("PROFILE_SET",profiled,Map.of("grants",List.of(grant(Roles.TI,null),grant(Roles.REPORTES,null),grant(ROLE,null)),"reason","TI y gestion estadistica"));
+        for(long user:List.of(other,id,profiled))assertEquals(1,grants(user,ROLE),"funcion de "+user);
+        assertEquals(3,grants(other,Roles.TI)+grants(id,Roles.TI)+grants(profiled,Roles.TI));
+        assertEquals(Arrays.asList((Long)null),Roles.ruling(access.actor("ti.segunda"),ROLE).stream().map(Access.Grant::scope).toList());
+        assertEquals(0,grants(ti,ROLE));
     }
 }

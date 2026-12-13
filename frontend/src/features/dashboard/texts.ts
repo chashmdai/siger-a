@@ -30,7 +30,7 @@ const TEXT: Record<string, string> = {
   'Consulta de trazabilidad limitada a los ambitos concedidos.': 'Consulta de trazabilidad limitada a los ámbitos concedidos.',
   'No hay una funcion operativa asignada. Contacta a TI.': 'No tienes una función operativa asignada. Contacta a TI.',
   'Administracion': 'Administración',
-  'Cuentas, funciones, subrogancias y operacion. Este perfil no concede lectura de expedientes.': 'Cuentas, funciones, subrogancias y operación. Este perfil no concede lectura de expedientes.',
+  'Cuentas, funciones, subrogancias y operacion. La funcion TI no concede lectura de expedientes.': 'Cuentas, funciones, subrogancias y operación. La función TI no concede lectura de expedientes.',
   'Periodo vigente; la cartera no se transfiere': 'Período vigente; la cartera no se transfiere',
   'Informacion personal': 'Información personal',
   'Lectura de todos los registros, sin facultades de gestion. No incluye constancias ni documentos reservados.': 'Lectura de todos los registros, sin facultades de gestión. No incluye constancias ni documentos reservados.',

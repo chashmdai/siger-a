@@ -56,7 +56,7 @@ public class StatEngine {
     /** Alcance de una consulta sobre un corte: el corte ya guarda solo su alcance. */
     private static final Reports.Reach ALL=new Reports.Reach(true,Set.of(),Set.of());
 
-    static boolean allowed(Access.Actor a){return Reports.canReport(a)&&!a.role(Roles.TI);}
+    static boolean allowed(Access.Actor a){return Reports.canReport(a);}
 
     // --- Catalogo publicado (GET /api/catalog, solo con REPORTES) -----------------------------------------------------
     public Map<String,Object> catalog(){

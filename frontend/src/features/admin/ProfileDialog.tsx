@@ -10,7 +10,7 @@ import {Icon} from '../../components/Icon';
 import {Busy, Callout, ErrorMessage} from '../../components/Primitives';
 import {useExit} from '../../components/useExit';
 import type {Entry, Grant, Level, Profile, RoleDef, ScopeItem, Wanted} from './profile';
-import {columnsFor, countIn, diff, needsReportes, optionalRoles, reportScopes, toggleReport, duplicates, grantOf, groupScopes, hasTi, initial, keyOf, liveGrants, offered, payload, periodProblems, profileScopes, startFiltered, TI, toggle, visibleScopes} from './profile';
+import {columnsFor, countIn, diff, needsReportes, optionalRoles, reportScopes, toggleReport, duplicates, grantOf, groupScopes, initial, keyOf, liveGrants, offered, payload, periodProblems, profileScopes, startFiltered, TI, toggle, visibleScopes} from './profile';
 
 const fromInput = (value: string) => value ? new Date(value).getTime() : null;
 
@@ -62,7 +62,7 @@ export function ProfileDialog({ctx, account, grants, close}: {ctx: Context; acco
   useEffect(() => {dialog.current?.showModal();}, []);
 
   const wanted = payload(profile, now), changes = diff(live, wanted), unchanged = changes.grant.length === 0 && changes.revoke.length === 0;
-  const invalid = periodProblems(profile, now), ti = hasTi(profile), locked = busy || uncertain;
+  const invalid = periodProblems(profile, now), locked = busy || uncertain;
   /** En una sede, DIRECCION se muestra como Coordinacion regional (D7). */
   const roleName = (role: string, level?: Level) => (level === 'REGIONAL' ? SITE_ROLE_LABELS[role] : undefined) ?? ROLE_LABELS[role] ?? humanize(role);
   const label = (role: string, scope: number | null | undefined) => roleName(role, scope != null ? byId.get(scope)?.level : undefined) + (scope != null ? ' en ' + scopeOf(ctx.catalog, scope) : '');
@@ -74,11 +74,11 @@ export function ProfileDialog({ctx, account, grants, close}: {ctx: Context; acco
   const set = (role: string, scope: number | null, on: boolean) => setProfile(p => toggle(p, role, scope, on, live));
   const dates = (e: Entry, patch: Partial<Entry>) => setProfile(p => new Map(p).set(keyOf(e.role, e.scope), {...e, ...patch}));
   /**
-   * Agregar una funcion: no con TI marcada (D2), ni en una cuenta deshabilitada, ni en un ambito que no admite
+   * Agregar una funcion: no en una cuenta deshabilitada ni en un ambito que no admite
    * funciones (cerrado) ni como Jefatura en una sede (D7). Desmarcar lo que ya esta siempre se puede.
    */
   const blocked = (role: string, scope: ScopeItem | null) =>
-    locked || !profile.has(keyOf(role, scope?.id ?? null)) && (role !== TI && ti || !enabled || scope != null && !offered(role, scope) || needsReportes(profile, role, scope?.id ?? null));
+    locked || !profile.has(keyOf(role, scope?.id ?? null)) && (!enabled || scope != null && !offered(role, scope) || needsReportes(profile, role, scope?.id ?? null));
 
   function review() {
     if (invalid.length) {setError('Revisa la vigencia: el término debe ser posterior al inicio y a la fecha actual.'); return;}
@@ -138,9 +138,7 @@ export function ProfileDialog({ctx, account, grants, close}: {ctx: Context; acco
         </Callout>}
         {!enabled && <Callout tone="warn" title="Cuenta deshabilitada">Su perfil solo admite revocaciones. Habilítala con «Editar o desactivar» antes de otorgar funciones.</Callout>}
         {step === 'edit' ? <>
-          {ti
-            ? <Callout tone="neutral" title="TI es una función exclusiva">Una cuenta con TI no puede tener ninguna otra función, operativa ni de consulta. Al marcar TI se quitaron las demás; desmárcala para asignar otras funciones.</Callout>
-            : <p className="field-help">Marca las funciones por ámbito. Lo que ya tiene la cuenta aparece marcado; desmarcarlo la revoca.</p>}
+          <p className="field-help">Marca las funciones por ámbito. Lo que ya tiene la cuenta aparece marcado; desmarcarlo la revoca.</p>
           <h3 className="profile-subtitle">Funciones por ámbito</h3>
           <div className="profile-scope-tools">
             <label className="check"><input type="checkbox" checked={onlyWith} onChange={e => setOnlyWith(e.target.checked)}/><span>Solo ámbitos con funciones</span></label>
@@ -189,8 +187,7 @@ export function ProfileDialog({ctx, account, grants, close}: {ctx: Context; acco
             {institutional.map(r => <label key={r.code} className="check">
               {cell(r.code, null, ROLE_LABELS[r.code] ?? r.code)}
               <span>{ROLE_LABELS[r.code] ?? humanize(r.code)}
-                {r.code === TI && <small>{ti ? 'Exclusiva: impide marcar otras funciones.' : 'Exclusiva: al marcarla se quitan las demás funciones del perfil.'}</small>}
-                {r.code !== TI && <small>Toda la institución, sin ámbito.</small>}
+                <small>{r.code === TI ? 'Toda la institución. Administra el sistema; la función TI no concede lectura de expedientes.' : 'Toda la institución, sin ámbito.'}</small>
               </span>
             </label>)}
           </div>
@@ -212,7 +209,7 @@ export function ProfileDialog({ctx, account, grants, close}: {ctx: Context; acco
               </table>
             </div>
             {addable.length > 0 && <label className="profile-report-add"><span>Agregar un ámbito o sede</span>
-              <select value="" disabled={locked || ti || !enabled} onChange={e => {const id = Number(e.target.value); if (id) setReportAdded(x => new Set(x).add(id));}}>
+              <select value="" disabled={locked || !enabled} onChange={e => {const id = Number(e.target.value); if (id) setReportAdded(x => new Set(x).add(id));}}>
                 <option value="">Elegir…</option>
                 {groupScopes(addable, regions).map(g => <optgroup key={g.level} label={LEVEL_LABELS[g.level]}>
                   {g.items.map(s => <option key={s.id} value={s.id}>{s.code} · {s.name}</option>)}

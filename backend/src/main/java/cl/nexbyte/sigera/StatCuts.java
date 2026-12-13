@@ -100,7 +100,7 @@ public class StatCuts {
 
     private Workflow.Result create(Actor a,Input in){
         var ruling=Roles.ruling(a,Roles.GESTION_ESTADISTICA);
-        if(ruling.isEmpty()||a.role(Roles.TI))Problem.denied();
+        if(ruling.isEmpty())Problem.denied();
         for(String k:in.values().keySet())if(!Set.of("title","scope_id","period","reason").contains(k))throw new Problem(400,"Corte: hay campos no reconocidos.");
         String title=in.text("title",200,true);
         Long scope=in.optionalId("scope_id");
@@ -162,7 +162,7 @@ public class StatCuts {
 
     private Workflow.Result annul(Actor a,long id,Long expected,Input in){
         var ruling=Roles.ruling(a,Roles.GESTION_ESTADISTICA);
-        if(ruling.isEmpty()||a.role(Roles.TI))Problem.denied();
+        if(ruling.isEmpty())Problem.denied();
         String reason=in.reason();
         var row=db.one("SELECT id,code,scope_id,state,revision FROM stat_cut WHERE id=?",id);
         revision(row,expected);

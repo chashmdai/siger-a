@@ -26,7 +26,7 @@ import static cl.nexbyte.sigera.Db.*;
  * (Visibility.attentionRead = Attention.mayRead). Quien lee solo un Caso no lo encuentra por persona, pero si por su
  * folio. Cada paso de la cadena (COM, SOL, REQ, Casos, flujos pendientes) se filtra con su propio predicado. Lo que la
  * cuenta no lee no se muestra ni se cuenta (totales, resumen y filtros). Solo busca una cuenta que lee expedientes
- * (Actor.readsRecords, G08b): TI y AUDITORIA sola reciben 403.
+ * (Actor.readsRecords, G08b): TI sola y AUDITORIA sola reciben 403 (la funcion TI no concede lectura, D100).
  *
  * Auditoria: un evento BUSQUEDA por consulta con el tipo de cada lectura y su cantidad de resultados. El termino nunca
  * se guarda en claro ni va al log. Con siger.audit-search-key se agrega la huella HMAC-SHA256 (hex) del termino
@@ -164,7 +164,7 @@ public class PersonSearch {
     static String visible(BoardQueries.Visibility v){return "("+v.comRead("c")+" OR (p.source='FICHA' AND "+v.attentionRead("r")+"))";}
 
     public Map<String,Object> search(Actor a,String q,String as,Filters filters){
-        // Solo cuentas con una funcion de lectura de expedientes (G08b): TI y AUDITORIA sola reciben 403.
+        // Solo cuentas con una funcion de lectura de expedientes (G08b): TI sola y AUDITORIA sola reciben 403.
         if(!a.readsRecords())Problem.denied();
         var term=term(q);List<Kind> kinds;
         if(as==null||as.isBlank())kinds=term.detected();

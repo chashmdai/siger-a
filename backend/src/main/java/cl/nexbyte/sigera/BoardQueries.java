@@ -340,11 +340,11 @@ public class BoardQueries {
         // Con la consulta institucional el resumen "de mi alcance" seria institucional: lo reemplaza la seccion anterior.
         else if(operative||a.role("LECTURA"))sections.add(section("overview","Resumen de mi alcance","Estas cifras incluyen solo registros que puedes consultar. No son totales institucionales ni indicadores oficiales.",List.of(metric(v,"Comunicaciones visibles","com","all","Incluye antecedentes"),metric(v,"REQ abiertos","req","open","Una atención, varios Casos posibles"),metric(v,"Casos abiertos","cas","open","Líneas de gestión"),metric(v,"Casos cerrados","cas","closed","Historia conservada"))));
         if(a.role(Roles.TI)){
-            // TI administra cuentas, funciones y subrogancias de toda la instancia (D1); no concede lectura de expedientes.
+            // TI administra cuentas, funciones y subrogancias de toda la instancia (D1); la funcion TI no concede lectura (D100).
             long now=System.currentTimeMillis();
             long active=db.count("SELECT COUNT(*) FROM substitution x JOIN substitution_designation d ON d.id=x.designation_id WHERE d.enabled=TRUE AND x.ended_ms IS NULL AND x.from_ms<=? AND x.until_ms>?",now,now);
             long future=db.count("SELECT COUNT(*) FROM substitution x JOIN substitution_designation d ON d.id=x.designation_id WHERE d.enabled=TRUE AND x.ended_ms IS NULL AND x.from_ms>?",now);
-            sections.add(section("technical","Administración","Cuentas, funciones, subrogancias y operación. Este perfil no concede lectura de expedientes.",List.of(
+            sections.add(section("technical","Administración","Cuentas, funciones, subrogancias y operación. La función TI no concede lectura de expedientes.",List.of(
                 Map.of("label","Subrogancias activas","count",active,"route","subrogancias","filter","","hint","Periodo vigente; la cartera no se transfiere"),
                 Map.of("label","Subrogancias programadas","count",future,"route","subrogancias","filter","","hint","Inicio futuro"),
                 Map.of("label","Cuentas habilitadas","count",db.count("SELECT COUNT(*) FROM staff WHERE enabled=TRUE AND technical=FALSE"),"route","administracion","filter","","hint","Sin credenciales ni contenido"),

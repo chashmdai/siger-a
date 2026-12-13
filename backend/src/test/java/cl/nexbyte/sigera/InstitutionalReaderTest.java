@@ -21,6 +21,7 @@ import static cl.nexbyte.sigera.Db.*;
  * Consulta institucional (0.5.0, D4, gate G05): lectura de todas las fichas COM, SOL, REQ, CAS, FLUJO y de primera
  * atencion (NNA y versiones), proyeccion del Formulario y documentos no reservados. Lo reservado queda fuera y ningun
  * comando de Workflow.run prospera para un lector puro. Combinada con Profesional conserva exactamente sus facultades.
+ * D100 (1.0.0): TI combinada con otra funcion puede exactamente la union de ambas, con la lectura y la sesion de la otra.
  * G06: las bandejas (BoardQueries.Visibility) coinciden con Access en todas ellas, Inicio tiene su seccion institucional
  * y la ficha avisa cuando se lee solo por la consulta.
  * R02 (D9): las Direcciones nacionales leen por materia lo de las sedes (segundo fixture en REG-DEMO, materia UPD), con
@@ -195,13 +196,13 @@ class InstitutionalReaderTest {
  }
  long audits(String action,long actor){return db.count("SELECT COUNT(*) FROM audit_event WHERE action=? AND actor_id=?",action,actor);}
 
- @Test void rolPublicadoEInstitucionalIncompatibleConTi(){
+ @Test void rolPublicadoEInstitucionalCombinableConTi(){
   fixture();
   assertTrue(Roles.json().contains(Map.of("code","CONSULTA_INSTITUCIONAL","reach","INSTITUCIONAL","group","CONSULTA")));
   assertTrue(access.actor(READER).institutionalReader());
   assertFalse(access.actor(PROF).institutionalReader());
-  var p=refuse("ti","GRANT_CREATE",null,null,Map.of("user_id",user(READER),"role","TI","from_at",ago(0),"reason","Prueba de incompatibilidad"));
-  assertEquals(409,p.status);assertTrue(p.getMessage().startsWith("TI es incompatible"),p.getMessage());
+  // D100 (1.0.0): la consulta institucional se combina con TI (la prueba de matriz cubre sus facultades); nadie se la otorga.
+  assertEquals("No puedes otorgarte funciones.",refuse("ti","GRANT_CREATE",null,null,Map.of("user_id",user("ti"),"role","CONSULTA_INSTITUCIONAL","from_at",ago(0),"reason","Autoconcesion")).getMessage());
  }
 
  @Test void lectorLeeTodasLasFichasSinFacultades(){
@@ -533,6 +534,93 @@ class InstitutionalReaderTest {
    db.update("UPDATE role_assignment SET revoked_at=NULL WHERE user_id=? AND role_code='CONSULTA_INSTITUCIONAL'",mixed);
   }
  }
+ // --- D100 (1.0.0): TI combinable ----------------------------------------------------------------------------------
+ @Autowired org.springframework.transaction.PlatformTransactionManager transactions;@Autowired Api api;
+ /** Resultado de cada intento del barrido para la cuenta (EXITO, el estado del rechazo o la excepcion); cada intento se deshace. */
+ Map<String,String> outcomes(String who,Map<String,Attempt> attempts){
+  db.update("UPDATE staff SET must_change=FALSE WHERE username=?",who);
+  var tx=new org.springframework.transaction.support.TransactionTemplate(transactions);var out=new TreeMap<String,String>();
+  for(var e:attempts.entrySet())out.put(e.getKey(),tx.execute(status->{
+   status.setRollbackOnly();var a=e.getValue();
+   try{flow.run(who,new Workflow.Command(UUID.randomUUID(),e.getKey(),a.id(),rev(a.table(),a.id()),a.data()));return "EXITO";}
+   catch(Problem p){return String.valueOf(p.status);}
+   catch(RuntimeException x){return x.getClass().getSimpleName();}
+  }));
+  return out;
+ }
+ /** Comandos que la cuenta puede intentar: todo lo que no termina en 403. */
+ static Set<String> allowed(Map<String,String> outcomes){var out=new TreeSet<String>();outcomes.forEach((k,v)->{if(!v.equals("403"))out.add(k);});return out;}
+ static final List<String> SESSION_FLAGS=List.of("can_search","can_report","can_report_people","can_export","can_manage_stats");
+ /** Banderas de facultad de la sesion (GET /api/session) de la cuenta. */
+ @SuppressWarnings("unchecked") Map<String,Object> sessionFlags(String who){
+  var a=access.actor(who);
+  var auth=new org.springframework.security.authentication.UsernamePasswordAuthenticationToken(new SecurityConfig.Principal(a.id(),who,"x",a.securityVersion(),true),null,List.of());
+  var user=(Map<String,Object>)api.session(auth,new org.springframework.security.web.csrf.DefaultCsrfToken("X-CSRF-TOKEN","_csrf","sintetico")).get("user");
+  var out=new TreeMap<String,Object>();for(String k:SESSION_FLAGS)out.put(k,user.get(k));return out;
+ }
+ void grantBy(String who,String role,Long scope){
+  var data=new HashMap<String,Object>(Map.of("user_id",user(who),"role",role,"from_at",ago(1),"reason","Acto sintetico D100"));if(scope!=null)data.put("scope_id",scope);
+  run("ti","GRANT_CREATE",null,null,data);
+ }
+ long fresh(String username){return db.count("SELECT COUNT(*) FROM staff WHERE username=?",username)>0?user(username):staff(username);}
+ record Combination(String role,Long scope,String how){}
+
+ /**
+  * D100 (1.0.0): la funcion TI se combina con cualquier otra. En el barrido de todos los comandos de Workflow.run, TI+X
+  * puede exactamente lo que pueden TI sola o X sola (la union: sin facultades nuevas ni perdidas); su lectura (Access y
+  * las bandejas de BoardQueries.Visibility) y las banderas de su sesion son las de X. Las cuentas TI+X se arman por
+  * GRANT_CREATE en ambos sentidos y por PROFILE_SET. TI sola no lee expedientes ni reportes.
+  */
+ @Test void tiCombinadaPuedeLaUnionDeTiYDeLaOtraFuncion()throws Exception{
+  var f=fixture();var attempts=attempts(f,CENTRAL);long upr=scope("UPR-REQ");
+  var commands=new TreeSet<>(workflowCommands());commands.remove("NOTICE_READ");
+  assertEquals(commands,new TreeSet<>(attempts.keySet()),"el barrido cubre todos los comandos de Workflow.run");
+  fresh("d100.ti");if(!access.actor("d100.ti").role(Roles.TI))grantBy("d100.ti",Roles.TI,null);
+  var ti=allowed(outcomes("d100.ti",attempts));
+  assertTrue(ti.containsAll(List.of("STAFF_CREATE","GRANT_CREATE","PROFILE_SET","SCOPE_UPDATE","HOLIDAY_ADD","CATALOG_IMPORT","DOC_RELEASE")),"TI sola administra: "+ti);
+  for(String c:List.of("COM_CREATE","ATTENTION_CREATE","CASE_NOTE","REQ_CLASSIFY","STAT_CUT_CREATE"))assertFalse(ti.contains(c),"TI sola no gestiona: "+c);
+  var tiActor=access.actor("d100.ti");
+  for(var e:expected(tiActor).entrySet())assertEquals(Set.of(),e.getValue(),"TI sola no lee "+e.getKey());
+  for(var e:sessionFlags("d100.ti").entrySet())assertEquals(false,e.getValue(),"TI sola: "+e.getKey());
+
+  var combinations=List.of(new Combination("PROFESIONAL",upr,"TI_PRIMERO"),new Combination("LECTURA",upr,"X_PRIMERO"),
+   new Combination(Roles.CONSULTA_INSTITUCIONAL,null,"PERFIL"),new Combination(Roles.REPORTES,null,"TI_PRIMERO"),new Combination("AUDITORIA",upr,"X_PRIMERO"));
+  var gained=new TreeSet<String>();
+  for(var c:combinations){
+   String x="d100.x."+c.role().toLowerCase(Locale.ROOT),both="d100.ti."+c.role().toLowerCase(Locale.ROOT);
+   if(db.count("SELECT COUNT(*) FROM staff WHERE username=?",x)==0){fresh(x);grantBy(x,c.role(),c.scope());}
+   if(db.count("SELECT COUNT(*) FROM staff WHERE username=?",both)==0){
+    long id=fresh(both);
+    switch(c.how()){
+     case "TI_PRIMERO" -> {grantBy(both,Roles.TI,null);grantBy(both,c.role(),c.scope());}
+     case "X_PRIMERO" -> {grantBy(both,c.role(),c.scope());grantBy(both,Roles.TI,null);}
+     default -> {
+      var grants=new ArrayList<Map<String,Object>>(List.of(Map.of("role",Roles.TI)));
+      grants.add(c.scope()==null?Map.of("role",c.role()):Map.of("role",c.role(),"scope_id",c.scope()));
+      db.update("UPDATE staff SET must_change=FALSE WHERE username='ti'");
+      flow.run("ti",new Workflow.Command(UUID.randomUUID(),"PROFILE_SET",id,n(db.one("SELECT security_version FROM staff WHERE id=?",id),"security_version"),Map.of("grants",grants,"reason","Perfil sintetico D100")));
+     }
+    }
+   }
+   var ax=access.actor(x);var a=access.actor(both);
+   assertTrue(a.role(Roles.TI)&&a.role(c.role()),both+": tiene TI y "+c.role());
+   var alone=allowed(outcomes(x,attempts));
+   var union=new TreeSet<>(ti);union.addAll(alone);
+   assertEquals(union,allowed(outcomes(both,attempts)),both+": TI+X puede exactamente la union de TI sola y X sola");
+   alone.stream().filter(k->!ti.contains(k)).forEach(gained::add);
+   // Lectura: la de X, con las bandejas equivalentes a Access (las tareas y los avisos son personales de cada cuenta).
+   var read=expected(a);var readX=expected(ax);
+   read.forEach((kind,ids)->assertEquals(ids,board(a,kind,"all"),both+" / "+kind));
+   for(String kind:List.of("com","sol","req","cas","flujos")){
+    assertEquals(readX.get(kind),read.get(kind),both+": Access / "+kind);
+    assertEquals(board(ax,kind,"all"),board(a,kind,"all"),both+": bandeja / "+kind);
+   }
+   assertEquals(ax.readsRecords(),a.readsRecords());assertEquals(ax.findsPeople(),a.findsPeople());assertEquals(ax.institutionalReader(),a.institutionalReader());
+   assertEquals(sessionFlags(x),sessionFlags(both),both+": sesion");
+  }
+  assertTrue(gained.containsAll(List.of("COM_CREATE","ATTENTION_CREATE")),"el barrido distingue facultades de X que TI no tiene: "+gained);
+ }
+
  // --- G06: bandejas, Inicio y aviso en la ficha ---------------------------------------------------------------------
  static final String HEAD_READER="lector.direccion";
  /** Direccion UPD con la consulta institucional y una SOL pendiente propia (ademas de las de UPR-REQ del fixture). */

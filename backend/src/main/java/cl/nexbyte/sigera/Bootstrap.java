@@ -226,7 +226,7 @@ public class Bootstrap implements ApplicationRunner {
         var ti=root.path("ti");String tiUser=user(ti);
         if(!codes.contains(text(ti,"ambito",48,true)))throw invalid("ambito de adscripcion de "+tiUser);
         // Funcionarios opcionales con sus funciones del catalogo (mismas reglas que GRANT_CREATE y PROFILE_SET): una
-        // jefatura o direccion por ambito, varios distribuidores (D3) y TI solo como funcion unica (D2).
+        // jefatura o direccion por ambito y varios distribuidores (D3); desde 1.0.0 (D100) TI se combina con otras funciones.
         var staff=root.path("funcionarios");if(!staff.isMissingNode()&&(!staff.isArray()||staff.size()>500))throw invalid("funcionarios (hasta 500)");
         var usernames=new HashSet<>(List.of(tiUser));var heads=new HashSet<String>();
         for(var f:staff.isArray()?staff:List.<tools.jackson.databind.JsonNode>of()){
@@ -243,7 +243,6 @@ public class Bootstrap implements ApplicationRunner {
                 if(!own.add(role.code()+"@"+scope))throw invalid("funcion "+role.code()+" repetida para "+u);
                 if(Personnel.HEADS.contains(role.code())&&!heads.add(scope))throw invalid("mas de una jefatura o direccion en "+scope);
             }
-            if(own.stream().anyMatch(k->k.startsWith(Roles.TI+"@"))&&own.size()>1)throw invalid("TI es incompatible con cualquier otra funcion ("+u+")");
             for(var k:own){String role=k.substring(0,k.indexOf('@'));
                 if(Roles.NEEDS_REPORTES.contains(role)&&!own.contains(Roles.REPORTES+k.substring(role.length())))throw invalid(role+" exige REPORTES en el mismo alcance ("+u+")");}
         }

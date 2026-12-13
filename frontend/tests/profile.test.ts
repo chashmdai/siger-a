@@ -2,7 +2,7 @@
 // replica la comparacion del servidor (Personnel.profile). node --test, sin dependencias.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {columnsFor, countIn, diff, needsReportes, optionalRoles, reportScopes, toggleReport, duplicates, fold, grantOf, grantState, groupScopes, hasTi, initial, keyOf, liveGrants, offered, payload, periodProblems, profileScopes, startFiltered, toggle, visibleScopes} from '../src/features/admin/profile.ts';
+import {columnsFor, countIn, diff, needsReportes, optionalRoles, reportScopes, toggleReport, duplicates, fold, grantOf, grantState, groupScopes, initial, keyOf, liveGrants, offered, payload, periodProblems, profileScopes, startFiltered, toggle, visibleScopes} from '../src/features/admin/profile.ts';
 
 const NOW = Date.parse('2026-11-20T15:00:00.000Z');
 const HOUR = 3_600_000;
@@ -59,16 +59,16 @@ test('volver a marcar una funcion existente recupera sus fechas originales', () 
   assert.deepEqual(diff(live, payload(on, NOW)), {grant: [], revoke: []});
 });
 
-test('TI es exclusiva: al marcarla quedan solo TI y no se agregan otras', () => {
+test('TI se marca como las demas y se combina con otras funciones (D100)', () => {
   const ti = toggle(initial(live), 'TI', null, true, live);
-  assert.deepEqual([...ti.keys()], [keyOf('TI', null)]);
-  assert.ok(hasTi(ti));
-  assert.equal(toggle(ti, 'PROFESIONAL', 3, true, live), ti);
+  assert.deepEqual([...ti.keys()].sort(), [...initial(live).keys(), keyOf('TI', null)].sort());
   const d = diff(live, payload(ti, NOW));
   assert.deepEqual(d.grant, [{role: 'TI'}]);
-  assert.equal(d.revoke.length, 3);
-  // Al desmarcar TI se pueden marcar otras funciones de nuevo.
-  assert.ok(toggle(toggle(ti, 'TI', null, false, live), 'PROFESIONAL', 3, true, live).has(keyOf('PROFESIONAL', 3)));
+  assert.equal(d.revoke.length, 0);
+  // Con TI marcada se agregan otras funciones y desmarcarla no quita las demas.
+  const more = toggle(ti, 'PROFESIONAL', 6, true, live);
+  assert.ok(more.has(keyOf('PROFESIONAL', 6)) && more.has(keyOf('TI', null)));
+  assert.deepEqual([...toggle(more, 'TI', null, false, live).keys()].sort(), [...initial(live).keys(), keyOf('PROFESIONAL', 6)].sort());
 });
 
 test('dos periodos de la misma funcion y ambito se detectan', () => {
@@ -101,7 +101,7 @@ test('el contador de cada tarjeta sale del mismo perfil que la matriz', () => {
   profile = toggle(profile, 'ADMINISTRATIVO', 3, true, live);
   assert.equal(countIn(profile, 3), 2);
   assert.equal(countIn(profile, 6), 0);
-  assert.equal(countIn(toggle(profile, 'TI', null, true, live), 3), 0);
+  assert.equal(countIn(toggle(profile, 'TI', null, true, live), 3), 2, 'TI no quita las funciones por ambito');
 });
 
 test('solo ambitos con funciones: incluye los que la cuenta tenia y los abiertos', () => {

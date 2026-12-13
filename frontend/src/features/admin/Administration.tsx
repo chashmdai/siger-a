@@ -22,7 +22,7 @@ const REJECTION_LABELS: Record<string, string> = {
   ANTECEDENTE_RUN_DISTINTO: 'Identidad distinta de la esperada',
   ANTECEDENTE_YA_ENTREGADO: 'Solicitud con entrega previa',
 };
-const WARNING_TITLES: Record<string, string> = {SIN_TI_PERMANENTE: 'Sin cuenta TI permanente', TI_INCOMPATIBLE: 'Cuentas con TI incompatible', HITOS_OMITIDOS: 'Hitos reconstruidos con omisiones',
+const WARNING_TITLES: Record<string, string> = {SIN_TI_PERMANENTE: 'Sin cuenta TI permanente', HITOS_OMITIDOS: 'Hitos reconstruidos con omisiones',
   LIBERACION_ORIGEN_ACTIVA: 'Rige el modo de emergencia D17 (liberación por análisis en origen)', LIBERACION_ORIGEN_INVALIDA: 'Liberación por análisis en origen sin efecto',
   LIBERACION_ORIGEN_CON_MOTOR: 'Liberación por análisis en origen con motor configurado',
   REGION_SIN_SEDE: 'Regiones sin una sede activa ni el nivel central que las atienda'};
@@ -44,7 +44,6 @@ export default function Administration({ctx, auditOnly}: {ctx: Context; auditOnl
   // 0.9.4: Cuentas, Estructura y Funciones en pestanas; antes, una sola pagina de tres tablas.
   const [tab, setTab] = useState<'cuentas' | 'estructura' | 'funciones'>('cuentas');
   const [now] = useState(() => Date.now());
-  const openProfile = (id: unknown) => {const account = list(data, 'users').find(u => number(u, 'id') === Number(id)); if (account) setProfile(account);};
 
   const createUser = () => ctx.act({title: 'Crear cuenta individual', type: 'STAFF_CREATE', id: null, revision: null, fields: [
     {key: 'username', label: 'Usuario (minúsculas, puntos o guiones)', required: true, max: 64},
@@ -128,14 +127,6 @@ export default function Administration({ctx, auditOnly}: {ctx: Context; auditOnl
     {list(data, 'warnings').map(w => <Callout key={text(w, 'code')} tone='warn' role='status' title={WARNING_TITLES[text(w, 'code')] ?? 'Aviso de administración'}>{text(w, 'message')}</Callout>)}
     {profile && <ProfileDialog ctx={ctx} account={profile} grants={list(data, 'grants')} close={() => setProfile(null)}/>}
     {!auditOnly && <>
-      {list(data, 'incompatibilities').length > 0 && <Panel title='Incompatibilidades por resolver' icon='alert' count={list(data, 'incompatibilities').length} description='Cuentas que combinan TI con otras funciones (heredadas de versiones anteriores). TI no puede tener otras funciones: deja en el perfil solo TI o solo las demás.'>
-        <Table rows={list(data, 'incompatibilities')} columns={[
-          {name: 'Usuario', render: r => <code>{text(r, 'username')}</code>},
-          {name: 'Nombre', render: r => <span className='cell-strong'>{text(r, 'name')}</span>},
-          {name: 'Funciones', render: r => ((r.roles ?? []) as string[]).map(code => humanize(code, ROLE_LABELS)).join(', ')},
-          {name: 'Acción', render: r => number(r, 'id') === ctx.user.id ? <span className='muted'>Otra cuenta TI debe resolverla</span> : <button className='sm' onClick={() => openProfile(r.id)}>Abrir perfil</button>},
-        ]}/>
-      </Panel>}
       {ti && <div className="segmented admin-tabs" role="group" aria-label="Sección de administración">
         <button aria-pressed={tab === 'cuentas'} onClick={() => setTab('cuentas')}>Cuentas <span className="panel-count">{list(data, 'users').length}</span></button>
         <button aria-pressed={tab === 'estructura'} onClick={() => setTab('estructura')}>Estructura <span className="panel-count">{list(data, 'structure').length}</span></button>

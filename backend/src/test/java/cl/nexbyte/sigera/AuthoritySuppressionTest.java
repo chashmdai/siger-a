@@ -83,15 +83,14 @@ class AuthoritySuppressionTest {
         var admin=queries.administration(access.actor("ti.sintetica"));
         assertTrue(list(admin,"users").stream().noneMatch(u->n(u,"id")==actor));
 
-        // La cuenta que combina TI con otra funcion no se toca: se lista y se avisa (pantalla y log, sin datos personales).
+        // D100 (1.0.0): la cuenta que combina TI con otra funcion es valida; no se toca ni genera aviso.
         assertNull(db.one("SELECT revoked_at FROM role_assignment WHERE user_id=? AND role_code='PROFESIONAL'",mixed).get("revoked_at"));
-        var conflicts=list(admin,"incompatibilities");
-        assertEquals(1,conflicts.size());assertEquals(mixed,n(conflicts.getFirst(),"id"));assertEquals(List.of("PROFESIONAL","TI"),conflicts.getFirst().get("roles"));
+        assertFalse(admin.containsKey("incompatibilities"));
         // 0.7.0 (D19): sin sedes ni cobertura del nivel central, las 16 regiones del catalogo quedan sin atencion.
-        assertEquals(List.of("TI_INCOMPATIBLE","REGION_SIN_SEDE"),list(admin,"warnings").stream().map(w->s(w,"code")).toList());
+        assertEquals(List.of("REGION_SIN_SEDE"),list(admin,"warnings").stream().map(w->s(w,"code")).toList());
         assertEquals(16L,n(list(admin,"warnings").getLast(),"count"));
         bootstrap.warnAdministration();
-        assertTrue(output.getAll().contains("Administracion: TI_INCOMPATIBLE (cantidad 1)"));
+        assertFalse(output.getAll().contains("TI_INCOMPATIBLE"));
         assertTrue(output.getAll().contains("Administracion: REGION_SIN_SEDE (cantidad 16)"));
         assertFalse(output.getAll().contains("mixta.sintetica"));
         // Una identidad tecnica alterada (habilitada) detiene la rutina: falla cerrado.
@@ -115,12 +114,11 @@ class AuthoritySuppressionTest {
         bootstrap.warnAdministration();
         assertTrue(output.getAll().contains("Administracion: SIN_TI_PERMANENTE"));
 
-        // Rechazos sin cambios: fundamento corto, usuario invalido, cuenta con otras funciones (D2), cuenta nueva sin
-        // nombre o con ambito inexistente, identidad tecnica.
+        // Rechazos sin cambios: fundamento corto, usuario invalido, cuenta nueva sin nombre o con ambito inexistente,
+        // identidad tecnica.
         for(var bad:List.<org.junit.jupiter.api.function.Executable>of(
                 ()->recovery.recover("nueva.ti","Nueva TI","UGI","corto"),
                 ()->recovery.recover("x","Nueva TI","UGI",ACT),
-                ()->recovery.recover("mixta.sintetica","","",ACT),
                 ()->recovery.recover("nueva.ti","","UGI",ACT),
                 ()->recovery.recover("nueva.ti","Nueva TI","NO-EXISTE",ACT)))
             assertThrows(IllegalStateException.class,bad);
@@ -161,5 +159,15 @@ class AuthoritySuppressionTest {
         assertEquals(ugi,n(fresh,"home_scope"));assertTrue(b(fresh,"must_change"));assertFalse(b(fresh,"technical"));
         assertEquals(1,db.count("SELECT COUNT(*) FROM audit_event WHERE action='CUENTA_CREADA' AND actor_id=? AND resource_id=?",actor,created.user()));
         assertTrue(access.actor("nueva.ti").role(Roles.TI));
+
+        // D100: una cuenta con TI y otras funciones se recupera conservando las demas; su TI con termino se reemplaza.
+        db.update("UPDATE role_assignment SET revoked_at=? WHERE user_id=? AND role_code='TI' AND revoked_at IS NULL",System.currentTimeMillis(),created.user());
+        long professional=n(db.one("SELECT id FROM role_assignment WHERE user_id=? AND role_code='PROFESIONAL'",mixed),"id");
+        var again=recovery.recover("mixta.sintetica","","",ACT);
+        assertEquals(mixed,again.user());assertFalse(again.created());
+        assertNull(revoked(professional),"conserva su funcion profesional");
+        assertEquals(1,db.count("SELECT COUNT(*) FROM role_assignment WHERE user_id=? AND role_code='TI' AND revoked_at IS NULL AND valid_until IS NULL",mixed));
+        var recovered=access.actor("mixta.sintetica");
+        assertTrue(recovered.role(Roles.TI)&&recovered.role("PROFESIONAL"));
     }
 }

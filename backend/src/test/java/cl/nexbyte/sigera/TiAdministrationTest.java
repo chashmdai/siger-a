@@ -12,7 +12,7 @@ import org.springframework.test.context.ActiveProfiles;
 import static org.junit.jupiter.api.Assertions.*;
 import static cl.nexbyte.sigera.Db.*;
 
-/** 0.5.0 (D1, D2): TI administra funciones y subrogancias, no combina funciones y no lee expedientes. */
+/** 0.5.0 (D1) y 1.0.0 (D100): TI administra funciones y subrogancias, se combina con otras funciones y por si sola no lee expedientes. */
 @SpringBootTest(webEnvironment=SpringBootTest.WebEnvironment.NONE,properties={
     "spring.datasource.url=jdbc:h2:mem:sigerati;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1",
     "siger.seed-demo=true","siger.data=./target/test-ti-${random.uuid}"})
@@ -120,13 +120,13 @@ class TiAdministrationTest {
         assertEquals(409,status("ti","GRANT_CREATE",null,null,early));
         assertEquals(lectura,db.count("SELECT COUNT(*) FROM role_assignment WHERE user_id=? AND role_code='LECTURA'",multi));
 
-        // D2: TI es incompatible con cualquier otra funcion, en ambos sentidos.
-        assertEquals(409,status("ti","GRANT_CREATE",null,null,grant(multi,"TI",null)));
+        // D100 (1.0.0): TI se combina con otras funciones, en ambos sentidos; nadie se otorga funciones a si mismo.
         long backup=run("ti","STAFF_CREATE",null,null,Map.of("username","ti.respaldo","name","TI respaldo sintetica","scope_id",scope("UGI"),"password",PASSWORD,"reason","Alta sintetica")).id();
         run("ti","GRANT_CREATE",null,null,grant(backup,"TI",null));
-        assertEquals(409,status("ti","GRANT_CREATE",null,null,grant(backup,"PROFESIONAL",reqScope)));
-        assertEquals(409,status("ti","GRANT_CREATE",null,null,grant(backup,"DISTRIBUIDOR",null)));
-        assertEquals(1,db.count("SELECT COUNT(*) FROM role_assignment WHERE user_id=?",backup));
+        run("ti","GRANT_CREATE",null,null,grant(backup,"PROFESIONAL",reqScope));
+        run("ti","GRANT_CREATE",null,null,grant(backup,"DISTRIBUIDOR",null));
+        assertEquals(3,db.count("SELECT COUNT(*) FROM role_assignment WHERE user_id=?",backup));
+        assertEquals(409,status("ti","GRANT_CREATE",null,null,grant(user("ti"),"PROFESIONAL",reqScope)),"autootorgamiento");
 
         // Revocacion: conserva la fila, no repite y no aplica a la propia cuenta.
         long administrative=grantId(multi,"ADMINISTRATIVO");
@@ -162,10 +162,10 @@ class TiAdministrationTest {
         assertTrue(list(workspace,"substitutions").stream().anyMatch(x->n(x,"id")==scheduled&&s(x,"state").equals("PROGRAMADA")));
         var forTi=queries.administration(access.actor("ti"));
         assertTrue(list(forTi,"grants").stream().anyMatch(g->n(g,"id")==administrative&&g.get("revoked_at")!=null));
-        // Instancia sana: sin incompatibilidades (la rutina de supresion no encontro AUTORIDAD en las semillas) y, como
+        // Instancia sana (la rutina de supresion no encontro AUTORIDAD en las semillas) y, como
         // unico aviso, REGION_SIN_SEDE (0.7.0, D19): la demo solo tiene REG-DEMO (05) y ninguna cobertura del nivel central.
         assertEquals(List.of("REGION_SIN_SEDE"),list(forTi,"warnings").stream().map(w->s(w,"code")).toList());
-        assertEquals(15L,n(list(forTi,"warnings").getFirst(),"count"));assertTrue(list(forTi,"incompatibilities").isEmpty());
+        assertEquals(15L,n(list(forTi,"warnings").getFirst(),"count"));assertFalse(forTi.containsKey("incompatibilities"));
         assertEquals(0,db.count("SELECT COUNT(*) FROM role_assignment WHERE role_code='AUTORIDAD'"));
         assertFalse(list(forTi,"users").isEmpty());assertFalse(list(forTi,"designations").isEmpty());assertFalse(list(forTi,"substitutions").isEmpty());
         var forAudit=queries.administration(access.actor("auditoria"));

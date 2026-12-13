@@ -283,7 +283,7 @@ class ReportsTest {
         assertFalse(Reports.canReportPeople(access.actor("rep.mixto")));
         assertEquals(403,assertThrows(Problem.class,()->report("rep.mixto",q("REQ_TOTAL","2026-03-01","2026-03-31","PERSONA"))).status);
         assertEquals(403,assertThrows(Problem.class,()->report("rep.solo.personas",q("REQ_TOTAL",null,null))).status);
-        // TI (D2) y cuentas operativas sin REPORTES: 403.
+        // TI sola (la funcion TI no concede reportes, D100) y cuentas operativas sin REPORTES: 403.
         for(var who:List.of("ti",HEAD,"auditoria","gabinete"))assertEquals(403,assertThrows(Problem.class,()->report(who,q("VOLUMEN",null,null))).status,who);
         // Limite de filas: 409 con la indicacion de acotar; acotando el ambito, el mismo reporte responde.
         reports.limit=2;
@@ -333,10 +333,13 @@ class ReportsTest {
         long reportes=n(db.one("SELECT id FROM role_assignment WHERE user_id=? AND role_code='REPORTES' AND revoked_at IS NULL",other),"id");
         assertEquals(409,assertThrows(Problem.class,()->run("ti","GRANT_REVOKE",null,reportes,Map.of("reason","Revoca")))
             .status);
-        // TI no combina con REPORTES (D2), en ningun sentido.
-        assertThrows(Problem.class,()->run("ti","GRANT_CREATE",null,null,Map.of("user_id",ti,"role","REPORTES","from_at",Instant.now().toString(),"reason","Autoconcesion")));
-        var mixed=assertThrows(Problem.class,()->run("ti","PROFILE_SET","staff",other,Map.of("grants",List.of(Map.of("role","TI"),Map.of("role","REPORTES")),"reason","Mezcla")));
-        assertTrue(mixed.getMessage().contains("TI es incompatible"),mixed.getMessage());
+        // D100: nadie se otorga funciones; TI se combina con REPORTES en el perfil de otra cuenta y entonces consulta reportes.
+        assertEquals("No puedes otorgarte funciones.",assertThrows(Problem.class,()->run("ti","GRANT_CREATE",null,null,Map.of("user_id",ti,"role","REPORTES","from_at",Instant.now().toString(),"reason","Autoconcesion"))).getMessage());
+        reporter("rep.ti","REPORTES@UPR");long combined=user("rep.ti");
+        run("ti","PROFILE_SET","staff",combined,Map.of("grants",List.of(Map.of("role","TI"),Map.of("role","REPORTES")),"reason","TI y Reportes"));
+        var both=access.actor("rep.ti");
+        assertTrue(both.role(Roles.TI)&&Reports.canReport(both));
+        assertEquals(report("rep.inst",q("VOLUMEN",null,null)),report("rep.ti",q("VOLUMEN",null,null)),"mismas cifras que REPORTES institucional sin TI");
         // Catalogo y sesion.
         assertTrue(Roles.json().contains(Map.of("code","REPORTES","reach","OPCIONAL","group","REPORTES")));
         assertTrue(Reports.canReportPeople(access.actor("rep.upd")));
@@ -467,10 +470,13 @@ class ReportsTest {
         long reportes=n(db.one("SELECT id FROM role_assignment WHERE user_id=? AND role_code='REPORTES' AND revoked_at IS NULL",id),"id");
         var revoke=assertThrows(Problem.class,()->run("ti","GRANT_REVOKE",null,reportes,Map.of("reason","Revoca")));
         assertEquals(409,revoke.status);assertTrue(revoke.getMessage().contains("Exportacion"),revoke.getMessage());
-        // TI no combina con EXPORTACION (D2) y el catalogo la publica con ambito opcional.
-        assertThrows(Problem.class,()->run("ti","GRANT_CREATE",null,null,Map.of("user_id",ti,"role","EXPORTACION","from_at",Instant.now().toString(),"reason","Autoconcesion")));
-        var mixed=assertThrows(Problem.class,()->run("ti","PROFILE_SET","staff",id,Map.of("grants",List.of(Map.of("role","TI"),Map.of("role","EXPORTACION")),"reason","Mezcla")));
-        assertTrue(mixed.getMessage().contains("TI es incompatible"),mixed.getMessage());
+        // D100: nadie se otorga EXPORTACION; TI combinada con REPORTES y EXPORTACION exporta como sin TI. El catalogo la
+        // publica con ambito opcional.
+        assertEquals("No puedes otorgarte funciones.",assertThrows(Problem.class,()->run("ti","GRANT_CREATE",null,null,Map.of("user_id",ti,"role","EXPORTACION","from_at",Instant.now().toString(),"reason","Autoconcesion"))).getMessage());
+        reporter("rep.ti.exp","REPORTES@UPD");long combined=user("rep.ti.exp");
+        run("ti","PROFILE_SET","staff",combined,Map.of("grants",List.of(Map.of("role","TI"),Map.of("role","REPORTES","scope_id",scope("UPD")),Map.of("role","EXPORTACION","scope_id",scope("UPD"))),"reason","TI y Exportacion de UPD"));
+        assertEquals(Reports.exportGrants(access.actor("rep.exp.perfil")),Reports.exportGrants(access.actor("rep.ti.exp")));
+        assertTrue(Reports.canExport(access.actor("rep.ti.exp")));
         assertTrue(Roles.json().contains(Map.of("code","EXPORTACION","reach","OPCIONAL","group","REPORTES")));
     }
 }

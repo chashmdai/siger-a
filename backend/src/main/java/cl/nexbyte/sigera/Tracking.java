@@ -32,7 +32,7 @@ public class Tracking {
 
     @SuppressWarnings("unchecked")
     public Map<String,Object> track(Actor a,String kind,long id){
-        // Misma puerta que la busqueda (G08b): TI y AUDITORIA sola reciben 403.
+        // Misma puerta que la busqueda (G08b): TI sola y AUDITORIA sola reciben 403.
         if(!a.readsRecords())Problem.denied();
         if(!KINDS.contains(kind))throw new Problem(400,"Tipo de registro desconocido.");
         var v=boards.visibility(a);

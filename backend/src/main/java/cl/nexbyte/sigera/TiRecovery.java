@@ -24,7 +24,7 @@ import static cl.nexbyte.sigera.Db.*;
  * y sin termino: con una TI vigente, la administracion se hace por la interfaz y aqui se rechaza.
  * - Cuenta existente: se habilita y recibe clave temporal con cambio obligatorio. Conserva su TI permanente si la tiene
  *   (solo estaba deshabilitada); si no, se revocan sus TI con termino o programadas y recibe TI desde ahora sin
- *   termino. Debe no tener otras funciones vigentes o programadas (D2); si las tiene, se usa otra cuenta o una nueva.
+ *   termino. Sus otras funciones vigentes o programadas se conservan (D100).
  * - Cuenta nueva: exige nombre y ambito de adscripcion habilitado.
  * Todo en una transaccion con el lock global, auditado a nombre de sistema:actualizacion con el fundamento del acto
  * institucional. La clave temporal va solo a un archivo privado nuevo en siger.data; nunca al log.
@@ -82,8 +82,6 @@ class TiRecovery {
             }else{
                 if(b(rows.getFirst(),"technical"))throw new IllegalStateException("Una identidad tecnica no puede recibir TI.");
                 id=n(rows.getFirst(),"id");
-                if(db.count("SELECT COUNT(*) FROM role_assignment WHERE user_id=? AND role_code<>'TI' AND revoked_at IS NULL AND (valid_until IS NULL OR valid_until>?)",id,now)>0)
-                    throw new IllegalStateException("La cuenta tiene otras funciones vigentes o programadas y TI es incompatible con ellas (D2): usa otra cuenta o crea una nueva.");
                 db.update("UPDATE staff SET enabled=TRUE,password_hash=?,must_change=TRUE,security_version=security_version+1 WHERE id=?",passwords.encode(pass),id);
                 db.audit(actor,"CUENTA_ACTUALIZADA","USUARIO",id,null,note);
                 db.audit(actor,"CLAVE_TEMPORAL_REPUESTA","USUARIO",id,null,note);

@@ -14,8 +14,8 @@ import static cl.nexbyte.sigera.Db.*;
 /**
  * Inicializacion institucional con funcionarios y funciones reales en el mismo archivo (instancia de validacion o
  * produccion sin datos de prueba): cuentas con clave temporal y cambio obligatorio, funciones con su fundamento y las
- * mismas restricciones que GRANT_CREATE y PROFILE_SET (una jefatura por ambito, varios distribuidores, TI como funcion
- * unica; AUTORIDAD suprimida).
+ * mismas restricciones que GRANT_CREATE y PROFILE_SET (una jefatura por ambito, varios distribuidores, TI combinable
+ * desde 1.0.0, D100; AUTORIDAD suprimida).
  */
 @SpringBootTest(webEnvironment=SpringBootTest.WebEnvironment.NONE,properties={
     "spring.datasource.url=jdbc:h2:mem:sigera_institucional_staff;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1"})
@@ -76,7 +76,6 @@ class InstitutionalStaffTest {
     @Test void funcionesInvalidasSeRechazanAntesDeEscribir()throws Exception{
         long before=db.count("SELECT COUNT(*) FROM staff");
         String twoHeads=STAFF.replace("{\"funcion\":\"PROFESIONAL\",\"ambito\":\"UPR-REQ\"}]}]}","{\"funcion\":\"JEFATURA\",\"ambito\":\"UPR-REQ\"}]}]}");
-        String tiCombined=STAFF.replace("[{\"funcion\":\"PROFESIONAL\",\"ambito\":\"UPR-REQ\"}]}]}","[{\"funcion\":\"TI\"},{\"funcion\":\"PROFESIONAL\",\"ambito\":\"UPR-REQ\"}]}]}");
         String tiWithScope=STAFF.replace("[{\"funcion\":\"PROFESIONAL\",\"ambito\":\"UPR-REQ\"}]}]}","[{\"funcion\":\"TI\",\"ambito\":\"UGI\"}]}]}");
         String sameTwice=STAFF.replace("[{\"funcion\":\"PROFESIONAL\",\"ambito\":\"UPR-REQ\"}]}]}","[{\"funcion\":\"PROFESIONAL\",\"ambito\":\"UPR-REQ\"},{\"funcion\":\"PROFESIONAL\",\"ambito\":\"UPR-REQ\"}]}]}");
         String authority=STAFF.replace("[{\"funcion\":\"PROFESIONAL\",\"ambito\":\"UPR-REQ\"}]}]}","[{\"funcion\":\"AUTORIDAD\",\"ambito\":\"UPR-REQ\"}]}]}");
@@ -99,25 +98,26 @@ class InstitutionalStaffTest {
         String centralInvalid=STAFF.replace("\"coberturaNivelCentral\":[\"13\"]","\"coberturaNivelCentral\":[\"99\"]");
         String centralRepeated=STAFF.replace("\"coberturaNivelCentral\":[\"13\"]","\"coberturaNivelCentral\":[\"13\",\"13\"]");
         String centralNotList=STAFF.replace("\"coberturaNivelCentral\":[\"13\"]","\"coberturaNivelCentral\":\"13\"");
-        // Gestion estadistica (0.8.0, D43): exige REPORTES en el mismo alcance y no se combina con TI.
+        // Gestion estadistica (0.8.0, D43): exige REPORTES en el mismo alcance.
         String statsAlone=STAFF.replace("[{\"funcion\":\"PROFESIONAL\",\"ambito\":\"UPR-REQ\"}]}]}","[{\"funcion\":\"GESTION_ESTADISTICA\"}]}]}");
         String statsOtherScope=STAFF.replace("[{\"funcion\":\"PROFESIONAL\",\"ambito\":\"UPR-REQ\"}]}]}","[{\"funcion\":\"REPORTES\",\"ambito\":\"UPR-REQ\"},{\"funcion\":\"GESTION_ESTADISTICA\"}]}]}");
-        String statsWithTi=STAFF.replace("[{\"funcion\":\"PROFESIONAL\",\"ambito\":\"UPR-REQ\"}]}]}","[{\"funcion\":\"TI\"},{\"funcion\":\"REPORTES\"},{\"funcion\":\"GESTION_ESTADISTICA\"}]}]}");
         int i=0;
-        for(String bad:List.of(twoHeads,tiCombined,tiWithScope,sameTwice,authority,repeated,unknownScope,centralWithScope,
+        for(String bad:List.of(twoHeads,tiWithScope,sameTwice,authority,repeated,unknownScope,centralWithScope,
                                headInSite,siteWithoutRegion,unknownRegion,closedSite,badOpening,centralWithRegion,
                                coverageWithOwnRegion,coverageRepeated,coverageInvalid,coverageNotList,coverageNotText,coverageInCentral,centralInvalid,centralRepeated,centralNotList,
-                               statsAlone,statsOtherScope,statsWithTi)){
+                               statsAlone,statsOtherScope)){
             assertNotEquals(STAFF,bad,"caso "+i);
             Path f=DIR.resolve("invalido-"+(i++)+".json");Files.writeString(f,bad);
             var e=assertThrows(IllegalStateException.class,()->bootstrap.institutional(f));
             assertTrue(e.getMessage().startsWith("Archivo de inicializacion institucional invalido"),e.getMessage());
         }
         assertEquals(before,db.count("SELECT COUNT(*) FROM staff"));
-        // Desde 0.5.0 (D3, D2): varios distribuidores y un funcionario solo con TI son validos; la validacion completa
-        // pasa y se detiene ante el archivo de accesos ya creado en esta instancia.
+        // Desde 0.5.0 (D3) varios distribuidores y un funcionario solo con TI son validos y, desde 1.0.0 (D100), TI
+        // combinada con otras funciones; la validacion completa pasa y se detiene ante el archivo de accesos ya creado.
         String accepted=STAFF.replace("[{\"funcion\":\"PROFESIONAL\",\"ambito\":\"UPR-REQ\"}]}]}","[{\"funcion\":\"DISTRIBUIDOR\"}]},"
             +"{\"usuario\":\"segunda.ti\",\"nombre\":\"Segunda TI\",\"ambito\":\"UGI\",\"funciones\":[{\"funcion\":\"TI\"}]},"
+            +"{\"usuario\":\"ti.profesional\",\"nombre\":\"TI y profesional\",\"ambito\":\"UGI\",\"funciones\":[{\"funcion\":\"TI\"},{\"funcion\":\"PROFESIONAL\",\"ambito\":\"UPR-REQ\"}]},"
+            +"{\"usuario\":\"ti.estudios\",\"nombre\":\"TI y estudios\",\"ambito\":\"UGI\",\"funciones\":[{\"funcion\":\"TI\"},{\"funcion\":\"REPORTES\"},{\"funcion\":\"GESTION_ESTADISTICA\"}]},"
             +"{\"usuario\":\"estudios\",\"nombre\":\"Estudios\",\"ambito\":\"UPR-REQ\",\"funciones\":[{\"funcion\":\"REPORTES\",\"ambito\":\"UPR-REQ\"},{\"funcion\":\"GESTION_ESTADISTICA\",\"ambito\":\"UPR-REQ\"}]}]}");
         Path ok=DIR.resolve("valido-0.5.0.json");Files.writeString(ok,accepted);
         assertTrue(assertThrows(IllegalStateException.class,()->bootstrap.institutional(ok)).getMessage().startsWith("Existe un archivo de acceso anterior"));

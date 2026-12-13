@@ -373,10 +373,9 @@ public class Queries {
         result.put("users",ti?db.rows("SELECT id,username,name,email,enabled,home_scope,must_change,security_version FROM staff WHERE technical=FALSE ORDER BY id"):List.of());
         result.put("grants",ti?db.rows("SELECT g.id,g.user_id,g.role_code,g.scope_id,g.valid_from,g.valid_until,g.revoked_at,g.granted_by,g.basis FROM role_assignment g JOIN staff u ON u.id=g.user_id WHERE u.technical=FALSE ORDER BY g.id"):List.of());
         result.put("designations",ti?db.rows("SELECT * FROM substitution_designation ORDER BY id DESC"):List.of());
-        // Avisos de la instancia (sin datos de personas) e incompatibilidades por resolver (D2; heredadas de 0.4.0).
+        // Avisos de la instancia (sin datos de personas).
         var warnings=new ArrayList<>(Personnel.warnings(db));warnings.addAll(origin.warnings());
         result.put("warnings",warnings);
-        result.put("incompatibilities",ti?Personnel.tiConflicts(db):List.of());
         result.put("structure",ti?structure():List.of());
         // Cobertura del nivel central (D18): regiones vigentes, historia de periodos y revision para la concurrencia optimista.
         if(ti){var central=new LinkedHashMap<String,Object>();central.put("regions",Territory.load(db).central());central.put("history",Territory.history(db,null));central.put("revision",Territory.centralRevision(db));result.put("central_coverage",central);}

@@ -10,7 +10,7 @@ import org.springframework.test.context.ActiveProfiles;
 import static org.junit.jupiter.api.Assertions.*;
 import static cl.nexbyte.sigera.Db.*;
 
-/** 0.5.0 (D2, D3): PROFILE_SET fija en un acto las funciones de una cuenta, con diferencia, validacion previa y un solo epoch. */
+/** 0.5.0 (D3) y 1.0.0 (D100): PROFILE_SET fija en un acto las funciones de una cuenta, con diferencia, validacion previa y un solo epoch. */
 @SpringBootTest(webEnvironment=SpringBootTest.WebEnvironment.NONE,properties={
     "spring.datasource.url=jdbc:h2:mem:sigeraprofile;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1",
     "siger.seed-demo=true","siger.data=./target/test-profile-${random.uuid}"})
@@ -109,7 +109,6 @@ class ProfileSetTest {
         // Cada perfil revocaria ADMINISTRATIVO y ademas viola una regla: nada debe quedar escrito.
         Map<String,Object[]> cases=new LinkedHashMap<>();
         cases.put("jefatura ya ocupada",new Object[]{409,List.of(keep,f("DIRECCION","UPR"))});
-        cases.put("TI con otra funcion",new Object[]{409,List.of(keep,f("TI",null))});
         cases.put("entrada repetida",new Object[]{409,List.of(keep,f("PROFESIONAL","UPR-REQ"))});
         cases.put("rol suprimido",new Object[]{409,List.of(keep,f("AUTORIDAD","UPR"))});
         cases.put("rol inexistente",new Object[]{409,List.of(keep,f("SUPERUSUARIO",null))});
@@ -134,14 +133,15 @@ class ProfileSetTest {
     }
 
     @Test void tiEnUnSoloActoYPerfilVacio(){
-        // D2 se evalua sobre el estado final: el mismo acto revoca lo operativo y otorga TI.
+        // D100 (1.0.0): TI se combina con otras funciones; el mismo acto puede reemplazar lo operativo por TI o sumarla.
         long acct=account("perfil.ti","PROFESIONAL","UPR-REQ","ADMINISTRATIVO","UPR-REQ");
         set(acct,List.of(f("TI",null)));
         assertEquals(1,active(acct));assertTrue(access.actor("perfil.ti").role(Roles.TI));
-        assertEquals(409,refuseSet(acct,List.of(f("TI",null),f("LECTURA","UPD"))).status);
+        set(acct,List.of(f("TI",null),f("LECTURA","UPD")));
+        assertEquals(2,active(acct));var both=access.actor("perfil.ti");assertTrue(both.role(Roles.TI)&&both.role("LECTURA"));
         // Perfil vacio: revoca todo y la cuenta sigue existiendo (queda la TI permanente de la instancia).
         set(acct,List.of());
-        assertEquals(0,active(acct));assertEquals(3,events(acct,"FUNCION_REVOCADA"));
+        assertEquals(0,active(acct));assertEquals(4,events(acct,"FUNCION_REVOCADA"));
         assertNotNull(db.one("SELECT id FROM staff WHERE id=?",acct));
     }
 

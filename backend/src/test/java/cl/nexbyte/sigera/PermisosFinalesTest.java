@@ -23,8 +23,8 @@ import static org.junit.jupiter.api.Assertions.*;
  * RequestMappingHandlerMapping, estan clasificadas en {@link #ROUTES}; una ruta nueva sin clasificar (o una clasificada que
  * ya no existe) hace fallar la prueba. Por HTTP real:
  * - toda ruta no publica responde 401 sin sesion (con el token CSRF de la sesion anonima);
- * - las rutas estadisticas y de reportes responden 403 a TI, tambien con una concesion inconsistente (TI con REPORTES,
- *   EXPORTACION y GESTION_ESTADISTICA insertadas por SQL), sin auditar una consulta ni una exportacion;
+ * - las rutas estadisticas y de reportes responden 403 a TI sola, sin auditar una consulta ni una exportacion, y TI
+ *   combinada con las funciones de reportes responde como esas funciones sin TI (D100);
  * - sus POST sin CSRF responden 403 a una cuenta con REPORTES y EXPORTACION, y un GET sobre ellas responde 405 con Allow POST.
  * Las reglas por ruta (cifras, alcance, 400/409/429/503) estan en StatQueryHttpTest, StatCutHttpTest, StatTimeoutHttpTest,
  * StatExportTest, ReportsTest y LoginPasswordTest; esta clase solo fija que ninguna ruta quede fuera.
@@ -71,7 +71,7 @@ class PermisosFinalesTest {
         r("GET /api/documents/{id}/regularization",Kind.OTRA,"/documents/1/regularization",null);
         r("POST /api/documents/{id}/scan",Kind.OTRA,"/documents/1/scan",null);
         r("GET /api/documents/{id}/download",Kind.OTRA,"/documents/1/download",null);
-        // Estadisticas (E08-E13): REPORTES en su alcance, nunca TI.
+        // Estadisticas (E08-E13): REPORTES en su alcance; la funcion TI no la concede (D100).
         r("POST /api/stats/query",Kind.ESTADISTICA,"/stats/query",QUERY);
         // Expedientes de la consulta rapida (B11b, D84): el mismo control que /stats/query.
         r("POST /api/stats/records",Kind.ESTADISTICA,"/stats/records","{\"query\":{\"measure\":\"REQ_CONSTITUIDOS\",\"period\":{\"type\":\"CUENTA_PUBLICA\",\"from\":\"2025-07-01\"}},\"page\":0,\"size\":25}");
@@ -86,7 +86,7 @@ class PermisosFinalesTest {
         r("POST /api/stats/series/preview",Kind.ESTADISTICA,"/stats/series/preview","{}");
         r("POST /api/stats/series/compare",Kind.ESTADISTICA,"/stats/series/compare","{}");
         r("POST /api/stats/series/{id}/export/{format}",Kind.ESTADISTICA,"/stats/series/1/export/csv","{}");
-        // Reportes de gestion y exportaciones (G11, G12): REPORTES o EXPORTACION, nunca TI.
+        // Reportes de gestion y exportaciones (G11, G12): REPORTES o EXPORTACION; la funcion TI no los concede (D100).
         r("POST /api/reports",Kind.REPORTES,"/reports","{\"report\":\"VOLUMEN\"}");
         r("POST /api/reports/export/{kind}",Kind.REPORTES,"/reports/export/REQ","{\"report\":\"VOLUMEN\"}");
         r("GET /api/export",Kind.REPORTES,"/export?kind=COM",null);
@@ -170,46 +170,53 @@ class PermisosFinalesTest {
         }
     }
 
-    @Test void tiNuncaEnEstadisticasNiReportes()throws Exception{
+    /**
+     * D100 (1.0.0): la funcion TI por si sola no consulta estadisticas ni reportes (403, sin auditar) ni lee expedientes
+     * (buscador y seguimiento, 403). Sustituye a D78: ya no hay concesion "inconsistente".
+     */
+    @Test void tiSolaNuncaEnEstadisticasNiReportes()throws Exception{
         var ti=new Browser(account("ti.final","TI"));
-        var mixed=new Browser(account("ti.mixta","TI","REPORTES","EXPORTACION","GESTION_ESTADISTICA","REPORTES_PERSONAS"));
         long before=audited();
         int checked=0;
         for(var e:ROUTES.entrySet()){
             if(e.getValue().kind()!=Kind.ESTADISTICA&&e.getValue().kind()!=Kind.REPORTES)continue;
             assertEquals(403,ti.call(method(e.getKey()),e.getValue(),true).statusCode(),e.getKey()+": TI");
-            // D78 (0.9.2, B04): tambien los reportes y sus exportaciones excluyen a TI con una concesion inconsistente.
-            assertEquals(403,mixed.call(method(e.getKey()),e.getValue(),true).statusCode(),e.getKey()+": TI con concesion inconsistente");
             checked++;
         }
         assertEquals(16,checked,"rutas estadisticas y de reportes (a mano; B11b agrega POST /api/stats/records)");
+        assertEquals(403,ti.call("POST",ROUTES.get("POST /api/search"),true).statusCode(),"buscador: TI sola no lee expedientes");
+        assertEquals(403,ti.call("GET",ROUTES.get("GET /api/tracking/{kind}/{id}"),true).statusCode(),"seguimiento: TI sola no lee expedientes");
         assertEquals(before,audited(),"ningun rechazo se audita como consulta o exportacion");
+        var session=mapper.readTree(ti.send("GET","/session",null,null,false).body()).path("user");
+        for(String flag:List.of("can_search","can_report","can_report_people","can_export","can_manage_stats"))
+            assertFalse(session.path(flag).asBoolean(),"TI sola: "+flag);
     }
 
     /**
-     * D78 (0.9.2, B04; hallazgo de E14): una cuenta TI con REPORTES y EXPORTACION insertadas fuera de la aplicacion no
-     * consulta ni exporta reportes y su sesion no los ofrece; una cuenta de reportes si. Administracion sigue avisando
-     * TI_INCOMPATIBLE.
+     * D100 (1.0.0, retira D78): TI combinada con REPORTES, EXPORTACION, REPORTES_PERSONAS y GESTION_ESTADISTICA responde
+     * en cada ruta estadistica y de reportes lo mismo que esas funciones sin TI, y su sesion ofrece lo mismo. La funcion TI
+     * no agrega ni quita nada.
      */
-    @Test void reportesSinTiInconsistente()throws Exception{
-        var rep=new Browser(account("rep.final","REPORTES","EXPORTACION"));
-        var mixed=new Browser(account("ti.reportes","TI","REPORTES","EXPORTACION","REPORTES_PERSONAS"));
-        int checked=0;
+    @Test void tiCombinadaConReportesRespondeComoReportes()throws Exception{
+        var rep=new Browser(account("rep.combinable","REPORTES","EXPORTACION","REPORTES_PERSONAS","GESTION_ESTADISTICA"));
+        var mixed=new Browser(account("ti.reportes","TI","REPORTES","EXPORTACION","REPORTES_PERSONAS","GESTION_ESTADISTICA"));
+        int checked=0,reports=0;
         for(var e:ROUTES.entrySet()){
-            if(e.getValue().kind()!=Kind.REPORTES)continue;
-            assertEquals(200,rep.call(method(e.getKey()),e.getValue(),true).statusCode(),e.getKey()+": cuenta de reportes");
-            assertEquals(403,mixed.call(method(e.getKey()),e.getValue(),true).statusCode(),e.getKey()+": TI con concesion inconsistente");
+            if(e.getValue().kind()!=Kind.ESTADISTICA&&e.getValue().kind()!=Kind.REPORTES)continue;
+            int expected=rep.call(method(e.getKey()),e.getValue(),true).statusCode();
+            assertEquals(expected,mixed.call(method(e.getKey()),e.getValue(),true).statusCode(),e.getKey()+": TI con reportes");
+            if(e.getValue().kind()==Kind.REPORTES){assertEquals(200,expected,e.getKey());reports++;}
             checked++;
         }
-        assertEquals(3,checked,"rutas de reportes (a mano)");
+        assertEquals(16,checked);assertEquals(3,reports,"rutas de reportes (a mano)");
         var allowed=mapper.readTree(rep.send("GET","/session",null,null,false).body()).path("user");
-        assertTrue(allowed.path("can_report").asBoolean());assertTrue(allowed.path("can_export").asBoolean());
-        var denied=mapper.readTree(mixed.send("GET","/session",null,null,false).body()).path("user");
-        assertTrue(denied.has("can_report"));
-        assertFalse(denied.path("can_report").asBoolean());assertFalse(denied.path("can_export").asBoolean());assertFalse(denied.path("can_report_people").asBoolean());
+        var combined=mapper.readTree(mixed.send("GET","/session",null,null,false).body()).path("user");
+        for(String flag:List.of("can_search","can_report","can_report_people","can_export","can_manage_stats"))
+            assertEquals(allowed.path(flag).asBoolean(),combined.path(flag).asBoolean(),flag);
+        assertTrue(combined.path("can_report").asBoolean()&&combined.path("can_export").asBoolean()&&combined.path("can_report_people").asBoolean()&&combined.path("can_manage_stats").asBoolean());
         var warnings=mapper.readTree(new Browser(account("ti.final","TI")).send("GET","/administration",null,null,false).body()).path("warnings");
         var codes=new ArrayList<String>();for(var w:warnings)codes.add(w.path("code").asString());
-        assertTrue(codes.contains("TI_INCOMPATIBLE"),"aviso de administracion: "+codes);
+        assertFalse(codes.contains("TI_INCOMPATIBLE"),"sin aviso de incompatibilidad: "+codes);
     }
 
     /** Vista previa del aviso de cierre (B12, D81): POST con CSRF, GET 405 con Allow POST (401 sin sesion: sinSesionSoloLasPublicas). */

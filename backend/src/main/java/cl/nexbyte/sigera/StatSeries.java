@@ -229,7 +229,7 @@ final class StatSeries {
     }
     private static List<Access.Grant> managers(Actor a){
         var m=Roles.ruling(a,Roles.GESTION_ESTADISTICA);
-        if(a.role(Roles.TI)||m.isEmpty())Problem.denied();
+        if(m.isEmpty())Problem.denied();
         return m;
     }
 

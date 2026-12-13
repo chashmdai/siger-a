@@ -18,7 +18,7 @@ export function menuFor(user: User, unread: number): MenuGroup[] {
   const groups: [string, [MenuItem, boolean][]][] = [
     ['Mi trabajo', [
       [{path: 'inicio', label: 'Inicio', icon: 'home', hint: 'Pendientes y cifras de tus funciones'}, true],
-      // Solo cuentas que leen expedientes (can_search lo decide el servidor): nunca TI ni AUDITORIA sola.
+      // Solo cuentas que leen expedientes (can_search lo decide el servidor): la funcion TI no concede lectura, ni AUDITORIA sola.
       [{path: 'buscar', label: 'Buscar persona o folio', icon: 'search', hint: 'RUN, nombre, documento o folio'}, user.can_search === true],
       [{path: 'tareas', label: 'Mis tareas', icon: 'tasks', hint: 'Recordatorios de tus Casos'}, operative],
       [{path: 'avisos', label: 'Mis avisos', icon: 'bell', badge: unread || undefined, hint: 'Avisos internos'}, true],
@@ -37,7 +37,7 @@ export function menuFor(user: User, unread: number): MenuGroup[] {
     ['Análisis', [
       // REPORTES vigente (can_report lo decide el servidor): cifras agregadas, sin datos de personas.
       [{path: 'reportes', label: 'Reportes de gestión', icon: 'chart', hint: 'Volumen, tiempos y antigüedad en horas y días hábiles'}, user.can_report === true],
-      // Explorador estadistico (E12): la misma regla (REPORTES vigente); TI nunca la tiene.
+      // Explorador estadistico (E12): la misma regla (REPORTES vigente); la funcion TI no la concede.
       [{path: 'estadisticas', label: 'Explorador estadístico', icon: 'layers', hint: 'Panorama, Figura 1 y cruces de cifras'}, user.can_report === true],
     ]],
     ['Administración', [

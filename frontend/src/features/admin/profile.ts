@@ -49,18 +49,15 @@ export function initial(live: Grant[]): Profile {
 }
 
 /**
- * Activa o quita una funcion. TI es incompatible con cualquier otra (D2): al marcarla quedan solo TI;
- * con TI marcada no se agregan otras. Una funcion que la cuenta ya tenia vuelve con sus fechas originales.
+ * Activa o quita una funcion. TI se marca como las demas (D100): se combina con otras funciones y por si sola no
+ * concede lectura. Una funcion que la cuenta ya tenia vuelve con sus fechas originales.
  */
 export function toggle(profile: Profile, role: string, scope: number | null, on: boolean, live: Grant[]): Profile {
   const key = keyOf(role, scope);
   if (!on) {const next = new Map(profile); next.delete(key); return next;}
-  if (role !== TI && hasTi(profile)) return profile;
   const original = initial(live).get(key) ?? {role, scope, from: null, until: null};
-  return role === TI ? new Map([[key, original]]) : new Map(profile).set(key, original);
+  return new Map(profile).set(key, original);
 }
-
-export const hasTi = (profile: Profile) => [...profile.values()].some(e => e.role === TI);
 
 const iso = (ms: number) => new Date(ms).toISOString();
 
