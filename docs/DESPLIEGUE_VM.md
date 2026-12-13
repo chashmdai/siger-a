@@ -1239,3 +1239,67 @@ sección 7.2 (`siger.mail.citizen.enabled=true`, `correo-graph.json` en modo GRA
 conforme). Resultado esperado: «Correo al ciudadano · Habilitado» en Auditoría y operación; al cerrar un REQ cuyo
 ingreso trae un correo declarado válido, el diálogo ofrece «Dar aviso de cierre de gestión», desmarcada, con la
 vista previa antes de confirmar; cerrar un Caso no ofrece el aviso. Las solicitudes de antecedentes (H-0.9.1) tienen sus propios requisitos.
+
+## 9. Actualización de 0.9.8 a 1.0.0 (UV-1.0.0 y U-1.0.0)
+
+Producción (DDN-SIGER) corre 0.9.8 con esquema 30 (confirmado por el responsable el 2026-12-10). 1.0.0 incluye 0.9.9
+(D97-D99, sección 8, que no se entregó por separado) y D100-D105: TI combinable, distribución mínima, estructura
+administrable, parametrización fuera del producto, terminología con ayuda contextual y notificaciones. Trae una
+migración, V31 (esquema 31), que agrega a `org_unit` la recepción (`receives`) y la revisión y marca la recepción en
+UPR, UPD, UEP y UGI, igual que la lista fija anterior. `scripts\` no cambia. Mantener la configuración de las
+integraciones durante la actualización. Las entregas sin ACK esperan en la cola del Formulario según la sección 5.
+
+**Requisito previo (D97), solo para producción.** El responsable cuenta con el respaldo escrito de la Defensoría para
+que el correo del Formulario lleve la comunicación completa. Sin ese respaldo no se actualiza producción. SIGER
+Validación usa datos sintéticos y no lo requiere.
+
+1. **UV-1.0.0. Ensayo previo en SIGER Validación.** Con la entrega de 1.0.0 y una ventana autorizada, el responsable
+   actualiza SIGER Validación en DDN-TEST-SIGER (`D:\sigervalidacion`) con el mismo paquete y la misma vía que usará en
+   producción, con su cuenta propietaria, su motor, un respaldo propio y destinos nuevos.
+   Verificar en una sesión nueva del navegador y ejecutar la sección 16 (revisión 1.0.0) de `docs/PRUEBAS_MANUALES.md`
+   con datos sintéticos. Si falla, detenerse e informar.
+2. **U-1.0.0.** Con UV-1.0.0 conforme y el respaldo escrito de D97, el responsable autoriza la ventana sin usuarios y
+   actualiza en DDN-SIGER desde la unidad `D:`. Verificar la huella del ZIP contra la entrega y comprobar en el
+   manifiesto la versión 1.0.0, el esquema 31, el commit de origen y `automatedTestsExecuted=true`.
+
+### Vías de actualización
+
+- **SIGER Updater.** Verificar que la entrega esté registrada en el catálogo del Updater y que coincidan el paquete,
+  las huellas, la versión y el esquema. Antes de aplicar la candidata debe haber respaldo vigente y restauración
+  verificada con `Restore-Check.ps1` del paquete candidato. Verificar que el proceso llegó a `COMPLETE`.
+- **Manual.** Usar los pasos U3 a U5 de la sección 5 con la cuenta propietaria: detener SIGER con su MySQL operativo,
+  respaldar en un destino nuevo, ensayar la restauración con `Restore-Check.ps1` del paquete candidato
+  (`restore-result.json` con `completed=true`) y ejecutar el `Update.ps1` instalado. Ejemplo para producción, con
+  `FECHA100` como sufijo del ZIP verificado.
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File 'D:\SIGER\scripts\Backup.ps1' -Root 'D:\SIGER' -Destination 'D:\Respaldos-SIGER\previo-1.0.0'
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File 'D:\Entregas\SIGER-FECHA100\scripts\Restore-Check.ps1' -Root 'D:\SIGER' -BackupDirectory 'D:\Respaldos-SIGER\previo-1.0.0' -Destination 'D:\SIGER-RESTORE-PREVIO-100'
+```
+
+Con el respaldo y su restauración conformes, ejecutar `Update.ps1` y, al quedar en `PENDING_START`, iniciar SIGER.
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File 'D:\SIGER\scripts\Update.ps1' -Root 'D:\SIGER' -Release 'D:\Entregas\SIGER-FECHA100' -BackupDirectory 'D:\Respaldos-SIGER\previo-1.0.0'
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File 'D:\SIGER\scripts\Start.ps1' -Root 'D:\SIGER'
+```
+
+**Falla de actualización.** Ante un rechazo del respaldo previo a Flyway, seguir «Respaldo vigente y reintento tras un
+rechazo previo a Flyway» (sección 4). Ante otra falla, detenerse, conservar el respaldo, el descriptor, el diario y
+los logs, e informar según U5.
+
+### Comprobación de ambas instancias
+
+Antes de actualizar, anotar los destinos de distribución que ofrece «Distribuir» (nivel, unidad y área, o región y
+sede). Después, confirmar en `Estado.ps1` la salud `UP`, versión 1.0.0, esquema 31 y `COMPLETE`, y hacer las
+verificaciones de solo lectura de U6. En una sesión nueva del navegador: el menú dice «Atención directa», «Registrar
+comunicación» y «Notificaciones», y Notificaciones ofrece «Marcar todas como leídas»; Administración › Estructura ›
+Unidades lista las unidades base con la recepción activa solo en UPR, UPD, UEP y UGI; los destinos de «Distribuir»
+son los mismos anotados antes, y Administración no muestra el aviso `TI_INCOMPATIBLE`. Registrar el resultado y la
+vía usada en el registro de producción, sin datos ciudadanos ni secretos.
+
+### P-1.0.0. Estructura institucional
+
+No forma parte de la actualización. Es una operación aparte, después de U-1.0.0 y con autorización del responsable:
+conciliación y carga de la estructura institucional en producción desde Administración › Estructura, con los insumos
+fuera del repositorio (D103).
