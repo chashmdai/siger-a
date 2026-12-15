@@ -12,7 +12,8 @@ Plan de ingeniería: `docs/PLAN_1_0_1.md`.
 | S00 | Reconocimiento, diagnóstico independiente y preparación de ingeniería | 2026-12-15 | **APROBADO** por Gerencia General (resoluciones P1–P5 y precisiones obligatorias) |
 | S01 | Migración V32 + Supervisión territorial nacional (`SUPERVISION_REGIONAL`) + equivalencia estricta | 2026-12-15 | **COMPLETADO** (H2 verde: `RegionalSupervisionTest`, `TerritorialDistributionTest`, `InstitutionalReaderTest`, `PersonSearchTest`, `TrackingTest`, `H2Upgrade091Test`) |
 | S02 | Subrogancias indefinidas/prorrogables, elegibilidad P3, autocierre acotado, `REQ_ASSIGN_ATTENTION` y `CASE_REASSIGN_PORTFOLIO` | 2026-12-15 | **COMPLETADO** (H2 verde: `RulesTest`, `RegionalSupervisionContinuityTest`, `RegionalSupervisionTest`, `InstitutionalReaderTest`, `ImmutabilityTest`, `PermisosFinalesTest`, `H2Upgrade080Test`, `H2Upgrade091Test`) |
-| S03 | Interfaz frontend, pruebas integrales, documentación y revisión | 2026-12-15 | **COMPLETADO** — detenido para revisión independiente de Gerencia |
+| S03 | Interfaz frontend, pruebas integrales, documentación y revisión | 2026-12-15 | **COMPLETADO** — recibido favorablemente por Gerencia (`2b1fc8d`) |
+| S04 | Auditoría independiente, correcciones H01–H04 y regresión integral H2 + MySQL 8.4 | 2026-12-15 | **COMPLETADO** — detenido para revisión de Gerencia |
 
 ---
 
@@ -64,3 +65,19 @@ Plan de ingeniería: `docs/PLAN_1_0_1.md`.
   - Frontend: `npm run typecheck` (0 errores), `npm test` (409/409 aprobadas, incluyendo `themes.test.ts`, `help.test.ts`, `menu.test.ts`, `substitutions.test.ts` y `portfolioReassign.test.ts`) y `npm run build` (Vite OK).
   - Backend (H2): corrida completa `mvnw test` (573 pruebas: 571 aprobadas, 5 omitidas, 2 fallas iniciales en `FormularioServiceTest` y `MailSubjectsTest`) seguida de corrección y verificación en verde de `FormularioServiceTest` (1/1) y `MailSubjectsTest` (4/4), más `RegionalSupervisionContinuityTest` (1/1) e `ImmutabilityTest` (2/2).
 - **Pendiente fuera de S01–S03 (sujeto a revisión y autorización de Gerencia):** corrida sobre MySQL 8.4 desechable en TEST-SIGER, actualización de versión (`pom.xml`/`package.json`/`package-lock.json`), `ESTADO.md`, `SOURCE_SHA256.txt`, empaquetado, etiquetas y fusión a `main`.
+
+---
+
+## Registro de S04 (2026-12-15)
+
+- **Correcciones H01–H04 implementadas y verificadas:**
+  - **H01 (preservación de vigencia en `SUBSTITUTE_EXTEND`):** `Personnel.java` conserva `until_ms` existente cuando `indefinite=false` y no se envía `until_at`, y exige `until_at` explícito (`409`) al pasar de indefinida a finita. `Substitutions.tsx` y `substitutionsModel.ts` precargan el término exacto (`exact` + `localTimeAt`) sin proponer `+7 días`.
+  - **H02 (confirmación informada de reasignación masiva):** agregado endpoint solo lectura `POST /api/portfolio/reassign-preview` (`Api.java`, `CaseCommands.previewPortfolioReassign`, clasificado en `PermisosFinalesTest` → 44 rutas) con cantidades exactas (Casos abiertos totales, Casos a mover, límite `200`, tareas propias, tareas de colaborador y Casos donde es colaborador, folios de muestra). `CASE_REASSIGN_PORTFOLIO` exige `confirm_partial=true` (`409` en ausencia) cuando la cartera abierta supera 200 Casos. `WorkspaceList.tsx` y `portfolioReassignModel.ts` muestran vista previa obligatoria antes de ejecutar.
+  - **H03 (coherencia período registrado vs. subrogancia efectivamente vigente):** helper SQL único `Access.effectiveSubstitutionWhere` compartido por `Access`, `Queries.structure()` y `BoardQueries.dashboard()` (métricas TI). `Queries.workspace()` expone `period_state`, `effective`, `ineffective_reason` y marca `SIN_EFECTO` (con `review_overdue=false`) cuando el período está abierto pero sin efecto operativo por revocación o deshabilitación.
+  - **H04 (titularidad directa en raíces centrales):** agregado `Access.hasDirectHeadGrant(titular, reception)` y blindado `Access.functionGrants(...)`. `DESIGNATE`, `SUBSTITUTE_ACTIVATE` y `SUBSTITUTE_EXTEND` impiden admitir como titular de una raíz central (p.ej. `UPR`) a quien solo tiene `DIRECCION` en un área subordinada (p.ej. `UPR-PD`), preservando las reglas históricas fuera del escenario regional indefinido.
+- **Verificaciones obligatorias ejecutadas sobre el candidato final:**
+  - **Auditoría dirigida H01–H04 y revocación de `SUPERVISION_REGIONAL`:** `RegionalSupervisionContinuityTest#auditoriaS04HallazgosH01H02H03H04YRevocacionSupervision` y `PermisosFinalesTest` en verde (`9/9`). Verifica revocación inmediata del autocierre al revocar `SUPERVISION_REGIONAL`, aislamiento sedes/central, protección de reservados, equivalencia de superficies e integridad de reasignaciones y autoría histórica.
+  - **Frontend:** `npm run typecheck` (0 errores), `npm test` (**413/413 aprobadas**, 0 fallidas), `npm run build` (Vite OK).
+  - **MySQL 8.4.13 desechable** (instancia temporal local `127.0.0.1:13399` en `backend/target/mysql84-s04`, detenida y eliminada al finalizar): `MySql84IntegrationTest`, `MySql84UpgradeTest` (0.4.0→V32), `MySql84Upgrade070Test` (0.7.0→V32), `MySql84Upgrade080Test` (0.8.0→V32), `MySql84Upgrade091Test` (0.9.1→V32) — **6 ejecutadas, 6 aprobadas, 0 fallidas, 0 errores, 0 omitidas** (`42,97 s`). Actualizada aserción de esquema esperado `"32"` en `MySql84IntegrationTest` y `MySql84UpgradeTest`.
+  - **H05 — Suite H2 completa (`.\mvnw.cmd -B -ntp -f backend\pom.xml test`):** **574** reportadas por Surefire — **569 aprobadas, 0 fallidas, 0 errores, 5 omitidas** (`NoticeIndexMeasureTest`: 1 y `StatLoadMeasureTest`: 4, benchmarks manuales `@Disabled`; las 5 clases `MySql84*Test` requieren `-Dsiger.mysql.base` y fueron ejecutadas en la corrida MySQL 8.4 anterior). Duración total: `09:31 min`.
+- **Pendiente de cierre de versión (fuera de S04, a autorización de Gerencia):** incremento de versión a `1.0.1` (`pom.xml`, `package.json`, `package-lock.json`), `docs/agentes/ESTADO.md`, `SOURCE_SHA256.txt`, empaquetado, etiqueta y fusión a `main`.

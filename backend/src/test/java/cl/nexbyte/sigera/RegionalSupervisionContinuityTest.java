@@ -188,4 +188,122 @@ class RegionalSupervisionContinuityTest {
         run("ti","GRANT_REVOKE",null,grantCoordValpo,Map.of("reason","Cese definitivo del titular"));
         assertFalse(access.actor("autoridad.nac").head(valpo),"revocar competencias del titular termina el efecto de la subrogancia indefinida");
     }
+
+    @Test void auditoriaS04HallazgosH01H02H03H04YRevocacionSupervision(){
+        long upr=scope("UPR"), uprPd=scope("UPR-PD"), ugi=scope("UGI"), regDemo=scope("REG-DEMO");
+        long authId=run("ti","STAFF_CREATE",null,null,Map.of("username","autoridad.s04","name","Autoridad S04","scope_id",ugi,"password","ClaveSegura2026!","reason","Alta S04"));
+        long supGrant=run("ti","GRANT_CREATE",null,null,Map.of("user_id",authId,"role",Roles.SUPERVISION_REGIONAL,"from_at",ago(10),"reason","Supervision S04"));
+        long sede=run("ti","SCOPE_CREATE",null,null,Map.of("unit_code","REG","code","REG-S04","name","Sede S04","regional",true,"region_code","07","site_code","SEDE-S04","state","ACTIVA","reason","Sede S04"));
+        long coord=run("ti","STAFF_CREATE",null,null,Map.of("username","coord.s04","name","Coord S04","scope_id",sede,"password","ClaveSegura2026!","reason","Alta coord S04"));
+        long prof=run("ti","STAFF_CREATE",null,null,Map.of("username","prof.s04","name","Prof S04","scope_id",sede,"password","ClaveSegura2026!","reason","Alta prof S04"));
+        long coordGrant=run("ti","GRANT_CREATE",null,null,Map.of("user_id",coord,"role","DIRECCION","scope_id",sede,"from_at",ago(10),"reason","Coord S04"));
+        run("ti","GRANT_CREATE",null,null,Map.of("user_id",prof,"role","PROFESIONAL","scope_id",sede,"from_at",ago(10),"reason","Prof S04"));
+
+        // --- H04: Direccion solo en area subordinada (UPR-PD) NO habilita titularidad de raiz central (UPR) ---
+        long dirSoloArea=run("ti","STAFF_CREATE",null,null,Map.of("username","dir.area.s04","name","Dir Solo Area","scope_id",uprPd,"password","ClaveSegura2026!","reason","Alta area"));
+        // Revocar temporalmente la direccion de UPR-PD de direccion.upr para asignar dirSoloArea solo en UPR-PD
+        long oldPdGrant=n(db.one("SELECT id FROM role_assignment WHERE user_id=? AND scope_id=? AND role_code='DIRECCION' AND revoked_at IS NULL",user("direccion.upr"),uprPd),"id");
+        run("ti","GRANT_REVOKE",null,oldPdGrant,Map.of("reason","Prueba H04"));
+        run("ti","GRANT_CREATE",null,null,Map.of("user_id",dirSoloArea,"role","DIRECCION","scope_id",uprPd,"from_at",ago(10),"reason","Solo area subordinada"));
+        assertTrue(access.functionGrants(dirSoloArea,upr).isEmpty(),"sin concesion directa en raiz central UPR, functionGrants debe ser vacio");
+        assertEquals(409,refuse("ti","DESIGNATE",null,null,Map.of("scope_id",upr,"titular_id",dirSoloArea,"substitute_id",user("profesional.proteccion"),"reason","Intento H04")).status);
+
+        // --- H01: Editar otras condiciones en subrogancia finita preserva until_ms exacto; pasar de indefinida a finita exige until_at ---
+        long desS04=run("ti","DESIGNATE",null,null,Map.of("scope_id",sede,"titular_id",coord,"substitute_id",authId,"reason","Designacion S04"));
+        long subFinita=run("ti","SUBSTITUTE_ACTIVATE",null,desS04,Map.of("from_at",ago(5),"until_at",Instant.now().plusSeconds(86400).toString(),"allow_self_closure",false,"reason","Finita inicial"));
+        long untilOriginal=n(db.one("SELECT until_ms FROM substitution WHERE id=?",subFinita),"until_ms");
+        // Editar solo review_day y allow_self_closure sin enviar until_at conserva exacto untilOriginal
+        run("ti","SUBSTITUTE_EXTEND","substitution",subFinita,Map.of("indefinite",false,"review_day",inDays(30),"allow_self_closure",true,"reason","Activa autocierre sin cambiar termino"));
+        assertEquals(untilOriginal,n(db.one("SELECT until_ms FROM substitution WHERE id=?",subFinita),"until_ms"),"H01: until_ms intacto");
+        // Pasar a indefinida y luego intentar volver a finita sin until_at -> 409
+        run("ti","SUBSTITUTE_EXTEND","substitution",subFinita,Map.of("indefinite",true,"review_day",inDays(60),"allow_self_closure",true,"reason","Pasa a indefinida"));
+        assertEquals(409,refuse("ti","SUBSTITUTE_EXTEND","substitution",subFinita,Map.of("indefinite",false,"reason","Falta until_at")).status);
+
+        // --- Verificacion obligatoria: Revocacion de SUPERVISION_REGIONAL durante subrogancia con autocierre autorizado ---
+        long comAut=run("autoridad.s04","COM_CREATE",null,null,Map.of("intake",Map.of(),"scope_id",sede,"channel","TELEFONO","received_at",ago(120),"subject","Caso revocacion sup","body","Relato"));
+        long reqAut=run("autoridad.s04","COM_ASSUME","communication",comAut,Map.of("responsible_id",authId,"reason","Asume"));
+        long casAut=run("autoridad.s04","REQ_CASE_CREATE","requirement",reqAut,Map.of("scope_id",sede,"responsible_id",authId,"objective","Caso propio S04","matter","UPR"));
+        run("autoridad.s04","CASE_NOTE","case_record",casAut,Map.of("effective_at",ago(30),"body","Actuacion vigente","reserved",false));
+        assertTrue(access.actor("autoridad.s04").ownSubstitutionAuthorized(sede));
+        // Revocar SUPERVISION_REGIONAL -> la subrogancia sigue dando head(sede), pero el autocierre queda inmediatamente bloqueado
+        run("ti","GRANT_REVOKE",null,supGrant,Map.of("reason","Revocacion supervision regional"));
+        var authAfterRevoke=access.actor("autoridad.s04");
+        assertTrue(authAfterRevoke.head(sede),"conserva direccion subrogada");
+        assertFalse(authAfterRevoke.ownSubstitutionAuthorized(sede),"autocierre desactivado al revocar SUPERVISION_REGIONAL");
+        assertTrue(authAfterRevoke.ownSubstitutionBlocked(sede));
+        assertEquals(409,refuse("autoridad.s04","CASE_CLOSE","case_record",casAut,Map.of("reason","Intento tras revocar supervision")).status);
+        var casDetail=queries.detail(authAfterRevoke,"CAS",casAut);
+        assertEquals(true,casDetail.get("own_substitution"));
+        assertEquals(false,casDetail.get("own_substitution_authorized"));
+        assertEquals(false,casDetail.get("can_close"));
+        // Restaurar SUPERVISION_REGIONAL para probar H03 y H02
+        run("ti","GRANT_CREATE",null,null,Map.of("user_id",authId,"role",Roles.SUPERVISION_REGIONAL,"from_at",ago(1),"reason","Restitucion"));
+        assertTrue(access.actor("autoridad.s04").ownSubstitutionAuthorized(sede));
+
+        // --- H02: Vista previa de reasignacion, confirmacion parcial (>200) y conservacion de autoria historica ---
+        long casProf=run("autoridad.s04","REQ_CASE_CREATE","requirement",reqAut,Map.of("scope_id",sede,"responsible_id",prof,"objective","Caso prof S04","matter","UPD"));
+        run("prof.s04","CASE_NOTE","case_record",casProf,Map.of("effective_at",ago(20),"body","Actuacion historica del prof","reserved",false));
+        long noteId=n(db.one("SELECT MAX(id) AS id FROM management_note WHERE case_id=?",casProf),"id");
+        run("prof.s04","TASK_CREATE","case_record",casProf,Map.of("executor_id",prof,"title","Tarea prof S04"));
+        var caseCommands=new CaseCommands(db,access,new Lifecycle(db,access,null,null,"COMA"));
+        var prev=caseCommands.previewPortfolioReassign(access.actor("autoridad.s04"),new Input(Map.of("scope_id",sede,"from_user_id",prof,"to_user_id",authId,"include_collaborator_tasks",true)));
+        assertEquals(1L,n(prev,"total_open_cases"));
+        assertEquals(1L,n(prev,"cases_to_move"));
+        assertEquals(false,prev.get("exceeds_limit"));
+        assertEquals(1L,n(prev,"own_case_tasks_to_move"));
+        // Insertar 200 Casos abiertos adicionales para prof (total 201 > 200) y verificar rechazo sin confirm_partial
+        long nowMs=System.currentTimeMillis();
+        for(int i=0;i<200;i++)
+            db.insert("INSERT INTO case_record(folio,requirement_id,scope_id,responsible_id,objective,matter,state,created_ms,created_by) VALUES(?,?,?,?,?,?,'EN_GESTION',?,?)",
+                "CAS-S04-"+(1000+i),reqAut,sede,prof,"Caso masivo "+i,"UPR",nowMs,authId);
+        var prevOver=caseCommands.previewPortfolioReassign(access.actor("autoridad.s04"),new Input(Map.of("scope_id",sede,"from_user_id",prof,"to_user_id",authId,"include_collaborator_tasks",true)));
+        assertEquals(201L,n(prevOver,"total_open_cases"));
+        assertEquals(200L,n(prevOver,"cases_to_move"));
+        assertEquals(true,prevOver.get("exceeds_limit"));
+        assertEquals(409,refuse("autoridad.s04","CASE_REASSIGN_PORTFOLIO",null,null,Map.of("scope_id",sede,"from_user_id",prof,"to_user_id",authId,"reason","Sin confirmacion parcial")).status);
+        run("autoridad.s04","CASE_REASSIGN_PORTFOLIO",null,null,Map.of("scope_id",sede,"from_user_id",prof,"to_user_id",authId,"confirm_partial",true,"reason","Traspaso parcial confirmado"));
+        assertEquals(1L,db.count("SELECT COUNT(*) FROM case_record WHERE scope_id=? AND responsible_id=? AND state<>'CERRADO'",sede,prof),"quedo exactamente 1 Caso para el segundo acto");
+        // Autoría histórica intacta tras reasignación
+        assertEquals(prof,n(db.one("SELECT author_id FROM management_note WHERE id=?",noteId),"author_id"),"autoria historica de actuacion intacta");
+        assertEquals(prof,n(db.one("SELECT user_id FROM case_assignment WHERE case_id=? AND current_flag=FALSE ORDER BY id LIMIT 1",casProf),"user_id"),"asignacion historica intacta");
+
+        // --- H03: Coherencia estricta entre Access, workspace, Estructura e Inicio al revocar competencias ---
+        var tiActor=access.actor("ti");
+        assertEquals(true,subRow(tiActor,subFinita).get("effective"));
+        assertEquals("ACTIVA",subRow(tiActor,subFinita).get("state"));
+        assertNotNull(structureRow(tiActor,sede).get("substitution"),"Estructura muestra subrogancia vigente");
+        long activeBefore=tiActiveSubCount(tiActor);
+        // Deshabilitar titular en subrogancia indefinida: sigue efectiva en las 4 superficies
+        run("ti","STAFF_UPDATE",null,coord,Map.of("name","Coord S04","email","","enabled",false,"reason","Acceso suspendido"));
+        assertEquals(true,subRow(tiActor,subFinita).get("effective"));
+        assertEquals("ACTIVA",subRow(tiActor,subFinita).get("state"));
+        assertNotNull(structureRow(tiActor,sede).get("substitution"));
+        assertEquals(activeBefore,tiActiveSubCount(tiActor));
+        // Revocar competencia titular: pasa a SIN_EFECTO en workspace, desaparece de Estructura y descuenta en Inicio
+        run("ti","GRANT_REVOKE",null,coordGrant,Map.of("reason","Revocacion competencia titular S04"));
+        assertFalse(access.actor("autoridad.s04").head(sede));
+        var rowAfter=subRow(tiActor,subFinita);
+        assertEquals(false,rowAfter.get("effective"));
+        assertEquals("ACTIVA",rowAfter.get("period_state"));
+        assertEquals("SIN_EFECTO",rowAfter.get("state"));
+        assertEquals("Competencias titulares revocadas o vencidas",rowAfter.get("ineffective_reason"));
+        assertNull(structureRow(tiActor,sede).get("substitution"),"Estructura no muestra subrogancia sin efecto");
+        assertEquals(activeBefore-1,tiActiveSubCount(tiActor),"Inicio descuenta subrogancia sin efecto");
+    }
+
+    @SuppressWarnings("unchecked")
+    private Map<String,Object> subRow(Access.Actor a,long subId){
+        return ((List<Map<String,Object>>)queries.workspace(a).get("substitutions")).stream().filter(x->n(x,"id")==subId).findFirst().orElseThrow();
+    }
+    @SuppressWarnings("unchecked")
+    private Map<String,Object> structureRow(Access.Actor a,long scopeId){
+        return ((List<Map<String,Object>>)queries.administration(a).get("structure")).stream().filter(x->n(x,"id")==scopeId).findFirst().orElseThrow();
+    }
+    @SuppressWarnings("unchecked")
+    private long tiActiveSubCount(Access.Actor ti){
+        var sections=(List<Map<String,Object>>)boards.dashboard(ti).get("sections");
+        var tech=sections.stream().filter(s->"technical".equals(s.get("id"))).findFirst().orElseThrow();
+        var metrics=(List<Map<String,Object>>)tech.get("metrics");
+        return n(metrics.stream().filter(m->"Subrogancias activas".equals(m.get("label"))).findFirst().orElseThrow(),"count");
+    }
 }

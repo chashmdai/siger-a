@@ -66,6 +66,7 @@ class PermisosFinalesTest {
         r("GET /api/administration",Kind.OTRA,"/administration",null);
         r("POST /api/administration/territorial-effect",Kind.OTRA,"/administration/territorial-effect","{}");
         r("POST /api/close-notice/preview",Kind.OTRA,"/close-notice/preview","{}");
+        r("POST /api/portfolio/reassign-preview",Kind.OTRA,"/portfolio/reassign-preview","{}");
         r("POST /api/commands",Kind.OTRA,"/commands","{}");
         r("POST /api/documents",Kind.OTRA,"/documents",null);
         r("GET /api/documents/{id}/regularization",Kind.OTRA,"/documents/1/regularization",null);
@@ -158,7 +159,7 @@ class PermisosFinalesTest {
         var stale=ROUTES.keySet().stream().filter(k->!real.contains(k)).collect(Collectors.toCollection(TreeSet::new));
         assertEquals(Set.of(),missing,"rutas sin clasificar en PermisosFinalesTest.ROUTES");
         assertEquals(Set.of(),stale,"rutas clasificadas que ya no existen");
-        assertEquals(43,real.size(),"cantidad de rutas /api (escrita a mano: 39 al cierre de E14, mas GET /api/tracking de B01, POST /api/close-notice/preview de B12 y POST /api/stats/records de B11b)");
+        assertEquals(44,real.size(),"cantidad de rutas /api (escrita a mano: 43 al cierre de 1.0.0, mas POST /api/portfolio/reassign-preview de 1.0.1 H02)");
     }
 
     @Test void sinSesionSoloLasPublicas()throws Exception{

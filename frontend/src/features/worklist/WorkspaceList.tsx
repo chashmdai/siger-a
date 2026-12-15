@@ -6,7 +6,8 @@ import type {Row} from '../../lib/rows';
 import {list, number, text, when} from '../../lib/rows';
 import {nameOf, scopeOf, scopes} from '../../lib/catalog';
 import {person, reason} from '../../lib/fields';
-import {canReassignPortfolio, headScopes} from './portfolioReassignModel';
+import {canReassignPortfolio, headScopes, portfolioReviewOf, previewPayload} from './portfolioReassignModel';
+import {Callout} from '../../components/Primitives';
 import {CHANNEL_LABELS, FLOW_LABELS, humanize, KIND_LABELS} from '../../lib/labels';
 import type {Context} from '../../app/context';
 import {BOARD_DETAIL, DETAIL_KINDS, reopeningRoute} from '../../app/routes';
@@ -259,7 +260,28 @@ export default function WorkspaceList({kind, initialFilter, ctx, version}: {kind
       {key: 'include_collaborator_tasks', label: 'Traspasar también tareas pendientes donde era colaborador', type: 'checkbox', value: true},
       reason,
     ],
-    note: 'Traspasa en un solo acto los Casos abiertos y tareas pendientes del funcionario en el ámbito seleccionado (hasta 200 Casos por operación). Conserva toda la autoría histórica y no toca Casos cerrados.',
+    note: 'Antes de confirmar verás el detalle exacto de Casos y tareas afectadas (límite de 200 Casos por operación). Conserva toda la autoría histórica y no toca Casos cerrados.',
+    review: async (payload: Row) => {
+      const preview = await postJson('/portfolio/reassign-preview', previewPayload(payload));
+      const r = portfolioReviewOf(preview);
+      return {
+        content: <>
+          {r.empty ? <Callout tone="warn" title="Sin registros por traspasar">No existen Casos abiertos ni tareas pendientes del funcionario en el ámbito seleccionado.</Callout>
+            : <Callout tone={r.exceedsLimit ? 'warn' : 'info'} title="Resumen previo al traspaso">
+              <p><strong>Alcance:</strong> {scopeOf(ctx.catalog, payload.scope_id)} · de <strong>{nameOf(ctx.catalog, payload.from_user_id)}</strong> a <strong>{nameOf(ctx.catalog, payload.to_user_id)}</strong>.</p>
+              <p><strong>Casos abiertos a reasignar:</strong> {r.casesToMove} de {r.totalOpenCases} abiertos (límite: {r.limit} por acto).</p>
+              <p><strong>Tareas pendientes en esos Casos:</strong> {r.ownCaseTasks}.</p>
+              <p><strong>Tareas como colaborador:</strong> {r.includeCollab
+                ? `${r.collabTasks} tarea${r.collabTasks === 1 ? '' : 's'} pendiente${r.collabTasks === 1 ? '' : 's'} en ${r.collabCases} otro${r.collabCases === 1 ? '' : 's'} Caso${r.collabCases === 1 ? '' : 's'} abierto${r.collabCases === 1 ? '' : 's'} (el nuevo responsable se incorporará al equipo si no participaba).`
+                : 'No se modificarán las tareas donde el funcionario participaba solo como colaborador.'}</p>
+              {r.folios.length > 0 && <p><small className="muted">Muestra de Casos: {r.folios.join(', ')}{r.casesToMove > r.folios.length ? '…' : ''}</small></p>}
+              {r.exceedsLimit && <p><strong>Atención:</strong> la cartera supera el límite de {r.limit} Casos. Quedarán {r.remainingCases} Casos abiertos para un segundo acto.</p>}
+            </Callout>}
+        </>,
+        extra: r.extra,
+        confirm: r.confirmText,
+      };
+    },
     after: ctx.reload,
   });
   const navigate = forReopening ? (r: Row) => {location.hash = reopeningRoute(number(r, 'id'), number(r, 'reopening_id'));} : opener(kind, ctx);

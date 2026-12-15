@@ -53,7 +53,7 @@ export const STATE_LABELS: Record<string, string> = {
   ABIERTO: 'Abierto', CERRADO: 'Cerrado', EN_GESTION: 'En gestión', EN_ESPERA: 'En espera', EN_REVISION: 'En revisión de cierre',
   PENDIENTE: 'Pendiente', EN_CURSO: 'En curso', COMPLETADA: 'Completada', CANCELADA: 'Cancelada',
   ACEPTADA: 'Aceptada', RECHAZADA: 'Rechazada', RETIRADA: 'Retirada', ADMITIDA: 'Admitida', RECIBIDA: 'Recibida',
-  ACTIVA: 'Activa', PROGRAMADA: 'Programada', TERMINADA: 'Terminada', EXPIRADA: 'Expirada',
+  ACTIVA: 'Activa', PROGRAMADA: 'Programada', SIN_EFECTO: 'Sin efecto', TERMINADA: 'Terminada', EXPIRADA: 'Expirada',
   EN_ATENCION: 'Primera atención en curso', PENDIENTE_RECEPCION: 'Entrega por recibir', REQUIERE_CASO: 'Seguimiento pendiente de Caso',
   CON_CASO: 'Continúa en Caso', RESUELTA: 'Atención cerrada', RESERVADA: 'Reservada', INVALIDA: 'Inválida', DUPLICADA: 'Duplicada',
   BAJA: 'Baja', MEDIANA: 'Mediana', ALTA: 'Alta', SUBROGANCIA_AUTORIZADA: 'Subrogancia autorizada',

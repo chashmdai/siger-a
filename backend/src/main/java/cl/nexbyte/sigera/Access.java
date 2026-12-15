@@ -69,6 +69,14 @@ public class Access {
     // 1.0.1: en subrogancias indefinidas (indefinite=TRUE), deshabilitar el acceso del titular (t.enabled=FALSE) no
     // interrumpe la subrogancia; revocar sus competencias (g.revoked_at) si. Las ordinarias preservan t.enabled=TRUE.
     private static final String EFFECTIVE_SUBSTITUTIONS="SELECT d.titular_id,d.substitute_id,ss.scope_id,ss.role_code,x.allow_self_closure,sc.regional FROM substitution x JOIN substitution_designation d ON d.id=x.designation_id JOIN substitution_scope ss ON ss.substitution_id=x.id JOIN role_assignment g ON g.id=ss.grant_id JOIN staff u ON u.id=d.substitute_id JOIN staff t ON t.id=d.titular_id JOIN org_scope sc ON sc.id=ss.scope_id JOIN org_scope root ON root.id=d.scope_id WHERE d.enabled=TRUE AND u.enabled=TRUE AND (t.enabled=TRUE OR x.indefinite=TRUE) AND sc.enabled=TRUE AND root.enabled=TRUE AND g.revoked_at IS NULL AND g.valid_from<=? AND (g.valid_until IS NULL OR g.valid_until>?) AND x.ended_ms IS NULL AND x.from_ms<=? AND (x.indefinite=TRUE OR x.until_ms>?)";
+    /** Predicado unico de concesion titular vigente en substitution_scope (2 parametros: now, now). Compartido por workspace, Estructura e Inicio (H03). */
+    static String substitutionHasLiveScopeSql(String xAlias){
+        return "EXISTS(SELECT 1 FROM substitution_scope ss JOIN role_assignment g ON g.id=ss.grant_id JOIN org_scope sc ON sc.id=ss.scope_id WHERE ss.substitution_id="+xAlias+".id AND sc.enabled=TRUE AND g.revoked_at IS NULL AND g.valid_from<=? AND (g.valid_until IS NULL OR g.valid_until>?))";
+    }
+    /** Condicion unica de subrogancia efectivamente vigente (4 parametros: now, now, now, now). Espejo exacto de EFFECTIVE_SUBSTITUTIONS (H03). */
+    static String effectiveSubstitutionWhere(String xAlias,String dAlias,String uAlias,String tAlias,String rootAlias){
+        return dAlias+".enabled=TRUE AND "+uAlias+".enabled=TRUE AND ("+tAlias+".enabled=TRUE OR "+xAlias+".indefinite=TRUE) AND "+rootAlias+".enabled=TRUE AND "+xAlias+".ended_ms IS NULL AND "+xAlias+".from_ms<=? AND ("+xAlias+".indefinite=TRUE OR "+xAlias+".until_ms>?) AND "+substitutionHasLiveScopeSql(xAlias);
+    }
 
     public Actor actor(String username) {
         var u=db.one(STAFF_COLUMNS+" WHERE username=? AND technical=FALSE",username);
@@ -213,8 +221,14 @@ public class Access {
         return db.rows("SELECT id FROM org_scope WHERE unit_code=? AND site_code=? AND enabled=TRUE ORDER BY id",s(root,"unit_code"),s(root,"site_code"))
             .stream().map(r->n(r,"id")).filter(a::head).toList();
     }
+    /** El titular posee concesion vigente de JEFATURA o DIRECCION directamente en reception (no solo en un area subordinada; H04). */
+    public boolean hasDirectHeadGrant(long titular,long reception){
+        long now=System.currentTimeMillis();
+        return db.count("SELECT COUNT(*) FROM role_assignment g JOIN org_scope sc ON sc.id=g.scope_id WHERE g.user_id=? AND g.scope_id=? AND g.role_code IN ('JEFATURA','DIRECCION') AND g.revoked_at IS NULL AND g.valid_from<=? AND (g.valid_until IS NULL OR g.valid_until>?) AND sc.enabled=TRUE",titular,reception,now,now)>0;
+    }
     public List<Map<String,Object>> functionGrants(long titular,long reception){
         var root=scope(reception);long now=System.currentTimeMillis();
+        if(!hasDirectHeadGrant(titular,reception))return List.of();
         return db.rows("SELECT g.* FROM role_assignment g JOIN org_scope sc ON sc.id=g.scope_id WHERE g.user_id=? AND g.role_code IN ('JEFATURA','DIRECCION') AND g.revoked_at IS NULL AND g.valid_from<=? AND (g.valid_until IS NULL OR g.valid_until>?) AND sc.enabled=TRUE AND sc.unit_code=? AND sc.site_code=?",titular,now,now,s(root,"unit_code"),s(root,"site_code"))
             .stream().filter(g->n(g,"scope_id")==reception || !b(root,"regional")&&s(root,"area_code").isBlank()&&s(g,"role_code").equals("DIRECCION")&&!s(scope(n(g,"scope_id")),"code").equals("UPR-REQ")).toList();
     }

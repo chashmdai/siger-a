@@ -164,10 +164,14 @@ public class Personnel {
                 return Workflow.done("AMBITO",0);
             }
             case "DESIGNATE" -> {
-                ti(a);long scope=in.id("scope_id"),titular=in.id("titular_id"),substitute=in.id("substitute_id");access.scope(scope);
+                ti(a);long scope=in.id("scope_id"),titular=in.id("titular_id"),substitute=in.id("substitute_id");var root=access.scope(scope);
                 require(titular!=substitute&&a.id()!=substitute,"Personas incompatibles para la designacion.");
-                db.one("SELECT id FROM staff WHERE id=? AND technical=FALSE",titular);
-                require(!access.functionGrants(titular,scope).isEmpty(),"El titular no ejerce jefatura en ese ambito.");access.substituteEligible(substitute,scope);
+                // H04: en ambitos centrales se preserva la regla historica (cuenta habilitada y jefatura directa); en sedes regionales basta jefatura directa vigente.
+                if(b(root,"regional")){
+                    db.one("SELECT id FROM staff WHERE id=? AND technical=FALSE",titular);
+                    require(access.hasDirectHeadGrant(titular,scope),"El titular no ejerce jefatura en ese ambito.");
+                }else require(access.user(titular).head(scope),"El titular no ejerce jefatura en ese ambito.");
+                access.substituteEligible(substitute,scope);
                 long d=db.insert("INSERT INTO substitution_designation(scope_id,titular_id,substitute_id,basis) VALUES(?,?,?,?)",scope,titular,substitute,in.text("reason",1000,true));
                 audit(a,"SUBROGANTE_PREDESIGNADO","SUBROGANCIA",d,scope,in.reason());return Workflow.done("DESIGNACION",d);
             }
@@ -178,8 +182,9 @@ public class Personnel {
                 access.substituteEligible(sub,scope);
                 boolean indefinite=in.flag("indefinite"),allowSelfClosure=in.flag("allow_self_closure");
                 validateSelfClosure(root,sub,allowSelfClosure);
-                // 1.0.1: en subrogancias ordinarias el titular conserva requisito de cuenta activa; en indefinidas basta competencia vigente.
+                // 1.0.1 (H04): en subrogancias ordinarias el titular conserva requisito de cuenta activa y jefatura directa; en indefinidas basta jefatura directa vigente.
                 if(!indefinite)require(access.user(titular).head(scope),"El titular no tiene una jefatura vigente.");
+                else require(access.hasDirectHeadGrant(titular,scope),"El titular no tiene una jefatura vigente.");
                 long from=in.instant("from_at",true),now=System.currentTimeMillis();
                 long until=indefinite?INDEFINITE_UNTIL_MS:in.instant("until_at",true);
                 require(indefinite||until>from&&until>now,"Indica una vigencia finita, futura o vigente.");
@@ -211,8 +216,15 @@ public class Personnel {
                 boolean allowSelfClosure=in.values().containsKey("allow_self_closure")?in.flag("allow_self_closure"):b(x,"allow_self_closure");
                 validateSelfClosure(root,sub,allowSelfClosure);
                 if(!indefinite)require(b(db.one("SELECT enabled FROM staff WHERE id=?",titular),"enabled"),"La cuenta del titular está inactiva.");
-                require(!access.functionGrants(titular,scope).isEmpty(),"La funcion titular ya no esta vigente.");
-                long until=indefinite?INDEFINITE_UNTIL_MS:in.values().containsKey("until_at")?in.instant("until_at",true):n(x,"until_ms");
+                require(access.hasDirectHeadGrant(titular,scope),"La funcion titular ya no esta vigente.");
+                // H01: si se editan otras condiciones sin indicar until_at, se conserva la fecha vigente (si pasa de indefinida a finita, exige fecha explicita).
+                long requestedUntil=in.instant("until_at",false),until;
+                if(indefinite)until=INDEFINITE_UNTIL_MS;
+                else if(requestedUntil>0)until=requestedUntil;
+                else{
+                    require(!b(x,"indefinite"),"Indica una fecha de término al pasar una subrogancia indefinida a finita.");
+                    until=n(x,"until_ms");
+                }
                 require(indefinite||until>Math.max(from,now),"Indica una nueva vigencia posterior al inicio y a la fecha actual.");
                 String reviewDay=in.values().containsKey("review_day")?reviewDay(in,indefinite):(String)x.get("review_day");
                 require(!indefinite||reviewDay!=null,"Una subrogancia indefinida requiere fecha de revisión periódica.");

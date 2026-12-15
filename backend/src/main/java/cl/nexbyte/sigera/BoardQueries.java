@@ -371,8 +371,8 @@ public class BoardQueries {
         if(a.role(Roles.TI)){
             // TI administra cuentas, funciones y subrogancias de toda la instancia (D1); la funcion TI no concede lectura (D100).
             long now=System.currentTimeMillis();
-            long active=db.count("SELECT COUNT(*) FROM substitution x JOIN substitution_designation d ON d.id=x.designation_id WHERE d.enabled=TRUE AND x.ended_ms IS NULL AND x.from_ms<=? AND (x.indefinite=TRUE OR x.until_ms>?)",now,now);
-            long future=db.count("SELECT COUNT(*) FROM substitution x JOIN substitution_designation d ON d.id=x.designation_id WHERE d.enabled=TRUE AND x.ended_ms IS NULL AND x.from_ms>?",now);
+            long active=db.count("SELECT COUNT(*) FROM substitution x JOIN substitution_designation d ON d.id=x.designation_id JOIN staff u ON u.id=d.substitute_id JOIN staff t ON t.id=d.titular_id JOIN org_scope root ON root.id=d.scope_id WHERE "+Access.effectiveSubstitutionWhere("x","d","u","t","root"),now,now,now,now);
+            long future=db.count("SELECT COUNT(*) FROM substitution x JOIN substitution_designation d ON d.id=x.designation_id JOIN staff u ON u.id=d.substitute_id JOIN staff t ON t.id=d.titular_id JOIN org_scope root ON root.id=d.scope_id WHERE d.enabled=TRUE AND u.enabled=TRUE AND (t.enabled=TRUE OR x.indefinite=TRUE) AND root.enabled=TRUE AND x.ended_ms IS NULL AND x.from_ms>? AND EXISTS(SELECT 1 FROM substitution_scope ss JOIN role_assignment g ON g.id=ss.grant_id JOIN org_scope sc ON sc.id=ss.scope_id WHERE ss.substitution_id=x.id AND sc.enabled=TRUE AND g.revoked_at IS NULL AND (g.valid_until IS NULL OR g.valid_until>?))",now,now);
             sections.add(section("technical","Administración","Cuentas, funciones, subrogancias y operación. La función TI no concede lectura de expedientes.",List.of(
                 Map.of("label","Subrogancias activas","count",active,"route","subrogancias","filter","","hint","Periodo vigente; la cartera no se transfiere"),
                 Map.of("label","Subrogancias programadas","count",future,"route","subrogancias","filter","","hint","Inicio futuro"),

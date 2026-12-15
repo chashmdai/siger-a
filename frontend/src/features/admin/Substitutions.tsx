@@ -8,12 +8,12 @@ import {Table} from '../../components/Table';
 import {Status} from '../../components/Status';
 import {Icon} from '../../components/Icon';
 import {Callout, PageHeader, Panel} from '../../components/Primitives';
-import {canEndSubstitution, canExtendSubstitution, plusDaysIso, reviewLabel, termLabel} from './substitutionsModel';
+import {canEndSubstitution, canExtendSubstitution, extendUntilDefaults, ineffectiveNote, plusDaysIso, reviewLabel, termLabel} from './substitutionsModel';
 
 /**
- * Subrogancias (1.0.1, P2 y P4): TI predesigna, activa y prorroga subrogancias finitas o indefinidas con
- * revision periodica y fundamento institucional. Supervision territorial nacional consulta y coordina las de
- * sedes regionales. La excepcion de autocierre aplica solo a supervision nacional sobre una sede regional.
+ * Subrogancias (1.0.1, P2, P4, H01 y H03): TI predesigna, activa y prorroga subrogancias finitas o indefinidas con
+ * revision periodica y fundamento institucional. Al editar otras condiciones se preserva intacta la fecha de termino
+ * vigente. Distingue el periodo registrado de la subrogancia efectivamente vigente (SIN_EFECTO).
  */
 export default function Substitutions({ctx, workspace}: {ctx: Context; workspace: Row}) {
   const ti = has(ctx.user, 'TI');
@@ -30,13 +30,16 @@ export default function Substitutions({ctx, workspace}: {ctx: Context; workspace
     {key: 'allow_self_closure', label: 'Autorizar cierre de Casos propios (solo supervisión territorial nacional en sede regional)', type: 'checkbox', value: false},
     reason,
   ], 'Exige ausencia de superposición y el acto institucional como fundamento. En subrogancia indefinida, deshabilitar el acceso del titular no interrumpe la continuidad; revocar sus competencias sí.');
-  const extend = (d: Row) => choose(ctx, 'Prorrogar o actualizar subrogancia', 'SUBSTITUTE_EXTEND', d, [
-    {key: 'indefinite', label: 'Vigencia indefinida (hasta retorno del titular o revocación)', type: 'checkbox', value: bool(d, 'indefinite')},
-    {key: 'until_at', label: 'Nueva fecha de término (si es finita)', type: 'datetime-local', required: false, value: bool(d, 'indefinite') ? localTime(86400000 * 30) : localTime(86400000 * 7)},
-    {key: 'review_day', label: 'Fecha de revisión periódica (obligatoria si es indefinida)', type: 'date', required: false, value: text(d, 'review_day') || plusDaysIso(90)},
-    {key: 'allow_self_closure', label: 'Autorizar cierre de Casos propios (solo supervisión territorial nacional en sede regional)', type: 'checkbox', value: bool(d, 'allow_self_closure')},
-    reason,
-  ], 'Actualiza vigencia, revisión periódica o excepción de autocierre sin interrumpir la subrogancia vigente.');
+  const extend = (d: Row) => {
+    const untilInit = extendUntilDefaults(d);
+    return choose(ctx, 'Prorrogar o actualizar subrogancia', 'SUBSTITUTE_EXTEND', d, [
+      {key: 'indefinite', label: 'Vigencia indefinida (hasta retorno del titular o revocación)', type: 'checkbox', value: bool(d, 'indefinite')},
+      {key: 'until_at', label: 'Fecha de término (si es finita; conserva la vigente si no se modifica)', type: 'datetime-local', required: false, value: untilInit.value, exact: untilInit.exact},
+      {key: 'review_day', label: 'Fecha de revisión periódica (obligatoria si es indefinida)', type: 'date', required: false, value: text(d, 'review_day') || (bool(d, 'indefinite') ? plusDaysIso(90) : '')},
+      {key: 'allow_self_closure', label: 'Autorizar cierre de Casos propios (solo supervisión territorial nacional en sede regional)', type: 'checkbox', value: bool(d, 'allow_self_closure')},
+      reason,
+    ], 'Actualiza vigencia, revisión periódica o excepción de autocierre sin interrumpir la subrogancia vigente. Si solo modificas otras condiciones, la fecha de término vigente se conserva intacta.');
+  };
   const end = (d: Row) => choose(ctx, 'Registrar retorno o revocación', 'SUBSTITUTE_END', d, [reason], 'Termina la subrogancia y devuelve la función al titular si sus competencias siguen vigentes. No se cierra ningún Caso automáticamente.');
 
   return <>
@@ -55,7 +58,11 @@ export default function Substitutions({ctx, workspace}: {ctx: Context; workspace
       <Table rows={list(workspace, 'substitutions')} emptyIcon='history' empty='Sin subrogancias registradas' columns={[
         {name: 'Ámbito', render: d => <span className="scope-code">{scopeOf(ctx.catalog, d.scope_id)}</span>},
         {name: 'Subrogante', render: d => <>{nameOf(ctx.catalog, d.substitute_id)}{d.titular_enabled === false && <small className="structure-sub muted">Titular con acceso deshabilitado</small>}</>},
-        {name: 'Estado', render: d => <><Status value={d.state}/>{bool(d, 'allow_self_closure') && <span className="chip">Autocierre autorizado</span>}</>},
+        {name: 'Estado', render: d => <>
+          <Status value={d.state}/>
+          {bool(d, 'allow_self_closure') && text(d, 'state') !== 'SIN_EFECTO' && <span className="chip">Autocierre autorizado</span>}
+          {ineffectiveNote(d) && <small className="structure-sub overdue-label">{ineffectiveNote(d)}</small>}
+        </>},
         {name: 'Inicio', render: d => when(d.from_ms)},
         {name: 'Término y revisión', render: d => <><span>{termLabel(d, when)}</span>{reviewLabel(d) && <small className={bool(d, 'review_overdue') ? 'structure-sub overdue-label' : 'structure-sub muted'}>{reviewLabel(d)}</small>}</>},
         {name: 'Acción', render: d => <div className="actions compact">

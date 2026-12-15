@@ -152,9 +152,46 @@ public class CaseCommands {
         return movedTasks;
     }
 
+    static final int PORTFOLIO_LIMIT=200;
+
     /**
-     * Reasignacion acotada de cartera y tareas de un profesional saliente/ausente en un ambito (1.0.1).
-     * Solo jefatura vigente del ambito; respeta inmutabilidad de Casos cerrados y conserva autoria historica.
+     * Vista previa sin escrituras ni auditoria de CASE_REASSIGN_PORTFOLIO (H02): informa cantidades exactas,
+     * limite de 200 Casos, si el traspaso seria parcial y tratamiento de tareas de colaborador antes de confirmar.
+     */
+    public Map<String,Object> previewPortfolioReassign(Actor a,Input in){
+        long scope=in.id("scope_id");
+        access.head(a,scope);
+        long from=in.id("from_user_id"),to=in.id("to_user_id");
+        require(from!=to,"Selecciona un nuevo responsable distinto al actual.");
+        db.one("SELECT id FROM staff WHERE id=? AND technical=FALSE",from);
+        access.assignable(to,scope);
+        boolean includeCollab=!in.values().containsKey("include_collaborator_tasks")||in.flag("include_collaborator_tasks");
+        long totalOpenCases=db.count("SELECT COUNT(*) FROM case_record c JOIN requirement r ON r.id=c.requirement_id WHERE c.scope_id=? AND c.responsible_id=? AND c.state<>'CERRADO' AND r.state='ABIERTO'",scope,from);
+        var batch=db.rows("SELECT c.id,c.folio FROM case_record c JOIN requirement r ON r.id=c.requirement_id WHERE c.scope_id=? AND c.responsible_id=? AND c.state<>'CERRADO' AND r.state='ABIERTO' ORDER BY c.id LIMIT "+PORTFOLIO_LIMIT,scope,from);
+        long ownTasks=0;
+        if(!batch.isEmpty()){
+            String ids=batch.stream().map(r->String.valueOf(n(r,"id"))).collect(java.util.stream.Collectors.joining(","));
+            ownTasks=db.count("SELECT COUNT(*) FROM task_item WHERE case_id IN ("+ids+") AND state IN "+Lifecycle.OPEN_TASK);
+        }
+        long collabTasks=0,collabCases=0;
+        if(includeCollab){
+            collabTasks=db.count("SELECT COUNT(*) FROM task_item t JOIN case_record c ON c.id=t.case_id JOIN requirement r ON r.id=c.requirement_id WHERE c.scope_id=? AND c.responsible_id<>? AND c.state<>'CERRADO' AND r.state='ABIERTO' AND t.executor_id=? AND t.state IN "+Lifecycle.OPEN_TASK,scope,from,from);
+            collabCases=db.count("SELECT COUNT(DISTINCT c.id) FROM task_item t JOIN case_record c ON c.id=t.case_id JOIN requirement r ON r.id=c.requirement_id WHERE c.scope_id=? AND c.responsible_id<>? AND c.state<>'CERRADO' AND r.state='ABIERTO' AND t.executor_id=? AND t.state IN "+Lifecycle.OPEN_TASK,scope,from,from);
+        }
+        var out=new LinkedHashMap<String,Object>();
+        out.put("scope_id",scope);out.put("from_user_id",from);out.put("to_user_id",to);out.put("include_collaborator_tasks",includeCollab);
+        out.put("total_open_cases",totalOpenCases);out.put("cases_to_move",(long)batch.size());out.put("limit",(long)PORTFOLIO_LIMIT);
+        out.put("exceeds_limit",totalOpenCases>PORTFOLIO_LIMIT);
+        out.put("own_case_tasks_to_move",ownTasks);out.put("collaborator_tasks_to_move",collabTasks);out.put("collaborator_cases_affected",collabCases);
+        out.put("total_tasks_to_move",ownTasks+collabTasks);
+        out.put("sample_folios",batch.stream().limit(10).map(r->s(r,"folio")).toList());
+        return out;
+    }
+
+    /**
+     * Reasignacion acotada de cartera y tareas de un profesional saliente/ausente en un ambito (1.0.1, H02).
+     * Solo jefatura vigente del ambito; exige confirmacion expresa (confirm_partial) si la cartera supera 200 Casos;
+     * respeta inmutabilidad de Casos cerrados y conserva autoria historica.
      */
     private Result reassignPortfolio(Actor a,Input in){
         long scope=in.id("scope_id");
@@ -168,7 +205,7 @@ public class CaseCommands {
         List<Map<String,Object>> cases;
         Object rawIds=in.values().get("case_ids");
         if(rawIds!=null){
-            if(!(rawIds instanceof List<?> list)||list.size()>200)throw new Problem(400,"Lista de Casos inválida (máximo 200).");
+            if(!(rawIds instanceof List<?> list)||list.size()>PORTFOLIO_LIMIT)throw new Problem(400,"Lista de Casos inválida (máximo "+PORTFOLIO_LIMIT+").");
             var seen=new LinkedHashSet<Long>();cases=new ArrayList<>();
             for(Object item:list){
                 if(!(item instanceof Number num))throw new Problem(400,"Identificador de Caso inválido.");
@@ -181,7 +218,9 @@ public class CaseCommands {
                 cases.add(c);
             }
         }else{
-            cases=db.rows("SELECT c.* FROM case_record c JOIN requirement r ON r.id=c.requirement_id WHERE c.scope_id=? AND c.responsible_id=? AND c.state<>'CERRADO' AND r.state='ABIERTO' ORDER BY c.id LIMIT 200",scope,from);
+            long totalOpen=db.count("SELECT COUNT(*) FROM case_record c JOIN requirement r ON r.id=c.requirement_id WHERE c.scope_id=? AND c.responsible_id=? AND c.state<>'CERRADO' AND r.state='ABIERTO'",scope,from);
+            require(totalOpen<=PORTFOLIO_LIMIT||in.flag("confirm_partial"),"La cartera supera el límite de "+PORTFOLIO_LIMIT+" Casos por operación ("+totalOpen+" abiertos). Confirma expresamente el traspaso parcial de los primeros "+PORTFOLIO_LIMIT+" Casos.");
+            cases=db.rows("SELECT c.* FROM case_record c JOIN requirement r ON r.id=c.requirement_id WHERE c.scope_id=? AND c.responsible_id=? AND c.state<>'CERRADO' AND r.state='ABIERTO' ORDER BY c.id LIMIT "+PORTFOLIO_LIMIT,scope,from);
         }
         int movedCases=0,movedTasks=0;
         for(var c:cases){

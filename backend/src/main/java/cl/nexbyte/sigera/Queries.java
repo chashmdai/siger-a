@@ -26,8 +26,28 @@ public class Queries {
         var regionalScopes=regionalSup?db.rows("SELECT id FROM org_scope WHERE regional=TRUE").stream().map(r->n(r,"id")).collect(java.util.stream.Collectors.toSet()):Set.<Long>of();
         var notices=db.rows("SELECT * FROM inbox_notice WHERE user_id=? ORDER BY id DESC LIMIT 20",a.id());
         var designations=db.rows("SELECT * FROM substitution_designation ORDER BY id DESC").stream().filter(d->ti||a.id()==n(d,"titular_id")||a.id()==n(d,"substitute_id")||regionalScopes.contains(n(d,"scope_id"))).toList();
-        var today=java.time.LocalDate.now(BusinessCalendar.ZONE);
-        var subs=db.rows("SELECT x.*,d.scope_id,d.titular_id,d.substitute_id,t.enabled AS titular_enabled FROM substitution x JOIN substitution_designation d ON d.id=x.designation_id JOIN staff t ON t.id=d.titular_id ORDER BY x.id DESC").stream().filter(d->ti||a.id()==n(d,"titular_id")||a.id()==n(d,"substitute_id")||regionalScopes.contains(n(d,"scope_id"))).map(d->{var m=new LinkedHashMap<>(d);long now=System.currentTimeMillis();String state=d.get("ended_ms")!=null?"TERMINADA":!b(d,"indefinite")&&n(d,"until_ms")<=now?"EXPIRADA":n(d,"from_ms")>now?"PROGRAMADA":"ACTIVA";m.put("state",state);String rd=(String)d.get("review_day");m.put("review_overdue",state.equals("ACTIVA")&&rd!=null&&!rd.isBlank()&&java.time.LocalDate.parse(rd).isBefore(today));return m;}).toList();
+        var today=java.time.LocalDate.now(BusinessCalendar.ZONE);long now=System.currentTimeMillis();
+        var subs=db.rows("SELECT x.*,d.scope_id,d.titular_id,d.substitute_id,d.enabled AS designation_enabled,t.enabled AS titular_enabled,u.enabled AS substitute_enabled,root.enabled AS scope_enabled,"
+            +"CASE WHEN "+Access.substitutionHasLiveScopeSql("x")+" THEN TRUE ELSE FALSE END AS has_live_grant "
+            +"FROM substitution x JOIN substitution_designation d ON d.id=x.designation_id JOIN staff t ON t.id=d.titular_id JOIN staff u ON u.id=d.substitute_id JOIN org_scope root ON root.id=d.scope_id ORDER BY x.id DESC",now,now)
+            .stream().filter(d->ti||a.id()==n(d,"titular_id")||a.id()==n(d,"substitute_id")||regionalScopes.contains(n(d,"scope_id"))).map(d->{
+                var m=new LinkedHashMap<>(d);
+                String periodState=d.get("ended_ms")!=null?"TERMINADA":!b(d,"indefinite")&&n(d,"until_ms")<=now?"EXPIRADA":n(d,"from_ms")>now?"PROGRAMADA":"ACTIVA";
+                boolean effective=periodState.equals("ACTIVA")&&b(d,"designation_enabled")&&b(d,"substitute_enabled")&&(b(d,"titular_enabled")||b(d,"indefinite"))&&b(d,"scope_enabled")&&b(d,"has_live_grant");
+                String why=null;
+                if(periodState.equals("ACTIVA")&&!effective){
+                    if(!b(d,"designation_enabled"))why="Designación deshabilitada";
+                    else if(!b(d,"scope_enabled"))why="Ámbito deshabilitado";
+                    else if(!b(d,"substitute_enabled"))why="Cuenta del subrogante deshabilitada";
+                    else if(!b(d,"titular_enabled")&&!b(d,"indefinite"))why="Cuenta del titular deshabilitada";
+                    else why="Competencias titulares revocadas o vencidas";
+                }
+                String state=periodState.equals("ACTIVA")&&!effective?"SIN_EFECTO":periodState;
+                m.put("period_state",periodState);m.put("effective",effective);m.put("state",state);
+                if(why!=null)m.put("ineffective_reason",why);
+                String rd=(String)d.get("review_day");m.put("review_overdue",effective&&rd!=null&&!rd.isBlank()&&java.time.LocalDate.parse(rd).isBefore(today));
+                return m;
+            }).toList();
         Map<String,Object> result=new LinkedHashMap<>();result.put("notices",notices);result.put("designations",designations);result.put("substitutions",subs);
         return result;
     }
@@ -426,7 +446,10 @@ public class Queries {
         for(var g:db.rows("SELECT g.scope_id,g.user_id,g.role_code FROM role_assignment g JOIN staff u ON u.id=g.user_id WHERE g.role_code IN ('JEFATURA','DIRECCION') AND g.revoked_at IS NULL AND g.valid_from<=? AND (g.valid_until IS NULL OR g.valid_until>?) ORDER BY g.id",now,now))
             if(heads.putIfAbsent(n(g,"scope_id"),n(g,"user_id"))==null)headRoles.put(n(g,"scope_id"),s(g,"role_code"));
         Map<Long,Map<String,Object>> subs=new HashMap<>();
-        for(var x:db.rows("SELECT d.scope_id,d.titular_id,d.substitute_id,x.from_ms,x.until_ms,x.indefinite,x.review_day,x.allow_self_closure,t.enabled AS titular_enabled FROM substitution x JOIN substitution_designation d ON d.id=x.designation_id JOIN staff t ON t.id=d.titular_id WHERE x.ended_ms IS NULL AND (x.indefinite=TRUE OR x.until_ms>?) ORDER BY x.from_ms",now)){
+        // H03: Estructura muestra solo subrogancias efectivamente vigentes (como Access) o programadas con titular, subrogante y competencias vigentes.
+        for(var x:db.rows("SELECT d.scope_id,d.titular_id,d.substitute_id,x.from_ms,x.until_ms,x.indefinite,x.review_day,x.allow_self_closure,t.enabled AS titular_enabled "
+            +"FROM substitution x JOIN substitution_designation d ON d.id=x.designation_id JOIN staff t ON t.id=d.titular_id JOIN staff u ON u.id=d.substitute_id JOIN org_scope root ON root.id=d.scope_id "
+            +"WHERE ("+Access.effectiveSubstitutionWhere("x","d","u","t","root")+") OR (d.enabled=TRUE AND u.enabled=TRUE AND (t.enabled=TRUE OR x.indefinite=TRUE) AND root.enabled=TRUE AND x.ended_ms IS NULL AND x.from_ms>? AND EXISTS(SELECT 1 FROM substitution_scope ss JOIN role_assignment g ON g.id=ss.grant_id JOIN org_scope sc ON sc.id=ss.scope_id WHERE ss.substitution_id=x.id AND sc.enabled=TRUE AND g.revoked_at IS NULL AND (g.valid_until IS NULL OR g.valid_until>?))) ORDER BY x.from_ms",now,now,now,now,now,now)){
             var m=new LinkedHashMap<String,Object>(x);m.put("state",n(x,"from_ms")>now?"PROGRAMADA":"ACTIVA");subs.putIfAbsent(n(x,"scope_id"),m);
         }
         var req=counts("SELECT principal_scope AS k,COUNT(*) AS c FROM requirement WHERE state<>'CERRADO' GROUP BY principal_scope");
