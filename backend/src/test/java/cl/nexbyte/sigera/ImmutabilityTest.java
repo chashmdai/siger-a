@@ -134,12 +134,14 @@ class ImmutabilityTest {
         attempts.put("REQ_CASE_CREATE",new Attempt(HEAD,"requirement",req,Map.of("scope_id",upr,"responsible_id",user(PROF),"objective","Intento","matter","UPR")));
         attempts.put("REQ_CLOSE",new Attempt(HEAD,"requirement",req,Map.of("reason","Intento")));
         attempts.put("REQ_RATIFY_ATTENTION",new Attempt(HEAD,"requirement",req,Map.of("reason","Intento")));
+        attempts.put("REQ_ASSIGN_ATTENTION",new Attempt(HEAD,"requirement",req,Map.of("responsible_id",user(PROF),"reason","Intento")));
         attempts.put("REQ_MATTER",new Attempt(HEAD,"requirement",req,Map.of("matter","UPR","reason","Intento")));
         attempts.put("REQ_NOTE",new Attempt(ADMIN,"requirement",att,Map.of("effective_at",ago(5),"body","Intento","no_followup",true,"action_type","ORIENTACION")));
         attempts.put("FLOW_REQUEST",new Attempt(HEAD,"requirement",req,Map.of("kind","TRANSFERENCIA","target_scope",scope("UPD"),"reason","Intento")));
         attempts.put("FLOW_DECIDE",new Attempt(UPD,"flow_request",flowId,Map.of("decision","ACEPTADA","responsible_id",user("profesional.upd"),"reason","Intento")));
         var caseData=Map.<String,Object>of("reason","Intento","responsible_id",user(HEAD),"user_id",user(HEAD),"matter","UPD","effective_at",ago(5),"body","Intento");
         for(String t:List.of("CASE_NOTE","CASE_ASSIGN","CASE_MEMBER_ADD","CASE_MEMBER_REMOVE","CASE_CLOSE","CASE_RETURN","CASE_WAIT","CASE_RESUME","CASE_MATTER"))attempts.put(t,new Attempt(HEAD,"case_record",cas,caseData));
+        attempts.put("CASE_REASSIGN_PORTFOLIO",new Attempt(HEAD,null,null,Map.of("scope_id",upr,"from_user_id",user(PROF),"to_user_id",user(HEAD),"case_ids",List.of(cas),"reason","Intento")));
         for(String t:List.of("CASE_REQUEST_CLOSE","CASE_WITHDRAW_CLOSE"))attempts.put(t,new Attempt(PROF,"case_record",cas,caseData));
         attempts.put("CASE_INVITE",new Attempt(PROF,"case_record",cas,Map.of("request_text","Intento")));
         attempts.put("INVITE_REVOKE",new Attempt(PROF,"case_invitation",invitation,Map.of()));

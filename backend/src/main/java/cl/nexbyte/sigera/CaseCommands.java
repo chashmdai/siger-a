@@ -27,6 +27,7 @@ public class CaseCommands {
         if(in.flag("close_notice"))throw new Problem(400,CloseNotices.CASE_REJECTED);
         return switch(type){
             case "CASE_NOTE","CASE_ASSIGN","CASE_ACK","CASE_MEMBER_ADD","CASE_MEMBER_REMOVE","CASE_REQUEST_CLOSE","CASE_WITHDRAW_CLOSE","CASE_CLOSE","CASE_RETURN","CASE_WAIT","CASE_RESUME","CASE_MATTER" -> caseCommand(a,type,id,expected,in);
+            case "CASE_REASSIGN_PORTFOLIO" -> reassignPortfolio(a,in);
             case "NOTE_RECTIFY" -> rectify(a,id,in);
             case "TASK_CREATE" -> createTask(a,id,expected,in);
             case "TASK_EDIT","TASK_COMPLETE","TASK_CANCEL","TASK_ATTEMPT" -> task(a,type,id,expected,in);
@@ -65,14 +66,7 @@ public class CaseCommands {
                 long target=in.id("responsible_id");
                 access.assignable(target,scope);
                 require(target!=n(c,"responsible_id"),"El profesional ya es responsable.");
-                db.update("UPDATE case_record SET responsible_id=? WHERE id=?",target,id);
-                life.assignment(a,id,target);
-                for(var t:db.rows("SELECT id,executor_id FROM task_item WHERE case_id=? AND state IN "+Lifecycle.OPEN_TASK,id)){
-                    db.update("UPDATE task_item SET executor_id=?,revision=revision+1 WHERE id=?",target,n(t,"id"));
-                    life.changed(a,"TAR09_TRASPASO","CAS",id,scope,"Tarea "+n(t,"id")+" de "+n(t,"executor_id")+" a "+target);
-                }
-                db.update("DELETE FROM case_member WHERE case_id=? AND user_id=?",id,target);
-                access.notice(n(c,"responsible_id"),"Cambio tu asignacion; se conserva tu autoria historica.","CAS",id);
+                reassignCase(a,c,target,true);
             }
             case "CASE_MEMBER_ADD" -> {
                 if(!head&&!owner)Problem.denied();
@@ -103,13 +97,13 @@ public class CaseCommands {
             case "CASE_CLOSE" -> {
                 String mode;
                 int pending=(int)life.pendingTasks(id);
-                boolean derivation=life.pendingDerivations(id)>0, substitution=a.substitutions().contains(scope);
+                boolean derivation=life.pendingDerivations(id)>0, substitution=a.substitutions().contains(scope), selfAuth=a.selfClosureAllowed().contains(scope);
                 if(in.flag("erroneous_opening")){
-                    Rules.closeErroneous(owner,head,substitution,s(c,"state"),pending,derivation);
+                    Rules.closeErroneous(owner,head,substitution,selfAuth,s(c,"state"),pending,derivation);
                     mode="APERTURA_ERRONEA";
                 }else{
                     var r=db.one("SELECT complexity FROM requirement WHERE id=?",req);
-                    mode=Rules.closure(s(r,"complexity"),owner,head,substitution,s(c,"state"),pending,derivation);
+                    mode=Rules.closure(s(r,"complexity"),owner,head,substitution,selfAuth,s(c,"state"),pending,derivation);
                     Rules.requireActuation(life.hasCurrentCaseActuation(id));
                 }
                 life.finishCase(a,c,mode,reason);
@@ -141,6 +135,79 @@ public class CaseCommands {
         long at=life.changed(a,type,"CAS",id,scope,reason);
         if(CASE_MILESTONES.containsKey(type))life.caseMilestone(CASE_MILESTONES.get(type),"CAS",id,id,a.id(),null,at,null);
         return done("CAS",id);
+    }
+
+    private int reassignCase(Actor a,Map<String,Object> c,long target,boolean notifyOld){
+        long id=n(c,"id"),scope=n(c,"scope_id");
+        db.update("UPDATE case_record SET responsible_id=? WHERE id=?",target,id);
+        life.assignment(a,id,target);
+        int movedTasks=0;
+        for(var t:db.rows("SELECT id,executor_id FROM task_item WHERE case_id=? AND state IN "+Lifecycle.OPEN_TASK,id)){
+            db.update("UPDATE task_item SET executor_id=?,revision=revision+1 WHERE id=?",target,n(t,"id"));
+            life.changed(a,"TAR09_TRASPASO","CAS",id,scope,"Tarea "+n(t,"id")+" de "+n(t,"executor_id")+" a "+target);
+            movedTasks++;
+        }
+        db.update("DELETE FROM case_member WHERE case_id=? AND user_id=?",id,target);
+        if(notifyOld)access.notice(n(c,"responsible_id"),"Cambio tu asignacion; se conserva tu autoria historica.","CAS",id);
+        return movedTasks;
+    }
+
+    /**
+     * Reasignacion acotada de cartera y tareas de un profesional saliente/ausente en un ambito (1.0.1).
+     * Solo jefatura vigente del ambito; respeta inmutabilidad de Casos cerrados y conserva autoria historica.
+     */
+    private Result reassignPortfolio(Actor a,Input in){
+        long scope=in.id("scope_id");
+        access.head(a,scope);
+        long from=in.id("from_user_id"),to=in.id("to_user_id");
+        require(from!=to,"Selecciona un nuevo responsable distinto al actual.");
+        db.one("SELECT id FROM staff WHERE id=? AND technical=FALSE",from);
+        access.assignable(to,scope);
+        String reason=in.reason();
+        boolean includeCollab=!in.values().containsKey("include_collaborator_tasks")||in.flag("include_collaborator_tasks");
+        List<Map<String,Object>> cases;
+        Object rawIds=in.values().get("case_ids");
+        if(rawIds!=null){
+            if(!(rawIds instanceof List<?> list)||list.size()>200)throw new Problem(400,"Lista de Casos inválida (máximo 200).");
+            var seen=new LinkedHashSet<Long>();cases=new ArrayList<>();
+            for(Object item:list){
+                if(!(item instanceof Number num))throw new Problem(400,"Identificador de Caso inválido.");
+                long cid=num.longValue();if(!seen.add(cid))continue;
+                var c=db.one("SELECT * FROM case_record WHERE id=?",cid);
+                require(n(c,"scope_id")==scope,"Todos los Casos deben pertenecer al ámbito indicado.");
+                life.openCase(c);
+                life.openReq(db.one("SELECT * FROM requirement WHERE id=?",n(c,"requirement_id")));
+                require(n(c,"responsible_id")==from,"El Caso "+s(c,"folio")+" ya no está asignado al funcionario saliente.");
+                cases.add(c);
+            }
+        }else{
+            cases=db.rows("SELECT c.* FROM case_record c JOIN requirement r ON r.id=c.requirement_id WHERE c.scope_id=? AND c.responsible_id=? AND c.state<>'CERRADO' AND r.state='ABIERTO' ORDER BY c.id LIMIT 200",scope,from);
+        }
+        int movedCases=0,movedTasks=0;
+        for(var c:cases){
+            movedTasks+=reassignCase(a,c,to,false);
+            life.bumpCase(n(c,"id"));
+            life.changed(a,"CASE_ASSIGN","CAS",n(c,"id"),scope,reason);
+            movedCases++;
+        }
+        if(includeCollab){
+            var collabTasks=db.rows("SELECT t.id,t.case_id,c.responsible_id FROM task_item t JOIN case_record c ON c.id=t.case_id JOIN requirement r ON r.id=c.requirement_id WHERE c.scope_id=? AND c.state<>'CERRADO' AND r.state='ABIERTO' AND t.executor_id=? AND t.state IN "+Lifecycle.OPEN_TASK+" ORDER BY t.id",scope,from);
+            var bumped=new HashSet<Long>();
+            for(var t:collabTasks){
+                long tid=n(t,"id"),cid=n(t,"case_id");
+                if(to!=n(t,"responsible_id")&&db.count("SELECT COUNT(*) FROM case_member WHERE case_id=? AND user_id=?",cid,to)==0)
+                    db.update("INSERT INTO case_member(case_id,user_id,added_by,added_ms) VALUES(?,?,?,?)",cid,to,a.id(),now());
+                db.update("UPDATE task_item SET executor_id=?,revision=revision+1 WHERE id=?",to,tid);
+                life.changed(a,"TAR09_TRASPASO","CAS",cid,scope,"Tarea "+tid+" de "+from+" a "+to+". "+reason);
+                if(bumped.add(cid))life.bumpCase(cid);
+                movedTasks++;
+            }
+        }
+        require(movedCases>0||movedTasks>0,"No hay Casos abiertos ni tareas pendientes por traspasar en ese ámbito.");
+        life.changed(a,"CARTERA_REASIGNADA","AMBITO",scope,scope,"De "+from+" a "+to+": "+movedCases+" Casos, "+movedTasks+" tareas. "+reason);
+        access.notice(from,"Tu cartera abierta en el ámbito fue reasignada ("+movedCases+" Casos, "+movedTasks+" tareas); se conserva tu autoría histórica.","AMBITO",scope);
+        access.notice(to,"Se te reasignó una cartera en el ámbito ("+movedCases+" Casos, "+movedTasks+" tareas).","AMBITO",scope);
+        return new Result("AMBITO",scope,"Se reasignaron "+movedCases+" Casos y "+movedTasks+" tareas pendientes.");
     }
 
     /** Hitos (V14) de los comandos de Caso que solo quedan en el historial: la carga historica los lee de ahi. */

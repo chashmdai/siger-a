@@ -166,29 +166,68 @@ public class Personnel {
             case "DESIGNATE" -> {
                 ti(a);long scope=in.id("scope_id"),titular=in.id("titular_id"),substitute=in.id("substitute_id");access.scope(scope);
                 require(titular!=substitute&&a.id()!=substitute,"Personas incompatibles para la designacion.");
-                require(access.user(titular).head(scope),"El titular no ejerce jefatura en ese ambito.");access.substituteEligible(substitute,scope);
+                db.one("SELECT id FROM staff WHERE id=? AND technical=FALSE",titular);
+                require(!access.functionGrants(titular,scope).isEmpty(),"El titular no ejerce jefatura en ese ambito.");access.substituteEligible(substitute,scope);
                 long d=db.insert("INSERT INTO substitution_designation(scope_id,titular_id,substitute_id,basis) VALUES(?,?,?,?)",scope,titular,substitute,in.text("reason",1000,true));
                 audit(a,"SUBROGANTE_PREDESIGNADO","SUBROGANCIA",d,scope,in.reason());return Workflow.done("DESIGNACION",d);
             }
             case "SUBSTITUTE_ACTIVATE" -> {
-                var d=db.one("SELECT * FROM substitution_designation WHERE id=?",id);ti(a);long scope=n(d,"scope_id"),sub=n(d,"substitute_id");access.scope(scope);
-                require(b(d,"enabled")&&a.id()!=sub&&a.id()!=n(d,"titular_id"),"TI debe ser independiente del titular y del subrogante, y la designacion debe estar habilitada.");
-                access.substituteEligible(sub,scope);require(access.user(n(d,"titular_id")).head(scope),"El titular no tiene una jefatura vigente.");
-                long from=in.instant("from_at",true),until=in.instant("until_at",true),now=System.currentTimeMillis();
-                require(until>from&&until>now,"Indica una vigencia finita, futura o vigente.");
-                require(db.count("SELECT COUNT(*) FROM substitution x JOIN substitution_designation d ON d.id=x.designation_id WHERE d.scope_id=? AND x.ended_ms IS NULL AND x.from_ms<? AND x.until_ms>?",scope,until,Math.max(from,now))==0,"Existe una subrogancia superpuesta en ese ambito.");
-                long x=db.insert("INSERT INTO substitution(designation_id,activated_by,from_ms,until_ms,reason) VALUES(?,?,?,?,?)",id,a.id(),from,until,in.text("reason",2000,true));
-                var grants=access.functionGrants(n(d,"titular_id"),scope);
+                var d=db.one("SELECT * FROM substitution_designation WHERE id=?",id);ti(a);long scope=n(d,"scope_id"),sub=n(d,"substitute_id"),titular=n(d,"titular_id");
+                var root=access.scope(scope);
+                require(b(d,"enabled")&&a.id()!=sub&&a.id()!=titular,"TI debe ser independiente del titular y del subrogante, y la designacion debe estar habilitada.");
+                access.substituteEligible(sub,scope);
+                boolean indefinite=in.flag("indefinite"),allowSelfClosure=in.flag("allow_self_closure");
+                validateSelfClosure(root,sub,allowSelfClosure);
+                // 1.0.1: en subrogancias ordinarias el titular conserva requisito de cuenta activa; en indefinidas basta competencia vigente.
+                if(!indefinite)require(access.user(titular).head(scope),"El titular no tiene una jefatura vigente.");
+                long from=in.instant("from_at",true),now=System.currentTimeMillis();
+                long until=indefinite?INDEFINITE_UNTIL_MS:in.instant("until_at",true);
+                require(indefinite||until>from&&until>now,"Indica una vigencia finita, futura o vigente.");
+                String reviewDay=reviewDay(in,indefinite);
+                require(db.count("SELECT COUNT(*) FROM substitution x JOIN substitution_designation d ON d.id=x.designation_id WHERE d.scope_id=? AND x.ended_ms IS NULL AND x.from_ms<? AND (x.indefinite=TRUE OR x.until_ms>?)",scope,until,Math.max(from,now))==0,"Existe una subrogancia superpuesta en ese ambito.");
+                var grants=access.functionGrants(titular,scope);
                 require(!grants.isEmpty(),"La funcion titular ya no esta vigente.");
+                long x=db.insert("INSERT INTO substitution(designation_id,activated_by,from_ms,until_ms,reason,indefinite,allow_self_closure,review_day) VALUES(?,?,?,?,?,?,?,?)",id,a.id(),from,until,in.text("reason",2000,true),indefinite,allowSelfClosure,reviewDay);
                 for(var grant:grants){
                     long child=n(grant,"scope_id");
-                    require(db.count("SELECT COUNT(*) FROM substitution_scope ss JOIN substitution x ON x.id=ss.substitution_id WHERE ss.scope_id=? AND x.id<>? AND x.ended_ms IS NULL AND x.from_ms<? AND x.until_ms>?",child,x,until,Math.max(from,now))==0,"Hay otra subrogancia sobre una de las areas de esta funcion.");
+                    require(db.count("SELECT COUNT(*) FROM substitution_scope ss JOIN substitution x ON x.id=ss.substitution_id WHERE ss.scope_id=? AND x.id<>? AND x.ended_ms IS NULL AND x.from_ms<? AND (x.indefinite=TRUE OR x.until_ms>?)",child,x,until,Math.max(from,now))==0,"Hay otra subrogancia sobre una de las areas de esta funcion.");
                     db.update("INSERT INTO substitution_scope(substitution_id,grant_id,scope_id,role_code) VALUES(?,?,?,?)",x,n(grant,"id"),child,s(grant,"role_code"));
                 }
-                epoch(sub);epoch(n(d,"titular_id"));audit(a,"SUBROGANCIA_ACTIVADA","SUBROGANCIA",x,scope,in.reason());
+                epoch(sub);epoch(titular);
+                String meta=(indefinite?"Indefinida. ":"")+(reviewDay==null?"":"Revisión periódica: "+reviewDay+". ")+(allowSelfClosure?"Autocierre autorizado. ":"");
+                audit(a,"SUBROGANCIA_ACTIVADA","SUBROGANCIA",x,scope,meta+in.reason());
                 access.notice(sub,"TI registro tu subrogancia durante el periodo indicado en el acto institucional.","SUBROGANCIA",x);
-                access.notice(n(d,"titular_id"),"Se registro una subrogancia de tu funcion; tu cartera profesional no se transfiere.","SUBROGANCIA",x);
+                access.notice(titular,"Se registro una subrogancia de tu funcion; tu cartera profesional no se transfiere.","SUBROGANCIA",x);
                 return Workflow.done("SUBROGANCIA",x);
+            }
+            case "SUBSTITUTE_EXTEND" -> {
+                ti(a);var x=db.one("SELECT x.*,d.scope_id,d.titular_id,d.substitute_id FROM substitution x JOIN substitution_designation d ON d.id=x.designation_id WHERE x.id=?",id);Db.revision(x,revision);
+                long scope=n(x,"scope_id"),sub=n(x,"substitute_id"),titular=n(x,"titular_id"),from=n(x,"from_ms"),now=System.currentTimeMillis();
+                var root=access.scope(scope);
+                require(x.get("ended_ms")==null&&(b(x,"indefinite")||n(x,"until_ms")>now),"Solo se prorroga o actualiza una subrogancia activa o programada.");
+                require(a.id()!=sub&&a.id()!=titular,"TI debe ser independiente del titular y del subrogante.");
+                access.substituteEligible(sub,scope);
+                boolean indefinite=in.values().containsKey("indefinite")?in.flag("indefinite"):b(x,"indefinite");
+                boolean allowSelfClosure=in.values().containsKey("allow_self_closure")?in.flag("allow_self_closure"):b(x,"allow_self_closure");
+                validateSelfClosure(root,sub,allowSelfClosure);
+                if(!indefinite)require(b(db.one("SELECT enabled FROM staff WHERE id=?",titular),"enabled"),"La cuenta del titular está inactiva.");
+                require(!access.functionGrants(titular,scope).isEmpty(),"La funcion titular ya no esta vigente.");
+                long until=indefinite?INDEFINITE_UNTIL_MS:in.values().containsKey("until_at")?in.instant("until_at",true):n(x,"until_ms");
+                require(indefinite||until>Math.max(from,now),"Indica una nueva vigencia posterior al inicio y a la fecha actual.");
+                String reviewDay=in.values().containsKey("review_day")?reviewDay(in,indefinite):(String)x.get("review_day");
+                require(!indefinite||reviewDay!=null,"Una subrogancia indefinida requiere fecha de revisión periódica.");
+                require(db.count("SELECT COUNT(*) FROM substitution s2 JOIN substitution_designation d2 ON d2.id=s2.designation_id WHERE d2.scope_id=? AND s2.id<>? AND s2.ended_ms IS NULL AND s2.from_ms<? AND (s2.indefinite=TRUE OR s2.until_ms>?)",scope,id,until,Math.max(from,now))==0,"Existe una subrogancia superpuesta en ese ambito.");
+                for(var ss:db.rows("SELECT scope_id FROM substitution_scope WHERE substitution_id=?",id)){
+                    long child=n(ss,"scope_id");
+                    require(db.count("SELECT COUNT(*) FROM substitution_scope ss JOIN substitution s2 ON s2.id=ss.substitution_id WHERE ss.scope_id=? AND s2.id<>? AND s2.ended_ms IS NULL AND s2.from_ms<? AND (s2.indefinite=TRUE OR s2.until_ms>?)",child,id,until,Math.max(from,now))==0,"Hay otra subrogancia sobre una de las areas de esta funcion.");
+                }
+                String reason=in.reason();
+                db.update("UPDATE substitution SET until_ms=?,indefinite=?,review_day=?,allow_self_closure=?,revision=revision+1 WHERE id=?",until,indefinite,reviewDay,allowSelfClosure,id);
+                epoch(sub);epoch(titular);
+                String meta=(indefinite?"Indefinida. ":"Finita. ")+(reviewDay==null?"":"Revisión periódica: "+reviewDay+". ")+(allowSelfClosure?"Autocierre autorizado. ":"Sin autocierre. ");
+                audit(a,"SUBROGANCIA_ACTUALIZADA","SUBROGANCIA",id,scope,meta+reason);
+                access.notice(sub,"TI actualizo la vigencia o condiciones de tu subrogancia.","SUBROGANCIA",id);
+                return Workflow.done("SUBROGANCIA",id);
             }
             case "SUBSTITUTE_END" -> {
                 var x=db.one("SELECT x.*,d.scope_id,d.titular_id,d.substitute_id FROM substitution x JOIN substitution_designation d ON d.id=x.designation_id WHERE x.id=?",id);Db.revision(x,revision);
@@ -218,6 +257,19 @@ public class Personnel {
     }
     static final Set<String> HEADS=Set.of("JEFATURA","DIRECCION");
     static final String CENTRAL="CENTRAL";
+    /** Techo tecnico seguro en JS (< Number.MAX_SAFE_INTEGER) y compatible con CHECK(until_ms>from_ms) de V1 (9999-12-31T23:59:59Z). */
+    static final long INDEFINITE_UNTIL_MS=253402300799000L;
+    private void validateSelfClosure(Map<String,Object> root,long sub,boolean allow){
+        if(!allow)return;
+        require(b(root,"regional")&&access.user(sub).regionalSupervisor(),"El autocierre autorizado en subrogancia aplica solo a la supervisión territorial nacional sobre una sede regional.");
+    }
+    static String reviewDay(Input in,boolean required){
+        String day=in.text("review_day",10,false);
+        if(day.isEmpty()){require(!required,"Una subrogancia indefinida requiere fecha de revisión periódica.");return null;}
+        String problem=Holidays.dayProblem(day);if(problem!=null)throw new Problem(400,problem);
+        require(!LocalDate.parse(day).isBefore(LocalDate.now(BusinessCalendar.ZONE)),"La fecha de revisión periódica no puede ser anterior a hoy.");
+        return day;
+    }
     /** Raices centrales habilitadas de una unidad (misma condicion que Access.receiverOf). */
     static final String ROOTS="SELECT COUNT(*) FROM org_scope WHERE unit_code=? AND site_code='CENTRAL' AND COALESCE(area_code,'')='' AND enabled=TRUE";
     static final String REPORT_PEOPLE_REQUIRES="Reportes por persona exige la funcion Reportes en el mismo alcance.";
@@ -362,7 +414,7 @@ public class Personnel {
         out.addAll(closeBlockers(db,id));
         blocker(out,"SOL pendiente con el ámbito como área propuesta","SOL pendientes con el ámbito como área propuesta",db.count("SELECT COUNT(*) FROM solicitation WHERE requested_area_scope=? AND state='PENDIENTE'",id));
         blocker(out,"REQ abierto con la atención en el ámbito","REQ abiertos con la atención en el ámbito",db.count("SELECT COUNT(*) FROM requirement WHERE attention_scope=? AND state<>'CERRADO'",id));
-        blocker(out,"subrogancia activa o programada","subrogancias activas o programadas",db.count("SELECT COUNT(DISTINCT x.id) FROM substitution x JOIN substitution_designation d ON d.id=x.designation_id WHERE x.ended_ms IS NULL AND x.until_ms>? AND (d.scope_id=? OR EXISTS(SELECT 1 FROM substitution_scope ss WHERE ss.substitution_id=x.id AND ss.scope_id=?))",now,id,id));
+        blocker(out,"subrogancia activa o programada","subrogancias activas o programadas",db.count("SELECT COUNT(DISTINCT x.id) FROM substitution x JOIN substitution_designation d ON d.id=x.designation_id WHERE x.ended_ms IS NULL AND (x.indefinite=TRUE OR x.until_ms>?) AND (d.scope_id=? OR EXISTS(SELECT 1 FROM substitution_scope ss WHERE ss.substitution_id=x.id AND ss.scope_id=?))",now,id,id));
         if(s(s,"area_code").isBlank())blocker(out,"área habilitada de la unidad","áreas habilitadas de la unidad",db.count("SELECT COUNT(*) FROM org_scope WHERE unit_code=? AND site_code=? AND regional=FALSE AND COALESCE(area_code,'')<>'' AND enabled=TRUE",s(s,"unit_code"),s(s,"site_code")));
         return out;
     }

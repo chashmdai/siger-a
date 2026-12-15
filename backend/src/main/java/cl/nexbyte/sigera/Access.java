@@ -9,12 +9,21 @@ import static cl.nexbyte.sigera.Db.*;
 public class Access {
     public record Grant(String role, Long scope) { }
     public record Actor(long id, String username, String name, long homeScope, boolean mustChange,
-                        long securityVersion, List<Grant> grants, Set<Long> substitutions, Set<String> matters) {
+                        long securityVersion, List<Grant> grants, Set<Long> substitutions, Set<String> matters,
+                        Set<Long> selfClosureAllowed) {
+        public Actor(long id, String username, String name, long homeScope, boolean mustChange,
+                     long securityVersion, List<Grant> grants, Set<Long> substitutions, Set<String> matters) {
+            this(id, username, name, homeScope, mustChange, securityVersion, grants, substitutions, matters, Set.of());
+        }
         public boolean role(String role) { return grants.stream().anyMatch(g -> g.role().equals(role)); }
         public boolean at(String role,long scope) { return grants.stream().anyMatch(g -> g.role().equals(role) && Objects.equals(g.scope(),scope)); }
         public boolean head(long scope) { return at("JEFATURA",scope)||at("DIRECCION",scope); }
         public boolean professional(long scope) { return head(scope)||at("PROFESIONAL",scope); }
         public boolean registrar(long scope) { return professional(scope)||at("ADMINISTRATIVO",scope); }
+        /** Subrogancia activa en el ambito con prohibicion ordinaria de autocierre. */
+        public boolean ownSubstitutionBlocked(long scope) { return substitutions.contains(scope)&&!selfClosureAllowed.contains(scope); }
+        /** Subrogancia activa en sede regional con autorizacion expresa de autocierre (1.0.1). */
+        public boolean ownSubstitutionAuthorized(long scope) { return substitutions.contains(scope)&&selfClosureAllowed.contains(scope); }
         /** Consulta institucional (D4): lee todo salvo lo reservado; ninguna regla de escritura la considera. */
         public boolean institutionalReader() { return role(Roles.CONSULTA_INSTITUCIONAL); }
         /** Supervision territorial nacional (1.0.1): lee todos los expedientes regionales y territorio regional sin reservados ni gestion. */
@@ -33,11 +42,11 @@ public class Access {
         public boolean findsPeople() { return institutionalReader()||regionalSupervisor()||!matters.isEmpty()||grants.stream().anyMatch(g -> Roles.opensIntake(g.role())); }
         /** La misma cuenta sin la consulta institucional: distingue lo que lee solo gracias a ella. */
         public Actor withoutInstitutionalReader() {
-            return new Actor(id,username,name,homeScope,mustChange,securityVersion,grants.stream().filter(g->!g.role().equals(Roles.CONSULTA_INSTITUCIONAL)).toList(),substitutions,matters);
+            return new Actor(id,username,name,homeScope,mustChange,securityVersion,grants.stream().filter(g->!g.role().equals(Roles.CONSULTA_INSTITUCIONAL)).toList(),substitutions,matters,selfClosureAllowed);
         }
         /** La misma cuenta sin la supervision territorial nacional: distingue lo que lee solo gracias a ella. */
         public Actor withoutRegionalSupervisor() {
-            return new Actor(id,username,name,homeScope,mustChange,securityVersion,grants.stream().filter(g->!g.role().equals(Roles.SUPERVISION_REGIONAL)).toList(),substitutions,matters);
+            return new Actor(id,username,name,homeScope,mustChange,securityVersion,grants.stream().filter(g->!g.role().equals(Roles.SUPERVISION_REGIONAL)).toList(),substitutions,matters,Set.of());
         }
         /**
          * Lectura nacional por materia (D9): materias de las Direcciones nacionales (UPR, UPD, UEP) que la cuenta ejerce,
@@ -45,7 +54,7 @@ public class Access {
          */
         public boolean readsMatter(Object matter) { return matter!=null&&matters.contains(matter.toString()); }
         /** La misma cuenta sin la lectura por materia (conserva sus funciones): distingue lo que lee solo gracias a ella. */
-        public Actor withoutMatters() { return new Actor(id,username,name,homeScope,mustChange,securityVersion,grants,substitutions,Set.of()); }
+        public Actor withoutMatters() { return new Actor(id,username,name,homeScope,mustChange,securityVersion,grants,substitutions,Set.of(),selfClosureAllowed); }
     }
     private final Db db;
     private final MailOutbox mail;
@@ -57,7 +66,9 @@ public class Access {
     private static final String STAFF_COLUMNS="SELECT id,username,name,home_scope,enabled,must_change,security_version FROM staff";
     private static final String GRANTS="SELECT g.* FROM role_assignment g LEFT JOIN org_scope s ON s.id=g.scope_id WHERE g.revoked_at IS NULL AND g.valid_from<=? AND (g.valid_until IS NULL OR g.valid_until>?) AND (g.scope_id IS NULL OR s.enabled=TRUE)";
     // La subrogancia conserva el tipo de funcion y solo los ambitos previamente otorgados.
-    private static final String EFFECTIVE_SUBSTITUTIONS="SELECT d.titular_id,d.substitute_id,ss.scope_id,ss.role_code FROM substitution x JOIN substitution_designation d ON d.id=x.designation_id JOIN substitution_scope ss ON ss.substitution_id=x.id JOIN role_assignment g ON g.id=ss.grant_id JOIN staff u ON u.id=d.substitute_id JOIN staff t ON t.id=d.titular_id JOIN org_scope sc ON sc.id=ss.scope_id JOIN org_scope root ON root.id=d.scope_id WHERE d.enabled=TRUE AND u.enabled=TRUE AND t.enabled=TRUE AND sc.enabled=TRUE AND root.enabled=TRUE AND g.revoked_at IS NULL AND g.valid_from<=? AND (g.valid_until IS NULL OR g.valid_until>?) AND x.ended_ms IS NULL AND x.from_ms<=? AND x.until_ms>?";
+    // 1.0.1: en subrogancias indefinidas (indefinite=TRUE), deshabilitar el acceso del titular (t.enabled=FALSE) no
+    // interrumpe la subrogancia; revocar sus competencias (g.revoked_at) si. Las ordinarias preservan t.enabled=TRUE.
+    private static final String EFFECTIVE_SUBSTITUTIONS="SELECT d.titular_id,d.substitute_id,ss.scope_id,ss.role_code,x.allow_self_closure,sc.regional FROM substitution x JOIN substitution_designation d ON d.id=x.designation_id JOIN substitution_scope ss ON ss.substitution_id=x.id JOIN role_assignment g ON g.id=ss.grant_id JOIN staff u ON u.id=d.substitute_id JOIN staff t ON t.id=d.titular_id JOIN org_scope sc ON sc.id=ss.scope_id JOIN org_scope root ON root.id=d.scope_id WHERE d.enabled=TRUE AND u.enabled=TRUE AND (t.enabled=TRUE OR x.indefinite=TRUE) AND sc.enabled=TRUE AND root.enabled=TRUE AND g.revoked_at IS NULL AND g.valid_from<=? AND (g.valid_until IS NULL OR g.valid_until>?) AND x.ended_ms IS NULL AND x.from_ms<=? AND (x.indefinite=TRUE OR x.until_ms>?)";
 
     public Actor actor(String username) {
         var u=db.one(STAFF_COLUMNS+" WHERE username=? AND technical=FALSE",username);
@@ -87,7 +98,8 @@ public class Access {
         long id=n(u,"id");
         var list=new ArrayList<Grant>();
         for(var r:grantRows)list.add(new Grant(s(r,"role_code"),nullableId(r,"scope_id")));
-        Set<Long> substituted=new HashSet<>();
+        boolean hasRegionalSup=list.stream().anyMatch(g->g.role().equals(Roles.SUPERVISION_REGIONAL));
+        Set<Long> substituted=new HashSet<>(),selfClosureAllowed=new HashSet<>();
         for(var r:effective) {
             long scope=n(r,"scope_id");String role=s(r,"role_code");
             if(n(r,"titular_id")==id){
@@ -97,12 +109,16 @@ public class Access {
                     ||db.count("SELECT COUNT(*) FROM requirement r WHERE attention_scope=? AND attention_user=? AND "+AttentionAuthority.current("r"),scope,id)>0;
                 if(personal)list.add(new Grant("PROFESIONAL",scope));
             }
-            if(n(r,"substitute_id")==id){list.add(new Grant(role,scope));substituted.add(scope);}
+            if(n(r,"substitute_id")==id){
+                list.add(new Grant(role,scope));substituted.add(scope);
+                // 1.0.1: autocierre autorizado exige subrogancia regional con allow_self_closure=TRUE y SUPERVISION_REGIONAL vigente.
+                if(b(r,"allow_self_closure")&&b(r,"regional")&&hasRegionalSup)selfClosureAllowed.add(scope);
+            }
         }
         // Las funciones ya excluyen ambitos deshabilitados; la DIRECCION subrogada tambien traslada la lectura por materia.
         var matters=new TreeSet<String>();
         for(var g:list)if(g.role().equals("DIRECCION")&&g.scope()!=null&&roots.containsKey(g.scope()))matters.add(roots.get(g.scope()));
-        return new Actor(id,s(u,"username"),s(u,"name"),n(u,"home_scope"),b(u,"must_change"),n(u,"security_version"),List.copyOf(list),Set.copyOf(substituted),Set.copyOf(matters));
+        return new Actor(id,s(u,"username"),s(u,"name"),n(u,"home_scope"),b(u,"must_change"),n(u,"security_version"),List.copyOf(list),Set.copyOf(substituted),Set.copyOf(matters),Set.copyOf(selfClosureAllowed));
     }
 
     // --- Ambitos y receptores --------------------------------------------------------------
@@ -204,8 +220,14 @@ public class Access {
     }
     public void substituteEligible(long userId,long reception){
         var root=scope(reception);var candidate=user(userId);
+        if(b(root,"regional")){
+            boolean regionalCoord=db.rows("SELECT id FROM org_scope WHERE regional=TRUE AND enabled=TRUE").stream().anyMatch(r->candidate.at("DIRECCION",n(r,"id")));
+            boolean eligible=candidate.professional(reception)||candidate.regionalSupervisor()||regionalCoord;
+            Problem.require(eligible,"El subrogante necesita una función profesional vigente en la sede, coordinación regional vigente o supervisión territorial nacional.");
+            return;
+        }
         boolean eligible=db.rows("SELECT id FROM org_scope WHERE unit_code=? AND site_code=? AND enabled=TRUE",s(root,"unit_code"),s(root,"site_code"))
-            .stream().anyMatch(r->(s(root,"area_code").isBlank()&&!b(root,"regional")||n(r,"id")==reception)&&candidate.professional(n(r,"id")));
+            .stream().anyMatch(r->(s(root,"area_code").isBlank()||n(r,"id")==reception)&&candidate.professional(n(r,"id")));
         Problem.require(eligible,"El subrogante necesita una función profesional vigente en el ámbito o en un área de esa unidad.");
     }
     public boolean canOpenCaseUnder(long reqScope,long caseScope){

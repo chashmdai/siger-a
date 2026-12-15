@@ -31,7 +31,7 @@ public class RequirementCommands {
 
     Result run(Actor a,String type,long id,Long expected,Input in){
         return switch(type){
-            case "REQ_CLASSIFY","REQ_CASE_CREATE","REQ_CLOSE","REQ_NOTE","REQ_MATTER","REQ_RATIFY_ATTENTION" -> req(a,type,id,expected,in);
+            case "REQ_CLASSIFY","REQ_CASE_CREATE","REQ_CLOSE","REQ_NOTE","REQ_MATTER","REQ_RATIFY_ATTENTION","REQ_ASSIGN_ATTENTION" -> req(a,type,id,expected,in);
             case "FLOW_REQUEST" -> requestFlow(a,id,expected,in);
             case "FLOW_DECIDE" -> decideFlow(a,id,expected,in);
             case "REOPEN_REQUEST","REOPEN_AUTHORIZE","REOPEN_DECIDE","REOPEN_DIRECT" -> reopen(a,type,id,expected,in);
@@ -62,6 +62,29 @@ public class RequirementCommands {
             require(access.user(holder).registrar(n(r,"attention_scope")),"La persona ya no tiene función vigente en ese ámbito.");
             db.update("UPDATE requirement SET attention_authority_flow_id=?,revision=revision+1 WHERE id=?",transfer,id);
             life.changed(a,"ATENCION_RATIFICADA","REQ",id,scope,in.reason());
+            return done("REQ",id);
+        }
+        if(type.equals("REQ_ASSIGN_ATTENTION")){
+            require(db.count("SELECT COUNT(*) FROM case_record WHERE requirement_id=?",id)==0,"El Requerimiento ya tiene Casos; reasigna el Caso correspondiente.");
+            long target=in.id("responsible_id");
+            long attentionScope=access.solAttentionScope(a,target,scope,in.optionalId("attention_scope_id"));
+            Long previous=nullableId(r,"attention_user");
+            long prevScope=n(r,"attention_scope");
+            var pendingHandoffs=db.rows("SELECT * FROM attention_handoff h WHERE requirement_id=? AND "+AttentionAuthority.pending("h"),id);
+            require(!Objects.equals(target,previous)||attentionScope!=prevScope||!pendingHandoffs.isEmpty()||!AttentionAuthority.current(db,r),
+                "La persona ya está a cargo de la atención en ese ámbito.");
+            String reason=in.reason();
+            long t=now();
+            for(var h:pendingHandoffs){
+                long hid=n(h,"id");
+                db.update("UPDATE attention_handoff SET state='RETIRADA',decided_by=?,decided_ms=?,decision_reason=? WHERE id=?",a.id(),t,reason,hid);
+                life.milestone("ENTREGA_DECIDIDA","ENTREGA",hid,n(r,"communication_id"),id,null,a.id(),nullableId(h,"target_user"),n(h,"target_scope"),t,"RETIRADA");
+            }
+            db.update("UPDATE requirement SET attention_user=?,attention_scope=?,attention_authority_flow_id=?,revision=revision+1 WHERE id=?",
+                target,attentionScope,AttentionAuthority.lastTransfer(db,id),id);
+            life.changed(a,"ATENCION_REASIGNADA","REQ",id,scope,"De "+(previous==null?"sin asignar":previous)+" a "+target+". "+reason);
+            access.notice(target,"Se te reasignó la atención directa de un Requerimiento.","REQ",id);
+            if(previous!=null&&previous!=target)access.notice(previous,"La jefatura reasignó la atención de un Requerimiento; se conserva tu historial.","REQ",id);
             return done("REQ",id);
         }
         if(type.equals("REQ_CLASSIFY")){

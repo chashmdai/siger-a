@@ -26,7 +26,8 @@ public class Queries {
         var regionalScopes=regionalSup?db.rows("SELECT id FROM org_scope WHERE regional=TRUE").stream().map(r->n(r,"id")).collect(java.util.stream.Collectors.toSet()):Set.<Long>of();
         var notices=db.rows("SELECT * FROM inbox_notice WHERE user_id=? ORDER BY id DESC LIMIT 20",a.id());
         var designations=db.rows("SELECT * FROM substitution_designation ORDER BY id DESC").stream().filter(d->ti||a.id()==n(d,"titular_id")||a.id()==n(d,"substitute_id")||regionalScopes.contains(n(d,"scope_id"))).toList();
-        var subs=db.rows("SELECT x.*,d.scope_id,d.titular_id,d.substitute_id FROM substitution x JOIN substitution_designation d ON d.id=x.designation_id ORDER BY x.id DESC").stream().filter(d->ti||a.id()==n(d,"titular_id")||a.id()==n(d,"substitute_id")||regionalScopes.contains(n(d,"scope_id"))).map(d->{var m=new LinkedHashMap<>(d);long now=System.currentTimeMillis();m.put("state",d.get("ended_ms")!=null?"TERMINADA":!b(d,"indefinite")&&n(d,"until_ms")<=now?"EXPIRADA":n(d,"from_ms")>now?"PROGRAMADA":"ACTIVA");return m;}).toList();
+        var today=java.time.LocalDate.now(BusinessCalendar.ZONE);
+        var subs=db.rows("SELECT x.*,d.scope_id,d.titular_id,d.substitute_id,t.enabled AS titular_enabled FROM substitution x JOIN substitution_designation d ON d.id=x.designation_id JOIN staff t ON t.id=d.titular_id ORDER BY x.id DESC").stream().filter(d->ti||a.id()==n(d,"titular_id")||a.id()==n(d,"substitute_id")||regionalScopes.contains(n(d,"scope_id"))).map(d->{var m=new LinkedHashMap<>(d);long now=System.currentTimeMillis();String state=d.get("ended_ms")!=null?"TERMINADA":!b(d,"indefinite")&&n(d,"until_ms")<=now?"EXPIRADA":n(d,"from_ms")>now?"PROGRAMADA":"ACTIVA";m.put("state",state);String rd=(String)d.get("review_day");m.put("review_overdue",state.equals("ACTIVA")&&rd!=null&&!rd.isBlank()&&java.time.LocalDate.parse(rd).isBefore(today));return m;}).toList();
         Map<String,Object> result=new LinkedHashMap<>();result.put("notices",notices);result.put("designations",designations);result.put("substitutions",subs);
         return result;
     }
@@ -121,17 +122,21 @@ public class Queries {
         out.put("req_complexity",r.get("complexity"));out.put("req_folio",r.get("folio"));out.put("req_state",r.get("state"));
         // Origen real del REQ: sin SOL solo nace por primera atencion directa (la jefatura que asume crea una SOL ASUMIDA).
         out.put("req_origin",r.get("solicitation_id")==null?"ATENCION_DIRECTA":"SOLICITUD");
-        out.put("can_write",access.caseWrite(a,c));out.put("can_head",a.head(n(c,"scope_id")));out.put("is_owner",a.id()==n(c,"responsible_id"));out.put("own_substitution",a.substitutions().contains(n(c,"scope_id"))&&a.id()==n(c,"responsible_id"));
+        long scopeId=n(c,"scope_id");
+        boolean isOwner=a.id()==n(c,"responsible_id"),sub=a.substitutions().contains(scopeId),selfAuth=a.selfClosureAllowed().contains(scopeId);
+        out.put("can_write",access.caseWrite(a,c));out.put("can_head",a.head(scopeId));out.put("is_owner",isOwner);
+        out.put("own_substitution",a.ownSubstitutionBlocked(scopeId)&&isOwner);
+        out.put("own_substitution_authorized",a.ownSubstitutionAuthorized(scopeId)&&isOwner);
         long pending=db.count("SELECT COUNT(*) FROM task_item WHERE case_id=? AND state IN ('PENDIENTE','EN_CURSO')",n(c,"id"));out.put("pending_tasks",pending);
         boolean flow=db.count("SELECT COUNT(*) FROM flow_request WHERE origin_case_id=? AND state='PENDIENTE'",n(c,"id"))>0;
         boolean active=s(r,"state").equals("ABIERTO");
         boolean hasActuation=life.hasCurrentCaseActuation(n(c,"id"));
         var blockers=new ArrayList<String>();
-        try{Rules.closure(s(r,"complexity"),a.id()==n(c,"responsible_id"),a.head(n(c,"scope_id")),a.substitutions().contains(n(c,"scope_id")),s(c,"state"),(int)pending,flow);Rules.requireActuation(hasActuation);Problem.require(active,"El REQ está cerrado.");out.put("can_close",true);}catch(Problem e){out.put("can_close",false);blockers.add(e.getMessage());}
+        try{Rules.closure(s(r,"complexity"),isOwner,a.head(scopeId),sub,selfAuth,s(c,"state"),(int)pending,flow);Rules.requireActuation(hasActuation);Problem.require(active,"El REQ está cerrado.");out.put("can_close",true);}catch(Problem e){out.put("can_close",false);blockers.add(e.getMessage());}
         out.put("closure_blockers",blockers);
         boolean canCloseErroneous=false;
-        if(active&&a.head(n(c,"scope_id")))try{
-            Rules.closeErroneous(a.id()==n(c,"responsible_id"),true,a.substitutions().contains(n(c,"scope_id")),s(c,"state"),(int)pending,flow);
+        if(active&&a.head(scopeId))try{
+            Rules.closeErroneous(isOwner,true,sub,selfAuth,s(c,"state"),(int)pending,flow);
             canCloseErroneous=true;
         }catch(Problem ignored){}
         out.put("can_close_erroneous",canCloseErroneous);
@@ -421,7 +426,7 @@ public class Queries {
         for(var g:db.rows("SELECT g.scope_id,g.user_id,g.role_code FROM role_assignment g JOIN staff u ON u.id=g.user_id WHERE g.role_code IN ('JEFATURA','DIRECCION') AND g.revoked_at IS NULL AND g.valid_from<=? AND (g.valid_until IS NULL OR g.valid_until>?) ORDER BY g.id",now,now))
             if(heads.putIfAbsent(n(g,"scope_id"),n(g,"user_id"))==null)headRoles.put(n(g,"scope_id"),s(g,"role_code"));
         Map<Long,Map<String,Object>> subs=new HashMap<>();
-        for(var x:db.rows("SELECT d.scope_id,d.titular_id,d.substitute_id,x.from_ms,x.until_ms FROM substitution x JOIN substitution_designation d ON d.id=x.designation_id WHERE x.ended_ms IS NULL AND x.until_ms>? ORDER BY x.from_ms",now)){
+        for(var x:db.rows("SELECT d.scope_id,d.titular_id,d.substitute_id,x.from_ms,x.until_ms,x.indefinite,x.review_day,x.allow_self_closure,t.enabled AS titular_enabled FROM substitution x JOIN substitution_designation d ON d.id=x.designation_id JOIN staff t ON t.id=d.titular_id WHERE x.ended_ms IS NULL AND (x.indefinite=TRUE OR x.until_ms>?) ORDER BY x.from_ms",now)){
             var m=new LinkedHashMap<String,Object>(x);m.put("state",n(x,"from_ms")>now?"PROGRAMADA":"ACTIVA");subs.putIfAbsent(n(x,"scope_id"),m);
         }
         var req=counts("SELECT principal_scope AS k,COUNT(*) AS c FROM requirement WHERE state<>'CERRADO' GROUP BY principal_scope");

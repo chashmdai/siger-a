@@ -33,7 +33,7 @@ public class Api {
         Map<String,Object> result=new LinkedHashMap<>();result.put("csrf",Map.of("token",csrf.getToken(),"header",csrf.getHeaderName()));
         boolean logged=auth!=null&&auth.getPrincipal() instanceof SecurityConfig.Principal;result.put("authenticated",logged);result.put("environment",environment);
         if(logged){var a=access.actor(name(auth));var user=new LinkedHashMap<String,Object>();user.put("id",a.id());user.put("username",a.username());user.put("name",a.name());user.put("home_scope",a.homeScope());user.put("must_change",a.mustChange());
-            user.put("grants",a.grants());user.put("substitutions",a.substitutions());user.put("can_search",a.readsRecords());
+            user.put("grants",a.grants());user.put("substitutions",a.substitutions());user.put("self_closure_allowed",a.selfClosureAllowed());user.put("can_search",a.readsRecords());
             // G11/G12: reportes agregados, su desglose por funcionario y la exportacion de filas (cada uno con REPORTES en su alcance).
             user.put("can_report",Reports.canReport(a));user.put("can_report_people",Reports.canReportPeople(a));user.put("can_export",Reports.canExport(a));
             // E02 (D43): gestion estadistica con REPORTES en el mismo alcance (sin efecto hasta E10 y E11).
@@ -71,9 +71,9 @@ public class Api {
     }
     @GetMapping("/dashboard") public Map<String,Object> dashboard(Authentication a){return boards.dashboard(access.actor(name(a)));}
     /** Bandeja paginada (G08c): POST con el texto en el cuerpo, nunca en la URL; CSRF como todo POST. GET responde 405. */
-    record WorklistBody(Integer page,Integer size,String q,String filter,Long scope,String sort,String direction){}
+    record WorklistBody(Integer page,Integer size,String q,String filter,Long scope,String sort,String direction,Long responsible){}
     @PostMapping("/worklist/{kind}") public Map<String,Object> page(Authentication a,@PathVariable String kind,@RequestBody WorklistBody b){
-        return boards.page(access.actor(name(a)),kind,b.page()==null?0:b.page(),b.size()==null?25:b.size(),b.q()==null?"":b.q(),b.filter()==null||b.filter().isBlank()?"all":b.filter(),b.scope(),b.sort(),b.direction());
+        return boards.page(access.actor(name(a)),kind,b.page()==null?0:b.page(),b.size()==null?25:b.size(),b.q()==null?"":b.q(),b.filter()==null||b.filter().isBlank()?"all":b.filter(),b.scope(),b.sort(),b.direction(),b.responsible());
     }
     /**
      * Buscador de personas y folios (G08): filtra por los permisos de lectura de la sesion y audita sin el termino en claro.

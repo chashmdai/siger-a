@@ -36,4 +36,18 @@ class RulesTest {
         assertThrows(Problem.class,()->Rules.requirementClosable(0,0,false));
         assertDoesNotThrow(()->Rules.requirementClosable(0,0,true));
     }
+    @Test void subroganciaAutorizadaCierraPropioPeroNoSinAutorizacionNiConTareas(){
+        // Sin autorizacion expresa sigue bloqueado en todos los niveles (incluido BAJA) y apertura erronea
+        assertThrows(Problem.class,()->Rules.closure("BAJA",true,true,true,false,"EN_GESTION",0,false));
+        assertThrows(Problem.class,()->Rules.closure("ALTA",true,true,true,false,"EN_GESTION",0,false));
+        assertThrows(Problem.class,()->Rules.closeErroneous(true,true,true,false,"EN_GESTION",0,false));
+        // Con autorizacion expresa cierra como SUBROGANCIA_AUTORIZADA y admite apertura erronea
+        assertEquals("SUBROGANCIA_AUTORIZADA",Rules.closure("ALTA",true,true,true,true,"EN_GESTION",0,false));
+        assertEquals("SUBROGANCIA_AUTORIZADA",Rules.closure("",true,true,true,true,"EN_GESTION",0,false));
+        assertDoesNotThrow(()->Rules.closeErroneous(true,true,true,true,"EN_GESTION",0,false));
+        // Las guardas de tareas pendientes y derivaciones pendientes siguen intactas
+        assertThrows(Problem.class,()->Rules.closure("ALTA",true,true,true,true,"EN_GESTION",1,false));
+        assertThrows(Problem.class,()->Rules.closure("ALTA",true,true,true,true,"EN_GESTION",0,true));
+        assertThrows(Problem.class,()->Rules.closeErroneous(true,true,true,true,"EN_GESTION",1,false));
+    }
 }

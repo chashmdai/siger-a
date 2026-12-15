@@ -205,7 +205,7 @@ public class BoardQueries {
             case "cas:mine"->"c.responsible_id="+v.a.id()+" AND c.state<>'CERRADO'";
             case "cas:review"->"c.state='EN_REVISION' AND "+at("c.scope_id",v.heads);
             case "cas:unacknowledged"->"c.responsible_id="+v.a.id()+" AND c.state<>'CERRADO' AND EXISTS(SELECT 1 FROM case_assignment ca WHERE ca.case_id=c.id AND ca.current_flag=TRUE AND ca.acknowledged_ms IS NULL)";
-            case "cas:returned"->"c.responsible_id="+v.a.id()+" AND c.state='EN_GESTION' AND EXISTS(SELECT 1 FROM audit_event ae WHERE ae.resource_type='CAS' AND ae.resource_id=c.id AND ae.action='CASE_RETURN' AND NOT EXISTS(SELECT 1 FROM audit_event later WHERE later.resource_type='CAS' AND later.resource_id=c.id AND later.id>ae.id AND later.action IN ('CASE_REQUEST_CLOSE','CASE_WITHDRAW_CLOSE','CASO_CERRADO_JEFATURA','CASO_CERRADO_PROFESIONAL_BAJA','CASO_CERRADO_JEFATURA_PROPIA','CASO_CERRADO_APERTURA_ERRONEA')))";
+            case "cas:returned"->"c.responsible_id="+v.a.id()+" AND c.state='EN_GESTION' AND EXISTS(SELECT 1 FROM audit_event ae WHERE ae.resource_type='CAS' AND ae.resource_id=c.id AND ae.action='CASE_RETURN' AND NOT EXISTS(SELECT 1 FROM audit_event later WHERE later.resource_type='CAS' AND later.resource_id=c.id AND later.id>ae.id AND later.action IN ('CASE_REQUEST_CLOSE','CASE_WITHDRAW_CLOSE','CASO_CERRADO_JEFATURA','CASO_CERRADO_PROFESIONAL_BAJA','CASO_CERRADO_JEFATURA_PROPIA','CASO_CERRADO_SUBROGANCIA_AUTORIZADA','CASO_CERRADO_APERTURA_ERRONEA')))";
             case "flujos:pending"->"f.state='PENDIENTE'";
             case "flujos:incoming"->"f.state='PENDIENTE' AND "+at("f.target_scope",v.heads);
             case "flujos:outgoing"->"f.state='PENDIENTE' AND "+at("f.origin_scope",v.heads);
@@ -247,10 +247,12 @@ public class BoardQueries {
             s.from()+" JOIN reopening rp ON rp.requirement_id=r.id LEFT JOIN case_record pc ON pc.id=rp.case_id",
             s.permission(),s.scope(),s.search(),"rp.requested_ms,rp.id",sorts,"requested_ms","reopening_scope");
     }
-    public Map<String,Object> page(Actor a,String kind,int page,int size,String q,String state,Long scope){return page(new Visibility(a),kind,page,size,q,state,scope,null,null);}
+    public Map<String,Object> page(Actor a,String kind,int page,int size,String q,String state,Long scope){return page(new Visibility(a),kind,page,size,q,state,scope,null,null,null);}
     /** Bandeja con orden por columna (0.9.4, F1): sort es una clave de Spec.sorts y direction asc o desc. */
-    public Map<String,Object> page(Actor a,String kind,int page,int size,String q,String state,Long scope,String sort,String direction){return page(new Visibility(a),kind,page,size,q,state,scope,sort,direction);}
-    private Map<String,Object> page(Visibility v,String kind,int page,int size,String q,String state,Long scope){return page(v,kind,page,size,q,state,scope,null,null);}
+    public Map<String,Object> page(Actor a,String kind,int page,int size,String q,String state,Long scope,String sort,String direction){return page(new Visibility(a),kind,page,size,q,state,scope,sort,direction,null);}
+    public Map<String,Object> page(Actor a,String kind,int page,int size,String q,String state,Long scope,String sort,String direction,Long responsible){return page(new Visibility(a),kind,page,size,q,state,scope,sort,direction,responsible);}
+    private Map<String,Object> page(Visibility v,String kind,int page,int size,String q,String state,Long scope){return page(v,kind,page,size,q,state,scope,null,null,null);}
+    private Map<String,Object> page(Visibility v,String kind,int page,int size,String q,String state,Long scope,String sort,String direction){return page(v,kind,page,size,q,state,scope,sort,direction,null);}
     /**
      * Orden de la pagina: la clave pedida (si existe en la bandeja), con los valores nulos al final en ambas direcciones
      * (igual en H2 y MySQL), y despues el orden por defecto, que termina en el id y deja la paginacion estable. El orden
@@ -288,7 +290,7 @@ public class BoardQueries {
         }
         return out;
     }
-    private Map<String,Object> page(Visibility v,String kind,int page,int size,String q,String state,Long scope,String sort,String direction){
+    private Map<String,Object> page(Visibility v,String kind,int page,int size,String q,String state,Long scope,String sort,String direction,Long responsible){
         Problem.require(page>=0&&page<=100000&&size>0&&size<=100,"Página fuera de rango.");
         Spec s=filteredSpec(v,kind,state);var args=new ArrayList<Object>();String where="("+s.permission()+") AND ("+filter(v,kind,state)+")";
         if(q!=null&&!q.isBlank()){
@@ -297,6 +299,7 @@ public class BoardQueries {
             args.add("%"+q.strip().toLowerCase(Locale.ROOT).replace("!","!!").replace("%","!%").replace("_","!_")+"%");
         }
         if(scope!=null&&s.scope()!=null){where+=" AND "+s.scope()+"=?";args.add(scope);}
+        if(responsible!=null&&kind.equals("cas")){where+=" AND c.responsible_id=?";args.add(responsible);}
         String from=" FROM "+s.from()+" WHERE "+where;
         long total=db.count("SELECT COUNT(*)"+from,args.toArray());
         int actual=(int)Math.min(page,Math.max(0,(total-1)/size));args.add(size);args.add((long)actual*size);
@@ -345,7 +348,7 @@ public class BoardQueries {
             queues.add(queue(v,"Ingresos por distribuir","com","pending"));
         }
         if(head){
-            String title=!v.regionalHeads.isEmpty()?"Coordinacion de mi sede":a.role("DIRECCION")?"Direccion de mi unidad":"Coordinacion de Requerimientos";
+            String title=v.regionalHeads.size()>1?"Coordinación de mis sedes":!v.regionalHeads.isEmpty()?"Coordinación de mi sede":a.role("DIRECCION")?"Dirección de mi unidad":"Coordinación de Requerimientos";
             sections.add(section("management",title,"Recibir, asignar, decidir y cerrar dentro de tus ámbitos vigentes.",List.of(metric(v,"SOL por asumir","sol","pending","Todavía no son REQ"),metric(v,"Cierres por revisar","cas","review","Leer fundamento y condiciones"),metric(v,"Decisiones entrantes","flujos","incoming","Colaboracion o traslado"),metric(v,"REQ sin bloqueos","req","ready","Cierre expreso; no automático"))));
             queues.add(queue(v,"Solicitudes que requieren tu decision","sol","pending"));queues.add(queue(v,"Cierres para revisar","cas","review"));
             queues.add(queue(v,"Solicitudes de continuidad","req","reopenings"));
@@ -368,7 +371,7 @@ public class BoardQueries {
         if(a.role(Roles.TI)){
             // TI administra cuentas, funciones y subrogancias de toda la instancia (D1); la funcion TI no concede lectura (D100).
             long now=System.currentTimeMillis();
-            long active=db.count("SELECT COUNT(*) FROM substitution x JOIN substitution_designation d ON d.id=x.designation_id WHERE d.enabled=TRUE AND x.ended_ms IS NULL AND x.from_ms<=? AND x.until_ms>?",now,now);
+            long active=db.count("SELECT COUNT(*) FROM substitution x JOIN substitution_designation d ON d.id=x.designation_id WHERE d.enabled=TRUE AND x.ended_ms IS NULL AND x.from_ms<=? AND (x.indefinite=TRUE OR x.until_ms>?)",now,now);
             long future=db.count("SELECT COUNT(*) FROM substitution x JOIN substitution_designation d ON d.id=x.designation_id WHERE d.enabled=TRUE AND x.ended_ms IS NULL AND x.from_ms>?",now);
             sections.add(section("technical","Administración","Cuentas, funciones, subrogancias y operación. La función TI no concede lectura de expedientes.",List.of(
                 Map.of("label","Subrogancias activas","count",active,"route","subrogancias","filter","","hint","Periodo vigente; la cartera no se transfiere"),

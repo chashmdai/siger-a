@@ -349,12 +349,14 @@ class InstitutionalReaderTest {
   attempts.put("FLOW_DECIDE",new Attempt("flow_request",f.flow(),Map.of("decision","ACEPTADA","responsible_id",prof,"reason","Intento")));
   attempts.put("REOPEN_DIRECT",new Attempt("requirement",f.closedReq(),anyReason));
   attempts.put("REQ_RATIFY_ATTENTION",new Attempt("requirement",f.closedReq(),anyReason));
+  attempts.put("REQ_ASSIGN_ATTENTION",new Attempt("requirement",f.attention(),Map.of("responsible_id",prof,"reason","Intento")));
   attempts.put("REOPEN_REQUEST",new Attempt("requirement",f.closedReq(),anyReason));
   attempts.put("REOPEN_AUTHORIZE",new Attempt("reopening",f.reopening(),anyReason));
   attempts.put("REOPEN_DECIDE",new Attempt("reopening",f.reopening(),Map.of("decision","ACEPTADA","reason","Intento")));
   var caseData=Map.<String,Object>of("reason","Intento","responsible_id",prof,"user_id",prof,"matter","UPD","effective_at",ago(10),"body","Intento","until_at",Instant.now().plusSeconds(86400).toString());
   for(String t:List.of("CASE_NOTE","CASE_ASSIGN","CASE_ACK","CASE_MEMBER_ADD","CASE_MEMBER_REMOVE","CASE_REQUEST_CLOSE","CASE_WITHDRAW_CLOSE","CASE_CLOSE","CASE_RETURN","CASE_WAIT","CASE_RESUME","CASE_MATTER"))
    attempts.put(t,new Attempt("case_record",f.caseId(),caseData));
+  attempts.put("CASE_REASSIGN_PORTFOLIO",new Attempt(null,null,Map.of("scope_id",upr,"from_user_id",prof,"to_user_id",user(x.head()),"reason","Intento")));
   // Antecedentes (0.9.1, A01): datos validos y una invitacion activa, para que la unica causa de rechazo sea la funcion.
   attempts.put("CASE_INVITE",new Attempt("case_record",f.caseId(),Map.of("request_text","Intento","contact_confirmed",true)));
   attempts.put("INVITE_REVOKE",new Attempt("case_invitation",AntecedentesTestData.invitation(db,f.caseId(),prof),Map.of()));
@@ -379,6 +381,7 @@ class InstitutionalReaderTest {
   attempts.put("UNIT_UPDATE",new Attempt("org_unit",0L,Map.of("code","UPR","name","Intento","receives",true,"reason","Intento")));
   attempts.put("DESIGNATE",new Attempt(null,null,Map.of("scope_id",upr,"titular_id",user(HEAD),"substitute_id",prof,"reason","Intento")));
   attempts.put("SUBSTITUTE_ACTIVATE",new Attempt(null,f.designation(),Map.of("from_at",ago(0),"until_at",Instant.now().plusSeconds(3600).toString(),"reason","Intento")));
+  attempts.put("SUBSTITUTE_EXTEND",new Attempt("substitution",f.substitution(),Map.of("until_at",Instant.now().plusSeconds(7200).toString(),"reason","Intento")));
   attempts.put("SUBSTITUTE_END",new Attempt("substitution",f.substitution(),anyReason));
   attempts.put("DOC_REGULARIZE",new Attempt(null,f.caseOpenDoc(),anyReason));
   attempts.put("DOC_RELEASE",new Attempt(null,f.caseOpenDoc(),Map.of("reason","Intento","synthetic_review",true)));
