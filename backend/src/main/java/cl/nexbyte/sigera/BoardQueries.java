@@ -17,15 +17,21 @@ public class BoardQueries {
         final Actor a;final List<Long> heads,professionals,readers,registrars,receivers,regionalHeads;final List<String> matters;
         /** Regiones de la coordinacion territorial (D45): el mismo calculo de Access.canDistribute. */
         final List<String> territorialRegions;
+        /** Regiones atendidas por alguna sede regional activa (1.0.1, P1): para SUPERVISION_REGIONAL sobre el Formulario. */
+        final List<String> regionalTerritories;
         /** Consulta institucional (D4): lectura de todo, como Access.institutionalReader; nunca abre predicados de gestion. */
         final boolean institutional;
+        /** Supervision territorial nacional (1.0.1): solo lectura de sedes regionales y territorio regional, sin gestion. */
+        final boolean regionalSupervisor;
         Visibility(Actor a){
-            this.a=a;institutional=a.institutionalReader();var scopes=db.rows("SELECT * FROM org_scope WHERE enabled=TRUE");
+            this.a=a;institutional=a.institutionalReader();regionalSupervisor=a.regionalSupervisor();var scopes=db.rows("SELECT * FROM org_scope WHERE enabled=TRUE");
             heads=grants(a,"JEFATURA","DIRECCION");professionals=grants(a,"JEFATURA","DIRECCION","PROFESIONAL");readers=grants(a,"LECTURA");registrars=grants(a,"JEFATURA","DIRECCION","PROFESIONAL","ADMINISTRATIVO");
             receivers=scopes.stream().filter(s->b(s,"regional")?a.head(n(s,"id")):s(s,"code").equals("UPR-REQ")?a.at("JEFATURA",n(s,"id")):a.at("DIRECCION",n(s,"id"))).map(s->n(s,"id")).toList();
             regionalHeads=scopes.stream().filter(s->b(s,"regional")&&a.head(n(s,"id"))).map(s->n(s,"id")).toList();
             matters=List.copyOf(a.matters());
-            territorialRegions=Access.territorialRegions(a,Territory.load(db));
+            var territory=Territory.load(db);
+            territorialRegions=Access.territorialRegions(a,territory);
+            regionalTerritories=regionalSupervisor?Access.allRegionalTerritories(territory):List.of();
         }
         /**
          * Lectura nacional por materia (D9), como Access.matterSol/matterReq/matterCase: el registro tiene una materia de
@@ -36,9 +42,28 @@ public class BoardQueries {
             if(codes.isEmpty())return "1=0";
             return "("+column+" IN ("+String.join(",",codes)+") AND EXISTS(SELECT 1 FROM org_scope mo WHERE mo.id="+scopeColumn+" AND mo.regional=TRUE))";
         }
+        /** Supervision territorial nacional (1.0.1, P1): equivalente SQL de Access.regional*. */
+        String isRegional(String scopeColumn){return "EXISTS(SELECT 1 FROM org_scope rso WHERE rso.id="+scopeColumn+" AND rso.regional=TRUE)";}
+        String regionalCase(String c){return regionalSupervisor?isRegional(c+".scope_id"):"1=0";}
+        String regionalReq(String r){return regionalSupervisor?isRegional(r+".principal_scope"):"1=0";}
+        String regionalSol(String s,String c){return regionalSupervisor?"("+isRegional(s+".destination_scope")+" OR "+isRegional(c+".origin_scope")+")":"1=0";}
+        String regionalPendingForm(String c){
+            if(!regionalSupervisor||regionalTerritories.isEmpty())return "1=0";
+            String codes=regionalTerritories.stream().map(r->"'"+r+"'").collect(Collectors.joining(","));
+            return "("+c+".external_source IS NOT NULL AND ("+c+".state='NUEVA' OR EXISTS(SELECT 1 FROM solicitation rtd WHERE rtd.communication_id="+c+".id AND rtd.state='DEVUELTA'))"
+                +" AND EXISTS(SELECT 1 FROM org_scope rtov WHERE rtov.id="+c+".origin_scope AND rtov.regional=FALSE) AND "+OriginRegion.formularioSql(c)+" IN ("+codes+"))";
+        }
+        String regionalCom(String c){
+            if(!regionalSupervisor)return "1=0";
+            return "("+isRegional(c+".origin_scope")+" OR "+regionalPendingForm(c)
+                +" OR EXISTS(SELECT 1 FROM solicitation rms WHERE rms.communication_id="+c+".id AND "+isRegional("rms.destination_scope")+")"
+                +" OR EXISTS(SELECT 1 FROM requirement rmr WHERE rmr.communication_id="+c+".id AND "+isRegional("rmr.principal_scope")+")"
+                +" OR EXISTS(SELECT 1 FROM communication_link rml JOIN requirement rmlr ON rmlr.id=rml.requirement_id WHERE rml.communication_id="+c+".id AND rml.returned_ms IS NULL AND "+isRegional("rmlr.principal_scope")+"))";
+        }
+        String regionalFlow(String f){return regionalSupervisor?"("+isRegional(f+".origin_scope")+" OR "+isRegional(f+".target_scope")+")":"1=0";}
         String caseRead(String c){
             if(institutional)return "1=1";
-            return "("+at(c+".scope_id",heads)+" OR "+at(c+".scope_id",readers)+" OR ("+at(c+".scope_id",professionals)+" AND ("+c+".responsible_id="+a.id()+" OR EXISTS(SELECT 1 FROM case_member vm WHERE vm.case_id="+c+".id AND vm.user_id="+a.id()+"))) OR "+byMatter(c+".matter",c+".scope_id")+")";
+            return "("+at(c+".scope_id",heads)+" OR "+at(c+".scope_id",readers)+" OR ("+at(c+".scope_id",professionals)+" AND ("+c+".responsible_id="+a.id()+" OR EXISTS(SELECT 1 FROM case_member vm WHERE vm.case_id="+c+".id AND vm.user_id="+a.id()+"))) OR "+byMatter(c+".matter",c+".scope_id")+" OR "+regionalCase(c)+")";
         }
         String matterReq(String r){return byMatter(r+".matter",r+".principal_scope");}
         String matterSol(String s){return byMatter(s+".suggested_matter",s+".destination_scope");}
@@ -49,7 +74,7 @@ public class BoardQueries {
         }
         String reqMain(String r){return "("+at(r+".principal_scope",heads)+" OR ("+r+".attention_user="+a.id()+" AND "+at(r+".attention_scope",registrars)+" AND "+AttentionAuthority.current(r)+"))";}
         String attentionReceiver(String r){return "EXISTS(SELECT 1 FROM attention_handoff ha WHERE ha.requirement_id="+r+".id AND "+AttentionAuthority.pending("ha")+" AND ((ha.recipient_kind='JEFATURA' AND "+at("ha.target_scope",receivers)+") OR (ha.recipient_kind='PROFESIONAL' AND ha.target_user="+a.id()+" AND "+at("ha.target_scope",professionals)+")))";}
-        String reqRead(String r){if(institutional)return "1=1";return "("+matterReq(r)+" OR "+attentionReceiver(r)+" OR ("+r+".created_by="+a.id()+" AND EXISTS(SELECT 1 FROM attention_record ar WHERE ar.requirement_id="+r+".id)) OR "+reqMain(r)+" OR "+at(r+".principal_scope",readers)+" OR EXISTS(SELECT 1 FROM case_record vc WHERE vc.requirement_id="+r+".id AND "+caseRead("vc")+"))";}
+        String reqRead(String r){if(institutional)return "1=1";return "("+matterReq(r)+" OR "+regionalReq(r)+" OR "+attentionReceiver(r)+" OR ("+r+".created_by="+a.id()+" AND EXISTS(SELECT 1 FROM attention_record ar WHERE ar.requirement_id="+r+".id)) OR "+reqMain(r)+" OR "+at(r+".principal_scope",readers)+" OR EXISTS(SELECT 1 FROM case_record vc WHERE vc.requirement_id="+r+".id AND "+caseRead("vc")+"))";}
         String distribution(String c){return "("+at(c+".origin_scope",regionalHeads)+(a.role("DISTRIBUIDOR")?" OR EXISTS(SELECT 1 FROM org_scope vo WHERE vo.id="+c+".origin_scope AND vo.regional=FALSE)":"")
             +" OR "+territorial(c)
             +")";}
@@ -64,17 +89,17 @@ public class BoardQueries {
             return "("+c+".external_source IS NOT NULL AND ("+c+".state='NUEVA' OR EXISTS(SELECT 1 FROM solicitation td WHERE td.communication_id="+c+".id AND td.state='DEVUELTA'))"
                 +" AND EXISTS(SELECT 1 FROM org_scope tov WHERE tov.id="+c+".origin_scope AND tov.regional=FALSE) AND "+OriginRegion.formularioSql(c)+" IN ("+codes+"))";
         }
-        String comRead(String c){if(institutional)return "1=1";return "("+c+".created_by="+a.id()+" OR "+distribution(c)+" OR "+matterCom(c)+" OR EXISTS(SELECT 1 FROM solicitation vs WHERE vs.communication_id="+c+".id AND vs.state='PENDIENTE' AND "+at("vs.destination_scope",receivers)+") OR EXISTS(SELECT 1 FROM requirement vr WHERE vr.communication_id="+c+".id AND ("+reqMain("vr")+" OR "+attentionReceiver("vr")+")) OR EXISTS(SELECT 1 FROM communication_link vl JOIN requirement lr ON lr.id=vl.requirement_id WHERE vl.communication_id="+c+".id AND vl.returned_ms IS NULL AND ("+at("lr.principal_scope",heads)+" OR (vl.state='ADMITIDA' AND ((vl.target_case_id IS NULL AND "+reqMain("lr")+") OR EXISTS(SELECT 1 FROM case_record lc WHERE lc.id=vl.target_case_id AND "+caseRead("lc")+"))))))";}
-        /** SOL: la receptora ve las pendientes y Distribucion las devueltas; la consulta institucional, todas; la Direccion, las de su materia en sedes (todo estado). */
-        String solRead(String s,String c){return institutional?"1=1":"(("+s+".state='PENDIENTE' AND "+at(s+".destination_scope",receivers)+") OR ("+s+".state='DEVUELTA' AND "+distribution(c)+") OR "+matterSol(s)+")";}
+        String comRead(String c){if(institutional)return "1=1";return "("+c+".created_by="+a.id()+" OR "+distribution(c)+" OR "+matterCom(c)+" OR "+regionalCom(c)+" OR EXISTS(SELECT 1 FROM solicitation vs WHERE vs.communication_id="+c+".id AND vs.state='PENDIENTE' AND "+at("vs.destination_scope",receivers)+") OR EXISTS(SELECT 1 FROM requirement vr WHERE vr.communication_id="+c+".id AND ("+reqMain("vr")+" OR "+attentionReceiver("vr")+")) OR EXISTS(SELECT 1 FROM communication_link vl JOIN requirement lr ON lr.id=vl.requirement_id WHERE vl.communication_id="+c+".id AND vl.returned_ms IS NULL AND ("+at("lr.principal_scope",heads)+" OR (vl.state='ADMITIDA' AND ((vl.target_case_id IS NULL AND "+reqMain("lr")+") OR EXISTS(SELECT 1 FROM case_record lc WHERE lc.id=vl.target_case_id AND "+caseRead("lc")+"))))))";}
+        /** SOL: la receptora ve las pendientes y Distribucion las devueltas; la consulta institucional, todas; supervision regional y Direccion por materia, las de sedes. */
+        String solRead(String s,String c){return institutional?"1=1":"(("+s+".state='PENDIENTE' AND "+at(s+".destination_scope",receivers)+") OR ("+s+".state='DEVUELTA' AND "+distribution(c)+") OR "+matterSol(s)+" OR "+regionalSol(s,c)+")";}
         /**
-         * Ficha de primera atencion del REQ, como Attention.mayRead: lectura amplia (consulta o materia del REQ), quien la
+         * Ficha de primera atencion del REQ, como Attention.mayRead: lectura amplia (consulta, supervision regional o materia del REQ), quien la
          * gestiona, el destinatario de una entrega pendiente o la jefatura o un integrante de un Caso del REQ
          * (Access.caseSourceDocuments). Con un REQ nulo (LEFT JOIN) es falso.
          */
         String attentionRead(String r){
             if(institutional)return "1=1";
-            return "("+matterReq(r)+" OR "+reqMain(r)+" OR "+attentionReceiver(r)+" OR EXISTS(SELECT 1 FROM case_record sc WHERE sc.requirement_id="+r+".id AND ("+at("sc.scope_id",heads)+" OR ("+at("sc.scope_id",professionals)+" AND (sc.responsible_id="+a.id()+" OR EXISTS(SELECT 1 FROM case_member sm WHERE sm.case_id=sc.id AND sm.user_id="+a.id()+"))))))";
+            return "("+matterReq(r)+" OR "+regionalReq(r)+" OR "+reqMain(r)+" OR "+attentionReceiver(r)+" OR EXISTS(SELECT 1 FROM case_record sc WHERE sc.requirement_id="+r+".id AND ("+at("sc.scope_id",heads)+" OR ("+at("sc.scope_id",professionals)+" AND (sc.responsible_id="+a.id()+" OR EXISTS(SELECT 1 FROM case_member sm WHERE sm.case_id=sc.id AND sm.user_id="+a.id()+"))))))";
         }
         /** SOL de una cadena (ficha de la COM, buscador), como Queries.solVisible: la de la bandeja o la que origino un REQ legible. */
         String solChain(String s,String c){
@@ -86,8 +111,8 @@ public class BoardQueries {
          * COM (Queries, caracterizacion: Access.comRead o Access.reqRecords = consulta amplia, materia o gestion principal).
          * Quien lee el REQ solo por un Caso no recibe el asunto; la busqueda tampoco lo usa para esa cuenta.
          */
-        String reqSubject(String r,String c){if(institutional)return "1=1";return "("+matterReq(r)+" OR "+reqMain(r)+" OR "+comRead(c)+")";}
-        String flowRead(String f){return institutional?"1=1":"("+at(f+".origin_scope",heads)+" OR "+at(f+".target_scope",heads)+" OR EXISTS(SELECT 1 FROM requirement fr WHERE fr.id="+f+".requirement_id AND "+matterReq("fr")+"))";}
+        String reqSubject(String r,String c){if(institutional)return "1=1";return "("+matterReq(r)+" OR "+regionalReq(r)+" OR "+reqMain(r)+" OR "+comRead(c)+")";}
+        String flowRead(String f){return institutional?"1=1":"("+at(f+".origin_scope",heads)+" OR "+at(f+".target_scope",heads)+" OR "+regionalFlow(f)+" OR EXISTS(SELECT 1 FROM requirement fr WHERE fr.id="+f+".requirement_id AND "+matterReq("fr")+"))";}
         // REOPEN_DECIDE corresponde al ámbito del Caso (o al principal sin Caso). REOPEN_AUTHORIZE corresponde
         // a la jefatura principal de un REQ cerrado. Una subrogancia no permite decidir la reapertura del propio Caso.
         String reopeningDecision(){
@@ -337,6 +362,7 @@ public class BoardQueries {
             queues.add(queue(v,"Entregas por recibir","req","incoming"));queues.add(queue(v,"Atenciones a mi cargo","req","mine"));
         }
         if(v.institutional)sections.add(section("institutional","Consulta institucional","Lectura de todos los registros, sin facultades de gestión. No incluye constancias ni documentos reservados.",List.of(metric(v,"Comunicaciones","com","all","Todas las COM registradas"),metric(v,"REQ abiertos","req","open","En toda la institución"),metric(v,"Casos abiertos","cas","open","En toda la institución"),metric(v,"Peticiones entre unidades pendientes","flujos","pending","Colaboraciones, derivaciones y transferencias"))));
+        else if(v.regionalSupervisor)sections.add(section("regional_supervision","Supervisión territorial nacional","Lectura de los expedientes de sedes regionales y territorio regional, sin facultades de gestión. No incluye constancias ni documentos reservados.",List.of(metric(v,"Comunicaciones visibles","com","all","Sedes regionales y territorio"),metric(v,"REQ abiertos","req","open","En sedes regionales y tu alcance"),metric(v,"Casos abiertos","cas","open","En sedes regionales y tu alcance"),metric(v,"Peticiones entre unidades pendientes","flujos","pending","Incluye flujos regionales"))));
         // Con la consulta institucional el resumen "de mi alcance" seria institucional: lo reemplaza la seccion anterior.
         else if(operative||a.role("LECTURA"))sections.add(section("overview","Resumen de mi alcance","Estas cifras incluyen solo registros que puedes consultar. No son totales institucionales ni indicadores oficiales.",List.of(metric(v,"Comunicaciones visibles","com","all","Incluye antecedentes"),metric(v,"REQ abiertos","req","open","Una atención, varios Casos posibles"),metric(v,"Casos abiertos","cas","open","Líneas de gestión"),metric(v,"Casos cerrados","cas","closed","Historia conservada"))));
         if(a.role(Roles.TI)){

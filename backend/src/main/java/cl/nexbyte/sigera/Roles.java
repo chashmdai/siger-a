@@ -18,6 +18,8 @@ public final class Roles {
     public static final String TI="TI";
     /** D4: lectura de todos los expedientes salvo lo reservado; nunca concede gestion. */
     public static final String CONSULTA_INSTITUCIONAL="CONSULTA_INSTITUCIONAL";
+    /** 1.0.1 (P1-P2): supervision territorial nacional (solo lectura de expedientes regionales y territorio regional del Formulario, sin reservados ni gestion; visualiza subrogancias regionales). */
+    public static final String SUPERVISION_REGIONAL="SUPERVISION_REGIONAL";
     /**
      * D6 (G11): cifras agregadas sin datos de personas, en un alcance opcional (nulo = institucion; raiz de unidad = sus
      * ambitos centrales; area o sede = ese ambito; raiz de UPR, UPD o UEP = ademas su materia en sedes). No lee expedientes.
@@ -43,6 +45,7 @@ public final class Roles {
         new Role("DISTRIBUIDOR",Reach.INSTITUCIONAL,"OPERATIVA"),
         new Role("LECTURA",Reach.AMBITO,"CONSULTA"),
         new Role(CONSULTA_INSTITUCIONAL,Reach.INSTITUCIONAL,"CONSULTA"),
+        new Role(SUPERVISION_REGIONAL,Reach.INSTITUCIONAL,"CONSULTA"),
         new Role("AUDITORIA",Reach.AMBITO,"CONTROL"),
         new Role(REPORTES,Reach.OPCIONAL,"REPORTES"),
         new Role(REPORTES_PERSONAS,Reach.OPCIONAL,"REPORTES"),

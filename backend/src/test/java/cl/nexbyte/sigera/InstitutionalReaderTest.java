@@ -37,7 +37,7 @@ import static cl.nexbyte.sigera.Db.*;
 @ActiveProfiles("test")
 class InstitutionalReaderTest {
  @DynamicPropertySource static void trustedKeys(DynamicPropertyRegistry registry){FormularioDocs.trustedKeys(registry);}
- static final String HEAD="coordinacion.requerimientos",PROF="profesional",ADMIN="administrativo",DIST="distribucion",READER="lector.institucional",MIXED="lector.profesional";
+ static final String HEAD="coordinacion.requerimientos",PROF="profesional",ADMIN="administrativo",DIST="distribucion",READER="lector.institucional",MIXED="lector.profesional",REG_SUP="supervision.regional";
  @Autowired Workflow flow;@Autowired Db db;@Autowired Access access;@Autowired Queries queries;@Autowired Attention attention;@Autowired Documents documents;@Autowired FormularioReception reception;@Autowired FormularioKeys keys;@Autowired BoardQueries boards;@Autowired IntakeRecord intakeRecord;
 
  /** Expedientes sinteticos compartidos por las pruebas; ninguna prueba los modifica con exito salvo la combinada (objetos propios). */
@@ -110,7 +110,7 @@ class InstitutionalReaderTest {
 
  synchronized Fixture fixture(){
   if(fx!=null)return fx;
-  if(db.count("SELECT COUNT(*) FROM staff WHERE username=?",READER)==0){staff(READER,"CONSULTA_INSTITUCIONAL");staff(MIXED,"CONSULTA_INSTITUCIONAL","PROFESIONAL@UPR-REQ");}
+  if(db.count("SELECT COUNT(*) FROM staff WHERE username=?",READER)==0){staff(READER,"CONSULTA_INSTITUCIONAL");staff(MIXED,"CONSULTA_INSTITUCIONAL","PROFESIONAL@UPR-REQ");staff(REG_SUP,Roles.SUPERVISION_REGIONAL);}
   fx=build(CENTRAL);
   return fx;
  }
@@ -658,7 +658,7 @@ class InstitutionalReaderTest {
  Map<String,Set<Long>> expected(Access.Actor a){
   var out=new LinkedHashMap<String,Set<Long>>();
   out.put("com",where("SELECT * FROM communication",c->access.comRead(a,c)));
-  out.put("sol",where("SELECT * FROM solicitation",x->queries.solVisible(a,x)&&(a.institutionalReader()||access.matterSol(a,x)||Set.of("PENDIENTE","DEVUELTA").contains(s(x,"state")))));
+  out.put("sol",where("SELECT * FROM solicitation",x->queries.solVisible(a,x)&&(a.institutionalReader()||access.matterSol(a,x)||access.regionalSol(a,x)||Set.of("PENDIENTE","DEVUELTA").contains(s(x,"state")))));
   out.put("req",where("SELECT * FROM requirement",r->access.reqRead(a,r)));
   out.put("cas",where("SELECT * FROM case_record",c->access.caseRead(a,c)));
   out.put("flujos",where("SELECT * FROM flow_request",f->queries.flowVisible(a,f)));
@@ -670,7 +670,7 @@ class InstitutionalReaderTest {
  @Test void bandejasEquivalentesAAccess(){
   fixture();headReader();var x=regional();long receiving=0,following=0;
   run(ADMIN,"ATTENTION_CREATE","requirement",null,Map.of("scope_id",scope("UPR-REQ"),"channel","PRESENCIAL","received_at",ago(600),"form",form("SEGUIMIENTO")));
-  for(String who:List.of(READER,MIXED,HEAD_READER,HEAD,PROF,ADMIN,DIST,"gabinete",DIR_UPR,DIR_UPD,DIR_UEP,COORD,PROF_REG,"ti")){
+  for(String who:List.of(READER,MIXED,HEAD_READER,REG_SUP,HEAD,PROF,ADMIN,DIST,"gabinete",DIR_UPR,DIR_UPD,DIR_UEP,COORD,PROF_REG,"ti")){
    var a=access.actor(who);
    expected(a).forEach((kind,ids)->assertEquals(ids,board(a,kind,"all"),who+" / "+kind));
    // D99 (0.9.9): "Por recibir" de Requerimientos es exactamente la recepcion pendiente que decide Access.
@@ -908,5 +908,11 @@ class InstitutionalReaderTest {
   var x=regional();
   assertTrue(reads(DIR_UPD,"CAS",x.caseId())&&reads(DIR_UPD,"REQ",x.attention()),"el barrido opera sobre lo que lee");
   sweep(DIR_UPD,attempts(x,REGIONAL));
+ }
+
+ @Test void ningunComandoProsperaPorSupervisionRegional()throws Exception{
+  var x=regional();
+  assertTrue(reads(REG_SUP,"CAS",x.caseId())&&reads(REG_SUP,"REQ",x.attention()),"el barrido opera sobre lo que lee");
+  sweep(REG_SUP,attempts(x,REGIONAL));
  }
 }

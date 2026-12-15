@@ -2,7 +2,30 @@
 
 **Rama de trabajo:** `feat/1.0.1` (creada desde `main` / etiqueta `v1.0.0`, commit `52b0314786a907a420028ef273da75792bf76e20`).  
 **Base de código:** SIGER `1.0.0`, esquema `V31` (`backend/pom.xml`, `frontend/package.json`, última migración `V31__unidades_administrables.sql`).  
-**Estado:** GATE S00 consolidado; pendiente de revisión y aprobación funcional de Gerencia General antes de iniciar implementación.
+**Estado:** GATE S00 aprobado por Gerencia General (2026-12-15); ejecución autorizada de **S01–S03** en `feat/1.0.1`.
+
+---
+
+## 0. Resoluciones aprobadas por Gerencia General (2026-12-15)
+
+| Punto | Resolución aprobada |
+|---|---|
+| **P1** | `SUPERVISION_REGIONAL` incluye comunicaciones del Formulario correspondientes a territorios regionales (por distribuir cuya región vigente atiende alguna sede regional activa, solo lectura, coherente con D45), además de los registros con ámbito regional. |
+| **P2** | `SUPERVISION_REGIONAL` consulta y coordina (`workspace` muestra designaciones y subrogancias regionales); **TI** ejecuta `DESIGNATE`, `SUBSTITUTE_ACTIVATE`, `SUBSTITUTE_EXTEND` y `SUBSTITUTE_END` (D1 intacta). |
+| **P3** | `Access.substituteEligible` en sedes regionales incluye: (a) profesional/jefatura de la propia sede, (b) `SUPERVISION_REGIONAL` vigente, y (c) coordinadores (`DIRECCION`) vigentes de otras sedes regionales. |
+| **P4** | Admitir subrogancias indefinidas (`indefinite = TRUE`, techo seguro `253402300799000L`) y finitas prorrogables (`SUBSTITUTE_EXTEND`), con fundamento obligatorio, fecha de revisión periódica (`review_day`) y revocación (`SUBSTITUTE_END`). |
+| **P5** | Trasladar la mensajería al requirente a `1.0.2`. `1.0.1` se dedica exclusivamente a este paquete crítico territorial/Valparaíso. |
+
+### Precisiones obligatorias de Gerencia
+1. **Autocierre acotado:** autorizado expresamente para la autoridad nacional (`SUPERVISION_REGIONAL` vigente) durante la subrogancia regional con `allow_self_closure = TRUE`, cubriendo cierre de Casos propios (`SUBROGANCIA_AUTORIZADA` y `APERTURA_ERRONEA`) y el consecuente cierre expreso de REQ (`REQ_CLOSE`). **NO** se extiende a reaperturas (`REOPEN_DECIDE`) ni a subrogantes ordinarios.
+2. **Protección de reservados:** documentos y constancias reservados permanecen estrictamente fuera del alcance de `SUPERVISION_REGIONAL` en ámbitos donde no ejerce función operativa vigente.
+3. **Deshabilitación de acceso vs. revocación de competencias:** en subrogancias indefinidas (`indefinite = TRUE`), deshabilitar el acceso (`staff.enabled = FALSE`) del titular ausente no interrumpe la subrogancia, mientras que revocar sus competencias (`role_assignment.revoked_at IS NOT NULL`) sí la deja sin efecto. En subrogancias ordinarias (`indefinite = FALSE`) se preserva íntegro el comportamiento histórico (`t.enabled = TRUE`).
+4. **Proporcionalidad en reasignación:** priorizar `REQ_ASSIGN_ATTENTION` (REQ abiertos sin Caso, con o sin ficha de primera atención) e incluir `CASE_REASSIGN_PORTFOLIO` acotado y atómico reutilizando la lógica de `CASE_ASSIGN`.
+
+### Plan de gates de ejecución
+- **S01:** Migración `V32`, rol `SUPERVISION_REGIONAL`, visibilidad equivalente en las 8 superficies (`Access`, `BoardQueries`, `Queries`, `Attention`, `PersonSearch`, `Tracking`, `Documents`, `Api`), coordinación de subrogancias en `workspace` y pruebas rojo-verde (equivalencia + barrido de comandos).
+- **S02:** Subrogancias indefinidas/prorrogables con `review_day` (`SUBSTITUTE_ACTIVATE`, `SUBSTITUTE_EXTEND`), elegibilidad P3, distinción deshabilitación vs. revocación, excepción controlada de autocierre (`Rules`, `CaseCommands`, `Queries`, `BoardQueries`, sin afectar `REOPEN_DECIDE`), `REQ_ASSIGN_ATTENTION`, `CASE_REASSIGN_PORTFOLIO`, y pruebas rojo-verde (`RulesTest`, `RegionalSupervisionContinuityTest`, `ImmutabilityTest`, `InstitutionalReaderTest`, `PermisosFinalesTest`, actualizaciones H2).
+- **S03:** Interfaz React/TypeScript (`Substitutions`, `Detail`, `CaseDetail`, `RequirementDetail`, `WorkspaceList`, `menu`, `labels`, `help`), pruebas frontend (`typecheck`, `test`, `build`), suite backend completa y actualización documental. Detención para revisión independiente de Gerencia.
 
 ---
 
@@ -199,6 +222,7 @@ Se requiere confirmación expresa de Gerencia (decisión P5) para dedicar `1.0.1
 -- V32__supervision_regional_y_continuidad.sql
 ALTER TABLE substitution ADD COLUMN indefinite BOOLEAN NOT NULL DEFAULT FALSE;
 ALTER TABLE substitution ADD COLUMN allow_self_closure BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE substitution ADD COLUMN review_day VARCHAR(10);
 ```
 
 - Sin rutina de arranque nueva ni marcador en `application_marker`.

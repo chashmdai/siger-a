@@ -17,6 +17,8 @@ public class Access {
         public boolean registrar(long scope) { return professional(scope)||at("ADMINISTRATIVO",scope); }
         /** Consulta institucional (D4): lee todo salvo lo reservado; ninguna regla de escritura la considera. */
         public boolean institutionalReader() { return role(Roles.CONSULTA_INSTITUCIONAL); }
+        /** Supervision territorial nacional (1.0.1): lee todos los expedientes regionales y territorio regional sin reservados ni gestion. */
+        public boolean regionalSupervisor() { return role(Roles.SUPERVISION_REGIONAL); }
         /**
          * Lee expedientes (G08b): alguna funcion operativa o de consulta vigente (propia o subrogada) o una lectura
          * nacional por materia (D9). TI y AUDITORIA sola no. Regla del buscador y de can_search en la sesion.
@@ -28,10 +30,14 @@ public class Access {
          * materia. LECTURA sola no: lee REQ y Casos de su ambito (los encuentra por folio) y una COM solo si es una COM
          * hija admitida en uno de esos Casos, por lo que la pantalla le explica por que no ve personas.
          */
-        public boolean findsPeople() { return institutionalReader()||!matters.isEmpty()||grants.stream().anyMatch(g -> Roles.opensIntake(g.role())); }
+        public boolean findsPeople() { return institutionalReader()||regionalSupervisor()||!matters.isEmpty()||grants.stream().anyMatch(g -> Roles.opensIntake(g.role())); }
         /** La misma cuenta sin la consulta institucional: distingue lo que lee solo gracias a ella. */
         public Actor withoutInstitutionalReader() {
             return new Actor(id,username,name,homeScope,mustChange,securityVersion,grants.stream().filter(g->!g.role().equals(Roles.CONSULTA_INSTITUCIONAL)).toList(),substitutions,matters);
+        }
+        /** La misma cuenta sin la supervision territorial nacional: distingue lo que lee solo gracias a ella. */
+        public Actor withoutRegionalSupervisor() {
+            return new Actor(id,username,name,homeScope,mustChange,securityVersion,grants.stream().filter(g->!g.role().equals(Roles.SUPERVISION_REGIONAL)).toList(),substitutions,matters);
         }
         /**
          * Lectura nacional por materia (D9): materias de las Direcciones nacionales (UPR, UPD, UEP) que la cuenta ejerce,
@@ -231,6 +237,13 @@ public class Access {
         for(String r:out)if(!r.matches("[0-9]{2}")||!AdultIdentity.validRegion(r))throw new IllegalStateException("Region territorial inesperada.");
         return List.copyOf(out);
     }
+    /** Regiones atendidas hoy por alguna sede regional ACTIVA (fisica o cobertura adicional; 1.0.1, P1). */
+    static List<String> allRegionalTerritories(Territory.Snapshot t){
+        var out=new TreeSet<String>();
+        for(var s:t.sites().values())if(s.active())out.addAll(t.attendedBy(s.id()));
+        for(String r:out)if(!r.matches("[0-9]{2}")||!AdultIdentity.validRegion(r))throw new IllegalStateException("Region territorial inesperada.");
+        return List.copyOf(out);
+    }
     /** Datos de la regla de una COM, leidos de la base por id (nunca del registro recibido, que puede ser anterior). */
     record TerritorialCom(boolean candidate,boolean pending,String region){}
     private static final String TERRITORIAL_COM="SELECT c.state,c.external_source,o.regional,(SELECT COUNT(*) FROM solicitation td WHERE td.communication_id=c.id AND td.state='DEVUELTA') AS returned,"
@@ -260,7 +273,30 @@ public class Access {
     }
     public boolean caseRead(Actor a,Map<String,Object> c) {
         long scope=n(c,"scope_id");
-        return a.institutionalReader()||a.head(scope)||member(a,c)||a.at("LECTURA",scope)||matterCase(a,c);
+        return a.institutionalReader()||a.head(scope)||member(a,c)||a.at("LECTURA",scope)||matterCase(a,c)||regionalCase(a,c);
+    }
+    // --- Supervision territorial nacional (1.0.1, P1) ----------------------------------------
+    // Solo lectura de todas las sedes regionales (incluidas cerradas), independiente de materia y adscripcion,
+    // sin reservados ni gestion. En el Formulario por distribuir incluye territorios atendidos por sedes activas.
+    public boolean regionalSol(Actor a,Map<String,Object> s) {
+        if(!a.regionalSupervisor())return false;
+        return regional(n(s,"destination_scope"))||regional(n(db.one("SELECT origin_scope FROM communication WHERE id=?",n(s,"communication_id")),"origin_scope"));
+    }
+    public boolean regionalReq(Actor a,Map<String,Object> r) { return a.regionalSupervisor()&&regional(n(r,"principal_scope")); }
+    public boolean regionalCase(Actor a,Map<String,Object> c) { return a.regionalSupervisor()&&regional(n(c,"scope_id")); }
+    boolean regionalPendingForm(Actor a,long com) {
+        if(!a.regionalSupervisor())return false;
+        var t=territorialCom(com);
+        return t.candidate()&&t.pending()&&t.region()!=null&&allRegionalTerritories(Territory.load(db)).contains(t.region());
+    }
+    public boolean regionalCom(Actor a,Map<String,Object> c) {
+        if(!a.regionalSupervisor())return false;
+        long com=n(c,"id");
+        if(regional(n(c,"origin_scope"))||regionalPendingForm(a,com))return true;
+        if(db.rows("SELECT destination_scope FROM solicitation WHERE communication_id=?",com).stream().anyMatch(s->regional(n(s,"destination_scope"))))return true;
+        if(db.rows("SELECT principal_scope FROM requirement WHERE communication_id=?",com).stream().anyMatch(r->regional(n(r,"principal_scope"))))return true;
+        return db.rows("SELECT r.principal_scope FROM communication_link l JOIN requirement r ON r.id=l.requirement_id WHERE l.communication_id=? AND l.returned_ms IS NULL",com)
+            .stream().anyMatch(r->regional(n(r,"principal_scope")));
     }
     // --- Lectura nacional por materia (D9) ---------------------------------------------------
     // Solo en sedes (tambien cerradas, que siguen legibles). Por el REQ o la SOL se lee la cadena completa (COM y sus
@@ -277,8 +313,8 @@ public class Access {
         return db.rows("SELECT * FROM solicitation WHERE communication_id=?",com).stream().anyMatch(s->matterSol(a,s))
             ||db.rows("SELECT * FROM requirement WHERE communication_id=?",com).stream().anyMatch(r->matterReq(a,r));
     }
-    /** Lectura amplia del registro del REQ (consulta institucional o materia del REQ): solo lectura, sin reservados. */
-    public boolean reqWideRead(Actor a,Map<String,Object> r) { return a.institutionalReader()||matterReq(a,r); }
+    /** Lectura amplia del registro del REQ (consulta institucional, supervision regional o materia del REQ): solo lectura, sin reservados. */
+    public boolean reqWideRead(Actor a,Map<String,Object> r) { return a.institutionalReader()||matterReq(a,r)||regionalReq(a,r); }
     public boolean caseWrite(Actor a,Map<String,Object> c) { return a.head(n(c,"scope_id"))||member(a,c); }
     public boolean reserved(Actor a,Map<String,Object> c) { return a.head(n(c,"scope_id"))||n(c,"responsible_id")==a.id()&&a.professional(n(c,"scope_id")); }
     public boolean reqMain(Actor a,Map<String,Object> r) {
@@ -318,7 +354,7 @@ public class Access {
     }
     public boolean comRead(Actor a,Map<String,Object> c) {
         if(a.institutionalReader()||n(c,"created_by")==a.id())return true;
-        if(canDistribute(a,c)||matterCom(a,n(c,"id")))return true;
+        if(canDistribute(a,c)||matterCom(a,n(c,"id"))||regionalCom(a,c))return true;
         if(db.rows("SELECT destination_scope FROM solicitation WHERE communication_id=? AND state='PENDIENTE'",n(c,"id")).stream().anyMatch(r->solReceiver(a,n(r,"destination_scope"))))return true;
         if(db.rows("SELECT * FROM requirement WHERE communication_id=?",n(c,"id")).stream().anyMatch(r->reqMain(a,r)||pendingAttentionRecipient(a,r)))return true;
         for(var l:db.rows("SELECT * FROM communication_link WHERE communication_id=? AND returned_ms IS NULL",n(c,"id"))){

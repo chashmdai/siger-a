@@ -20,11 +20,13 @@ public class Queries {
                    @org.springframework.beans.factory.annotation.Value("${siger.formulario.pull.scope:}")String formularioScope){this.formularioScope=formularioScope;this.notices=notices;this.invitations=invitations;this.completeness=completeness;this.engine=engine;this.intake=intake;this.stats=stats;this.rights=rights;this.life=life;this.db=db;this.access=access;this.attention=attention;this.integrations=integrations;this.documents=documents;this.origin=origin;this.catalogs=catalogs;}
     public Map<String,Object> workspace(Actor a){
         // Las carteras se consultan por /worklist. Aqui solo contexto acotado de funciones temporales:
-        // TI administra todas las subrogancias (D1); titular y subrogante ven las propias.
-        boolean ti=a.role(Roles.TI);
+        // TI administra todas las subrogancias (D1); supervision regional visualiza las de sedes regionales (1.0.1, P2);
+        // titular y subrogante ven las propias.
+        boolean ti=a.role(Roles.TI),regionalSup=a.regionalSupervisor();
+        var regionalScopes=regionalSup?db.rows("SELECT id FROM org_scope WHERE regional=TRUE").stream().map(r->n(r,"id")).collect(java.util.stream.Collectors.toSet()):Set.<Long>of();
         var notices=db.rows("SELECT * FROM inbox_notice WHERE user_id=? ORDER BY id DESC LIMIT 20",a.id());
-        var designations=db.rows("SELECT * FROM substitution_designation ORDER BY id DESC").stream().filter(d->ti||a.id()==n(d,"titular_id")||a.id()==n(d,"substitute_id")).toList();
-        var subs=db.rows("SELECT x.*,d.scope_id,d.titular_id,d.substitute_id FROM substitution x JOIN substitution_designation d ON d.id=x.designation_id ORDER BY x.id DESC").stream().filter(d->ti||a.id()==n(d,"titular_id")||a.id()==n(d,"substitute_id")).map(d->{var m=new LinkedHashMap<>(d);long now=System.currentTimeMillis();m.put("state",d.get("ended_ms")!=null?"TERMINADA":n(d,"until_ms")<=now?"EXPIRADA":n(d,"from_ms")>now?"PROGRAMADA":"ACTIVA");return m;}).toList();
+        var designations=db.rows("SELECT * FROM substitution_designation ORDER BY id DESC").stream().filter(d->ti||a.id()==n(d,"titular_id")||a.id()==n(d,"substitute_id")||regionalScopes.contains(n(d,"scope_id"))).toList();
+        var subs=db.rows("SELECT x.*,d.scope_id,d.titular_id,d.substitute_id FROM substitution x JOIN substitution_designation d ON d.id=x.designation_id ORDER BY x.id DESC").stream().filter(d->ti||a.id()==n(d,"titular_id")||a.id()==n(d,"substitute_id")||regionalScopes.contains(n(d,"scope_id"))).map(d->{var m=new LinkedHashMap<>(d);long now=System.currentTimeMillis();m.put("state",d.get("ended_ms")!=null?"TERMINADA":!b(d,"indefinite")&&n(d,"until_ms")<=now?"EXPIRADA":n(d,"from_ms")>now?"PROGRAMADA":"ACTIVA");return m;}).toList();
         Map<String,Object> result=new LinkedHashMap<>();result.put("notices",notices);result.put("designations",designations);result.put("substitutions",subs);
         return result;
     }
@@ -66,14 +68,16 @@ public class Queries {
         }).toList());return result;
     }
     boolean solVisible(Actor a,Map<String,Object> s){
-        if(a.institutionalReader()||access.matterSol(a,s))return true;
+        if(a.institutionalReader()||access.matterSol(a,s)||access.regionalSol(a,s))return true;
         if(s(s,"state").equals("DEVUELTA"))return access.canDistribute(a,db.one("SELECT * FROM communication WHERE id=?",n(s,"communication_id")));
         if(s(s,"state").equals("PENDIENTE"))return access.solReceiver(a,n(s,"destination_scope"));
         return db.rows("SELECT * FROM requirement WHERE solicitation_id=?",n(s,"id")).stream().anyMatch(r->access.reqRead(a,r));
     }
-    /** Flujo: jefaturas de origen y destino, consulta institucional o Direccion de la materia de su REQ (D9; no la de un Caso). */
+    /** Flujo: jefaturas de origen y destino, consulta institucional, supervision regional o Direccion de la materia de su REQ (D9; no la de un Caso). */
     boolean flowVisible(Actor a,Map<String,Object> f){
-        return a.institutionalReader()||a.head(n(f,"origin_scope"))||a.head(n(f,"target_scope"))||access.matterReq(a,db.one("SELECT * FROM requirement WHERE id=?",n(f,"requirement_id")));
+        return a.institutionalReader()||a.head(n(f,"origin_scope"))||a.head(n(f,"target_scope"))
+            ||a.regionalSupervisor()&&(access.regional(n(f,"origin_scope"))||access.regional(n(f,"target_scope")))
+            ||access.matterReq(a,db.one("SELECT * FROM requirement WHERE id=?",n(f,"requirement_id")));
     }
     Map<String,Object> reqSummary(Actor a,Map<String,Object> r){
         var out=new LinkedHashMap<>(r);long id=n(r,"id");
@@ -258,8 +262,11 @@ public class Queries {
         // Aviso de la ficha: se lee solo por la consulta institucional (sin ella, la misma cuenta no la veria).
         boolean institutional=a.institutionalReader()&&!readable(a.withoutInstitutionalReader(),kind,id);
         out.put("institutional_read",institutional);
+        // Supervision territorial nacional (1.0.1): lee el registro regional solo por supervision, sin gestion.
+        boolean regionalSup=!institutional&&a.regionalSupervisor()&&!readable(a.withoutInstitutionalReader().withoutRegionalSupervisor(),kind,id);
+        out.put("regional_supervision_read",regionalSup);
         // Lectura nacional por materia (D9): la Direccion la lee solo por su materia en la sede.
-        out.put("matter_read",!institutional&&!a.matters().isEmpty()&&!readable(a.withoutInstitutionalReader().withoutMatters(),kind,id));
+        out.put("matter_read",!institutional&&!regionalSup&&!a.matters().isEmpty()&&!readable(a.withoutInstitutionalReader().withoutRegionalSupervisor().withoutMatters(),kind,id));
         db.audit(a.id(),"CONSULTA",""+kind,id,scope,"");return out;
     }
 
