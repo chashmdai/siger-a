@@ -1303,3 +1303,18 @@ vía usada en el registro de producción, sin datos ciudadanos ni secretos.
 No forma parte de la actualización. Es una operación aparte, después de U-1.0.0 y con autorización del responsable:
 conciliación y carga de la estructura institucional en producción desde Administración › Estructura, con los insumos
 fuera del repositorio (D103).
+
+## 10. Actualización a 1.0.1 (UV-1.0.1 y U-1.0.1)
+
+SIGER 1.0.1 agrega la migración aditiva V32 (`V32__supervision_regional_y_continuidad.sql`, esquema 32): columnas
+`indefinite`, `allow_self_closure` y `review_day` en `substitution` (con valores seguros por defecto en registros
+existentes). Incorpora D106–D109: rol `SUPERVISION_REGIONAL` (solo lectura regional y visibilidad de subrogancias),
+subrogancias regionales indefinidas y prorrogables (`SUBSTITUTE_EXTEND`), autocierre acotado (`SUBROGANCIA_AUTORIZADA`),
+reasignación de atención en REQ sin Caso (`REQ_ASSIGN_ATTENTION`) y reasignación masiva informada de cartera
+(`CASE_REASSIGN_PORTFOLIO` con vista previa `POST /api/portfolio/reassign-preview`). `scripts\` no cambia.
+
+La actualización desde 0.9.8 (esquema 30) o 1.0.0 (esquema 31) sigue exactamente las mismas vías y resguardos de la
+sección 9 (incluyendo el requisito previo D97 para producción si actualiza directamente desde 0.9.8): respaldo nuevo,
+ensayo de restauración con `Restore-Check.ps1` del paquete 1.0.1, ejecución de `Update.ps1`, arranque con `Start.ps1`
+y verificación en `Estado.ps1` de salud `UP`, versión `1.0.1`, esquema `32` y estado `COMPLETE`. El despliegue en
+SIGER Validación y producción queda sujeto a la aceptación manual en Sandbox y autorización expresa de Gerencia.

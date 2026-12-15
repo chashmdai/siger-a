@@ -291,6 +291,99 @@ class RegionalSupervisionContinuityTest {
         assertEquals(activeBefore-1,tiActiveSubCount(tiActor),"Inicio descuenta subrogancia sin efecto");
     }
 
+    @Test void h06ReasignacionParcial201CasosYConcurrencia(){
+        long sede=run("ti","SCOPE_CREATE",null,null,Map.of("unit_code","REG","code","REG-H06","name","Sede H06","regional",true,"region_code","04","site_code","SEDE-H06","state","ACTIVA","reason","Sede H06"));
+        long jefe=run("ti","STAFF_CREATE",null,null,Map.of("username","jefe.h06","name","Jefe H06","scope_id",sede,"password","ClaveSegura2026!","reason","Alta jefe"));
+        long saliente=run("ti","STAFF_CREATE",null,null,Map.of("username","saliente.h06","name","Saliente H06","scope_id",sede,"password","ClaveSegura2026!","reason","Alta saliente"));
+        long receptor=run("ti","STAFF_CREATE",null,null,Map.of("username","receptor.h06","name","Receptor H06","scope_id",sede,"password","ClaveSegura2026!","reason","Alta receptor"));
+        long otro=run("ti","STAFF_CREATE",null,null,Map.of("username","otro.h06","name","Otro Prof H06","scope_id",sede,"password","ClaveSegura2026!","reason","Alta otro"));
+        run("ti","GRANT_CREATE",null,null,Map.of("user_id",jefe,"role","DIRECCION","scope_id",sede,"from_at",ago(10),"reason","Jefe H06"));
+        run("ti","GRANT_CREATE",null,null,Map.of("user_id",saliente,"role","PROFESIONAL","scope_id",sede,"from_at",ago(10),"reason","Saliente H06"));
+        run("ti","GRANT_CREATE",null,null,Map.of("user_id",receptor,"role","PROFESIONAL","scope_id",sede,"from_at",ago(10),"reason","Receptor H06"));
+        run("ti","GRANT_CREATE",null,null,Map.of("user_id",otro,"role","PROFESIONAL","scope_id",sede,"from_at",ago(10),"reason","Otro H06"));
+
+        long com=run("jefe.h06","COM_CREATE",null,null,Map.of("intake",Map.of(),"scope_id",sede,"channel","TELEFONO","received_at",ago(120),"subject","Cartera H06","body","Relato"));
+        long req=run("jefe.h06","COM_ASSUME","communication",com,Map.of("responsible_id",jefe,"reason","Asume"));
+
+        // 201 Casos abiertos asignados al funcionario saliente (el #201 quedara excluido del lote de 200)
+        long nowMs=System.currentTimeMillis();
+        long firstCaseId=0,excludedCaseId=0;
+        for(int i=1;i<=201;i++){
+            long cid=db.insert("INSERT INTO case_record(folio,requirement_id,scope_id,responsible_id,objective,matter,state,created_ms,created_by) VALUES(?,?,?,?,?,?,'EN_GESTION',?,?)",
+                "CAS-H06-"+String.format("%04d",i),req,sede,saliente,"Caso H06 "+i,"UPR",nowMs,jefe);
+            if(i==1)firstCaseId=cid;
+            if(i==201)excludedCaseId=cid;
+        }
+        // Tarea pendiente dentro del lote (Caso #1) y tarea pendiente en el Caso #201 excluido del lote
+        long taskInBatch=db.insert("INSERT INTO task_item(case_id,title,executor_id,created_by,created_ms,mandatory,reminder_interval_hours,state) VALUES(?,?,?,?,?,FALSE,24,'PENDIENTE')",
+            firstCaseId,"Tarea dentro del lote",saliente,jefe,nowMs);
+        long taskInExcluded=db.insert("INSERT INTO task_item(case_id,title,executor_id,created_by,created_ms,mandatory,reminder_interval_hours,state) VALUES(?,?,?,?,?,FALSE,24,'PENDIENTE')",
+            excludedCaseId,"Tarea en Caso 201 excluido",saliente,jefe,nowMs);
+        // Caso de otro responsable donde saliente es colaborador con una tarea pendiente
+        long otherCase=db.insert("INSERT INTO case_record(folio,requirement_id,scope_id,responsible_id,objective,matter,state,created_ms,created_by) VALUES(?,?,?,?,?,?,'EN_GESTION',?,?)",
+            "CAS-H06-OTRO",req,sede,otro,"Caso ajeno H06","UPD",nowMs,jefe);
+        db.update("INSERT INTO case_member(case_id,user_id,added_by,added_ms) VALUES(?,?,?,?)",otherCase,saliente,jefe,nowMs);
+        long collabTask=db.insert("INSERT INTO task_item(case_id,title,executor_id,created_by,created_ms,mandatory,reminder_interval_hours,state) VALUES(?,?,?,?,?,FALSE,24,'PENDIENTE')",
+            otherCase,"Tarea de colaborador",saliente,otro,nowMs);
+
+        var caseCommands=new CaseCommands(db,access,new Lifecycle(db,access,null,null,"COMA"));
+        var prev=caseCommands.previewPortfolioReassign(access.actor("jefe.h06"),new Input(Map.of("scope_id",sede,"from_user_id",saliente,"to_user_id",receptor,"include_collaborator_tasks",true)));
+        assertEquals(201L,n(prev,"total_open_cases"));
+        assertEquals(200L,n(prev,"cases_to_move"));
+        assertEquals(true,prev.get("exceeds_limit"));
+        assertEquals(1L,n(prev,"own_case_tasks_to_move"),"solo cuenta la tarea del Caso dentro del lote de 200");
+        assertEquals(1L,n(prev,"collaborator_tasks_to_move"),"solo cuenta la tarea en Caso de otro responsable");
+        assertEquals(1L,n(prev,"collaborator_cases_affected"));
+        String staleSnapshot=s(prev,"preview_snapshot");
+        assertFalse(staleSnapshot.isBlank());
+
+        // Cambio concurrente entre vista previa y confirmacion: se agrega nueva tarea de colaborador
+        long concurrentTask=db.insert("INSERT INTO task_item(case_id,title,executor_id,created_by,created_ms,mandatory,reminder_interval_hours,state) VALUES(?,?,?,?,?,FALSE,24,'PENDIENTE')",
+            otherCase,"Tarea concurrente posterior a vista previa",saliente,otro,nowMs+1000);
+        assertEquals(409,refuse("jefe.h06","CASE_REASSIGN_PORTFOLIO",null,null,Map.of(
+            "scope_id",sede,"from_user_id",saliente,"to_user_id",receptor,"include_collaborator_tasks",true,
+            "confirm_partial",true,"preview_snapshot",staleSnapshot,"reason","Intento con vista previa obsoleta")).status);
+        // Nada debe haberse traspasado tras el rechazo 409
+        assertEquals(201L,db.count("SELECT COUNT(*) FROM case_record WHERE scope_id=? AND responsible_id=? AND state<>'CERRADO'",sede,saliente));
+        assertEquals(saliente,n(db.one("SELECT executor_id FROM task_item WHERE id=?",collabTask),"executor_id"));
+
+        // Nueva vista previa actualizada refleja las 2 tareas de colaborador y permite confirmar exactamente lo revisado
+        var freshPrev=caseCommands.previewPortfolioReassign(access.actor("jefe.h06"),new Input(Map.of("scope_id",sede,"from_user_id",saliente,"to_user_id",receptor,"include_collaborator_tasks",true)));
+        assertEquals(2L,n(freshPrev,"collaborator_tasks_to_move"));
+        String freshSnapshot=s(freshPrev,"preview_snapshot");
+        assertNotEquals(staleSnapshot,freshSnapshot);
+
+        run("jefe.h06","CASE_REASSIGN_PORTFOLIO",null,null,Map.of(
+            "scope_id",sede,"from_user_id",saliente,"to_user_id",receptor,"include_collaborator_tasks",true,
+            "confirm_partial",true,"preview_snapshot",freshSnapshot,"reason","Traspaso parcial 200 Casos H06"));
+
+        // Verificacion H06: los 200 Casos del lote + su tarea + las 2 tareas de colaborador pasaron a receptor;
+        // el Caso #201 excluido Y su tarea pendiente siguen con saliente, sin agregar a receptor como miembro
+        assertEquals(200L,db.count("SELECT COUNT(*) FROM case_record WHERE scope_id=? AND responsible_id=? AND state<>'CERRADO'",sede,receptor));
+        assertEquals(1L,db.count("SELECT COUNT(*) FROM case_record WHERE scope_id=? AND responsible_id=? AND state<>'CERRADO'",sede,saliente));
+        assertEquals(saliente,n(db.one("SELECT responsible_id FROM case_record WHERE id=?",excludedCaseId),"responsible_id"));
+        assertEquals(receptor,n(db.one("SELECT executor_id FROM task_item WHERE id=?",taskInBatch),"executor_id"));
+        assertEquals(saliente,n(db.one("SELECT executor_id FROM task_item WHERE id=?",taskInExcluded),"executor_id"),"la tarea del Caso 201 excluido NO se transfiere");
+        assertEquals(0L,db.count("SELECT COUNT(*) FROM case_member WHERE case_id=? AND user_id=?",excludedCaseId,receptor),"receptor no se incorpora al Caso 201 excluido");
+        assertEquals(receptor,n(db.one("SELECT executor_id FROM task_item WHERE id=?",collabTask),"executor_id"));
+        assertEquals(receptor,n(db.one("SELECT executor_id FROM task_item WHERE id=?",concurrentTask),"executor_id"));
+        assertEquals(1L,db.count("SELECT COUNT(*) FROM case_member WHERE case_id=? AND user_id=?",otherCase,receptor));
+
+        // Seleccion parcial explicita (case_ids): tampoco debe tocar tareas de otros Casos propios no seleccionados
+        long extraCase=db.insert("INSERT INTO case_record(folio,requirement_id,scope_id,responsible_id,objective,matter,state,created_ms,created_by) VALUES(?,?,?,?,?,?,'EN_GESTION',?,?)",
+            "CAS-H06-EXTRA",req,sede,saliente,"Caso extra seleccion parcial","UPR",nowMs+2000,jefe);
+        var partialPrev=caseCommands.previewPortfolioReassign(access.actor("jefe.h06"),new Input(Map.of(
+            "scope_id",sede,"from_user_id",saliente,"to_user_id",receptor,"include_collaborator_tasks",true,"case_ids",List.of(extraCase))));
+        assertEquals(1L,n(partialPrev,"cases_to_move"));
+        assertEquals(0L,n(partialPrev,"own_case_tasks_to_move"));
+        assertEquals(0L,n(partialPrev,"collaborator_tasks_to_move"));
+        run("jefe.h06","CASE_REASSIGN_PORTFOLIO",null,null,Map.of(
+            "scope_id",sede,"from_user_id",saliente,"to_user_id",receptor,"include_collaborator_tasks",true,
+            "case_ids",List.of(extraCase),"preview_snapshot",s(partialPrev,"preview_snapshot"),"reason","Seleccion parcial H06"));
+        assertEquals(receptor,n(db.one("SELECT responsible_id FROM case_record WHERE id=?",extraCase),"responsible_id"));
+        assertEquals(saliente,n(db.one("SELECT executor_id FROM task_item WHERE id=?",taskInExcluded),"executor_id"),"seleccion parcial deja intacta la tarea del Caso propio no seleccionado");
+    }
+
     @SuppressWarnings("unchecked")
     private Map<String,Object> subRow(Access.Actor a,long subId){
         return ((List<Map<String,Object>>)queries.workspace(a).get("substitutions")).stream().filter(x->n(x,"id")==subId).findFirst().orElseThrow();

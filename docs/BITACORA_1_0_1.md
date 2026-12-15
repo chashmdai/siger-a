@@ -13,7 +13,8 @@ Plan de ingeniería: `docs/PLAN_1_0_1.md`.
 | S01 | Migración V32 + Supervisión territorial nacional (`SUPERVISION_REGIONAL`) + equivalencia estricta | 2026-12-15 | **COMPLETADO** (H2 verde: `RegionalSupervisionTest`, `TerritorialDistributionTest`, `InstitutionalReaderTest`, `PersonSearchTest`, `TrackingTest`, `H2Upgrade091Test`) |
 | S02 | Subrogancias indefinidas/prorrogables, elegibilidad P3, autocierre acotado, `REQ_ASSIGN_ATTENTION` y `CASE_REASSIGN_PORTFOLIO` | 2026-12-15 | **COMPLETADO** (H2 verde: `RulesTest`, `RegionalSupervisionContinuityTest`, `RegionalSupervisionTest`, `InstitutionalReaderTest`, `ImmutabilityTest`, `PermisosFinalesTest`, `H2Upgrade080Test`, `H2Upgrade091Test`) |
 | S03 | Interfaz frontend, pruebas integrales, documentación y revisión | 2026-12-15 | **COMPLETADO** — recibido favorablemente por Gerencia (`2b1fc8d`) |
-| S04 | Auditoría independiente, correcciones H01–H04 y regresión integral H2 + MySQL 8.4 | 2026-12-15 | **COMPLETADO** — detenido para revisión de Gerencia |
+| S04 | Auditoría independiente, correcciones H01–H04 y regresión integral H2 + MySQL 8.4 | 2026-12-15 | **APROBADO** por Gerencia (`02ac61b`) |
+| S05 | Corrección H06, `MySqlSuite` 8.4, versión `1.0.1`, `SOURCE_SHA256.txt`, paquete institucional y Sandbox | 2026-12-15 | **COMPLETADO** — en espera de aceptación manual de Gerencia |
 
 ---
 
@@ -81,3 +82,21 @@ Plan de ingeniería: `docs/PLAN_1_0_1.md`.
   - **MySQL 8.4.13 desechable** (instancia temporal local `127.0.0.1:13399` en `backend/target/mysql84-s04`, detenida y eliminada al finalizar): `MySql84IntegrationTest`, `MySql84UpgradeTest` (0.4.0→V32), `MySql84Upgrade070Test` (0.7.0→V32), `MySql84Upgrade080Test` (0.8.0→V32), `MySql84Upgrade091Test` (0.9.1→V32) — **6 ejecutadas, 6 aprobadas, 0 fallidas, 0 errores, 0 omitidas** (`42,97 s`). Actualizada aserción de esquema esperado `"32"` en `MySql84IntegrationTest` y `MySql84UpgradeTest`.
   - **H05 — Suite H2 completa (`.\mvnw.cmd -B -ntp -f backend\pom.xml test`):** **574** reportadas por Surefire — **569 aprobadas, 0 fallidas, 0 errores, 5 omitidas** (`NoticeIndexMeasureTest`: 1 y `StatLoadMeasureTest`: 4, benchmarks manuales `@Disabled`; las 5 clases `MySql84*Test` requieren `-Dsiger.mysql.base` y fueron ejecutadas en la corrida MySQL 8.4 anterior). Duración total: `09:31 min`.
 - **Pendiente de cierre de versión (fuera de S04, a autorización de Gerencia):** incremento de versión a `1.0.1` (`pom.xml`, `package.json`, `package-lock.json`), `docs/agentes/ESTADO.md`, `SOURCE_SHA256.txt`, empaquetado, etiqueta y fusión a `main`.
+
+---
+
+## Registro de S05 (2026-12-15)
+
+- **Corrección H06 (predicado equivalente y protección contra concurrencia en reasignación de cartera):**
+  - `CaseCommands.java`: unificados `previewPortfolioReassign` y `reassignPortfolio` sobre el helper común `planPortfolio(scope, from, includeCollab, rawIds)`, aplicando el mismo predicado `c.responsible_id<>?` a las tareas de colaborador (evitando traspasar tareas pendientes de Casos propios excluidos del lote de 200 o de una selección parcial) y calculando la huella SHA-256 `preview_snapshot`. Si `reassignPortfolio` recibe `preview_snapshot` y la cartera o las tareas cambiaron entre vista previa y confirmación, rechaza con `409 Conflict` sin mutar ningún registro.
+  - Frontend (`portfolioReassignModel.ts` y `tests/portfolioReassign.test.ts`): `portfolioReviewOf` incluye `preview_snapshot` dentro de `extra` para enviarlo en la confirmación de `CASE_REASSIGN_PORTFOLIO`.
+  - Prueba dedicada `RegionalSupervisionContinuityTest#h06ReasignacionParcial201CasosYConcurrencia`: 201 Casos abiertos con tarea pendiente en el Caso #201 excluido del lote, cambio concurrente rechazado con `409` sin traspasos, confirmación con vista previa fresca preservando intacto el Caso #201 y su tarea (sin agregar al receptor como miembro), y selección parcial explícita (`case_ids`).
+- **Verificación sobre MySQL 8.4.13 desechable (`MySqlSuite` + integración y actualizaciones hasta `V32`):**
+  - Instancia local temporal `127.0.0.1:13399` en `backend/target/mysql84-s05` (detenida y eliminada al finalizar).
+  - Clases ejecutadas con `-Dsiger.mysql.suite=true`: `RegionalSupervisionTest` (1/1), `RegionalSupervisionContinuityTest` (3/3, incluye H06), `InstitutionalReaderTest` (18/18, equivalencia bandejas/Access en MySQL 8.4), `PermisosFinalesTest` (7/7), `MySql84IntegrationTest`, `MySql84UpgradeTest` (0.4.0→V32), `MySql84Upgrade070Test` (0.7.0→V32), `MySql84Upgrade080Test` (0.8.0→V32) y `MySql84Upgrade091Test` (0.9.1→V32) — **35 ejecutadas, 35 aprobadas, 0 fallidas, 0 errores, 0 omitidas** (`02:10 min`).
+- **Versión y documentación de cierre:**
+  - Versión actualizada a `1.0.1` en `backend/pom.xml`, `frontend/package.json` y los dos `version` de `frontend/package-lock.json`.
+  - Actualizados `docs/agentes/ESTADO.md`, `docs/DESPLIEGUE_VM.md` (§10) y `docs/BITACORA_1_0_1.md`; verificados `Check-Scripts.ps1` y `ScriptsUpdaterContractTest`.
+  - `SOURCE_SHA256.txt` regenerado desde el índice de git de `feat/1.0.1`.
+  - Paquete institucional (`release/SIGER-*.zip` con `manifest.json` y `SHA256SUMS.txt`) generado vía `scripts/Build.ps1` sobre el commit limpio de `feat/1.0.1` (ejecutando `Check-Scripts.ps1`, `npm ci`, `npm run build`, `npm test` y `mvnw clean verify` completo) y Sandbox aislado levantado con datos sintéticos e integraciones desactivadas para aceptación manual de Gerencia.
+- **Pendiente tras aceptación manual de Gerencia:** fusión a `main`, etiqueta definitiva `v1.0.1` y autorización de despliegue.

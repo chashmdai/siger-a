@@ -3,8 +3,7 @@
 Única fuente del estado. Lo actualiza el commit de entrega de cada versión o un cambio de documentación autorizado por
 el responsable. Para versiones trabajadas por gates, el estado de los gates está en la bitácora de su versión.
 
-Actualizado: 2026-12-13 (SIGER 1.0.0 entregada en `main` con la etiqueta `v1.0.0`; 0.9.9 se entrega con 1.0.0;
-producción en 0.9.8 confirmada por el responsable; UV-1.0.0, U-1.0.0 y P-1.0.0 pendientes).
+Actualizado: 2026-12-15 (SIGER 1.0.1 preparada en `feat/1.0.1` para aceptación manual de Gerencia — esquema 32; `main` sigue en 1.0.0 / `v1.0.0`, sin fusión ni etiqueta definitiva; producción en 0.9.8 confirmada por el responsable; UV-1.0.0, U-1.0.0 y P-1.0.0 pendientes).
 
 ## Serie 0.9.x (plazo 31/12/2026; hoja de ruta `docs/PLAN_0_9_0.md`)
 
@@ -19,11 +18,12 @@ producción en 0.9.8 confirmada por el responsable; UV-1.0.0, U-1.0.0 y P-1.0.0 
 | 0.9.7 | **INTEGRADA EN 0.9.8** (pendientes de UX/UI de 0.9.5, `74e5930`) | Encargo directo | - | `docs/arquitectura/frontend-diseno.md` |
 | 0.9.8 | **INTEGRADA EN `main`** (0.9.8.B, `4fdc3d3`; aceptación cerrada e integración autorizada por Gerencia General de Nexbyte. Paquete de la etiqueta `v0.9.8`, en producción según confirmación del responsable del 2026-12-10) | Encargo directo | - | `docs/arquitectura/frontend-diseno.md` |
 | 0.9.9 | **ENTREGADA CON 1.0.0** (fast-forward de `feat/0.9.9`, `a644f4b`; sin etiqueta ni paquete propios: va en el paquete de `v1.0.0`. D97-D99: sin resolución en el acto, primeras atenciones en Requerimientos y correo del Formulario con la comunicación completa; sin migraciones; despliegue sujeto al respaldo escrito de la Defensoría, D97) | Encargo directo | - | - |
-| 1.0.0 | **ENTREGADA** en `main` (fast-forward `8fd04f1..051889d` de `feat/1.0.0` más el commit de preparación de la entrega), etiqueta `v1.0.0`, con el paquete y sus huellas en el mensaje de la etiqueta. Revisión independiente favorable (estática, sobre `051889d` frente a `8fd04f1`) y aceptación manual de Gerencia en Sandbox. D100-D105: TI combinable, distribución mínima, estructura administrable (V31), parametrización fuera del producto, terminología y ayuda contextual, y notificaciones con lectura al abrir y «Marcar todas como leídas». La mensajería al requirente (correo y mensajes del cierre) queda para 1.0.1 | Encargo directo | - | - |
+| 1.0.0 | **ENTREGADA** en `main` (fast-forward `8fd04f1..051889d` de `feat/1.0.0` más el commit de preparación de la entrega), etiqueta `v1.0.0`, con el paquete y sus huellas en el mensaje de la etiqueta. Revisión independiente favorable (estática, sobre `051889d` frente a `8fd04f1`) y aceptación manual de Gerencia en Sandbox. D100-D105: TI combinable, distribución mínima, estructura administrable (V31), parametrización fuera del producto, terminología y ayuda contextual, y notificaciones con lectura al abrir y «Marcar todas como leídas». La mensajería al requirente (correo y mensajes del cierre) queda trasladada a 1.0.2 (P5 de 1.0.1) | Encargo directo | - | - |
+| 1.0.1 | **PREPARADA EN `feat/1.0.1`** (gates S00–S05 completados; pendiente de aceptación manual en Sandbox, fusión a `main` y etiqueta `v1.0.1`). D106–D109 (V32): supervisión territorial regional (`SUPERVISION_REGIONAL`, P1–P2), elegibilidad regional P3, subrogancias indefinidas con revisión periódica y prórroga (`SUBSTITUTE_EXTEND`, P4), distinción deshabilitación vs. revocación, autocierre acotado (`SUBROGANCIA_AUTORIZADA`), reasignación de atención en REQ sin Caso (`REQ_ASSIGN_ATTENTION`) y reasignación masiva informada de cartera (`CASE_REASSIGN_PORTFOLIO` + vista previa `POST /api/portfolio/reassign-preview`) | `docs/PLAN_1_0_1.md` | `docs/BITACORA_1_0_1.md` | - |
 | SMS (siguiente número libre) | BLOQUEADA (insumos institucionales) | `docs/PLAN_0_9_X_PDF_SMS.md` | - | - |
 
-Versión declarada en el código (`backend/pom.xml`, `frontend/package.json`): 1.0.0 en `main`.
-Última migración: V31 (esquema 31) en `main`.
+Versión declarada en el código (`backend/pom.xml`, `frontend/package.json`): 1.0.1 en `feat/1.0.1` (1.0.0 en `main`).
+Última migración: V32 (esquema 32) en `feat/1.0.1` (V31 en `main`).
 
 ## Producción y SIGER Validación
 

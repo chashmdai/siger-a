@@ -4,7 +4,7 @@
  */
 import type {User} from '../../lib/access';
 import type {Row} from '../../lib/rows';
-import {bool, number} from '../../lib/rows.ts';
+import {bool, number, text} from '../../lib/rows.ts';
 
 /** Ambitos en los que la cuenta ejerce jefatura vigente (JEFATURA o DIRECCION, propia o subrogada). */
 export function headScopes(user: User): number[] {
@@ -59,6 +59,10 @@ export function portfolioReviewOf(preview: Row): PortfolioReview {
   const totalTasks = number(preview, 'total_tasks_to_move');
   const includeCollab = bool(preview, 'include_collaborator_tasks');
   const folios = Array.isArray(preview.sample_folios) ? preview.sample_folios.map(String) : [];
+  const snapshot = text(preview, 'preview_snapshot');
+  const extra: Row = {};
+  if (exceedsLimit) extra.confirm_partial = true;
+  if (snapshot) extra.preview_snapshot = snapshot;
   return {
     empty: casesToMove === 0 && totalTasks === 0,
     exceedsLimit,
@@ -75,6 +79,6 @@ export function portfolioReviewOf(preview: Row): PortfolioReview {
     confirmText: exceedsLimit
       ? `Confirmo el traspaso parcial de los primeros ${casesToMove} Casos (quedarán ${remainingCases} Casos abiertos pendientes de un segundo acto).`
       : undefined,
-    extra: exceedsLimit ? {confirm_partial: true} : undefined,
+    extra: Object.keys(extra).length > 0 ? extra : undefined,
   };
 }

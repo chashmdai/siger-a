@@ -27,16 +27,17 @@ test('H02: portfolioReviewOf resume cartera vacia, normal y con exceso del limit
   assert.equal(empty.confirmText, undefined);
   assert.equal(empty.extra, undefined);
 
-  const normal = portfolioReviewOf({total_open_cases: 12, cases_to_move: 12, limit: 200, exceeds_limit: false, own_case_tasks_to_move: 7, collaborator_tasks_to_move: 3, collaborator_cases_affected: 2, total_tasks_to_move: 10, include_collaborator_tasks: true, sample_folios: ['CAS-A-000001']});
+  const normal = portfolioReviewOf({total_open_cases: 12, cases_to_move: 12, limit: 200, exceeds_limit: false, own_case_tasks_to_move: 7, collaborator_tasks_to_move: 3, collaborator_cases_affected: 2, total_tasks_to_move: 10, include_collaborator_tasks: true, sample_folios: ['CAS-A-000001'], preview_snapshot: 'snap-normal'});
   assert.equal(normal.empty, false);
   assert.equal(normal.exceedsLimit, false);
   assert.equal(normal.remainingCases, 0);
   assert.equal(normal.confirmText, undefined);
+  assert.deepEqual(normal.extra, {preview_snapshot: 'snap-normal'});
   assert.deepEqual(normal.folios, ['CAS-A-000001']);
 
-  const partial = portfolioReviewOf({total_open_cases: 215, cases_to_move: 200, limit: 200, exceeds_limit: true, own_case_tasks_to_move: 40, collaborator_tasks_to_move: 0, collaborator_cases_affected: 0, total_tasks_to_move: 40, include_collaborator_tasks: false, sample_folios: ['CAS-A-000001']});
+  const partial = portfolioReviewOf({total_open_cases: 215, cases_to_move: 200, limit: 200, exceeds_limit: true, own_case_tasks_to_move: 40, collaborator_tasks_to_move: 0, collaborator_cases_affected: 0, total_tasks_to_move: 40, include_collaborator_tasks: false, sample_folios: ['CAS-A-000001'], preview_snapshot: 'snap-partial'});
   assert.equal(partial.exceedsLimit, true);
   assert.equal(partial.remainingCases, 15);
-  assert.deepEqual(partial.extra, {confirm_partial: true});
+  assert.deepEqual(partial.extra, {confirm_partial: true, preview_snapshot: 'snap-partial'});
   assert.ok(partial.confirmText?.includes('200') && partial.confirmText?.includes('15'));
 });
