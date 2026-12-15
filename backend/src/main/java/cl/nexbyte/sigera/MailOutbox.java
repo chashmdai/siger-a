@@ -75,8 +75,13 @@ public class MailOutbox {
             m.put("Se resolvio una peticion de "+k.get(0)+".","Petición de "+k.get(1)+" resuelta");
         }
         m.put("TI registro tu subrogancia durante el periodo indicado en el acto institucional.","Subrogancia registrada");
+        m.put("TI actualizo la vigencia o condiciones de tu subrogancia.","Subrogancia actualizada");
         m.put("Se registro una subrogancia de tu funcion; tu cartera profesional no se transfiere.","Subrogancia de tu función");
         m.put("Retornan tus facultades; revisa los pendientes. No se cerro ningun Caso automaticamente.","Retorno de facultades");
+        m.put("Se te reasignó la atención directa de un Requerimiento.","Atención directa reasignada");
+        m.put("La jefatura reasignó la atención de un Requerimiento; se conserva tu historial.","Cambio de encargo de atención directa");
+        m.put("Tu cartera abierta en el ámbito fue reasignada; se conserva tu autoría histórica.","Cartera reasignada");
+        m.put("Se te reasignó una cartera de Casos y tareas en tu ámbito.","Nueva cartera asignada");
         SUBJECTS=Collections.unmodifiableMap(m);
     }
     /** Folio del registro del aviso, leido solo de su columna (la SOL usa el de su COM; un FLUJO, el de su Caso o su REQ). */

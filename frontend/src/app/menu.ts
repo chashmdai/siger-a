@@ -13,9 +13,10 @@ export type MenuGroup = {title: string; items: MenuItem[]};
 export function menuFor(user: User, unread: number): MenuGroup[] {
   const management = has(user, 'JEFATURA', 'DIRECCION');
   const operative = has(user, 'ADMINISTRATIVO', 'PROFESIONAL', 'JEFATURA', 'DIRECCION', 'DISTRIBUIDOR');
-  // La consulta institucional (D4) lee todas las bandejas de expedientes, sin acciones de gestion.
+  // La consulta institucional (D4) y la supervision territorial nacional (1.0.1) leen bandejas de expedientes sin gestion.
   const institutional = has(user, 'CONSULTA_INSTITUCIONAL');
-  const read = operative || institutional || has(user, 'LECTURA');
+  const regionalSup = has(user, 'SUPERVISION_REGIONAL');
+  const read = operative || institutional || regionalSup || has(user, 'LECTURA');
   const groups: [string, [MenuItem, boolean][]][] = [
     ['Mi trabajo', [
       [{path: 'inicio', label: 'Inicio', icon: 'home', hint: 'Pendientes y cifras de tus funciones'}, true],
@@ -30,10 +31,10 @@ export function menuFor(user: User, unread: number): MenuGroup[] {
     ]],
     ['Expedientes', [
       [{path: 'com', label: 'Comunicaciones', icon: 'mail'}, read],
-      [{path: 'sol', label: 'Solicitudes', icon: 'send', hint: 'Enviadas a una Jefatura, Dirección o Coordinación regional'}, management || institutional || has(user, 'DISTRIBUIDOR')],
+      [{path: 'sol', label: 'Solicitudes', icon: 'send', hint: 'Enviadas a una Jefatura, Dirección o Coordinación regional'}, management || institutional || regionalSup || has(user, 'DISTRIBUIDOR')],
       [{path: 'req', label: 'Requerimientos', icon: 'folder', hint: 'Incluye las atenciones directas y sus entregas'}, read],
-      [{path: 'cas', label: 'Casos', icon: 'briefcase'}, institutional || has(user, 'PROFESIONAL', 'JEFATURA', 'DIRECCION', 'LECTURA')],
-      [{path: 'flujos', label: 'Colaboraciones y traslados', icon: 'flow'}, management || institutional],
+      [{path: 'cas', label: 'Casos', icon: 'briefcase'}, institutional || regionalSup || has(user, 'PROFESIONAL', 'JEFATURA', 'DIRECCION', 'LECTURA')],
+      [{path: 'flujos', label: 'Colaboraciones y traslados', icon: 'flow'}, management || institutional || regionalSup],
     ]],
     ['Análisis', [
       // REPORTES vigente (can_report lo decide el servidor): cifras agregadas, sin datos de personas.
@@ -42,7 +43,7 @@ export function menuFor(user: User, unread: number): MenuGroup[] {
       [{path: 'estadisticas', label: 'Explorador estadístico', icon: 'layers', hint: 'Panorama, Figura 1 y cruces de cifras'}, user.can_report === true],
     ]],
     ['Administración', [
-      [{path: 'subrogancias', label: 'Subrogancias', icon: 'swap'}, has(user, 'PROFESIONAL', 'JEFATURA', 'DIRECCION', 'TI')],
+      [{path: 'subrogancias', label: 'Subrogancias', icon: 'swap'}, has(user, 'PROFESIONAL', 'JEFATURA', 'DIRECCION', 'TI', 'SUPERVISION_REGIONAL')],
       [{path: 'administracion', label: 'Usuarios y permisos', icon: 'shield'}, has(user, 'TI')],
       [{path: 'calendario', label: 'Calendario hábil', icon: 'calendar', hint: 'Feriados nacionales y regionales'}, has(user, 'TI')],
       [{path: 'catalogos', label: 'Catálogos estadísticos', icon: 'layers', hint: 'Importar, revisar y activar catálogos'}, has(user, 'TI')],

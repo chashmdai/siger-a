@@ -12,7 +12,7 @@ Plan de ingeniería: `docs/PLAN_1_0_1.md`.
 | S00 | Reconocimiento, diagnóstico independiente y preparación de ingeniería | 2026-12-15 | **APROBADO** por Gerencia General (resoluciones P1–P5 y precisiones obligatorias) |
 | S01 | Migración V32 + Supervisión territorial nacional (`SUPERVISION_REGIONAL`) + equivalencia estricta | 2026-12-15 | **COMPLETADO** (H2 verde: `RegionalSupervisionTest`, `TerritorialDistributionTest`, `InstitutionalReaderTest`, `PersonSearchTest`, `TrackingTest`, `H2Upgrade091Test`) |
 | S02 | Subrogancias indefinidas/prorrogables, elegibilidad P3, autocierre acotado, `REQ_ASSIGN_ATTENTION` y `CASE_REASSIGN_PORTFOLIO` | 2026-12-15 | **COMPLETADO** (H2 verde: `RulesTest`, `RegionalSupervisionContinuityTest`, `RegionalSupervisionTest`, `InstitutionalReaderTest`, `ImmutabilityTest`, `PermisosFinalesTest`, `H2Upgrade080Test`, `H2Upgrade091Test`) |
-| S03 | Interfaz frontend, pruebas integrales, documentación y revisión | 2026-12-15 | **EN CURSO** |
+| S03 | Interfaz frontend, pruebas integrales, documentación y revisión | 2026-12-15 | **COMPLETADO** — detenido para revisión independiente de Gerencia |
 
 ---
 
@@ -46,3 +46,21 @@ Plan de ingeniería: `docs/PLAN_1_0_1.md`.
   - Nuevo `REQ_ASSIGN_ATTENTION` en `RequirementCommands`: reasigna `attention_user`/`attention_scope` en REQ abiertos sin Caso (con o sin ficha), retirando entregas pendientes obsoletas con hito `ENTREGA_DECIDIDA`.
   - Nuevo `CASE_REASSIGN_PORTFOLIO` en `CaseCommands`: reasigna cartera abierta y tareas pendientes (incluyendo colaborador) reutilizando el helper de `CASE_ASSIGN`, más filtro opcional `responsible` en `POST /api/worklist/cas`.
 - **Verificación rojo-verde:** `RegionalSupervisionContinuityTest` falló en rojo inicial y pasó a verde tras implementar S02 (detectando y corrigiendo en el camino la validación de titular en `SUBSTITUTE_EXTEND` mientras la subrogancia está activa). En verde: `RulesTest` (6/6), `RegionalSupervisionContinuityTest` (1/1), `RegionalSupervisionTest` (1/1), `InstitutionalReaderTest`, `ImmutabilityTest`, `PermisosFinalesTest`, `H2Upgrade080Test` y `H2Upgrade091Test`.
+
+---
+
+## Registro de S03 (2026-12-15)
+
+- **Interfaz React/TypeScript (solo tokens semánticos, sin dependencias nuevas):**
+  - Modelos puros nuevos con sus pruebas: `frontend/src/features/admin/substitutionsModel.ts` (`tests/substitutions.test.ts`) y `frontend/src/features/worklist/portfolioReassignModel.ts` (`tests/portfolioReassign.test.ts`).
+  - `menu.ts`, `access.ts`, `labels.ts` y `help.ts`: soporte de `SUPERVISION_REGIONAL` (bandejas de expedientes, buscador y `#subrogancias`, sin administración ni gestión), etiquetas de `SUBROGANCIA_AUTORIZADA`, acciones nuevas y ayuda contextual actualizada.
+  - `Substitutions.tsx` y `Structure.tsx`: soporte de subrogancia indefinida con fecha de revisión periódica (`review_day`, marca de revisión vencida), acción «Prorrogar» (`SUBSTITUTE_EXTEND`), excepción de autocierre y estado de titular con acceso deshabilitado.
+  - `Detail.tsx`, `CaseDetail.tsx`, `RequirementDetail.tsx`, `decisionModel.ts` y `WorkspaceList.tsx`: avisos `regional_supervision_read` y `own_substitution_authorized`, acción «Reasignar atención» (`REQ_ASSIGN_ATTENTION`) en REQ abierto sin Caso y acción «Reasignar cartera» (`CASE_REASSIGN_PORTFOLIO`) para jefaturas en la bandeja de Casos.
+- **Hallazgos detectados y corregidos por la suite completa:**
+  - `FormularioServiceTest`: actualizado el esquema esperado en `/api/health` de `31` a `32` (`V32`).
+  - `MailSubjectsTest` y `MailOutbox`: normalizados los 2 avisos de `CASE_REASSIGN_PORTFOLIO` a literales fijos y registrados los 5 textos de aviso nuevos de 1.0.1 en `MailOutbox.SUBJECTS` y `MailSubjectsTest.EXPECTED` (46 asuntos distintos).
+- **Documentación actualizada:** `docs/DECISIONES_FUNCIONALES.md` (D106–D109 y P5), `docs/arquitectura/acceso.md`, `docs/arquitectura/flujo.md` y `docs/arquitectura/migraciones.md` (`V32`).
+- **Resultados verificados:**
+  - Frontend: `npm run typecheck` (0 errores), `npm test` (409/409 aprobadas, incluyendo `themes.test.ts`, `help.test.ts`, `menu.test.ts`, `substitutions.test.ts` y `portfolioReassign.test.ts`) y `npm run build` (Vite OK).
+  - Backend (H2): corrida completa `mvnw test` (573 pruebas: 571 aprobadas, 5 omitidas, 2 fallas iniciales en `FormularioServiceTest` y `MailSubjectsTest`) seguida de corrección y verificación en verde de `FormularioServiceTest` (1/1) y `MailSubjectsTest` (4/4), más `RegionalSupervisionContinuityTest` (1/1) e `ImmutabilityTest` (2/2).
+- **Pendiente fuera de S01–S03 (sujeto a revisión y autorización de Gerencia):** corrida sobre MySQL 8.4 desechable en TEST-SIGER, actualización de versión (`pom.xml`/`package.json`/`package-lock.json`), `ESTADO.md`, `SOURCE_SHA256.txt`, empaquetado, etiquetas y fusión a `main`.

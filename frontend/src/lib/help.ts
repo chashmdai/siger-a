@@ -61,9 +61,9 @@ export const HELP: Record<string, HelpTopic> = {
     'Úsalo para análisis y cuentas públicas; un corte congela las cifras de un instante.',
     'Consultar no modifica registros; cada consulta queda auditada sin identificar expedientes.']},
   subrogancias: {title: 'Subrogancias', sentences: [
-    'TI predesigna y activa a una persona por un período finito, con el acto institucional como fundamento.',
-    'Quien subroga ejerce las funciones de la jefatura en sus mismos ámbitos; su cartera personal no se transfiere.',
-    'La persona titular puede registrar su retorno; ningún Caso se cierra automáticamente.']},
+    'TI predesigna, activa y prorroga subrogancias por período finito o indefinido con revisión periódica, siempre con el acto institucional como fundamento.',
+    'La supervisión territorial nacional consulta y coordina las subrogancias regionales; quien subroga ejerce las funciones de la jefatura en sus mismos ámbitos.',
+    'La persona titular o TI pueden registrar el término; la excepción de autocierre rige solo cuando TI la autoriza expresamente para la supervisión nacional en una sede regional.']},
   administracion: {title: 'Usuarios y permisos', sentences: [
     'TI crea cuentas, fija sus funciones con el perfil de cada cuenta y administra unidades, ámbitos y sedes.',
     'Cada cambio exige el acto institucional como fundamento y queda auditado; nadie se otorga funciones a sí mismo.',

@@ -18,12 +18,15 @@ decisión. Los comandos validan sus facultades y condiciones cuando se confirma 
 
 **Arranque**: `Bootstrap` crea semillas sinteticas si `siger.seed-demo=true` y la tabla `staff` esta vacia, y escribe las claves iniciales en `var/bootstrap-usuarios.csv`. Con `siger.bootstrap-file` (excluyente con seed-demo) aplica en su lugar la inicializacion institucional: solo los ambitos reales del archivo, una cuenta TI y los funcionarios opcionales con funciones del catalogo `Roles` (varios distribuidores, TI sola; la entrada `autoridad` se rechaza). En cada arranque `suppressAuthority` revoca una sola vez (marcador `ROL_AUTORIDAD_SUPRIMIDO_050`) las AUTORIDAD vigentes a nombre de la identidad tecnica `sistema:actualizacion` (`Bootstrap.maintenance`, como la del Formulario), y `warnAdministration` avisa en el log (`SIN_TI_PERMANENTE`, `TI_INCOMPATIBLE`; solo codigos y cantidades); `Queries.administration` entrega `warnings` e `incompatibilities`. `TiRecovery` (`siger.recover-ti.*`, solo sin web ni tareas y sin TI permanente; `scripts/Recover-Ti.ps1`) repone una TI auditada con clave temporal en `recuperacion-ti-*.csv`. `SecurityConfig` usa sesion con CSRF (`HttpSessionCsrfTokenRepository`) y login por `POST /api/login`. `TaskReminders` y `DistributionNotices` son `@Scheduled` (solo con `siger.scheduling=true`). La etiqueta de entorno visible sale de `siger.environment-label` (vacia en la VM; el perfil `local` la muestra).
 
-**Asunción y término (D86–D88).** `SOL_ASSUME` con seguimiento aplica complejidad y reutiliza
+**Asunción y término (D86–D88, D107–D109).** `SOL_ASSUME` con seguimiento aplica complejidad y reutiliza
 `Lifecycle.newCase` en la transacción de asunción. El cierre ordinario de Caso usa una actuación del Caso
 sin rectificación posterior, tanto en la solicitud como en la confirmación. La modalidad `APERTURA_ERRONEA`
 se decide directamente por la jefatura competente mediante `CASE_CLOSE` con fundamento. `REOPEN_DIRECT`
 reutiliza la transición formal del REQ y registra una decisión aceptada en `reopening`. Conserva los cierres
-y el trámite de las solicitudes de Caso.
+y el trámite de las solicitudes de Caso. Desde 1.0.1: `SUBSTITUTE_EXTEND` (TI) prorroga o actualiza vigencia
+(finita o indefinida con `review_day`) y `allow_self_closure`; `REQ_ASSIGN_ATTENTION` reasigna el encargo de
+atención en un REQ abierto sin Caso (retirando entregas pendientes vigentes); y `CASE_REASSIGN_PORTFOLIO`
+traspasa atómicamente Casos abiertos y tareas pendientes de un funcionario saliente en el ámbito.
 
 ## Panorama (texto movido de ARQUITECTURA.md)
 

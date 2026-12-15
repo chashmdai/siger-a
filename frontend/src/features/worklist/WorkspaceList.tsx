@@ -5,6 +5,8 @@ import {BOARD_SEARCH_EVENT, readBoardQuery, saveBoardQuery} from './boardSearch'
 import type {Row} from '../../lib/rows';
 import {list, number, text, when} from '../../lib/rows';
 import {nameOf, scopeOf, scopes} from '../../lib/catalog';
+import {person, reason} from '../../lib/fields';
+import {canReassignPortfolio, headScopes} from './portfolioReassignModel';
 import {CHANNEL_LABELS, FLOW_LABELS, humanize, KIND_LABELS} from '../../lib/labels';
 import type {Context} from '../../app/context';
 import {BOARD_DETAIL, DETAIL_KINDS, reopeningRoute} from '../../app/routes';
@@ -246,6 +248,20 @@ export default function WorkspaceList({kind, initialFilter, ctx, version}: {kind
   const filtered = Boolean(query || scope);
   const clear = () => {setQ(''); setQuery(''); setScope(''); setPage(0);};
   const detailKind = BOARD_DETAIL[kind] ?? 'FLUJO';
+  const myHeadScopes = headScopes(ctx.user);
+  const reassignPortfolio = () => ctx.act({
+    title: 'Reasignar cartera de Casos y tareas', type: 'CASE_REASSIGN_PORTFOLIO', id: null, revision: null,
+    fields: [
+      {key: 'scope_id', label: 'Ámbito bajo tu jefatura', type: 'select', required: true, value: myHeadScopes.length === 1 ? myHeadScopes[0] : '',
+        options: myHeadScopes.map(id => ({value: id, label: scopeOf(ctx.catalog, id)}))},
+      person(ctx.catalog, 'from_user_id', 'Funcionario saliente o ausente'),
+      person(ctx.catalog, 'to_user_id', 'Nuevo responsable'),
+      {key: 'include_collaborator_tasks', label: 'Traspasar también tareas pendientes donde era colaborador', type: 'checkbox', value: true},
+      reason,
+    ],
+    note: 'Traspasa en un solo acto los Casos abiertos y tareas pendientes del funcionario en el ámbito seleccionado (hasta 200 Casos por operación). Conserva toda la autoría histórica y no toca Casos cerrados.',
+    after: ctx.reload,
+  });
   const navigate = forReopening ? (r: Row) => {location.hash = reopeningRoute(number(r, 'id'), number(r, 'reopening_id'));} : opener(kind, ctx);
   const open = previewable ? (r: Row) => setSelected(number(r, 'id')) : navigate;
   return <div className={'board' + (previewable && selected != null ? ' with-preview' : '')}>
@@ -255,6 +271,7 @@ export default function WorkspaceList({kind, initialFilter, ctx, version}: {kind
           {data && <span className="result-count" aria-live="polite"><strong className="tabular">{total.toLocaleString('es-CL')}</strong> {total === 1 ? 'registro' : 'registros'}</span>}
           {/* G12: el resumen exige EXPORTACION (el servidor responde 403 sin ella) y sigue acotado a lo que la cuenta lee. */}
           {ctx.user.can_export === true && ['req', 'cas', 'com'].includes(kind) && <a className="button sm" href={'/api/export?kind=' + kind.toUpperCase()}><Icon name="download" size={16}/>Exportar CSV</a>}
+          {kind === 'cas' && canReassignPortfolio(ctx.user) && <button className="sm" onClick={reassignPortfolio}><Icon name="swap" size={16}/>Reasignar cartera</button>}
           {kind === 'avisos' && <button className="sm" onClick={() => void readAll(ctx)}><Icon name="check" size={16}/>Marcar todas como leídas</button>}
         </>}/>
       <div className="board-tools">

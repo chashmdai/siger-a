@@ -76,8 +76,13 @@ class MailSubjectsTest {
             EXPECTED.put("Se resolvio una peticion de "+k.toLowerCase(Locale.ROOT)+".","Petición de "+label.get(k)+" resuelta");
         }
         EXPECTED.put("TI registro tu subrogancia durante el periodo indicado en el acto institucional.","Subrogancia registrada");
+        EXPECTED.put("TI actualizo la vigencia o condiciones de tu subrogancia.","Subrogancia actualizada");
         EXPECTED.put("Se registro una subrogancia de tu funcion; tu cartera profesional no se transfiere.","Subrogancia de tu función");
         EXPECTED.put("Retornan tus facultades; revisa los pendientes. No se cerro ningun Caso automaticamente.","Retorno de facultades");
+        EXPECTED.put("Se te reasignó la atención directa de un Requerimiento.","Atención directa reasignada");
+        EXPECTED.put("La jefatura reasignó la atención de un Requerimiento; se conserva tu historial.","Cambio de encargo de atención directa");
+        EXPECTED.put("Tu cartera abierta en el ámbito fue reasignada; se conserva tu autoría histórica.","Cartera reasignada");
+        EXPECTED.put("Se te reasignó una cartera de Casos y tareas en tu ámbito.","Nueva cartera asignada");
     }
 
     @Autowired Db db;@Autowired Access access;@Autowired MailOutbox outbox;@Autowired PlatformTransactionManager transactions;
@@ -187,7 +192,7 @@ class MailSubjectsTest {
     @Test void cadaTextoDeAvisoDelCodigoTieneSuAsuntoYCadaEventoUnoDistinto()throws Exception{
         var source=sourceTexts();
         assertEquals(new TreeSet<>(EXPECTED.keySet()),source,"textos de aviso del codigo frente a la lista aprobada");
-        assertEquals(41,new HashSet<>(EXPECTED.values()).size(),"asuntos distintos (37 eventos; FLUJO por tipo de peticion)");
+        assertEquals(46,new HashSet<>(EXPECTED.values()).size(),"asuntos distintos (42 eventos; FLUJO por tipo de peticion)");
         for(var e:EXPECTED.entrySet()){
             var m=mail(e.getKey(),"COM",com);
             assertEquals("SIGER · "+e.getValue()+" · SIGER-B04001",m.subject(),e.getKey());

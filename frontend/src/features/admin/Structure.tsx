@@ -15,6 +15,7 @@ import {grantOf} from './profile';
 import type {EffectLine, Period, ScopeRow, TerritorialKind} from './structureModel';
 import {actionsFor, canEditCoverage, codes, confirmationOf, coverageOf, effectLines, membersOf, missingRegion, periodsOf, previewBody,
   regionLabel, siteDateLines, structureGroups, territorialOrders, volume} from './structureModel';
+import {structureSubSummary} from './substitutionsModel';
 
 /**
  * Panel Estructura (R03b, TI): nivel central y sedes regionales con su cabeza vigente, subrogancia, dotacion y
@@ -57,7 +58,7 @@ export function Structure({ctx, rows, users, grants, central: centralCoverage, o
     const x = r.substitution as Row | null | undefined;
     if (!x) return <small className="structure-sub muted">Sin subrogancia</small>;
     return <small className="structure-sub">{text(x, 'state') === 'PROGRAMADA' ? 'Subrogancia programada: ' : 'Subroga: '}{nameOf(ctx.catalog, x.substitute_id)}
-      {' '}<span className="muted nowrap">{text(x, 'state') === 'PROGRAMADA' ? 'desde ' + when(x.from_ms) : 'hasta ' + when(x.until_ms)}</span></small>;
+      {' '}<span className="muted nowrap">{structureSubSummary(x, when)}</span></small>;
   };
   const state = (r: ScopeRow) => <span className={'chip' + (r.state === 'ACTIVA' ? ' chip-ok' : r.state === 'PROYECTADA' ? ' chip-warn' : '')}>{SCOPE_STATE_LABELS[r.state] ?? humanize(r.state)}</span>;
   const load = (r: ScopeRow) => <span className="tabular">{number(r, 'staff')} {number(r, 'staff') === 1 ? 'cuenta' : 'cuentas'}<small className="structure-sub muted">{volume(r)}</small></span>;

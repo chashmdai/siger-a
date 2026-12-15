@@ -1,6 +1,6 @@
 # Base funcional de esta reconstruccion
 
-## Indice de decisiones D1-D105
+## Indice de decisiones D1-D109
 
 Una fila por decision: titulo, seccion donde esta su texto completo y estado. Regla de vigencia: "D1-D74 siguen
 vigentes sin cambio salvo lo que digan D44-D49 [...] y D75-D84" (seccion "Precision 0.9.2"). El texto de cada
@@ -113,6 +113,10 @@ decision no cambia; una decision nueva agrega su fila.
 | D103 | Parametrización fuera del producto | Precisión 1.0.0 | vigente |
 | D104 | Terminología y ayuda contextual | Precisión 1.0.0 | vigente; solo interfaz (las decisiones anteriores conservan su texto) |
 | D105 | Notificaciones | Precisión 1.0.0 | vigente |
+| D106 | Supervisión territorial nacional (`SUPERVISION_REGIONAL`) | Precisión 1.0.1 | vigente (P1–P2) |
+| D107 | Subrogancias indefinidas, prorrogables y elegibilidad regional | Precisión 1.0.1 | vigente (P3–P4); precisa punto 13 y D1 |
+| D108 | Excepción acotada de autocierre en subrogancia regional | Precisión 1.0.1 | vigente; precisa punto 8 (no extiende a reaperturas ni subrogantes ordinarios) |
+| D109 | Reasignación de atención sin Caso y de cartera de Casos y tareas | Precisión 1.0.1 | vigente (P5 traslada mensajería al requirente a 1.0.2) |
 
 Corte de decisiones: conversacion del 7 de noviembre de 2026 con el responsable del proyecto. Los documentos de octubre son referencias, no mandatos para reproducir todas sus decisiones tecnicas. Esta lista no acredita designaciones personales, produccion o cumplimiento completo.
 
@@ -935,3 +939,12 @@ Decisiones del responsable del 2026-12-13 (encargo directo de 1.0.0). Requieren 
   avisos (la marca de «ya avisado» es la existencia del aviso). Se conserva la regla del correo interno: una
   notificación leída antes del envío cancela su correo (`AVISO_LEIDO`). Los correos al requirente van por
   `citizen_mail`, que no consulta las notificaciones, y no cambian.
+
+## Precisión 1.0.1
+
+Decisiones de Gerencia General del 2026-12-15 (encargo crítico de continuidad operativa regional, rama `feat/1.0.1`). Requieren la migración aditiva V32 (`substitution.indefinite`, `allow_self_closure`, `review_day`). La mensajería al requirente (correo y mensajes del cierre) se traslada a 1.0.2 (P5).
+
+- **D106. Supervisión territorial nacional (`SUPERVISION_REGIONAL`, P1–P2).** Rol fijo de alcance `INSTITUCIONAL` y grupo `CONSULTA`, independiente de adscripción y materia. Concede solo lectura (sin constancias ni documentos reservados ni facultades de gestión) de todos los expedientes de sedes regionales (incluidas cerradas: COM, SOL, REQ, Casos, ficha de primera atención, flujos y vínculos hacia REQ regionales), así como de las COM del Formulario por distribuir cuya región vigente atiende hoy alguna sede regional activa (P1). Nunca abre expedientes del nivel central salvo el resumen de un REQ central cuando tenga un Caso regional en colaboración (sin COM ni ficha central). En `#subrogancias` visualiza y coordina designaciones y subrogancias de sedes regionales, mientras TI conserva la ejecución (D1, P2). La ficha indica `regional_supervision_read` cuando se lee solo por esta función.
+- **D107. Subrogancias indefinidas, prorrogables y elegibilidad regional (P3–P4).** En sedes regionales, `Access.substituteEligible` admite profesional/jefatura de la propia sede, `SUPERVISION_REGIONAL` vigente y coordinadores (`DIRECCION`) vigentes de otras sedes regionales (P3). `SUBSTITUTE_ACTIVATE` admite vigencia finita o indefinida (`indefinite=true`, techo técnico seguro `253402300799000L`, fecha de revisión periódica `review_day` obligatoria en indefinidas), con fundamento obligatorio; `SUBSTITUTE_EXTEND` (solo TI) prorroga o actualiza vigencia, `review_day` y `allow_self_closure` sin cortes, y `SUBSTITUTE_END` conserva la revocación/retorno. En subrogancias indefinidas, deshabilitar el acceso (`staff.enabled=FALSE`) del titular no interrumpe la subrogancia, mientras revocar sus competencias (`role_assignment.revoked_at`) sí la deja sin efecto; las subrogancias ordinarias (`indefinite=FALSE`) preservan íntegro su comportamiento histórico (`t.enabled=TRUE`).
+- **D108. Excepción acotada de autocierre en subrogancia regional.** Precisa el punto 8. TI puede autorizar expresamente `allow_self_closure=true` al activar o actualizar una subrogancia sobre una sede regional únicamente cuando el subrogante posee `SUPERVISION_REGIONAL` vigente. En tiempo de evaluación (`Access.resolve`), la excepción rige solo mientras concurren `allow_self_closure=TRUE`, sede regional y `SUPERVISION_REGIONAL` vigente. Permite cerrar Casos propios (modalidad inmutable `SUBROGANCIA_AUTORIZADA` y `APERTURA_ERRONEA`, manteniendo actuación vigente, cero tareas y cero derivaciones) y, en consecuencia, cerrar expresamente los REQ (`REQ_CLOSE`). **No** se extiende a reaperturas (`REOPEN_DECIDE`) ni a subrogantes ordinarios.
+- **D109. Reasignación de atención sin Caso y de cartera de Casos y tareas.** `REQ_ASSIGN_ATTENTION` permite a la jefatura principal de un REQ abierto sin Casos (con o sin ficha de primera atención) reasignar `attention_user`/`attention_scope`, retirando en el mismo acto cualquier entrega pendiente vigente con su hito `ENTREGA_DECIDIDA`. `CASE_REASSIGN_PORTFOLIO` permite a la jefatura de un ámbito reasignar atómicamente Casos abiertos (hasta 200 por acto) y tareas pendientes (incluyendo donde el saliente era colaborador), reutilizando las reglas, hitos y conservación de autoría histórica de `CASE_ASSIGN`, sin modificar Casos cerrados.

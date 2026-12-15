@@ -8,7 +8,7 @@ export const KIND_SHORT: Record<string, string> = {COM: 'COM', SOL: 'SOL', REQ: 
 /** AUTORIDAD fue suprimido en 0.5.0 (D1): su etiqueta solo se usa para mostrar el historial. */
 export const ROLE_LABELS: Record<string, string> = {
   ADMINISTRATIVO: 'Administrativo', PROFESIONAL: 'Profesional', JEFATURA: 'Jefatura', DIRECCION: 'Dirección', DISTRIBUIDOR: 'Distribución',
-  AUTORIDAD: 'Autoridad (suprimido)', LECTURA: 'Lectura', CONSULTA_INSTITUCIONAL: 'Consulta institucional', AUDITORIA: 'Auditoría', REPORTES: 'Reportes', REPORTES_PERSONAS: 'Reportes por persona', EXPORTACION: 'Exportación', GESTION_ESTADISTICA: 'Gestión estadística', TI: 'TI',
+  AUTORIDAD: 'Autoridad (suprimido)', LECTURA: 'Lectura', CONSULTA_INSTITUCIONAL: 'Consulta institucional', SUPERVISION_REGIONAL: 'Supervisión territorial nacional', AUDITORIA: 'Auditoría', REPORTES: 'Reportes', REPORTES_PERSONAS: 'Reportes por persona', EXPORTACION: 'Exportación', GESTION_ESTADISTICA: 'Gestión estadística', TI: 'TI',
 };
 
 /** En las sedes regionales la Direccion de la sede es la Coordinacion regional y no hay Jefatura (D7). */
@@ -56,7 +56,7 @@ export const STATE_LABELS: Record<string, string> = {
   ACTIVA: 'Activa', PROGRAMADA: 'Programada', TERMINADA: 'Terminada', EXPIRADA: 'Expirada',
   EN_ATENCION: 'Primera atención en curso', PENDIENTE_RECEPCION: 'Entrega por recibir', REQUIERE_CASO: 'Seguimiento pendiente de Caso',
   CON_CASO: 'Continúa en Caso', RESUELTA: 'Atención cerrada', RESERVADA: 'Reservada', INVALIDA: 'Inválida', DUPLICADA: 'Duplicada',
-  BAJA: 'Baja', MEDIANA: 'Mediana', ALTA: 'Alta',
+  BAJA: 'Baja', MEDIANA: 'Mediana', ALTA: 'Alta', SUBROGANCIA_AUTORIZADA: 'Subrogancia autorizada',
 };
 
 /** Comandos registrados en la historia, en lenguaje de la accion realizada. */
@@ -66,10 +66,11 @@ export const ACTION_LABELS: Record<string, string> = {
   LINK_DECIDE: 'Antecedente evaluado', LINK_RETURN: 'Antecedente devuelto a clasificación',
   REQ_CLASSIFY: 'Complejidad clasificada', REQ_CASE_CREATE: 'Caso abierto', REQ_CLOSE: 'REQ cerrado', REQ_NOTE: 'Atención sin Caso registrada',
   FLOW_REQUEST: 'Petición entre unidades solicitada', FLOW_DECIDE: 'Petición entre unidades decidida',
-  REOPEN_DIRECT: 'Requerimiento reactivado', REAPERTURA_DIRECTA: 'Reactivación directa del REQ', ATENCION_RATIFICADA: 'Encargo de atención ratificado',
+  REOPEN_DIRECT: 'Requerimiento reactivado', REAPERTURA_DIRECTA: 'Reactivación directa del REQ', ATENCION_RATIFICADA: 'Encargo de atención ratificado', ATENCION_REASIGNADA: 'Atención directa reasignada',
   REOPEN_REQUEST: 'Nueva gestión solicitada', REOPEN_AUTHORIZE: 'Reactivación autorizada', REOPEN_DECIDE: 'Nueva gestión decidida',
   CASE_NOTE: 'Actuación registrada', CASE_ACK: 'Asignación acusada', CASE_MEMBER_ADD: 'Integrante incorporado', CASE_MEMBER_REMOVE: 'Integrante retirado',
-  CASE_REQUEST_CLOSE: 'Término solicitado', CASE_WITHDRAW_CLOSE: 'Solicitud de término retirada', CASE_CLOSE: 'Caso cerrado', CASE_ASSIGN: 'Responsable reasignado',
+  CASE_REQUEST_CLOSE: 'Término solicitado', CASE_WITHDRAW_CLOSE: 'Solicitud de término retirada', CASE_CLOSE: 'Caso cerrado', CASE_ASSIGN: 'Responsable reasignado', CARTERA_REASIGNADA: 'Cartera reasignada',
+  CASO_CERRADO_SUBROGANCIA_AUTORIZADA: 'Caso cerrado por subrogancia autorizada', SUBROGANCIA_ACTUALIZADA: 'Subrogancia prorrogada o actualizada',
   CASE_MATTER: 'Materia rectificada', REQ_MATTER: 'Materia del REQ registrada', CASE_WAIT: 'Caso en espera', CASE_RESUME: 'Gestión reanudada', CASE_RETURN: 'Término devuelto con observaciones',
   NOTE_RECTIFY: 'Actuación rectificada', TASK_CREATE: 'Tarea creada', TASK_COMPLETE: 'Tarea completada', TASK_ATTEMPT: 'Intento registrado', TASK_CANCEL: 'Tarea cancelada', TASK_EDIT: 'Tarea reprogramada',
   ATTENTION_CREATE: 'Primera atención registrada', ATTENTION_SAVE: 'Ficha complementada', ATTENTION_SEND: 'Atención entregada', ATTENTION_DECIDE: 'Entrega decidida', ATTENTION_RESOLVE: 'Atención resuelta',

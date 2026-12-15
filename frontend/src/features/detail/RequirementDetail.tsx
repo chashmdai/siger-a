@@ -63,6 +63,10 @@ export function RequirementDetail({r, ctx}: {r: Row; ctx: Context}) {
     {...matter, value: text(r, 'matter')},
   ], 'Solo la jefatura crea y asigna. Puede seleccionarse a sí misma si tiene facultad en este ámbito.');
   const setMatter = () => choice('Registrar o rectificar la materia del Requerimiento', 'REQ_MATTER', [{...reqMatter, value: text(r, 'matter')}, reason], 'La Dirección nacional de esa materia podrá leer este REQ y su cadena, sin gestionarlos. La gestión sigue en la Coordinación regional.');
+  const assignAttention = () => choice('Reasignar atención directa sin Caso', 'REQ_ASSIGN_ATTENTION', [
+    {key: 'responsible_id', label: 'Nuevo funcionario a cargo de la atención', type: 'select', required: true, options: casePersonOptions(ctx.catalog, caseScopes.length ? caseScopes : [number(r, 'principal_scope')])},
+    reason,
+  ], 'Reasigna la atención de este Requerimiento sin Caso. Si existe una entrega pendiente vigente, se retira en el mismo acto.');
   // Cierre (D28, E09): el dialogo resuelve en el mismo acto las variables del ingreso pendientes que el acto exige
   // (stat_completeness y la ficha); derechos y contexto de una vulneracion se clasifican en su panel.
   const characterization = characterizationOf(r), statVars = fichaVars(characterization), need = completeness(ctx.catalog);
@@ -89,6 +93,7 @@ export function RequirementDetail({r, ctx}: {r: Row; ctx: Context}) {
     OPEN_CASE: !closed && head ? {label: 'Abrir Caso', icon: 'briefcase', run: openCase} : undefined,
     CLASSIFY: !closed && head ? {label: r.complexity ? 'Cambiar complejidad' : 'Clasificar complejidad', icon: 'layers', run: classify} : undefined,
     MATTER: !closed && head && regional ? {label: 'Materia', icon: 'edit', run: setMatter} : undefined,
+    ASSIGN_ATTENTION: !closed && head && list(r, 'case_rows').length === 0 ? {label: 'Reasignar atención', icon: 'user', run: assignAttention} : undefined,
     COLLAB: !closed && head ? {label: 'Pedir colaboración', icon: 'people', run: () => requestFlow(ctx, 'REQ', r, 'COLABORACION')} : undefined,
     TRANSFER: !closed && head ? {label: 'Transferir principal', icon: 'swap', run: () => requestFlow(ctx, 'REQ', r, 'TRANSFERENCIA')} : undefined,
     CLOSE: !closed && head ? {label: 'Cerrar Requerimiento', icon: 'lock', disabled: !closeEnabled, title: closeEnabled ? undefined : 'Revisa las condiciones de cierre', run: close,

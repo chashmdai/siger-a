@@ -7,7 +7,7 @@ import type {Grant, User} from '../src/lib/access.ts';
 
 const UPR_REQ = 3, UPD = 5;
 // can_search lo calcula el servidor (Actor.readsRecords): funciones operativas o de consulta, o Direccion con materia.
-const READS = ['ADMINISTRATIVO', 'PROFESIONAL', 'JEFATURA', 'DIRECCION', 'DISTRIBUIDOR', 'LECTURA', 'CONSULTA_INSTITUCIONAL'];
+const READS = ['ADMINISTRATIVO', 'PROFESIONAL', 'JEFATURA', 'DIRECCION', 'DISTRIBUIDOR', 'LECTURA', 'CONSULTA_INSTITUCIONAL', 'SUPERVISION_REGIONAL'];
 const user = (...grants: Grant[]): User => ({id: 9, username: 'cuenta', name: 'Cuenta Sintética', home_scope: UPR_REQ, must_change: false, grants, substitutions: [],
   can_search: grants.some(g => READS.includes(g.role))});
 const paths = (u: User, unread = 0) => menuItems(menuFor(u, unread)).map(i => i.path);
@@ -103,4 +103,10 @@ test('Catálogos estadísticos: solo TI (E02); ni Reportes, Gestión estadístic
   assert.ok(paths(user({role: 'TI', scope: null})).includes('catalogos'));
   for (const grants of [[{role: 'REPORTES', scope: null}, {role: 'GESTION_ESTADISTICA', scope: null}], [{role: 'AUDITORIA', scope: UPR_REQ}], [READER],
     [{role: 'DIRECCION', scope: UPD}], [{role: 'PROFESIONAL', scope: UPR_REQ}]] as Grant[][]) assert.ok(!paths(user(...grants)).includes('catalogos'), grants.map(g => g.role).join('+'));
+});
+
+test('Supervisión territorial nacional (1.0.1): expedientes, buscador y subrogancias, sin administración ni gestión', () => {
+  const menu = paths(user({role: 'SUPERVISION_REGIONAL', scope: null}));
+  assert.deepEqual(menu, ['inicio', SEARCH, 'avisos', 'com', 'sol', 'req', 'cas', 'flujos', 'subrogancias']);
+  for (const hidden of ['tareas', 'atencion', 'nuevo', 'administracion', 'calendario', 'catalogos', 'auditoria']) assert.ok(!menu.includes(hidden), hidden);
 });

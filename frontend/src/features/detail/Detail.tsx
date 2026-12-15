@@ -25,6 +25,8 @@ export default function Detail({kind, row: r, ctx, preview = false, reopeningId}
     <DetailHeader kind={kind} r={r} ctx={ctx} preview={preview}/>
     {/* El servidor indica cuando la ficha se lee solo por la consulta institucional (sin ella, la cuenta no la veria). */}
     {bool(r, 'institutional_read') && <Callout tone="neutral" title="Consulta institucional">Lectura sin facultades de gestión. No se muestran las constancias ni los documentos reservados.</Callout>}
+    {/* Supervision territorial nacional (1.0.1): lee expedientes regionales sin gestion ni reservados. */}
+    {bool(r, 'regional_supervision_read') && <Callout tone="neutral" title="Supervisión territorial nacional">Lectura de expediente regional sin facultades de gestión. No se muestran las constancias ni los documentos reservados.</Callout>}
     {/* Lectura nacional por materia (D9): la Direccion lee lo de su materia en una sede, sin gestionarlo. */}
     {bool(r, 'matter_read') && <Callout tone="neutral" title="Lectura nacional por materia">Tu Dirección lee este registro de una sede por su materia, sin facultades de gestión. La gestión corresponde a la Coordinación regional. No se muestran las constancias ni los documentos reservados.</Callout>}
     {Body && <DetailContext.Provider value={{kind, r, ctx, preview, reopeningId}}><Body r={r} ctx={ctx}/></DetailContext.Provider>}

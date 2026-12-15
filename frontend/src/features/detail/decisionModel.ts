@@ -87,10 +87,10 @@ export function casePlan(r: Row, available: Set<string>, info: {closedSummary?: 
     primary: 'NOTE', secondary: ['TASK', 'REQUEST_CLOSE', 'CLOSE', 'RESUME'], more: [{ids: ['MEMBER']}, jefatura]};
 }
 
-/** Requerimiento. ids: OPEN_CASE, CLASSIFY, MATTER, COLLAB, TRANSFER, CLOSE, NOTE_NO_CASE, REACTIVATE, RATIFY. */
+/** Requerimiento. ids: OPEN_CASE, CLASSIFY, MATTER, ASSIGN_ATTENTION, COLLAB, TRANSFER, CLOSE, NOTE_NO_CASE, REACTIVATE, RATIFY. */
 export function reqPlan(r: Row, available: Set<string>, info: {closeEnabled: boolean; complexity?: string; ratifyText?: string; closedSummary?: string}): Plan | null {
   const state = text(r, 'state'), total = number(r, 'total_cases'), open = number(r, 'open_cases');
-  const others = {ids: ['COLLAB', 'TRANSFER', 'MATTER', 'NOTE_NO_CASE']};
+  const others = {ids: ['ASSIGN_ATTENTION', 'COLLAB', 'TRANSFER', 'MATTER', 'NOTE_NO_CASE']};
   if (state === 'CERRADO') {
     const reason = text(r, 'close_reason').trim();
     return {tone: 'work', title: 'Requerimiento cerrado', text: info.closedSummary,

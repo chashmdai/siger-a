@@ -78,8 +78,9 @@ export function CaseDetail({r, ctx}: {r: Row; ctx: Context}) {
 
   return <DetailGrid
     main={<>
-      {!write && !bool(r, 'institutional_read') && !bool(r, 'matter_read') && <Callout tone="neutral">Consulta autorizada. Poder leer no concede facultad de gestionar, reasignar ni cerrar.</Callout>}
+      {!write && !bool(r, 'institutional_read') && !bool(r, 'regional_supervision_read') && !bool(r, 'matter_read') && <Callout tone="neutral">Consulta autorizada. Poder leer no concede facultad de gestionar, reasignar ni cerrar.</Callout>}
       {bool(r, 'own_substitution') && !closed && <Callout tone="warn">Ejerces subrogancia sobre tu propio Caso: puedes solicitar el término, pero no autoconfirmarlo. La revisión excepcional por un tercero aún no está disponible.</Callout>}
+      {bool(r, 'own_substitution_authorized') && !closed && <Callout tone="info">Ejerces subrogancia con autorización expresa de autocierre (acto institucional registrado). El cierre queda auditado bajo la modalidad «Subrogancia autorizada»; las reaperturas mantienen revisión titular.</Callout>}
       <DecisionBand d={decisionFor}/>
       <Notes row={r} ctx={ctx} editable={!closed && write} rightsKind={Object.keys(obj(r, 'rights')).length ? 'CAS' : undefined}/>
       <Panel title="Agenda del Caso" icon="tasks" count={tasks.length}

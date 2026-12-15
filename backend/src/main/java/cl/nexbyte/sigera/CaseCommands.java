@@ -205,8 +205,8 @@ public class CaseCommands {
         }
         require(movedCases>0||movedTasks>0,"No hay Casos abiertos ni tareas pendientes por traspasar en ese ámbito.");
         life.changed(a,"CARTERA_REASIGNADA","AMBITO",scope,scope,"De "+from+" a "+to+": "+movedCases+" Casos, "+movedTasks+" tareas. "+reason);
-        access.notice(from,"Tu cartera abierta en el ámbito fue reasignada ("+movedCases+" Casos, "+movedTasks+" tareas); se conserva tu autoría histórica.","AMBITO",scope);
-        access.notice(to,"Se te reasignó una cartera en el ámbito ("+movedCases+" Casos, "+movedTasks+" tareas).","AMBITO",scope);
+        access.notice(from,"Tu cartera abierta en el ámbito fue reasignada; se conserva tu autoría histórica.","AMBITO",scope);
+        access.notice(to,"Se te reasignó una cartera de Casos y tareas en tu ámbito.","AMBITO",scope);
         return new Result("AMBITO",scope,"Se reasignaron "+movedCases+" Casos y "+movedTasks+" tareas pendientes.");
     }
 
