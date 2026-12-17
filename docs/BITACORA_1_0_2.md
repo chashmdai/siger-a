@@ -12,7 +12,7 @@ Autorización: ejecución integral de S01–S05 por Gerencia General; publicaci�
 |---|---|---|---|
 | S01 | Reconocimiento, verificación de plantilla fuente y planificación | 2026-12-17 | **CERRADO** |
 | S02 | Backend: autorización, motor DOCX, validación de plantilla, descarga POST/CSRF y auditoría | 2026-12-17 | **CERRADO** |
-| S03 | Frontend: acción en REQ cerrado, diálogo editable y pruebas unitarias | 2026-12-17 | ABIERTO |
+| S03 | Frontend: acción en REQ cerrado, diálogo editable y pruebas unitarias | 2026-12-17 | **CERRADO** |
 | S04 | Verificación integral, auditoría, suites completas y evidencia visual | 2026-12-17 | ABIERTO |
 | S05 | Documentación, decisiones funcionales, versión 1.0.2 y publicación de `feat/1.0.2` | 2026-12-17 | ABIERTO |
 
@@ -44,3 +44,13 @@ Autorización: ejecución integral de S01–S05 por Gerencia General; publicaci�
   - Auditoría `PROPUESTA_CIERRE_GENERADA` identificando actor, REQ, ámbito y autoridad firmante, sin datos personales del requirente ni contenido de gestiones.
 - **Pruebas S02 en verde:** `ClosureProposalTest` (6/6), `PermisosFinalesTest` (8/8, 45 rutas `/api` clasificadas), `InstitutionalReaderTest` (18/18), `ImmutabilityTest` (2/2), `RegionalSupervisionContinuityTest` (3/3).
 - **Restricciones cumplidas:** sin migraciones, sin dependencias nuevas, sin cambios en cierre ordinario, `CloseNotices`, `Access` ni `scripts/`.
+
+---
+
+## Registro de S03 — Frontend (2026-12-17)
+
+- **Modelo puro y pruebas (`closureProposalModel.ts`, `tests/closureProposal.test.ts`):** parseo de `closure_proposal`, catálogo de letras `a)`–`p)` del artículo 4 de la Ley N° 21.067 con formateo en español, gestión de sugerencias editables y extracción de nombre neutro desde `Content-Disposition`.
+- **Diálogo modal nativo (`ClosureProposalDialog.tsx`):** reutiliza `dialog.modal`, `useExit`, `Facts`, `Callout`, `ErrorMessage`, `Busy`, `Icon` y `downloadPost` (CSRF). Muestra en solo lectura el folio real, fecha en hora de Chile y autoridad firmante (o bloqueo explícito); permite editar ciudad, nombre del requirente, letras del artículo 4 (selector `a)`–`p)` + texto libre) y gestiones realizadas (sugerencias marcables + área editable).
+- **Integración mínima (`RequirementDetail.tsx`, `decisionModel.ts`, `labels.ts`, `components.css`):** acción «Generar propuesta de cierre de requerimiento» solo en REQ cerrado cuando el servidor autoriza `closure_proposal`; etiqueta `PROPUESTA_CIERRE_GENERADA`; estilos únicamente con tokens semánticos (0 colores fijos).
+- **Verificación S03:** `npm run typecheck` (0 errores), `npm test` (**419/419 aprobadas**, 0 fallidas, incluyendo `themes.test.ts`, `decision.test.ts` y `closureProposal.test.ts`) y `npm run build` (Vite OK).
+- **Restricciones cumplidas:** sin dependencias nuevas, `package-lock.json` sin cambios, sin colores fijos.

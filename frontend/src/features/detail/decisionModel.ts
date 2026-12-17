@@ -87,14 +87,18 @@ export function casePlan(r: Row, available: Set<string>, info: {closedSummary?: 
     primary: 'NOTE', secondary: ['TASK', 'REQUEST_CLOSE', 'CLOSE', 'RESUME'], more: [{ids: ['MEMBER']}, jefatura]};
 }
 
-/** Requerimiento. ids: OPEN_CASE, CLASSIFY, MATTER, ASSIGN_ATTENTION, COLLAB, TRANSFER, CLOSE, NOTE_NO_CASE, REACTIVATE, RATIFY. */
+/** Requerimiento. ids: OPEN_CASE, CLASSIFY, MATTER, ASSIGN_ATTENTION, COLLAB, TRANSFER, CLOSE, NOTE_NO_CASE, CLOSURE_PROPOSAL, REACTIVATE, RATIFY. */
 export function reqPlan(r: Row, available: Set<string>, info: {closeEnabled: boolean; complexity?: string; ratifyText?: string; closedSummary?: string}): Plan | null {
   const state = text(r, 'state'), total = number(r, 'total_cases'), open = number(r, 'open_cases');
   const others = {ids: ['ASSIGN_ATTENTION', 'COLLAB', 'TRANSFER', 'MATTER', 'NOTE_NO_CASE']};
   if (state === 'CERRADO') {
     const reason = text(r, 'close_reason').trim();
+    const hasProposal = available.has('CLOSURE_PROPOSAL');
     return {tone: 'work', title: 'Requerimiento cerrado', text: info.closedSummary,
-      evidence: reason ? {label: 'Fundamento del cierre', body: reason} : undefined, primary: 'REACTIVATE', secondary: [], more: []};
+      evidence: reason ? {label: 'Fundamento del cierre', body: reason} : undefined,
+      primary: hasProposal ? 'CLOSURE_PROPOSAL' : 'REACTIVATE',
+      secondary: hasProposal ? ['REACTIVATE'] : [],
+      more: []};
   }
   if (available.has('RATIFY')) return {tone: 'decision', title: 'Ratifica el encargo de atención', text: info.ratifyText,
     primary: 'RATIFY', secondary: ['OPEN_CASE'], more: [{ids: ['CLASSIFY', 'CLOSE']}, others]};

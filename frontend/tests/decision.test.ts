@@ -74,12 +74,23 @@ test('Caso: el responsable en revisión solo puede retirar; con asignación sin 
 });
 
 test('Requerimiento, COM, SOL y Flujo: toda accion habilitada aparece una sola vez', () => {
-  const REQ = ['OPEN_CASE', 'CLASSIFY', 'MATTER', 'COLLAB', 'TRANSFER', 'CLOSE', 'NOTE_NO_CASE', 'REACTIVATE', 'RATIFY'];
+  const REQ = ['OPEN_CASE', 'CLASSIFY', 'MATTER', 'COLLAB', 'TRANSFER', 'CLOSE', 'NOTE_NO_CASE', 'CLOSURE_PROPOSAL', 'REACTIVATE', 'RATIFY'];
   for (const state of ['ABIERTO', 'CERRADO']) for (const total of [0, 2]) for (const closeEnabled of [true, false])
     exhaustive(REQ, available => reqPlan({state, total_cases: total, open_cases: total ? 1 : 0}, available, {closeEnabled}), `REQ ${state} ${total} ${closeEnabled}`);
   exhaustive(['ROUTE', 'LINK', 'ASSUME', 'DISCARD'], comPlan, 'COM');
   exhaustive(['ASSUME_CASE', 'ASSUME', 'REDIRECT', 'RETURN', 'DISCARD', 'REDISTRIBUTE'], solPlan, 'SOL');
   exhaustive(['ACCEPT', 'REJECT', 'WITHDRAW'], available => flowPlan({state: 'PENDIENTE'}, available, 'Colaboración', ''), 'Flujo');
+});
+
+test('REQ cerrado con propuesta de cierre habilitada la muestra como accion principal y conserva reactivacion', () => {
+  const map = acts(['CLOSURE_PROPOSAL', 'REACTIVATE']);
+  const d = resolve(reqPlan({state: 'CERRADO', total_cases: 1, open_cases: 0}, availableOf(map), {closeEnabled: false}), map, 'x')!;
+  assert.equal(d.primary?.label, 'CLOSURE_PROPOSAL');
+  assert.deepEqual(d.secondary.map(a => a.label), ['REACTIVATE']);
+  const onlyReactivate = acts(['REACTIVATE']);
+  const d2 = resolve(reqPlan({state: 'CERRADO', total_cases: 1, open_cases: 0}, availableOf(onlyReactivate), {closeEnabled: false}), onlyReactivate, 'x')!;
+  assert.equal(d2.primary?.label, 'REACTIVATE');
+  assert.deepEqual(d2.secondary, []);
 });
 
 test('REQ sin Casos: definir el seguimiento; con Casos cerrados y cierre posible: cerrar', () => {

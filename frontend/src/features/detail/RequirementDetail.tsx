@@ -1,4 +1,4 @@
-import {useContext, useEffect} from 'react';
+import {useContext, useEffect, useState} from 'react';
 import type {ReactNode} from 'react';
 import type {Row} from '../../lib/rows';
 import {bool, list, number, obj, text, when} from '../../lib/rows';
@@ -29,6 +29,8 @@ import {blockersOf} from './ClosureStatus';
 import {closeNoticeAction} from './CloseNotice';
 import {offerOf} from '../../lib/closeNoticeModel';
 import {pendingReopenings, reopeningAnchor, reopeningCase} from './reopeningModel';
+import {ClosureProposalDialog} from './ClosureProposalDialog';
+import {parseClosureProposal} from './closureProposalModel';
 
 function focusReopening(id: number) {
   const item = document.getElementById(reopeningAnchor(id));
@@ -43,6 +45,8 @@ function focusReopening(id: number) {
 export function RequirementDetail({r, ctx}: {r: Row; ctx: Context}) {
   const head = bool(r, 'can_head'), closed = text(r, 'state') === 'CERRADO';
   const hasAttention = Object.keys(obj(r, 'attention')).length > 0;
+  const proposal = closed ? parseClosureProposal(r) : null;
+  const [proposalOpen, setProposalOpen] = useState(false);
   // En la vista previa de bandeja la ficha de primera atencion queda en la ficha completa (contexto y decision rapida).
   const detail = useContext(DetailContext);
   const preview = detail?.preview === true;
@@ -99,6 +103,7 @@ export function RequirementDetail({r, ctx}: {r: Row; ctx: Context}) {
     CLOSE: !closed && head ? {label: 'Cerrar Requerimiento', icon: 'lock', disabled: !closeEnabled, title: closeEnabled ? undefined : 'Revisa las condiciones de cierre', run: close,
       hint: closeEnabled ? undefined : 'Disponible cuando no quedan Casos abiertos ni peticiones pendientes.'} : undefined,
     NOTE_NO_CASE: !closed && bool(r, 'can_attention_without_case') && !hasAttention ? {label: 'Registrar atención sin Caso', icon: 'file', run: () => choice('Registrar atención sin seguimiento', 'REQ_NOTE', noteFields(ctx.catalog, true))} : undefined,
+    CLOSURE_PROPOSAL: closed && proposal ? {label: 'Generar propuesta de cierre de requerimiento', icon: 'file', run: () => setProposalOpen(true)} : undefined,
     REACTIVATE: closed && head ? {label: 'Reactivar Requerimiento', icon: 'refresh', run: () => choice('Reactivar Requerimiento', 'REOPEN_DIRECT', [reason], 'El Requerimiento vuelve a quedar abierto. Sus Casos conservan su estado.')} : undefined,
     RATIFY: head && r.previous_attention_user != null ? {label: 'Ratificar encargo anterior', icon: 'check', run: () => choice('Ratificar encargo de atención', 'REQ_RATIFY_ATTENTION',
       [reason], `Se restituye el encargo de atención sin Caso a ${nameOf(ctx.catalog, r.previous_attention_user)} (${scopeOf(ctx.catalog, r.previous_attention_scope)}).`)} : undefined,
@@ -173,6 +178,7 @@ export function RequirementDetail({r, ctx}: {r: Row; ctx: Context}) {
         <Characterization c={characterization} comId={number(r, 'communication_id')} ctx={ctx} closedRecord/>
         <Files row={r} kind="REQ" ctx={ctx} editable={!closed && bool(r, 'can_attention_without_case')}/>
       </>}/>
+    {proposalOpen && proposal && <ClosureProposalDialog reqId={number(r, 'id')} info={proposal} ctx={ctx} close={() => setProposalOpen(false)}/>}
   </>;
 }
 

@@ -65,6 +65,7 @@ export const ACTION_LABELS: Record<string, string> = {
   SOL_ASSUME: 'SOL asumida', SOL_ROUTE: 'SOL redirigida', SOL_RETURN: 'SOL devuelta a Distribución', SOL_DISCARD: 'SOL declarada inválida o duplicada',
   LINK_DECIDE: 'Antecedente evaluado', LINK_RETURN: 'Antecedente devuelto a clasificación',
   REQ_CLASSIFY: 'Complejidad clasificada', REQ_CASE_CREATE: 'Caso abierto', REQ_CLOSE: 'REQ cerrado', REQ_NOTE: 'Atención sin Caso registrada',
+  PROPUESTA_CIERRE_GENERADA: 'Propuesta de cierre generada',
   FLOW_REQUEST: 'Petición entre unidades solicitada', FLOW_DECIDE: 'Petición entre unidades decidida',
   REOPEN_DIRECT: 'Requerimiento reactivado', REAPERTURA_DIRECTA: 'Reactivación directa del REQ', ATENCION_RATIFICADA: 'Encargo de atención ratificado', ATENCION_REASIGNADA: 'Atención directa reasignada',
   REOPEN_REQUEST: 'Nueva gestión solicitada', REOPEN_AUTHORIZE: 'Reactivación autorizada', REOPEN_DECIDE: 'Nueva gestión decidida',

@@ -561,3 +561,13 @@ summary { min-height: 24px; }
 }
 select { max-width: 100%; text-overflow: ellipsis; }
 tbody tr[tabindex]:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+
+/* ---- Dialogo de propuesta de cierre de requerimiento (1.0.2): solo tokens semanticos ---- */
+.proposal-summary { margin-bottom: .9rem; }
+.proposal-signer { margin: 0 0 1rem; padding: .85rem 1rem; background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--radius); text-align: center; }
+.proposal-signer-caption { margin: 0 0 .5rem; font-size: var(--fs-1); color: var(--ink-500); text-align: left; }
+.proposal-signer-line { margin: .15rem 0; font-size: var(--fs-2); color: var(--ink-900); }
+.proposal-letters { display: flex; flex-wrap: wrap; gap: .4rem; margin: .25rem 0 .8rem; }
+.proposal-letter { display: inline-flex; align-items: center; gap: .3rem; padding: .28rem .55rem; font-size: var(--fs-2); font-weight: 600; color: var(--ink-800); background: var(--surface-2); border: 1px solid var(--field-line); border-radius: var(--radius); cursor: pointer; }
+.proposal-letter.checked { color: var(--primary-ink); background: var(--primary-soft); border-color: var(--primary); }
+.proposal-suggestions { margin-bottom: .75rem; }
