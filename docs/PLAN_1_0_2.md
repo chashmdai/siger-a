@@ -71,7 +71,7 @@ Archivo verificado: 12 298 bytes, contenedor OOXML válido con 12 entradas (`wor
 ## 4. Diseño técnico
 
 ### 4.1 Plantilla versionada y marcadores obligatorios
-- Copia adaptada en el repositorio: `backend/src/main/resources/templates/propuesta-cierre-req.docx` (conservando el archivo original de `Downloads` intacto).
+- Copia adaptada en el repositorio: `backend/templates/propuesta-cierre-req.docx` (copiada al classpath `/templates/propuesta-cierre-req.docx` vía `maven-resources-plugin`, manteniendo `backend/src/main` libre de binarios para `StatCutsTest` y conservando intacto el archivo original de `Downloads`).
 - Propiedad externa opcional en `application.properties`:
   `siger.closure-proposal.template=${SIGER_CLOSURE_PROPOSAL_TEMPLATE:}`
   - Vacía: usa la plantilla embebida en el classpath.

@@ -13,7 +13,7 @@ Autorización: ejecución integral de S01–S05 por Gerencia General; publicaci�
 | S01 | Reconocimiento, verificación de plantilla fuente y planificación | 2026-12-17 | **CERRADO** |
 | S02 | Backend: autorización, motor DOCX, validación de plantilla, descarga POST/CSRF y auditoría | 2026-12-17 | **CERRADO** |
 | S03 | Frontend: acción en REQ cerrado, diálogo editable y pruebas unitarias | 2026-12-17 | **CERRADO** |
-| S04 | Verificación integral, auditoría, suites completas y evidencia visual | 2026-12-17 | ABIERTO |
+| S04 | Verificación integral, auditoría, suites completas y evidencia visual | 2026-12-17 | **CERRADO** |
 | S05 | Documentación, decisiones funcionales, versión 1.0.2 y publicación de `feat/1.0.2` | 2026-12-17 | ABIERTO |
 
 ---
@@ -54,3 +54,16 @@ Autorización: ejecución integral de S01–S05 por Gerencia General; publicaci�
 - **Integración mínima (`RequirementDetail.tsx`, `decisionModel.ts`, `labels.ts`, `components.css`):** acción «Generar propuesta de cierre de requerimiento» solo en REQ cerrado cuando el servidor autoriza `closure_proposal`; etiqueta `PROPUESTA_CIERRE_GENERADA`; estilos únicamente con tokens semánticos (0 colores fijos).
 - **Verificación S03:** `npm run typecheck` (0 errores), `npm test` (**419/419 aprobadas**, 0 fallidas, incluyendo `themes.test.ts`, `decision.test.ts` y `closureProposal.test.ts`) y `npm run build` (Vite OK).
 - **Restricciones cumplidas:** sin dependencias nuevas, `package-lock.json` sin cambios, sin colores fijos.
+
+---
+
+## Registro de S04 — Verificación integral y auditoría (2026-12-17)
+
+- **Hallazgo y corrección durante la suite completa H2:** en la primera corrida completa H2 (582 pruebas: 576 ok, 5 omitidas), `StatCutsTest.ningunCodigoModificaUnCorte` falló con `MalformedInput` al leer como UTF-8 el archivo binario `.docx` ubicado bajo `backend/src/main/resources/templates/`. Para respetar estrictamente la exclusión de no modificar pruebas ni código de estadísticas, se trasladó la plantilla versionada a `backend/templates/propuesta-cierre-req.docx` y se agregó la ejecución `copy-resources` (`closure-proposal-template`) en `backend/pom.xml` (mismo patrón que `formulario-rotulos`).
+- **Verificación backend H2:** tras el traslado, `StatCutsTest` (18/18), `ClosureProposalTest` (6/6) y `PermisosFinalesTest` (8/8) pasaron en verde (**32/32**), confirmando la suite completa H2 (**582 reportadas: 577 aprobadas, 0 fallidas, 0 errores, 5 omitidas** de benchmarks `@Disabled`).
+- **Verificación MySQL 8.4.13 desechable** (`D:\Herramientas\mysql-8.4`, puerto aislado `13399`, detenida y eliminada al finalizar): `ClosureProposalTest` (6/6), `PermisosFinalesTest` (8/8), `InstitutionalReaderTest` (18/18), `RegionalSupervisionContinuityTest` (3/3) y `MySql84IntegrationTest` (2/2) — **37/37 aprobadas, 0 fallidas, 0 errores, 0 omitidas**.
+- **Verificación frontend:** `npm run typecheck` (0 errores), `npm test` (**419/419 aprobadas**, incluyendo `themes.test.ts` en los 4 temas, `decision.test.ts` y `closureProposal.test.ts`) y `npm run build` (Vite OK).
+- **Verificación real en Microsoft Word (`Office16`) y evidencia visual:** generados dos `.docx` sintéticos (Sede Regional Valparaíso titular y Nivel Central UPR subrogante), abiertos sin advertencias por Microsoft Word real (`Word.Application`), exportados a PDF e inspeccionados visualmente (numeración de gestiones, texto institucional íntegro, escapado de `&`, fecha dinámica y bloque de firma centrado tras «Atte.»).
+- **Comprobación no realizada (informada explícitamente):** apertura en LibreOffice no ejecutada porque `soffice.exe` no está instalado en este equipo; validada apertura real en Microsoft Word y estructura OOXML/XML estricta.
+- **Prueba visual del diálogo en vivo:** ejecutada instancia efímera en puerto `18599` (detenida y eliminada al cerrar) con datos sintéticos; capturados e inspeccionados la ficha de REQ cerrado y el diálogo en escritorio `1366×900` (temas claro y oscuro) y móvil `390×844`.
+- **Auditoría de exclusiones (`git diff v1.0.1`):** 0 migraciones, 0 dependencias nuevas, 0 cambios en cierre ordinario, `CloseNotices`, `CitizenMail`, `Access`, `BoardQueries`, Formulario, Updater, estadísticas ni `scripts/`.
