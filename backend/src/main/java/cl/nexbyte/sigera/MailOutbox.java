@@ -201,7 +201,7 @@ public class MailOutbox {
         String target=link.isEmpty()?null:route==null?link:link.replaceAll("/$","")+"/#"+route;
         return NoticeMail.compose(notice,recipientName,ctx,target,correlation,communication,environmentLabel);
     }
-    GraphMail.Message message(Claim c){return new GraphMail.Message(c.address(),c.subject(),c.text(),c.correlation(),true,false);}
+    GraphMail.Message message(Claim c){return new GraphMail.Message(c.address(),c.subject(),c.text(),c.correlation(),true,false,List.of(MailHtml.logoAttachment()));}
 
     /**
      * Resultado despues de la red. Tambien completa un intento ya recuperado como AMBIGUO (respuesta tardia con la

@@ -42,8 +42,9 @@ class MailPreviewTest {
     private static final long SUB_UNTIL_MS=Instant.parse("2026-12-28T21:00:00Z").toEpochMilli();
     private static final String FIXED_RFC_DATE=DateTimeFormatter.RFC_1123_DATE_TIME
         .format(ZonedDateTime.ofInstant(Instant.ofEpochMilli(FIXED_AT_MS),ExternalProjection.ZONE));
-    private static final Pattern FORBIDDEN=Pattern.compile("(?i)<img|src=|url\\(|<style|<script|@import");
+    private static final Pattern FORBIDDEN=Pattern.compile("(?i)<script|<style|<link|url\\(|@import|src\\s*=\\s*[\"']?(?:https?:|//|data:)");
     private static final Pattern PREHEADER=Pattern.compile("<div style=\"display:none[^>]*>(.+?)</div>");
+    private static final String LOGO_BASE64=wrapBase64(MailHtml.logoPng());
 
     private record PreviewItem(int number,String slug,String category,String label,String subject,String htmlFile,String emlFile){}
 
@@ -77,6 +78,7 @@ class MailPreviewTest {
         String envDir=System.getenv("SIGER_MAIL_PREVIEWS_DIR");
         Path outDir=(envDir!=null&&!envDir.isBlank())?Path.of(envDir.strip()):Path.of("target/mail-previews");
         Files.createDirectories(outDir);
+        Files.write(outDir.resolve(MailHtml.LOGO_FILENAME),MailHtml.logoPng());
 
         var items=new ArrayList<PreviewItem>();
         int idx=0;
@@ -175,7 +177,11 @@ class MailPreviewTest {
         assertTrue(html.contains("<html lang=\"es\">"),"lang=es: "+c.subject());
         assertTrue(html.contains("width=\"600\""),"tabla de 600 px: "+c.subject());
         assertTrue(PREHEADER.matcher(html).find(),"preheader presente: "+c.subject());
-        assertFalse(FORBIDDEN.matcher(html).find(),"sin tokens prohibidos: "+c.subject());
+        assertEquals(1,html.split("<img ",-1).length-1,"solo el logotipo CID: "+c.subject());
+        assertTrue(html.contains("<img src=\"cid:"+MailHtml.LOGO_CID+"\" alt=\""+MailHtml.LOGO_ALT+"\""),"logotipo CID y alt: "+c.subject());
+        assertTrue(html.contains("Sistema de Gestión de Requerimientos"),"identificacion textual alternativa: "+c.subject());
+        for(String color:MailHtml.BRAND_STRIPE_COLORS)assertTrue(html.contains(color),"franja 8 colores ("+color+"): "+c.subject());
+        assertFalse(FORBIDDEN.matcher(html).find(),"sin recursos remotos ni tokens prohibidos: "+c.subject());
         assertEquals(highPriority,html.contains("Atención prioritaria"),"banda prioridad: "+c.subject());
         if(hasLink){
             assertEquals(1,html.split("<a ",-1).length-1,"un solo boton <a>: "+c.subject());
@@ -191,22 +197,49 @@ class MailPreviewTest {
     private static PreviewItem writePreview(Path dir,int number,String slug,String category,String label,NoticeMail.Composed composed,String correlation)throws Exception{
         String htmlName=slug+".html";
         String emlName=slug+".eml";
-        Files.writeString(dir.resolve(htmlName),composed.html(),StandardCharsets.UTF_8);
-        Files.writeString(dir.resolve(emlName),toEml(composed.subject(),composed.html(),correlation),StandardCharsets.UTF_8);
+        // En el archivo .html de navegador apunta al PNG local adjunto en la misma carpeta; el .eml conserva cid: + parte MIME.
+        String browserHtml=composed.html().replace("src=\"cid:"+MailHtml.LOGO_CID+"\"","src=\""+MailHtml.LOGO_FILENAME+"\"");
+        String eml=toEml(composed.subject(),composed.html(),correlation);
+        assertTrue(eml.contains("multipart/related")&&eml.contains("Content-ID: <"+MailHtml.LOGO_CID+">")
+            &&eml.contains("Content-Type: image/png")&&eml.contains("src=\"cid:"+MailHtml.LOGO_CID+"\""),"EML multipart/related CID: "+slug);
+        Files.writeString(dir.resolve(htmlName),browserHtml,StandardCharsets.UTF_8);
+        Files.writeString(dir.resolve(emlName),eml,StandardCharsets.UTF_8);
         return new PreviewItem(number,slug,category,label,composed.subject(),htmlName,emlName);
     }
 
     private static String toEml(String subject,String html,String correlation){
+        String boundary="siger-related-"+correlation;
         return "From: SIGER <"+FROM_ADDR+">\r\n"
             +"To: Destinatario Ficticio <"+TO_ADDR+">\r\n"
             +"Date: "+FIXED_RFC_DATE+"\r\n"
             +"Message-ID: <"+correlation+"@ejemplo.invalid>\r\n"
             +"Subject: "+encodeRfc2047(subject)+"\r\n"
             +"MIME-Version: 1.0\r\n"
+            +"Content-Type: multipart/related; type=\"text/html\"; boundary=\""+boundary+"\"\r\n"
+            +"\r\n"
+            +"--"+boundary+"\r\n"
             +"Content-Type: text/html; charset=UTF-8\r\n"
             +"Content-Transfer-Encoding: 8bit\r\n"
             +"\r\n"
-            +html;
+            +html+"\r\n"
+            +"--"+boundary+"\r\n"
+            +"Content-Type: image/png; name=\""+MailHtml.LOGO_FILENAME+"\"\r\n"
+            +"Content-Transfer-Encoding: base64\r\n"
+            +"Content-ID: <"+MailHtml.LOGO_CID+">\r\n"
+            +"Content-Disposition: inline; filename=\""+MailHtml.LOGO_FILENAME+"\"\r\n"
+            +"\r\n"
+            +LOGO_BASE64+"\r\n"
+            +"--"+boundary+"--\r\n";
+    }
+
+    private static String wrapBase64(byte[] data){
+        String raw=Base64.getEncoder().encodeToString(data);
+        var out=new StringBuilder(raw.length()+raw.length()/32);
+        for(int i=0;i<raw.length();i+=76){
+            if(i>0)out.append("\r\n");
+            out.append(raw,i,Math.min(raw.length(),i+76));
+        }
+        return out.toString();
     }
 
     /** Codifica el asunto en UTF-8 Base64 segun RFC 2047, doblado en lineas <= 76 caracteres. */
@@ -243,23 +276,28 @@ class MailPreviewTest {
                 .append("</td></tr>\n");
         }
         String index="<!DOCTYPE html><html lang=\"es\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
-            +"<title>Vistas previas de correos internos — SIGER 1.0.3</title></head>"
-            +"<body style=\"margin:0;padding:24px;background-color:rgb(245,249,251);font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.5;color:rgb(53,68,76)\">"
-            +"<div style=\"max-width:1100px;margin:0 auto;background-color:rgb(255,255,255);border:1px solid rgb(217,229,235);padding:24px\">"
-            +"<p style=\"margin:0 0 4px;font-size:13px;color:rgb(97,113,123)\">Defensoría de la Niñez · SIGER 1.0.3 (D111)</p>"
-            +"<h1 style=\"margin:0 0 12px;font-size:22px;color:rgb(20,106,139)\">Vistas previas de correos internos institucionales</h1>"
-            +"<p style=\"margin:0 0 18px;color:rgb(97,113,123)\">49 eventos del catálogo institucional y 7 variantes (todos con datos ficticios y dominio ejemplo.invalid). "
-            +"Abre los archivos <strong>HTML</strong> en un navegador o los <strong>EML</strong> en Outlook clásico para Windows y en el nuevo Outlook o Outlook web.</p>"
+            +"<title>Vistas previas de correos internos — SIGER 1.0.4</title></head>"
+            +"<body style=\"margin:0;padding:24px;background-color:rgb(246,249,250);font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.5;color:rgb(56,85,97)\">"
+            +"<div style=\"max-width:1100px;margin:0 auto;background-color:rgb(255,255,255);border:1px solid rgb(215,226,231)\">"
+            +"<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"width:100%;border-collapse:collapse;table-layout:fixed\">"
+            +MailHtml.brandStripe()+"</table>"
+            +"<div style=\"padding:24px\">"
+            +"<div style=\"display:flex;align-items:center;gap:18px;padding-bottom:18px;margin-bottom:18px;border-bottom:1px solid rgb(215,226,231)\">"
+            +"<img src=\""+MailHtml.LOGO_FILENAME+"\" alt=\""+MailHtml.LOGO_ALT+"\" width=\"180\" height=\"79\" style=\"display:block;border:0\">"
+            +"<div><p style=\"margin:0 0 2px;font-size:12px;font-weight:bold;letter-spacing:0.8px;text-transform:uppercase;color:rgb(81,104,115)\">Defensoría de la Niñez · SIGER 1.0.4 (D111)</p>"
+            +"<h1 style=\"margin:0;font-size:21px;color:rgb(32,62,76)\">Vistas previas de correos internos institucionales</h1></div></div>"
+            +"<p style=\"margin:0 0 18px;color:rgb(81,104,115)\">49 eventos del catálogo institucional y 7 variantes (todos con datos ficticios, dominio ejemplo.invalid, logotipo PNG local y franja institucional de 8 colores). "
+            +"Abre los archivos <strong>HTML</strong> en un navegador o los <strong>EML</strong> (multipart/related con CID embebido) en Outlook clásico para Windows y en el nuevo Outlook o Outlook web.</p>"
             +"<table style=\"width:100%;border-collapse:collapse\">"
-            +"<thead><tr style=\"background-color:rgb(245,249,251);text-align:left\">"
-            +"<th style=\"padding:9px 10px;border-bottom:2px solid rgb(20,106,139)\">#</th>"
-            +"<th style=\"padding:9px 10px;border-bottom:2px solid rgb(20,106,139)\">Tipo</th>"
-            +"<th style=\"padding:9px 10px;border-bottom:2px solid rgb(20,106,139)\">Caso</th>"
-            +"<th style=\"padding:9px 10px;border-bottom:2px solid rgb(20,106,139)\">Asunto</th>"
-            +"<th style=\"padding:9px 10px;border-bottom:2px solid rgb(20,106,139)\">Archivos</th>"
+            +"<thead><tr style=\"background-color:rgb(241,246,248);text-align:left\">"
+            +"<th style=\"padding:9px 10px;border-bottom:2px solid rgb(21,94,120)\">#</th>"
+            +"<th style=\"padding:9px 10px;border-bottom:2px solid rgb(21,94,120)\">Tipo</th>"
+            +"<th style=\"padding:9px 10px;border-bottom:2px solid rgb(21,94,120)\">Caso</th>"
+            +"<th style=\"padding:9px 10px;border-bottom:2px solid rgb(21,94,120)\">Asunto</th>"
+            +"<th style=\"padding:9px 10px;border-bottom:2px solid rgb(21,94,120)\">Archivos</th>"
             +"</tr></thead><tbody>\n"
             +rows
-            +"</tbody></table></div></body></html>\n";
+            +"</tbody></table></div></div></body></html>\n";
         Files.writeString(dir.resolve("index.html"),index,StandardCharsets.UTF_8);
     }
 

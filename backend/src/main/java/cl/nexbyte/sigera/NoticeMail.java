@@ -493,11 +493,12 @@ final class NoticeMail {
         var body=new StringBuilder(1024);
         if(e.highPriority()){
             body.append(MailHtml.priorityBand(
-                "Atención prioritaria: NNA en riesgo inminente",
+                "NNA en riesgo inminente",
                 "El ingreso del Formulario Público informa situación de riesgo inminente. Revisa y distribuye con prioridad."));
         }
         String name=clean(recipientName);
         body.append(MailHtml.greeting(name==null?"Estimado(a):":"Estimado(a) "+name+":"));
+        body.append(MailHtml.eyebrow(e.highPriority()?"Ingreso prioritario":"Notificación institucional",e.highPriority()));
         body.append(MailHtml.heading(e.title()));
         body.append(MailHtml.paragraph(e.summary()));
 

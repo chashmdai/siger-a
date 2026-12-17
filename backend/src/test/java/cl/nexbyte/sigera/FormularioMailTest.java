@@ -38,8 +38,8 @@ class FormularioMailTest {
 
     static final String DIST="distribucion",LINK="https://siger.defensorianinez.cl";
     static final String HOSTILE="<img src=x onerror=alert(1)><script>alert(2)</script><a href=\"https://malo.example/\">aqui</a> & \"comillas\"";
-    /** Etiquetas que el cuerpo puede llevar: ninguna imagen, estilo, script, formulario ni recurso remoto. */
-    static final Set<String> TAGS=Set.of("!DOCTYPE","html","head","meta","title","body","div","p","br","strong","table","tr","th","td","ul","li","a");
+    /** Etiquetas que el cuerpo puede llevar: ninguna hoja de estilo, script, formulario ni recurso remoto; solo img local CID. */
+    static final Set<String> TAGS=Set.of("!DOCTYPE","html","head","meta","title","body","div","p","br","strong","table","tr","th","td","ul","li","a","img");
 
     long scope(String code){return n(db.one("SELECT id FROM org_scope WHERE code=?",code),"id");}
     long user(String name){return n(db.one("SELECT id FROM staff WHERE username=?",name),"id");}
@@ -78,20 +78,24 @@ class FormularioMailTest {
         var m=outbox.message(claim);
         assertTrue(m.html());assertFalse(m.keepCopy(),"sin copia en Enviados");
         String body=m.text();
-        for(String part:List.of(folio,"Atención prioritaria: NNA en riesgo inminente","Riesgo actual","Sí: NNA en riesgo inminente","Precauciones de contacto","Llamar solo de tarde",
+        for(String part:List.of(folio,"Atención prioritaria","NNA en riesgo inminente","Riesgo actual","Sí: NNA en riesgo inminente","Precauciones de contacto","Llamar solo de tarde",
                 "Quién presenta","María José De los Ángeles Del Río González","12345678-5","maria.jose@example.cl",
                 "NNA y otras personas","NNA afectado","Tomás","Adulto relacionado","Rosa","Persona señalada","El vecino",
                 "Relato","Relato sintético","Respuestas del formulario","Relación con el NNA","Madre","Dirección declarada","Avenida Irarrázaval 1234, depto. 5",
                 "Instituciones","Escuela Básica Sintética","Adjuntos","informe <colegio>.pdf",FormularioMail.CONFIDENTIAL,NoticeMail.NO_REPLY,"Referencia: "+claim.correlation()))
             assertTrue(body.contains(MailHtml.escape(part)),part);
         assertTrue(body.contains("width=\"600\"")&&body.contains("lang=\"es\"")&&body.contains("Estimado(a) "));
+        for(String color:MailHtml.BRAND_STRIPE_COLORS)assertTrue(body.contains(color),color);
         assertFalse(body.contains(MailOutbox.NO_PERSONAL_DATA),"el pie es el aviso de confidencialidad");
-        // Lo escrito por el ciudadano no se interpreta: solo etiquetas sobrias y un unico enlace, el de SIGER.
+        // Lo escrito por el ciudadano no se interpreta: solo etiquetas seguras, un unico img local CID y un unico enlace.
         assertTrue(body.contains("&lt;img src=x onerror=alert(1)&gt;&lt;script&gt;alert(2)&lt;/script&gt;&lt;a href=&quot;https://malo.example/&quot;&gt;aqui&lt;/a&gt; &amp; &quot;comillas&quot;"));
         assertTrue(TAGS.containsAll(tags(body)),"etiquetas: "+tags(body));
+        assertEquals(1,body.split("<img ",-1).length-1,"solo el logotipo institucional local por CID");
+        assertTrue(body.contains("<img src=\"cid:"+MailHtml.LOGO_CID+"\" alt=\""+MailHtml.LOGO_ALT+"\""));
+        assertEquals(1,m.inlineAttachments().size(),"adjunto CID del logotipo");
         assertEquals(1,body.split("<a ",-1).length-1,"un solo enlace");
         assertTrue(body.contains("<a href=\""+LINK+"/#COM/"+com+"\""));
-        assertFalse(Pattern.compile("(?i)<img|<script|<style|<link|src=\"|url\\(|@import").matcher(body).find());
+        assertFalse(Pattern.compile("(?i)<script|<style|<link|url\\(|@import|src\\s*=\\s*[\"']?(?:https?:|//|data:)").matcher(body).find());
         // El asunto no lleva datos del ciudadano.
         assertEquals("SIGER · Ingreso del Formulario con riesgo inminente por distribuir · "+folio,m.subject());
         // Nada del cuerpo queda en la base ni en la auditoria.
@@ -137,7 +141,8 @@ class FormularioMailTest {
         for(String part:List.of("11111111-1 (ClaveÚnica)","Texto aportado ","No se informaron otras personas.","Sin respuestas adicionales.","Sin adjuntos.","No se informaron precauciones de contacto."))
             assertTrue(body.contains(MailHtml.escape(part)),part);
         assertFalse(body.contains("Atención prioritaria"),"ingreso normal sin banda de riesgo inminente");
-        assertFalse(body.contains("<img")||body.contains("<script"));
+        assertEquals(1,body.split("<img ",-1).length-1,"solo logotipo CID");
+        assertFalse(body.contains("<script")||body.contains("<img src=x"));
         assertEquals("SIGER · Ingreso del Formulario por distribuir · SIGER-ANT"+com,outbox.message(claim).subject());
     }
     @Autowired org.springframework.transaction.PlatformTransactionManager transactions;
@@ -180,12 +185,15 @@ class FormularioMailTest {
         assertEquals("ACEPTADO",s(db.one("SELECT state FROM mail_outbox WHERE id=?",row),"state"));
         var sent=GraphMailTest.JSON.readTree(fake.calls.get(1).body());
         assertEquals("HTML",sent.path("message").path("body").path("contentType").asString());
+        assertEquals(1,sent.path("message").path("attachments").size());
+        assertEquals(MailHtml.LOGO_CID,sent.path("message").path("attachments").get(0).path("contentId").asString());
         assertFalse(sent.path("saveToSentItems").asBoolean(true),"sin copia en Enviados");
-        // El transporte del correo al ciudadano no cambia: texto plano.
+        // El transporte del correo al ciudadano no cambia: texto plano sin adjuntos.
         var plain=new GraphMailTest.Fake().token().status(202,null);
         GraphMailTest.graph(plain).send(GraphMailTest.message());
         var p=GraphMailTest.JSON.readTree(plain.calls.get(1).body());
         assertEquals("Text",p.path("message").path("body").path("contentType").asString());
+        assertFalse(p.path("message").has("attachments"));
         assertTrue(p.path("saveToSentItems").asBoolean(false));
     }
 

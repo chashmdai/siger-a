@@ -23,12 +23,19 @@ final class GraphMail {
 
     /** Largo maximo del cuerpo: texto plano (correo al ciudadano) y HTML (avisos internos, 0.9.9). */
     static final int TEXT_MAX=4000,HTML_MAX=1_000_000;
+    /** Recurso binario local embebido por CID en correos HTML (1.0.4, precision de D111). */
+    record InlineAttachment(String contentId,String name,String contentType,byte[] content){
+        @Override public String toString(){return "InlineAttachment["+contentId+"]";}
+    }
     /**
      * Mensaje: html=false es texto plano (correo al ciudadano, con copia en Enviados como siempre); los avisos internos
-     * van en HTML sin copia en Enviados (keepCopy=false, 0.9.9, D97).
+     * van en HTML sin copia en Enviados (keepCopy=false, 0.9.9, D97) y pueden llevar el logotipo institucional local
+     * embebido por CID (1.0.4, precision de D111).
      */
-    record Message(String to,String subject,String text,String correlation,boolean html,boolean keepCopy){
-        Message(String to,String subject,String text,String correlation){this(to,subject,text,correlation,false,true);}
+    record Message(String to,String subject,String text,String correlation,boolean html,boolean keepCopy,List<InlineAttachment> inlineAttachments){
+        Message(String to,String subject,String text,String correlation){this(to,subject,text,correlation,false,true,List.of());}
+        Message(String to,String subject,String text,String correlation,boolean html,boolean keepCopy){this(to,subject,text,correlation,html,keepCopy,List.of());}
+        Message{inlineAttachments=inlineAttachments==null?List.of():List.copyOf(inlineAttachments);}
         @Override public String toString(){return "Message[reservado]";}
     }
     record Result(String state,String phase,Integer http,long retryAfterSeconds,String requestId){}
@@ -97,16 +104,33 @@ final class GraphMail {
     }
 
     Result send(Message m){
-        if(m.to()==null||!m.to().matches(ADDRESS)||m.correlation()==null||!m.correlation().matches(GUID)||m.subject().isBlank()||m.subject().length()>180||m.text().length()>(m.html()?HTML_MAX:TEXT_MAX))
+        if(m.to()==null||!m.to().matches(ADDRESS)||m.correlation()==null||!m.correlation().matches(GUID)||m.subject().isBlank()||m.subject().length()>180||m.text().length()>(m.html()?HTML_MAX:TEXT_MAX)||!validAttachments(m))
             return new Result("RECHAZADO","VALIDACION",null,0,null);
         try{var failure=token();if(failure!=null)return failure;}
         catch(InterruptedException e){Thread.currentThread().interrupt();return new Result("REINTENTABLE","TOKEN",null,60,null);}
         String bearer;synchronized(this){bearer=token;}
         Response r;
         try{
-            var payload=Map.of("message",Map.of("subject",m.subject(),"body",Map.of("contentType",m.html()?"HTML":"Text","content",m.text()),
-                "toRecipients",List.of(Map.of("emailAddress",Map.of("address",m.to()))),
-                "internetMessageHeaders",List.of(Map.of("name","X-SIGER-Correlation","value",m.correlation()))),"saveToSentItems",m.keepCopy());
+            var msg=new LinkedHashMap<String,Object>();
+            msg.put("subject",m.subject());
+            msg.put("body",Map.of("contentType",m.html()?"HTML":"Text","content",m.text()));
+            msg.put("toRecipients",List.of(Map.of("emailAddress",Map.of("address",m.to()))));
+            msg.put("internetMessageHeaders",List.of(Map.of("name","X-SIGER-Correlation","value",m.correlation())));
+            if(!m.inlineAttachments().isEmpty()){
+                var encoded=new ArrayList<Map<String,Object>>(m.inlineAttachments().size());
+                for(var a:m.inlineAttachments()){
+                    var item=new LinkedHashMap<String,Object>();
+                    item.put("@odata.type","#microsoft.graph.fileAttachment");
+                    item.put("name",a.name());
+                    item.put("contentType",a.contentType());
+                    item.put("contentId",a.contentId());
+                    item.put("isInline",true);
+                    item.put("contentBytes",Base64.getEncoder().encodeToString(a.content()));
+                    encoded.add(item);
+                }
+                msg.put("attachments",encoded);
+            }
+            var payload=Map.of("message",msg,"saveToSentItems",m.keepCopy());
             r=connection.post(URI.create(GRAPH+encode(sender)+"/sendMail"),Map.of("Authorization","Bearer "+bearer,"Content-Type","application/json",
                 "client-request-id",m.correlation(),"return-client-request-id","true"),json.writeValueAsBytes(payload));
         }catch(NotSent e){return new Result("REINTENTABLE","GRAPH_SIN_CONEXION",null,60,null);}
@@ -119,6 +143,17 @@ final class GraphMail {
         if(status==429)return new Result("REINTENTABLE","GRAPH",429,wait(r.retryAfter()),id);
         if(status>=400&&status<500)return new Result("RECHAZADO","GRAPH",status,0,id);
         return new Result("AMBIGUO","GRAPH",status,0,id);
+    }
+
+    private static boolean validAttachments(Message m){
+        if(m.inlineAttachments().isEmpty())return true;
+        if(!m.html())return false;
+        for(var a:m.inlineAttachments()){
+            if(a==null||a.contentId()==null||a.contentId().isBlank()||a.name()==null||a.name().isBlank()
+                ||a.contentType()==null||a.contentType().isBlank()||a.content()==null||a.content().length==0||a.content().length>262_144)
+                return false;
+        }
+        return true;
     }
 
     @Override public String toString(){return "GraphMail[credenciales protegidas]";}

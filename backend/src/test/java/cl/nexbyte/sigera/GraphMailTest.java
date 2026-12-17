@@ -113,4 +113,30 @@ class GraphMailTest {
         assertEquals("RECHAZADO",g.send(new GraphMail.Message("a@defensorianinez.cl",MailOutbox.SUBJECT,"x","sin-uuid")).state());
         assertTrue(f.calls.isEmpty());
     }
+
+    @Test void adjuntoCidEnLineaSoloEnHtmlYTextoPlanoSinAdjuntos(){
+        var f=new Fake().token().status(202,null).status(202,null);var g=graph(f);
+        // HTML con logotipo local CID: serializa #microsoft.graph.fileAttachment con isInline=true.
+        var htmlMsg=new GraphMail.Message("funcionaria@defensorianinez.cl",MailOutbox.SUBJECT,"<img src=\"cid:"+MailHtml.LOGO_CID+"\" alt=\"Defensoría de la Niñez\">",
+            CORRELATION,true,false,List.of(MailHtml.logoAttachment()));
+        assertEquals("ACEPTADO",g.send(htmlMsg).state());
+        var sent=JSON.readTree(f.calls.get(1).body()).path("message");
+        var attachments=sent.path("attachments");
+        assertTrue(attachments.isArray()&&attachments.size()==1,"un unico adjunto CID");
+        var att=attachments.get(0);
+        assertEquals("#microsoft.graph.fileAttachment",att.path("@odata.type").asString());
+        assertEquals(MailHtml.LOGO_FILENAME,att.path("name").asString());
+        assertEquals("image/png",att.path("contentType").asString());
+        assertEquals(MailHtml.LOGO_CID,att.path("contentId").asString());
+        assertTrue(att.path("isInline").asBoolean(false));
+        assertArrayEquals(MailHtml.logoPng(),Base64.getDecoder().decode(att.path("contentBytes").asString()));
+        // Texto plano (correo al requirente): no emite el campo attachments.
+        assertEquals("ACEPTADO",g.send(message()).state());
+        assertFalse(JSON.readTree(f.calls.get(2).body()).path("message").has("attachments"));
+        // Validacion: adjunto en texto plano o vacio se rechaza sin tocar red.
+        var blocked=new Fake();var gb=graph(blocked);
+        assertEquals("RECHAZADO",gb.send(new GraphMail.Message("a@defensorianinez.cl",MailOutbox.SUBJECT,"x",CORRELATION,false,true,List.of(MailHtml.logoAttachment()))).state());
+        assertEquals("RECHAZADO",gb.send(new GraphMail.Message("a@defensorianinez.cl",MailOutbox.SUBJECT,"<p>x</p>",CORRELATION,true,false,List.of(new GraphMail.InlineAttachment("id","a.png","image/png",new byte[0])))).state());
+        assertTrue(blocked.calls.isEmpty());
+    }
 }

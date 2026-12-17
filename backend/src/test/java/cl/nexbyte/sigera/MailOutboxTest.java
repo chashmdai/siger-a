@@ -78,15 +78,22 @@ class MailOutboxTest {
         assertEquals("ACEPTADO",s(r,"state"));assertEquals(1,n(r,"attempts"));assertNotNull(r.get("accepted_ms"));assertNull(r.get("claim_id"));
         var attempt=db.one("SELECT * FROM mail_attempt WHERE outbox_id=?",id);
         assertEquals("ACEPTADO",s(attempt,"state"));assertEquals("ana.perez@defensorianinez.cl",s(attempt,"address"));assertNotNull(attempt.get("finished_ms"));
-        var body=tools.jackson.databind.json.JsonMapper.builder().build().readTree(fake.calls.get(1).body()).path("message").path("body").path("content").asString();
+        var sentMessage=tools.jackson.databind.json.JsonMapper.builder().build().readTree(fake.calls.get(1).body()).path("message");
+        var body=sentMessage.path("body").path("content").asString();
         assertTrue(body.contains("Estimado(a) ana.correo:"));
         assertTrue(body.contains("Nueva tarea asignada en un Caso"));
         assertTrue(body.contains("Acción esperada:"));
+        assertTrue(body.contains("<img src=\"cid:"+MailHtml.LOGO_CID+"\" alt=\""+MailHtml.LOGO_ALT+"\""));
+        for(String color:MailHtml.BRAND_STRIPE_COLORS)assertTrue(body.contains(color),color);
         assertTrue(body.contains("href=\"https://siger.defensorianinez.cl/#CAS/1\""));
         assertTrue(body.contains("https://siger.defensorianinez.cl/#CAS/1"));
         assertTrue(body.contains(MailOutbox.NO_PERSONAL_DATA));
         assertTrue(body.contains(NoticeMail.NO_REPLY));
         assertTrue(body.contains("Referencia: "+s(r,"correlation_id")));
+        var attachments=sentMessage.path("attachments");
+        assertEquals(1,attachments.size());
+        assertEquals(MailHtml.LOGO_CID,attachments.get(0).path("contentId").asString());
+        assertTrue(attachments.get(0).path("isInline").asBoolean(false));
         assertEquals("OPERATIVO",s(db.one("SELECT state FROM integration_status WHERE name='CORREO_GRAPH'"),"state"));
     }
 

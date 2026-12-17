@@ -3,7 +3,7 @@
 Única fuente del estado. Lo actualiza el commit de entrega de cada versión o un cambio de documentación autorizado por
 el responsable. Para versiones trabajadas por gates, el estado de los gates está en la bitácora de su versión.
 
-Actualizado: 2026-12-17 (SIGER 1.0.2 entregada en `main` con la etiqueta `v1.0.2`, esquema 32; rama `feat/1.0.3` lista para revisión de Gerencia con correos internos institucionales, D111, sin migraciones; `main` intacta en `v1.0.2`; U-1.0.1 pendiente de ejecución manual por Gerencia).
+Actualizado: 2026-12-17 (SIGER 1.0.2 entregada en `main` con `v1.0.2`, esquema 32; N01 de 1.0.3 aprobado en `feat/1.0.3`; `feat/1.0.4` lista para revisión de Gerencia con identidad visual institucional y logotipo CID, precisión D111, sin migraciones; `main` intacta en `v1.0.2`).
 
 ## Serie 0.9.x (plazo 31/12/2026; hoja de ruta `docs/PLAN_0_9_0.md`)
 
@@ -21,11 +21,12 @@ Actualizado: 2026-12-17 (SIGER 1.0.2 entregada en `main` con la etiqueta `v1.0.2
 | 1.0.0 | **ENTREGADA** en `main` (fast-forward `8fd04f1..051889d` de `feat/1.0.0` más el commit de preparación de la entrega), etiqueta `v1.0.0`, con el paquete y sus huellas en el mensaje de la etiqueta. Revisión independiente favorable (estática, sobre `051889d` frente a `8fd04f1`) y aceptación manual de Gerencia en Sandbox. D100-D105: TI combinable, distribución mínima, estructura administrable (V31), parametrización fuera del producto, terminología y ayuda contextual, y notificaciones con lectura al abrir y «Marcar todas como leídas». La mensajería al requirente (correo y mensajes del cierre) queda trasladada a 1.0.2 (P5 de 1.0.1) | Encargo directo | - | - |
 | 1.0.1 | **ENTREGADA** en `main` (fast-forward `52b0314..18611d0` de `feat/1.0.1` más el commit de preparación de la entrega), etiqueta `v1.0.1`, con el paquete definitivo y sus huellas en el mensaje de la etiqueta. Gerencia autorizó excepcionalmente prescindir de la aceptación manual previa en Sandbox. D106–D109 (V32): supervisión territorial regional (`SUPERVISION_REGIONAL`, P1–P2), elegibilidad regional P3, subrogancias indefinidas con revisión periódica y prórroga (`SUBSTITUTE_EXTEND`, P4), distinción deshabilitación vs. revocación, autocierre acotado (`SUBROGANCIA_AUTORIZADA`), reasignación de atención en REQ sin Caso (`REQ_ASSIGN_ATTENTION`) y reasignación masiva informada de cartera (`CASE_REASSIGN_PORTFOLIO` + vista previa `POST /api/portfolio/reassign-preview`) | `docs/PLAN_1_0_1.md` | `docs/BITACORA_1_0_1.md` | - |
 | 1.0.2 | **ENTREGADA** en `main` (fast-forward `7afef63..ccc5015` de `feat/1.0.2`), etiqueta `v1.0.2`, con el paquete definitivo y sus huellas en el mensaje de la etiqueta (`SIGER-20261217-050904.zip`). D110 (esquema 32, sin migraciones ni dependencias nuevas): generación de propuesta de cierre de requerimiento en Word (`.docx`) para descarga, edición, impresión y firma física (`ClosureProposalService`, `ClosureProposalDocx`, `POST /api/requirements/{id}/closure-proposal`, plantilla sustituible, auditoría `PROPUESTA_CIERRE_GENERADA`, acción y diálogo en REQ cerrado) | `docs/PLAN_1_0_2.md` | `docs/BITACORA_1_0_2.md` | - |
-| 1.0.3 | **LISTA PARA REVISIÓN EN `feat/1.0.3`** (`main` intacta en `v1.0.2`; sin etiqueta, paquete ni despliegue). D111 (esquema 32, sin migraciones ni dependencias nuevas): presentación institucional compatible con Outlook para los 49 avisos internos por correo y los dos avisos del Formulario (D97), con catálogo `NoticeMail`, plantilla de 600 px en `MailHtml`, tabla de contexto organizacional, botón a ficha o bandeja (`AMBITO` → `#cas`, `SUBROGANCIA` → `#avisos`), etiqueta de entorno `siger.environment-label` y vistas previas HTML/EML en `docs/vistas-previas-1.0.3` | Encargo directo (gate N01) | `docs/BITACORA_1_0_3.md` | - |
+| 1.0.3 | **CERRADA EN `feat/1.0.3`** (`8c20f18`, N01 aprobado; `main` intacta en `v1.0.2`). D111 (V32): plantilla Outlook 600 px, `NoticeMail` (49 eventos), contexto por tipo, `AMBITO`→`#cas`, entorno y `docs/vistas-previas-1.0.3` | Encargo directo (N01) | `docs/BITACORA_1_0_3.md` | - |
+| 1.0.4 | **LISTA PARA REVISIÓN EN `feat/1.0.4`** (desde `feat/1.0.3`; `main` intacta en `v1.0.2`). Precisión D111 (V32): franja 8 colores, `logo-ddn.png` por CID en `GraphMail`, familia Formulario Web, móvil 390 px y `docs/vistas-previas-1.0.4` | Encargo directo (N02) | `docs/BITACORA_1_0_4.md` | - |
 | SMS (siguiente número libre) | BLOQUEADA (insumos institucionales) | `docs/PLAN_0_9_X_PDF_SMS.md` | - | - |
 
-Versión declarada en el código (`backend/pom.xml`, `frontend/package.json`): 1.0.2 en `main`; 1.0.3 en `feat/1.0.3`.
-Última migración: V32 (esquema 32) en `main` y `feat/1.0.3`.
+Versión declarada en el código (`backend/pom.xml`, `frontend/package.json`): 1.0.2 en `main`; 1.0.3 en `feat/1.0.3`; 1.0.4 en `feat/1.0.4`.
+Última migración: V32 (esquema 32) en `main`, `feat/1.0.3` y `feat/1.0.4`.
 
 ## Producción y SIGER Validación
 
