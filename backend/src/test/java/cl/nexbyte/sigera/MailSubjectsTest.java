@@ -28,9 +28,13 @@ import static cl.nexbyte.sigera.Db.*;
 class MailSubjectsTest {
     static final String LINK="https://siger.defensorianinez.cl";
     static final String GENERIC="SIGER · Tienes un aviso nuevo";
-    // Datos personales sinteticos cargados en la COM, el REQ y el Caso: nunca deben salir en el correo.
-    static final List<String> PERSONAL=List.of("Valentina Rojas Soto","12.345.678-5","valentina.rojas@example.cl","+56 9 8765 4321",
-        "Relato sintetico: la NNA Valentina vive en Calle Falsa 123","Seguimiento de Valentina Rojas Soto","Calle Falsa 123");
+    // Datos personales sinteticos cargados en COM, SOL, REQ, Caso, tarea, flujos y subrogancia: nunca salen en el correo interno.
+    static final List<String> PERSONAL=List.of(
+        "Valentina Rojas Soto","12.345.678-5","valentina.rojas@example.cl","+56 9 8765 4321",
+        "Relato sintetico: la NNA Valentina vive en Calle Falsa 123","Seguimiento de Valentina Rojas Soto","Calle Falsa 123",
+        "Objetivo reservado de Mateo Silva 19.111.222-3","Llamar a Sofia Herrera +56 9 7777 8888",
+        "Motivo peticion Diego Munoz 15.222.333-4","Cierre REQ Camila Paredes 18.765.432-1",
+        "Cierre Caso Lucia Torres","Acto subrogancia Constanza Vargas");
     static final List<String> FLOW_KINDS=List.of("COLABORACION","TRANSFERENCIA","DERIVACION");
     static final List<String> HANDOFF_DECISIONS=List.of("RECIBIDA","DEVUELTA","RETIRADA");
 
@@ -86,23 +90,29 @@ class MailSubjectsTest {
     }
 
     @Autowired Db db;@Autowired Access access;@Autowired MailOutbox outbox;@Autowired PlatformTransactionManager transactions;
-    static long scope,ana,com,sol,req,cas,flowWithCase,flowWithoutCase;
+    static long scope,scopeDest,ana,titular,com,sol,req,cas,task,flowWithCase,flowWithoutCase,subFinite,subIndefinite;
 
     @BeforeEach void setup(){
         if(scope==0){
             db.update("INSERT INTO org_unit(code,name) VALUES('MSU','Unidad de asuntos')");
             scope=db.insert("INSERT INTO org_scope(code,name,unit_code,area_code,site_code) VALUES('MSU-1','Asuntos','MSU','A','CENTRAL')");
+            scopeDest=db.insert("INSERT INTO org_scope(code,name,unit_code,area_code,site_code) VALUES('MSU-2','Destino Asuntos','MSU','B','CENTRAL')");
             ana=db.insert("INSERT INTO staff(username,name,email,password_hash,enabled,home_scope,must_change) VALUES('ana.asuntos','Ana Asuntos','ana.asuntos@defensorianinez.cl','test-non-login',TRUE,?,FALSE)",scope);
+            titular=db.insert("INSERT INTO staff(username,name,email,password_hash,enabled,home_scope,must_change) VALUES('titular.asuntos','Titular Asuntos','titular.asuntos@defensorianinez.cl','test-non-login',TRUE,?,FALSE)",scope);
             // Distribuye: los avisos del Formulario solo salen a quien aun puede distribuir la COM (D97).
             db.update("INSERT INTO role_assignment(user_id,role_code,scope_id,valid_from,basis) VALUES(?,'DISTRIBUIDOR',NULL,0,'PRUEBA AUTOMATICA')",ana);
             long t=System.currentTimeMillis();
             com=db.insert("INSERT INTO communication(folio,channel,received_ms,created_ms,created_by,origin_scope,presenter,contact,identity_document,subject,body,contact_email,contact_phone,presenter_domicile,state) VALUES('SIGER-B04001','CORREO',?,?,?,?,?,?,?,?,?,?,?,?,'NUEVA')",
                 t,t,ana,scope,PERSONAL.get(0),PERSONAL.get(2),PERSONAL.get(1),"Presentacion de "+PERSONAL.get(0),PERSONAL.get(4),PERSONAL.get(2),PERSONAL.get(3),PERSONAL.get(6));
             sol=db.insert("INSERT INTO solicitation(communication_id,destination_scope,classification,created_by,created_ms) VALUES(?,?,?,?,?)",com,scope,"Clasificacion de "+PERSONAL.get(0),ana,t);
-            req=db.insert("INSERT INTO requirement(folio,communication_id,solicitation_id,principal_scope,attention_scope,created_ms,created_by,close_reason) VALUES('REQ-B04001',?,?,?,?,?,?,?)",com,sol,scope,scope,t,ana,"Cierre: "+PERSONAL.get(1));
-            cas=db.insert("INSERT INTO case_record(folio,requirement_id,scope_id,responsible_id,objective,matter,created_ms,created_by) VALUES('CAS-B04001',?,?,?,?,'UPR',?,?)",req,scope,ana,PERSONAL.get(5)+", RUN "+PERSONAL.get(1),t,ana);
-            flowWithCase=db.insert("INSERT INTO flow_request(kind,requirement_id,origin_case_id,origin_scope,target_scope,requested_by,created_ms,reason) VALUES('DERIVACION',?,?,?,?,?,?,?)",req,cas,scope,scope,ana,t,"Motivo con "+PERSONAL.get(3));
-            flowWithoutCase=db.insert("INSERT INTO flow_request(kind,requirement_id,origin_scope,target_scope,requested_by,created_ms,reason) VALUES('TRANSFERENCIA',?,?,?,?,?,?)",req,scope,scope,ana,t,"Motivo con "+PERSONAL.get(2));
+            req=db.insert("INSERT INTO requirement(folio,communication_id,solicitation_id,principal_scope,attention_scope,created_ms,created_by,close_reason) VALUES('REQ-B04001',?,?,?,?,?,?,?)",com,sol,scope,scope,t,ana,PERSONAL.get(10));
+            cas=db.insert("INSERT INTO case_record(folio,requirement_id,scope_id,responsible_id,objective,matter,created_ms,created_by,close_reason) VALUES('CAS-B04001',?,?,?,?,'UPR',?,?,?)",req,scope,ana,PERSONAL.get(5)+" · "+PERSONAL.get(7),t,ana,PERSONAL.get(11));
+            task=db.insert("INSERT INTO task_item(case_id,title,executor_id,created_by,created_ms,mandatory) VALUES(?,?,?,?,?,FALSE)",cas,PERSONAL.get(8),ana,ana,t);
+            flowWithCase=db.insert("INSERT INTO flow_request(kind,requirement_id,origin_case_id,origin_scope,target_scope,requested_by,created_ms,reason,objective) VALUES('DERIVACION',?,?,?,?,?,?,?,?)",req,cas,scope,scopeDest,ana,t,PERSONAL.get(9),PERSONAL.get(7));
+            flowWithoutCase=db.insert("INSERT INTO flow_request(kind,requirement_id,origin_scope,target_scope,requested_by,created_ms,reason) VALUES('TRANSFERENCIA',?,?,?,?,?,?)",req,scope,scopeDest,ana,t,"Motivo con "+PERSONAL.get(2)+" · "+PERSONAL.get(9));
+            long desig=db.insert("INSERT INTO substitution_designation(scope_id,titular_id,substitute_id,basis) VALUES(?,?,?,?)",scope,titular,ana,PERSONAL.get(12));
+            subFinite=db.insert("INSERT INTO substitution(designation_id,activated_by,from_ms,until_ms,reason,indefinite) VALUES(?,?,?,?,?,FALSE)",desig,ana,1765974600000L,1766579400000L,PERSONAL.get(12));
+            subIndefinite=db.insert("INSERT INTO substitution(designation_id,activated_by,from_ms,until_ms,reason,indefinite,review_day) VALUES(?,?,?,?,?,TRUE,'2027-06-30')",desig,ana,1765974600000L,Personnel.INDEFINITE_UNTIL_MS,PERSONAL.get(12));
         }
         db.update("DELETE FROM mail_attempt");db.update("DELETE FROM mail_outbox");db.update("DELETE FROM inbox_notice");
     }
@@ -191,7 +201,9 @@ class MailSubjectsTest {
 
     @Test void cadaTextoDeAvisoDelCodigoTieneSuAsuntoYCadaEventoUnoDistinto()throws Exception{
         var source=sourceTexts();
+        assertEquals(49,EXPECTED.size(),"49 textos de aviso aprobados");
         assertEquals(new TreeSet<>(EXPECTED.keySet()),source,"textos de aviso del codigo frente a la lista aprobada");
+        assertEquals(EXPECTED,MailOutbox.SUBJECTS,"SUBJECTS derivado del catalogo coincide con DI-09");
         assertEquals(46,new HashSet<>(EXPECTED.values()).size(),"asuntos distintos (42 eventos; FLUJO por tipo de peticion)");
         for(var e:EXPECTED.entrySet()){
             var m=mail(e.getKey(),"COM",com);
@@ -202,54 +214,92 @@ class MailSubjectsTest {
     }
 
     @Test void folioYEnlaceSegunElTipoDelRegistro(){
-        record Case(String kind,long id,String folio,String route){}
-        for(var c:List.of(new Case("COM",com,"SIGER-B04001","#COM/"+com),new Case("SOL",sol,"SIGER-B04001","#SOL/"+sol),
-                new Case("REQ",req,"REQ-B04001","#REQ/"+req),new Case("CAS",cas,"CAS-B04001","#CAS/"+cas),
-                new Case("FLUJO",flowWithCase,"CAS-B04001","#FLUJO/"+flowWithCase),new Case("FLUJO",flowWithoutCase,"REQ-B04001","#FLUJO/"+flowWithoutCase))){
+        record Case(String kind,long id,String folio,String route,String expectedKindLabel){}
+        for(var c:List.of(
+                new Case("COM",com,"SIGER-B04001","#COM/"+com,"Comunicación"),
+                new Case("SOL",sol,"SIGER-B04001","#SOL/"+sol,"Solicitud"),
+                new Case("REQ",req,"REQ-B04001","#REQ/"+req,"Requerimiento"),
+                new Case("CAS",cas,"CAS-B04001","#CAS/"+cas,"Caso"),
+                new Case("FLUJO",flowWithCase,"CAS-B04001","#FLUJO/"+flowWithCase,"Petición entre unidades"),
+                new Case("FLUJO",flowWithoutCase,"REQ-B04001","#FLUJO/"+flowWithoutCase,"Petición entre unidades"))){
             var m=mail("Tienes una tarea asignada en un Caso.",c.kind(),c.id());
             assertEquals("SIGER · Tarea asignada · "+c.folio(),m.subject(),c.kind());
-            assertTrue(m.text().contains("Folio: "+c.folio()),c.kind());
-            assertTrue(m.text().contains("href=\""+LINK+"/"+c.route()+"\""),c.kind()+": "+m.text());
+            assertTrue(m.text().contains(">"+c.expectedKindLabel()+"<"),c.kind());
+            assertTrue(m.text().contains(">Folio<")&&m.text().contains(">"+c.folio()+"<"),c.kind());
+            assertTrue(m.text().contains(">Asuntos<"),c.kind());
+            assertTrue(m.text().contains("Fecha y hora del aviso"),c.kind());
+            assertEquals(1,m.text().split("<a ",-1).length-1,c.kind()+" un solo enlace");
+            assertTrue(m.text().contains("<a href=\""+LINK+"/"+c.route()+"\""),c.kind()+": "+m.text());
         }
-        // Subrogancia: sin folio; el enlace lleva a la bandeja de avisos.
-        var sub=mail("TI registro tu subrogancia durante el periodo indicado en el acto institucional.","SUBROGANCIA",99);
+        // FLUJO incluye tipo de peticion, origen y destino.
+        var flowMail=mail("Tienes una peticion de derivacion.","FLUJO",flowWithCase);
+        assertTrue(flowMail.text().contains(">Derivación<")&&flowMail.text().contains(">Asuntos<")&&flowMail.text().contains(">Destino Asuntos<"));
+        // Subrogancia finita e indefinida: sin folio, con vigencia y enlace a avisos.
+        var sub=mail("TI registro tu subrogancia durante el periodo indicado en el acto institucional.","SUBROGANCIA",subFinite);
         assertEquals("SIGER · Subrogancia registrada",sub.subject());
-        assertFalse(sub.text().contains("Folio:"));assertTrue(sub.text().contains("href=\""+LINK+"/#avisos\""));
-        // Registro inexistente: sin folio, enlace a su ficha.
-        var missing=mail("Tienes una tarea asignada en un Caso.","CAS",987_654);
-        assertEquals("SIGER · Tarea asignada",missing.subject());assertTrue(missing.text().contains("href=\""+LINK+"/#CAS/987654\""));
+        assertFalse(sub.text().contains(">Folio<"));
+        assertTrue(sub.text().contains(">Vigencia<")&&sub.text().contains("hasta "));
+        assertTrue(sub.text().contains(">Asuntos<"));
+        assertTrue(sub.text().contains("<a href=\""+LINK+"/#avisos\""));
         assertTrue(sub.text().contains("No contiene datos personales"));
+        var subInd=mail("TI actualizo la vigencia o condiciones de tu subrogancia.","SUBROGANCIA",subIndefinite);
+        assertTrue(subInd.text().contains("(indefinida)"));
+        // Reasignacion de cartera (AMBITO): sin folio, con nombre del ambito y enlace a bandeja de Casos (#cas).
+        var cartera=mail("Se te reasignó una cartera de Casos y tareas en tu ámbito.","AMBITO",scope);
+        assertEquals("SIGER · Nueva cartera asignada",cartera.subject());
+        assertFalse(cartera.text().contains(">Folio<"));
+        assertTrue(cartera.text().contains(">Asuntos<"));
+        assertEquals(1,cartera.text().split("<a ",-1).length-1);
+        assertTrue(cartera.text().contains("<a href=\""+LINK+"/#cas\""));
+        // Registro inexistente: sin folio ni ambito, enlace a su ficha.
+        var missing=mail("Tienes una tarea asignada en un Caso.","CAS",987_654);
+        assertEquals("SIGER · Tarea asignada",missing.subject());
+        assertFalse(missing.text().contains(">Folio<"));
+        assertTrue(missing.text().contains("<a href=\""+LINK+"/#CAS/987654\""));
     }
 
     /** Pasa tambien en la base (sin enlace configurado no habia enlace): declarada en el registro de B04. */
     @Test void sinSigerMailLinkNoHayEnlace(){
         var bare=new MailOutbox(db,new MockEnvironment().withProperty("siger.mail.mode","GRAPH").withProperty("siger.mail.allowed-domains","defensorianinez.cl"),transactions);
-        for(var kind:List.of("COM","CAS","SUBROGANCIA")){
-            var m=mail(bare,"Tienes una tarea asignada en un Caso.",kind,kind.equals("COM")?com:cas);
-            assertFalse(m.text().contains("http"),kind);assertFalse(m.text().contains("#"),kind);
+        for(var target:List.of(Map.entry("COM",com),Map.entry("CAS",cas),Map.entry("SUBROGANCIA",subFinite),Map.entry("AMBITO",scope))){
+            var m=mail(bare,"Tienes una tarea asignada en un Caso.",target.getKey(),target.getValue());
+            assertFalse(m.text().contains("http"),target.getKey());
+            assertFalse(m.text().contains("#"),target.getKey());
+            assertFalse(m.text().contains("<a "),target.getKey());
+            assertTrue(m.text().contains(NoticeMail.NO_LINK_HINT),target.getKey());
         }
     }
 
     /**
      * Pasa tambien en la base (el correo nunca llevo datos personales): declarada en el registro de B04. Desde 0.9.9
-     * (D97) los dos avisos del Formulario a Distribucion llevan la comunicacion en el cuerpo, nunca en el asunto.
+     * (D97) los dos avisos del Formulario a Distribucion llevan la comunicacion en el cuerpo, nunca en el asunto ni en
+     * el preheader. Amplia el barrido a los 49 eventos y a objetivo del Caso, titulo de tarea, motivo de peticion,
+     * motivo de cierre y fundamento de subrogancia (1.0.3, D111).
      */
     @Test void ningunAsuntoNiCuerpoConDatosPersonales(){
-        // Los datos existen en la COM, el REQ, el Caso y los flujos.
+        // Los datos existen en COM, SOL, REQ, Caso, tarea, flujos y subrogancia.
         var stored=new StringBuilder();
         for(var sql:List.of("SELECT * FROM communication WHERE id="+com,"SELECT * FROM solicitation WHERE id="+sol,"SELECT * FROM requirement WHERE id="+req,
-                "SELECT * FROM case_record WHERE id="+cas,"SELECT * FROM flow_request WHERE id IN ("+flowWithCase+","+flowWithoutCase+")"))
+                "SELECT * FROM case_record WHERE id="+cas,"SELECT * FROM task_item WHERE id="+task,
+                "SELECT * FROM flow_request WHERE id IN ("+flowWithCase+","+flowWithoutCase+")",
+                "SELECT * FROM substitution WHERE id="+subFinite))
             for(var r:db.rows(sql))stored.append(r.values()).append('\n');
         for(var p:PERSONAL)assertTrue(stored.toString().contains(p),"dato sintetico cargado: "+p);
         var texts=new ArrayList<>(EXPECTED.keySet());
-        for(var target:List.of(Map.entry("COM",com),Map.entry("SOL",sol),Map.entry("REQ",req),Map.entry("CAS",cas),Map.entry("FLUJO",flowWithCase),Map.entry("FLUJO",flowWithoutCase)))
+        var preheaderPattern=Pattern.compile("<div style=\"display:none[^>]*>(.*?)</div>");
+        for(var target:List.of(Map.entry("COM",com),Map.entry("SOL",sol),Map.entry("REQ",req),Map.entry("CAS",cas),
+                Map.entry("FLUJO",flowWithCase),Map.entry("FLUJO",flowWithoutCase),Map.entry("SUBROGANCIA",subFinite),Map.entry("AMBITO",scope)))
             for(var text:texts){
                 var m=mail(text,target.getKey(),target.getValue());
                 boolean formulario=FormularioMail.applies(text,target.getKey());
                 assertEquals(formulario,m.text().contains(PERSONAL.get(4)),target+": "+text);
-                String all=(m.subject()+(formulario?"":"\n"+m.text())).toLowerCase(Locale.ROOT);
-                for(var p:PERSONAL)assertFalse(all.contains(p.toLowerCase(Locale.ROOT)),target+": "+p);
-                for(var p:List.of("valentina","rojas","12345678","87654321","calle falsa"))assertFalse(all.replace(".","").replace(" ","").contains(p.replace(" ","")),target+": "+p);
+                var pm=preheaderPattern.matcher(m.text());
+                assertTrue(pm.find(),"preheader presente en "+target+": "+text);
+                String preheader=pm.group(1);
+                String checked=(m.subject()+"\n"+preheader+(formulario?"":"\n"+m.text())).toLowerCase(Locale.ROOT);
+                for(var p:PERSONAL)assertFalse(checked.contains(p.toLowerCase(Locale.ROOT)),target+": "+p);
+                for(var p:List.of("valentina","rojas","12345678","87654321","calle falsa","mateo silva","19111222","sofia herrera","77778888","diego munoz","15222333","camila paredes","18765432","lucia torres","constanza vargas"))
+                    assertFalse(checked.replace(".","").replace(" ","").contains(p.replace(" ","")),target+": "+p);
             }
     }
 }

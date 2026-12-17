@@ -1,6 +1,6 @@
 # Base funcional de esta reconstruccion
 
-## Indice de decisiones D1-D110
+## Indice de decisiones D1-D111
 
 Una fila por decision: titulo, seccion donde esta su texto completo y estado. Regla de vigencia: "D1-D74 siguen
 vigentes sin cambio salvo lo que digan D44-D49 [...] y D75-D84" (seccion "Precision 0.9.2"). El texto de cada
@@ -53,7 +53,7 @@ decision no cambia; una decision nueva agrega su fila.
 | D43 | Facultades estadisticas | Precision 0.8.0 - normalizacion integral e inteligencia de negocios para Estudios | vigente; D100 retira la incompatibilidad con TI |
 | D44 | Fechas de las sedes | Precision 0.8.0 - normalizacion integral e inteligencia de negocios para Estudios | heredada de 0.8.0; vigente en 0.9.2 |
 | D45 | Distribucion territorial del Formulario | Precision 0.8.0 - normalizacion integral e inteligencia de negocios para Estudios | heredada de 0.8.0; vigente en 0.9.2 |
-| D46 | Correo de avisos | Precision 0.8.0 - normalizacion integral e inteligencia de negocios para Estudios | heredada de 0.8.0; vigente con la modificación de D97 (DI-09) |
+| D46 | Correo de avisos | Precision 0.8.0 - normalizacion integral e inteligencia de negocios para Estudios | heredada de 0.8.0; modificada por D97 (DI-09); vigente con la precisión de D111 |
 | D47 | Observaciones de funcionarios | Precision 0.8.0 - normalizacion integral e inteligencia de negocios para Estudios | heredada de 0.8.0; vigente en 0.9.2 |
 | D48 | Indice de `inbox_notice` | Precision 0.8.0 - normalizacion integral e inteligencia de negocios para Estudios | heredada de 0.8.0; vigente en 0.9.2 |
 | D49 | Scripts | Precision 0.8.0 - normalizacion integral e inteligencia de negocios para Estudios | heredada de 0.8.0; vigente en 0.9.2 |
@@ -104,7 +104,7 @@ decision no cambia; una decision nueva agrega su fila.
 | D94 | Ortografía de los mensajes del servidor | Precisión 0.9.4 | vigente |
 | D95 | Compilación atribuida solo con árbol limpio | Precisión 0.9.4 | vigente |
 | D96 | Segunda dirección «Pliego y luz», acceso y vista previa | Continuación 0.9.4 | vigente; complementa D91 |
-| D97 | El correo del Formulario lleva la comunicación completa | Precisión 0.9.9 | vigente; modifica D24 y D46 (DI-09); su despliegue exige el respaldo escrito de la Defensoría |
+| D97 | El correo del Formulario lleva la comunicación completa | Precisión 0.9.9 | vigente con la precisión de D111; modifica D24 y D46 (DI-09); su despliegue exige el respaldo escrito de la Defensoría |
 | D98 | Sin resolución en el acto | Precisión 0.9.9 | vigente; precisa D81 |
 | D99 | Las primeras atenciones se gestionan en Requerimientos | Precisión 0.9.9 | vigente |
 | D100 | TI combinable | Precisión 1.0.0 | vigente; modifica D2, el punto 14, D6 y D43 y retira D78 |
@@ -118,6 +118,7 @@ decision no cambia; una decision nueva agrega su fila.
 | D108 | Excepción acotada de autocierre en subrogancia regional | Precisión 1.0.1 | vigente; precisa punto 8 (no extiende a reaperturas ni subrogantes ordinarios) |
 | D109 | Reasignación de atención sin Caso y de cartera de Casos y tareas | Precisión 1.0.1 | vigente (P5 traslada mensajería al requirente a 1.0.2) |
 | D110 | Propuesta de cierre de requerimiento en Word (`.docx`) | Precisión 1.0.2 | vigente |
+| D111 | Presentación institucional de los avisos internos por correo | Precisión 1.0.3 | vigente |
 
 Corte de decisiones: conversacion del 7 de noviembre de 2026 con el responsable del proyecto. Los documentos de octubre son referencias, no mandatos para reproducir todas sus decisiones tecnicas. Esta lista no acredita designaciones personales, produccion o cumplimiento completo.
 
@@ -955,3 +956,9 @@ Decisiones de Gerencia General del 2026-12-15 (encargo crítico de continuidad o
 Decisiones de Gerencia General del 2026-12-17 (rama `feat/1.0.2`, sin migraciones ni dependencias nuevas). Prevalecen sobre propuestas anteriores de mensajería al requirente: la necesidad institucional acotada consiste en generar un documento Word editable para impresión y firma física, sin estados documentales, flujos de aprobación, firma electrónica ni envíos automáticos.
 
 - **D110. Propuesta de cierre de requerimiento en Word (`.docx`).** En la ficha de un REQ cerrado se habilita la acción «Generar propuesta de cierre de requerimiento» para las autoridades competentes: en sedes regionales, únicamente la Coordinación Regional (`DIRECCION` titular o subrogante vigente conforme a D106–D109; `SUPERVISION_REGIONAL` sola no habilita emisión); en nivel central UPR, la Dirección de UPR titular o subrogante vigente; y en `UPR-REQ`, la Coordinación de Requerimientos genera el documento para firma física de quien ejerza la Dirección efectiva de UPR (titular o subrogante vigente), sin ampliar facultades de lectura de expedientes y bloqueando la generación con aviso explícito si no existe Dirección efectiva. El backend determina exclusivamente el folio real del REQ, la fecha actual en español (zona `America/Santiago`) y el nombre y cargo del firmante (incorporando `(S)` cuando corresponde). Las actuaciones vigentes, no reservadas y legibles se ofrecen solo como sugerencias editables (fecha y rótulo de tipo de actuación, sin cuerpo libre ni datos de terceros); los campos omitidos figuran como `XX`. La plantilla institucional es sustituible sin modificar código (`siger.closure-proposal.template`), valida marcadores obligatorios, agrega el bloque de firma tras «Atte.» y la descarga (`POST /api/requirements/{id}/closure-proposal` con CSRF y nombre neutro `<FOLIO>-propuesta-cierre.docx`) audita `PROPUESTA_CIERRE_GENERADA` sin datos personales del requirente ni contenido de las gestiones.
+
+## Precisión 1.0.3
+
+Aprobada por Gerencia General el 2026-12-17 (rama `feat/1.0.3`, sujeta a aprobación final; esquema 32, sin migraciones ni dependencias nuevas).
+
+- **D111. Presentación institucional de los avisos internos por correo.** Precisa D46 (DI-09) y D97 solo en la presentación. No cambia los destinatarios, el momento de encolado, los textos almacenados, las supresiones, los estados de la cola, el transporte ni el correo al requirente. Cada aviso interno por correo usa una plantilla HTML institucional compatible con Outlook (tabla de 600 px, estilos en línea, sin imágenes, hojas de estilo ni recursos remotos). La plantilla incluye: saludo con el nombre del destinatario; título, resumen, acción esperada y motivo de recepción propios del evento, con la terminología de la interfaz; una tabla de contexto; y un botón a la ficha o bandeja correspondiente cuando `siger.mail.link` está configurado. La reasignación de cartera lleva a la bandeja de Casos. La tabla de contexto se limita al tipo y folio del registro, el ámbito institucional a cargo, la fecha y hora del aviso y, en una subrogancia, su vigencia. Ese contexto es organizacional o propio del destinatario: no incluye datos de las personas atendidas, texto libre, materia, estado ni a quien originó el evento. Así, una pérdida de permisos entre el aviso y el envío no amplía lo que el correo expone respecto de 1.0.2. Los asuntos de DI-09 no cambian. Con `siger.environment-label` configurado, el asunto empieza con la etiqueta entre corchetes y el correo lleva una franja de entorno. Los dos avisos del Formulario a Distribución conservan íntegros el contenido, el orden, la revalidación y el aviso de confidencialidad de D97 dentro de la misma plantilla. El ingreso con riesgo inminente se destaca visualmente en el cuerpo, sin cambiar el envío.

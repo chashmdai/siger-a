@@ -5,13 +5,12 @@ import {readFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {noticeText} from '../src/features/worklist/noticeModel.ts';
 
-// Lista cerrada de textos de aviso del servidor (MailOutbox.SUBJECTS y DistributionNotices), leida del codigo.
+// Lista cerrada de textos de aviso del servidor (NoticeMail.CATALOG, derivado en MailOutbox.SUBJECTS, y DistributionNotices), leida del codigo.
 const java = (name: string) => readFileSync(fileURLToPath(new URL('../../backend/src/main/java/cl/nexbyte/sigera/' + name, import.meta.url)), 'utf8');
-const outbox = java('MailOutbox.java'), notices = java('DistributionNotices.java');
+const catalog = java('NoticeMail.java'), notices = java('DistributionNotices.java');
 const stored = [
-  ...[...outbox.matchAll(/m\.put\("([^"]+)"/g)].map(m => m[1]),
+  ...[...catalog.matchAll(/put\(m,"([^"]+)"/g)].map(m => m[1]),
   ...[...notices.matchAll(/static final String (?:TEXT|RISK_TEXT)="([^"]+)"/g)].map(m => m[1]),
-  ...['recibida', 'devuelta', 'retirada'].map(d => 'Tu entrega de primera atencion fue ' + d + '.'),
 ];
 const UNACCENTED = /\b(atencion|clasificacion|distribucion|ambito|asignacion|asuncion|autoria|historica|revision|termino|gestion|decision|peticion|funcion|ningun|automaticamente|registro|asigno|resolvio|devolvio|retiro|cerro)\b/i;
 

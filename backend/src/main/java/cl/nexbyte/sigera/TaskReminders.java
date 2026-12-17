@@ -5,7 +5,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 import static cl.nexbyte.sigera.Db.*;
 
-/** Avisos de agenda internos. Un solo recordatorio por tarea y vencimiento, sin email/Graph. */
+/** Avisos de agenda internos. Un solo recordatorio por tarea y vencimiento; con correo Graph activo, encola correo en el mismo COMMIT. */
 @Component
 public class TaskReminders {
     private final Db db;

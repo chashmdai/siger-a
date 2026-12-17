@@ -3,8 +3,11 @@ package cl.nexbyte.sigera;
 import java.io.IOException;
 import java.util.*;
 import org.junit.jupiter.api.*;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.context.ApplicationContext;
 import org.springframework.mock.env.MockEnvironment;
 import org.springframework.test.context.ActiveProfiles;
@@ -76,9 +79,62 @@ class MailOutboxTest {
         var attempt=db.one("SELECT * FROM mail_attempt WHERE outbox_id=?",id);
         assertEquals("ACEPTADO",s(attempt,"state"));assertEquals("ana.perez@defensorianinez.cl",s(attempt,"address"));assertNotNull(attempt.get("finished_ms"));
         var body=tools.jackson.databind.json.JsonMapper.builder().build().readTree(fake.calls.get(1).body()).path("message").path("body").path("content").asString();
-        assertTrue(body.contains("Tienes una tarea asignada en un Caso."));assertTrue(body.contains("https://siger.defensorianinez.cl"));
-        assertTrue(body.contains(s(r,"correlation_id")));
+        assertTrue(body.contains("Estimado(a) ana.correo:"));
+        assertTrue(body.contains("Nueva tarea asignada en un Caso"));
+        assertTrue(body.contains("Acción esperada:"));
+        assertTrue(body.contains("href=\"https://siger.defensorianinez.cl/#CAS/1\""));
+        assertTrue(body.contains("https://siger.defensorianinez.cl/#CAS/1"));
+        assertTrue(body.contains(MailOutbox.NO_PERSONAL_DATA));
+        assertTrue(body.contains(NoticeMail.NO_REPLY));
+        assertTrue(body.contains("Referencia: "+s(r,"correlation_id")));
         assertEquals("OPERATIVO",s(db.one("SELECT state FROM integration_status WHERE name='CORREO_GRAPH'"),"state"));
+    }
+
+    @Test void saludoEscapadoYEtiquetaDeEntorno(){
+        long special=db.insert("INSERT INTO staff(username,name,email,password_hash,enabled,home_scope,must_change) VALUES(?,?,?,?,TRUE,?,FALSE)",
+            "especial."+UUID.randomUUID().toString().substring(0,8),"Ana <script>alert(1)</script> & \"Jefa\"","especial@defensorianinez.cl","test-non-login",scope);
+        long id=notice(special);
+        var envBox=new MailOutbox(db,new MockEnvironment()
+            .withProperty("siger.mail.mode","GRAPH")
+            .withProperty("siger.mail.allowed-domains","defensorianinez.cl")
+            .withProperty("siger.mail.link","https://siger.defensorianinez.cl")
+            .withProperty("siger.environment-label","VALIDACIÓN <PRUEBA>"),transactions);
+        var claim=envBox.reserve(id);
+        assertNotNull(claim);
+        assertEquals("[VALIDACIÓN <PRUEBA>] SIGER · Tarea asignada",claim.subject());
+        assertFalse(claim.text().contains("<script>"),"el saludo debe escapar HTML");
+        assertTrue(claim.text().contains("Estimado(a) Ana &lt;script&gt;alert(1)&lt;/script&gt; &amp; &quot;Jefa&quot;:"));
+        assertTrue(claim.text().contains("Entorno: VALIDACIÓN &lt;PRUEBA&gt;"));
+        // Nombre en blanco: saludo neutro.
+        long blank=db.insert("INSERT INTO staff(username,name,email,password_hash,enabled,home_scope,must_change) VALUES(?,?,?,?,TRUE,?,FALSE)",
+            "vacio."+UUID.randomUUID().toString().substring(0,8),"   ","vacio@defensorianinez.cl","test-non-login",scope);
+        var blankClaim=outbox.reserve(notice(blank));
+        assertNotNull(blankClaim);
+        assertTrue(blankClaim.text().contains("Estimado(a):"));
+    }
+
+    @Test @ExtendWith(OutputCaptureExtension.class) void fallaDeContextoDegradaSinSuprimirNiFiltrarLog(CapturedOutput output){
+        long id=notice(ana);
+        var failingDb=new Db(null){
+            @Override public List<Map<String,Object>> rows(String sql,Object... values){
+                if(sql.contains("FROM case_record"))throw new IllegalStateException("dato-interno-no-logear");
+                return db.rows(sql,values);
+            }
+            @Override public int update(String sql,Object... values){return db.update(sql,values);}
+        };
+        var box=new MailOutbox(failingDb,new MockEnvironment()
+            .withProperty("siger.mail.mode","GRAPH")
+            .withProperty("siger.mail.allowed-domains","defensorianinez.cl")
+            .withProperty("siger.mail.link","https://siger.defensorianinez.cl"),transactions);
+        var claim=box.reserve(id);
+        assertNotNull(claim,"no debe suprimir el correo ante falla de contexto");
+        assertEquals("EN_INTENTO",s(row(id),"state"));
+        assertEquals("SIGER · Tarea asignada",claim.subject());
+        assertTrue(claim.text().contains("Estimado(a) ana.correo:"));
+        assertTrue(claim.text().contains("Fecha y hora del aviso"));
+        assertFalse(claim.text().contains(">Folio<"));
+        assertTrue(output.getAll().contains("(IllegalStateException)"));
+        assertFalse(output.getAll().contains("dato-interno-no-logear"));
     }
 
     @Test void ambiguoNoSeReenviaSoloYTiDecideReenviarODescartar(){

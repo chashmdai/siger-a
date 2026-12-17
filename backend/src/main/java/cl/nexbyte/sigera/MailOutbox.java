@@ -19,11 +19,12 @@ import static cl.nexbyte.sigera.Problem.require;
  * avisos retrospectivos. Estados: PENDIENTE -> EN_INTENTO (intento registrado antes de la red) -> ACEPTADO |
  * REINTENTABLE (con seguridad no salio) | RECHAZADO | AMBIGUO (pudo salir). Un AMBIGUO, incluido un intento
  * interrumpido por caida o reinicio, nunca se reenvia automaticamente: TI decide reenviar o descartar (auditado).
- * El correo (HTML sobrio desde 0.9.9, MailHtml, sin copia en Enviados) lleva el asunto del evento (lista cerrada
- * SUBJECTS, D46), el folio del registro leido de su columna, el texto del aviso, un enlace opcional a la ficha
- * (siger.mail.link + #TIPO/id) y la referencia de correlacion, sin datos personales; la unica excepcion son los dos
- * avisos del Formulario a Distribucion, que llevan la comunicacion completa (D97, FormularioMail). El destinatario se
- * resuelve en cada intento desde su cuenta vigente.
+ * El correo (HTML institucional desde 1.0.3, NoticeMail y MailHtml, sin copia en Enviados) lleva el asunto del evento
+ * (lista cerrada SUBJECTS, D46/D111, con prefijo opcional de siger.environment-label), una tabla de contexto
+ * organizacional (folio, ambito a cargo, fecha del aviso y vigencia en subrogancias), un boton opcional a la ficha o
+ * bandeja correspondiente (siger.mail.link) y la referencia de correlacion, sin datos personales; la unica excepcion
+ * son los dos avisos del Formulario a Distribucion, que llevan la comunicacion completa (D97, FormularioMail). El
+ * destinatario se resuelve en cada intento desde su cuenta vigente.
  */
 @Service
 public class MailOutbox {
@@ -31,72 +32,26 @@ public class MailOutbox {
     static final long LEASE_MS=120_000L;
     static final String SUBJECT="SIGER · Tienes un aviso nuevo";
     /**
-     * Asunto por evento (0.9.2, B04, D46): lista cerrada de los textos de aviso existentes (Access.notice y notify*). Un
-     * texto sin entrada conserva el asunto generico SUBJECT. MailSubjectsTest compara esta lista con los textos del codigo.
+     * Asunto por evento (0.9.2, B04, D46; derivado del catalogo institucional de NoticeMail desde 1.0.3, D111): lista
+     * cerrada de los textos de aviso existentes (Access.notice y notify*). Un texto sin entrada conserva el asunto
+     * generico SUBJECT. MailSubjectsTest compara esta lista con los textos del codigo.
      */
-    static final Map<String,String> SUBJECTS;
-    static{
-        var m=new LinkedHashMap<String,String>();
-        m.put("Hay un ingreso pendiente de clasificacion.","Ingreso por distribuir");
-        m.put(DistributionNotices.TEXT,"Ingreso del Formulario por distribuir");
-        m.put(DistributionNotices.RISK_TEXT,"Ingreso del Formulario con riesgo inminente por distribuir");
-        m.put("Una SOL fue devuelta a clasificacion.","SOL devuelta a clasificación");
-        m.put("Una COM rechazada como antecedente requiere nueva clasificacion.","Antecedente rechazado: COM por clasificar");
-        m.put("Tienes una SOL pendiente de asumir.","SOL pendiente de asumir");
-        m.put("Una SOL fue remitida a tu ambito.","SOL remitida a tu ámbito");
-        m.put("Una primera atencion requiere un Caso de seguimiento.","Primera atención con seguimiento");
-        m.put("Una primera atencion necesita asignacion de Caso.","Primera atención sin Caso asignado");
-        m.put("Tienes una primera atencion para recibir y continuar.","Primera atención por recibir");
-        m.put("Tienes una primera atencion para recibir.","Primera atención por recibir");
-        for(var d:List.of("recibida","devuelta","retirada"))m.put("Tu entrega de primera atencion fue "+d+".","Entrega de primera atención decidida");
-        m.put("Se registro continuidad de primera atencion; el principal del REQ no cambia.","Continuidad de primera atención");
-        m.put(Attention.NEW_NOTICE,"Primera atención registrada");
-        m.put("Se asigno un REQ por asuncion directa de jefatura.","REQ asignado por asunción directa");
-        m.put("Se te asigno la atencion de un REQ; si requiere seguimiento debe abrirse un Caso.","REQ asignado");
-        m.put("Una COM fue propuesta como antecedente de tu REQ.","Antecedente propuesto para tu REQ");
-        m.put("Un REQ fue cerrado expresamente por su jefatura principal.","REQ cerrado");
-        m.put("Cambio el estado de un Caso del REQ.","Cambio de estado de un Caso del REQ");
-        m.put("Hay una solicitud de reapertura.","Solicitud de reapertura");
-        m.put("Cambio tu asignacion; se conserva tu autoria historica.","Cambio de asignación");
-        m.put("Fuiste incorporado al equipo de un Caso.","Incorporación al equipo de un Caso");
-        m.put("Un Caso requiere revision de termino.","Caso en revisión de término");
-        m.put("El responsable retiro su solicitud de cierre; el Caso vuelve a gestion.","Solicitud de cierre retirada");
-        m.put("La jefatura devolvio el termino con observaciones.","Término devuelto con observaciones");
-        m.put("Tienes una tarea asignada en un Caso.","Tarea asignada");
-        m.put("Una tarea fue actualizada o reasignada.","Tarea actualizada");
-        m.put("Recordatorio: tienes una tarea pendiente de este Caso. Revisa tu agenda.","Recordatorio de tarea");
-        m.put("Tienes una asignacion de Caso. El acuse es independiente de la responsabilidad.","Caso asignado");
-        m.put("El Caso fue cerrado. El cierre del REQ es una decision separada.","Caso cerrado");
-        m.put("Un antecedente fue habilitado para tu Caso; no implica reapertura.","Antecedente habilitado para tu Caso");
-        m.put(Invitations.RECEIVED_NOTICE,"Antecedentes recibidos");
-        m.put("No se pudo publicar una solicitud de antecedentes; puedes solicitarla nuevamente.","Solicitud de antecedentes no publicada");
-        for(var k:List.of(List.of("colaboracion","colaboración"),List.of("transferencia","transferencia"),List.of("derivacion","derivación"))){
-            m.put("Tienes una peticion de "+k.get(0)+".","Petición de "+k.get(1));
-            m.put("Se resolvio una peticion de "+k.get(0)+".","Petición de "+k.get(1)+" resuelta");
-        }
-        m.put("TI registro tu subrogancia durante el periodo indicado en el acto institucional.","Subrogancia registrada");
-        m.put("TI actualizo la vigencia o condiciones de tu subrogancia.","Subrogancia actualizada");
-        m.put("Se registro una subrogancia de tu funcion; tu cartera profesional no se transfiere.","Subrogancia de tu función");
-        m.put("Retornan tus facultades; revisa los pendientes. No se cerro ningun Caso automaticamente.","Retorno de facultades");
-        m.put("Se te reasignó la atención directa de un Requerimiento.","Atención directa reasignada");
-        m.put("La jefatura reasignó la atención de un Requerimiento; se conserva tu historial.","Cambio de encargo de atención directa");
-        m.put("Tu cartera abierta en el ámbito fue reasignada; se conserva tu autoría histórica.","Cartera reasignada");
-        m.put("Se te reasignó una cartera de Casos y tareas en tu ámbito.","Nueva cartera asignada");
-        SUBJECTS=Collections.unmodifiableMap(m);
-    }
-    /** Folio del registro del aviso, leido solo de su columna (la SOL usa el de su COM; un FLUJO, el de su Caso o su REQ). */
-    private static final Map<String,String> FOLIO_SQL=Map.of(
-        "COM","SELECT folio FROM communication WHERE id=?",
-        "SOL","SELECT c.folio FROM solicitation s JOIN communication c ON c.id=s.communication_id WHERE s.id=?",
-        "REQ","SELECT folio FROM requirement WHERE id=?",
-        "CAS","SELECT folio FROM case_record WHERE id=?",
-        "FLUJO","SELECT COALESCE(k.folio,r.folio) AS folio FROM flow_request f JOIN requirement r ON r.id=f.requirement_id LEFT JOIN case_record k ON k.id=f.origin_case_id WHERE f.id=?");
-    /** Fichas con ruta propia en la interfaz (frontend/src/app/routes.ts, DETAIL_KINDS); la subrogancia lleva a Mis avisos. */
+    static final Map<String,String> SUBJECTS=NoticeMail.subjects();
+    /** Contexto organizacional del aviso (D111): una consulta por tipo, sin datos de personas ni texto libre. */
+    private static final Map<String,String> CONTEXT_SQL=Map.of(
+        "COM","SELECT c.folio,s.name AS scope_name FROM communication c LEFT JOIN org_scope s ON s.id=c.origin_scope WHERE c.id=?",
+        "SOL","SELECT c.folio,s.name AS scope_name FROM solicitation sol JOIN communication c ON c.id=sol.communication_id LEFT JOIN org_scope s ON s.id=sol.destination_scope WHERE sol.id=?",
+        "REQ","SELECT r.folio,s.name AS scope_name FROM requirement r LEFT JOIN org_scope s ON s.id=r.principal_scope WHERE r.id=?",
+        "CAS","SELECT c.folio,s.name AS scope_name FROM case_record c LEFT JOIN org_scope s ON s.id=c.scope_id WHERE c.id=?",
+        "FLUJO","SELECT COALESCE(k.folio,r.folio) AS folio,f.kind AS flow_kind,so.name AS origin_scope_name,st.name AS target_scope_name FROM flow_request f JOIN requirement r ON r.id=f.requirement_id LEFT JOIN case_record k ON k.id=f.origin_case_id LEFT JOIN org_scope so ON so.id=f.origin_scope LEFT JOIN org_scope st ON st.id=f.target_scope WHERE f.id=?",
+        "SUBROGANCIA","SELECT x.from_ms,x.until_ms,x.indefinite,s.name AS scope_name FROM substitution x JOIN substitution_designation d ON d.id=x.designation_id LEFT JOIN org_scope s ON s.id=d.scope_id WHERE x.id=?",
+        "AMBITO","SELECT name AS scope_name FROM org_scope WHERE id=?");
+    /** Fichas con ruta propia en la interfaz (frontend/src/app/routes.ts, DETAIL_KINDS); subrogancia lleva a avisos y ambito a cas. */
     private static final Set<String> DETAIL_KINDS=Set.of("COM","SOL","REQ","CAS","FLUJO");
     private final Db db;private final TransactionTemplate tx;
     /** Comunicacion completa de los avisos del Formulario (D97). Por proveedor: FormularioMail depende de Access, que depende de este outbox. */
     private final ObjectProvider<FormularioMail> formulario;
-    private final boolean enabled;private final Set<String> domains;private final String link;private final int maxAttempts;
+    private final boolean enabled;private final Set<String> domains;private final String link;private final String environmentLabel;private final int maxAttempts;
 
     record Claim(long id,String claim,String address,String correlation,String subject,String text){@Override public String toString(){return "Claim["+id+"]";}}
 
@@ -112,6 +67,7 @@ public class MailOutbox {
         for(var d:env.getProperty("siger.mail.allowed-domains","").split(","))if(!d.isBlank())list.add(d.strip().toLowerCase(Locale.ROOT));
         this.domains=Set.copyOf(list);
         this.link=env.getProperty("siger.mail.link","").strip();
+        this.environmentLabel=env.getProperty("siger.environment-label","").strip();
         this.maxAttempts=env.getProperty("siger.mail.max-attempts",Integer.class,8);
         if(enabled){
             // Destinatarios institucionales: dominio permitido explicito, nunca cualquier direccion escrita en una cuenta.
@@ -171,7 +127,7 @@ public class MailOutbox {
     private Claim claim(long id){
         return tx.execute(st->{
             long now=System.currentTimeMillis();
-            var rows=db.rows("SELECT o.correlation_id,o.recipient_id,n.text_value,n.resource_type,n.resource_id,n.read_ms,u.email,u.enabled,u.technical FROM mail_outbox o JOIN inbox_notice n ON n.id=o.notice_id JOIN staff u ON u.id=o.recipient_id WHERE o.id=? AND o.state IN ('PENDIENTE','REINTENTABLE') AND o.next_ms<=?",id,now);
+            var rows=db.rows("SELECT o.correlation_id,o.recipient_id,n.text_value,n.resource_type,n.resource_id,n.at_ms,n.read_ms,u.name,u.email,u.enabled,u.technical FROM mail_outbox o JOIN inbox_notice n ON n.id=o.notice_id JOIN staff u ON u.id=o.recipient_id WHERE o.id=? AND o.state IN ('PENDIENTE','REINTENTABLE') AND o.next_ms<=?",id,now);
             if(rows.isEmpty())return null;
             var r=rows.getFirst();
             String address=s(r,"email").strip().toLowerCase(Locale.ROOT),reason=null;
@@ -197,37 +153,53 @@ public class MailOutbox {
             String claim=UUID.randomUUID().toString();
             if(db.update("UPDATE mail_outbox SET state='EN_INTENTO',claim_id=?,lease_until_ms=?,updated_ms=? WHERE id=? AND state IN ('PENDIENTE','REINTENTABLE')",claim,now+LEASE_MS,now,id)!=1)return null;
             db.update("INSERT INTO mail_attempt(outbox_id,claim_id,address,started_ms,state,phase) VALUES(?,?,?,?,'EN_INTENTO','PREVIO_RED')",id,claim,address,now);
-            String folio=folio(kind,resource),event=SUBJECTS.get(notice);
-            String subject=event==null?SUBJECT:"SIGER · "+event+(folio==null?"":" · "+folio);
-            return new Claim(id,claim,address,s(r,"correlation_id"),subject,body(event,folio,notice,route(kind,resource),s(r,"correlation_id"),communication));
+            var ctx=context(kind,resource,r.get("at_ms")==null?null:n(r,"at_ms"));
+            var composed=body(notice,s(r,"name"),ctx,route(kind,resource),s(r,"correlation_id"),communication);
+            return new Claim(id,claim,address,s(r,"correlation_id"),composed.subject(),composed.html());
         });
     }
-    private String folio(String kind,long id){
-        var sql=FOLIO_SQL.get(kind);if(sql==null)return null;
-        var rows=db.rows(sql,id);
-        return rows.isEmpty()||rows.getFirst().get("folio")==null?null:s(rows.getFirst(),"folio");
+    /** Una unica consulta de contexto por correo (D111); si falla o el registro no existe, degrada con lo disponible. */
+    private NoticeMail.Context context(String kind,long id,Long atMs){
+        var sql=CONTEXT_SQL.get(kind);
+        Map<String,Object> row=null;
+        if(sql!=null){
+            try{
+                var rows=db.rows(sql,id);
+                if(!rows.isEmpty())row=rows.getFirst();
+            }catch(RuntimeException e){
+                LOG.warn("Contexto no disponible para correo {} ({}).",kind,e.getClass().getSimpleName());
+            }
+        }
+        if(row==null)return new NoticeMail.Context(kind,null,null,null,null,null,null,null,null,atMs);
+        return new NoticeMail.Context(
+            kind,
+            row.get("folio")==null?null:s(row,"folio"),
+            row.get("scope_name")==null?null:s(row,"scope_name"),
+            row.get("flow_kind")==null?null:s(row,"flow_kind"),
+            row.get("origin_scope_name")==null?null:s(row,"origin_scope_name"),
+            row.get("target_scope_name")==null?null:s(row,"target_scope_name"),
+            nullableId(row,"from_ms"),
+            nullableId(row,"until_ms"),
+            row.get("indefinite")==null?null:b(row,"indefinite"),
+            atMs
+        );
     }
-    /** Ruta de la interfaz para el enlace: #TIPO/id de la ficha o la bandeja de avisos; null si no hay. */
+    /** Ruta de la interfaz para el enlace: #TIPO/id de la ficha o la bandeja correspondiente; null si no hay. */
     static String route(String kind,long id){
         if(DETAIL_KINDS.contains(kind))return kind+"/"+id;
-        return kind.equals("SUBROGANCIA")?"avisos":null;
+        if(kind.equals("SUBROGANCIA"))return "avisos";
+        if(kind.equals("AMBITO"))return "cas";
+        return null;
     }
     static final String NO_PERSONAL_DATA="Este correo es automático. No contiene datos personales ni reemplaza la revisión en el sistema.";
     /**
-     * Cuerpo HTML con el contenido de siempre (evento, folio, texto del aviso, enlace y referencia). communication es la
-     * comunicacion completa de un aviso del Formulario (D97, ya escapada) o null; con ella el pie es el aviso de
-     * confidencialidad en vez de "No contiene datos personales".
+     * Cuerpo HTML institucional delegado en NoticeMail (D111). communication es la comunicacion completa de un aviso
+     * del Formulario (D97, ya escapada) o null; con ella el pie es el aviso de confidencialidad en vez de
+     * NO_PERSONAL_DATA.
      */
-    private String body(String event,String folio,String notice,String route,String correlation,String communication){
+    private NoticeMail.Composed body(String notice,String recipientName,NoticeMail.Context ctx,String route,String correlation,String communication){
         String target=link.isEmpty()?null:route==null?link:link.replaceAll("/$","")+"/#"+route;
-        var html=new StringBuilder();
-        if(folio!=null)html.append(MailHtml.paragraph("Folio: "+folio));
-        html.append(MailHtml.paragraph("Tienes un aviso nuevo en SIGER:")).append("<p style=\"margin:0 0 12px;font-weight:bold\">").append(MailHtml.escape(notice)).append("</p>");
-        html.append(target==null?MailHtml.paragraph("Ingresa a SIGER con tu cuenta institucional para revisarlo.")
-            :"<p style=\"margin:0 0 12px\">"+MailHtml.escape("Ingresa a SIGER con tu cuenta institucional para revisarlo: ")+MailHtml.link(target)+"</p>");
-        if(communication!=null)html.append(communication);
-        String footer=MailHtml.escape(communication==null?NO_PERSONAL_DATA:FormularioMail.CONFIDENTIAL)+"<br>"+MailHtml.escape("Referencia: "+correlation);
-        return MailHtml.page(event==null?"Aviso de SIGER":event,html.toString(),footer);
+        return NoticeMail.compose(notice,recipientName,ctx,target,correlation,communication,environmentLabel);
     }
     GraphMail.Message message(Claim c){return new GraphMail.Message(c.address(),c.subject(),c.text(),c.correlation(),true,false);}
 
