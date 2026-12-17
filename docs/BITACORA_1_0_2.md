@@ -14,7 +14,7 @@ Autorización: ejecución integral de S01–S05 por Gerencia General; publicaci�
 | S02 | Backend: autorización, motor DOCX, validación de plantilla, descarga POST/CSRF y auditoría | 2026-12-17 | **CERRADO** |
 | S03 | Frontend: acción en REQ cerrado, diálogo editable y pruebas unitarias | 2026-12-17 | **CERRADO** |
 | S04 | Verificación integral, auditoría, suites completas y evidencia visual | 2026-12-17 | **CERRADO** |
-| S05 | Documentación, decisiones funcionales, versión 1.0.2 y publicación de `feat/1.0.2` | 2026-12-17 | ABIERTO |
+| S05 | Documentación, decisiones funcionales, versión 1.0.2 y publicación de `feat/1.0.2` | 2026-12-17 | **CERRADO** |
 
 ---
 
@@ -67,3 +67,17 @@ Autorización: ejecución integral de S01–S05 por Gerencia General; publicaci�
 - **Comprobación no realizada (informada explícitamente):** apertura en LibreOffice no ejecutada porque `soffice.exe` no está instalado en este equipo; validada apertura real en Microsoft Word y estructura OOXML/XML estricta.
 - **Prueba visual del diálogo en vivo:** ejecutada instancia efímera en puerto `18599` (detenida y eliminada al cerrar) con datos sintéticos; capturados e inspeccionados la ficha de REQ cerrado y el diálogo en escritorio `1366×900` (temas claro y oscuro) y móvil `390×844`.
 - **Auditoría de exclusiones (`git diff v1.0.1`):** 0 migraciones, 0 dependencias nuevas, 0 cambios en cierre ordinario, `CloseNotices`, `CitizenMail`, `Access`, `BoardQueries`, Formulario, Updater, estadísticas ni `scripts/`.
+
+---
+
+## Registro de S05 — Preparación de entrega (2026-12-17)
+
+- **Versión declarada `1.0.2`:** actualizada en `backend/pom.xml`, `frontend/package.json` y los dos `version` de `frontend/package-lock.json`.
+- **Documentación actualizada (todos los módulos bajo el tope de 12 KB):**
+  - `docs/DECISIONES_FUNCIONALES.md`: índice actualizado a `D1-D110` y sección «Precisión 1.0.2» con **D110**.
+  - `docs/arquitectura/correo-documentos.md` (10 939 bytes): documentados `ClosureProposalService`, `ClosureProposalDocx`, plantilla sustituible, ruta `POST /api/requirements/{id}/closure-proposal` y auditoría `PROPUESTA_CIERRE_GENERADA`.
+  - `docs/arquitectura/frontend-pantallas.md` (11 633 bytes): documentados `ClosureProposalDialog.tsx`, `closureProposalModel.ts` y la acción en REQ cerrado.
+  - `docs/agentes/ESTADO.md` (11 223 bytes): agregada fila `1.0.2` en estado lista para revisión en `feat/1.0.2`, conservando `main` en `1.0.1`.
+- **Verificación sobre `1.0.2`:** `npm run typecheck` (0 errores), `npm test` (419/419 OK), `npm run build` (OK), `ClosureProposalTest` + `PermisosFinalesTest` + `ScriptsUpdaterContractTest` + `StatCutsTest` (37/37 OK).
+- **Manifiesto fuente:** `SOURCE_SHA256.txt` regenerado desde el índice de git.
+- **Publicación:** publicada únicamente la rama `feat/1.0.2` en `origin`. `main` permanece intacta en `v1.0.1` (`7afef63`); sin etiqueta, paquete ni despliegue a la espera de autorización de Gerencia.
