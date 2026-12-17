@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   ART4_LETTERS,
   MAX_PROPOSAL_ACTIONS,
+  MAX_PROPOSAL_ACTION_TEXT,
   buildProposalPayload,
   formatArt4Letters,
   initialActionsText,
@@ -11,6 +12,7 @@ import {
   proposalFilename,
   toggleArt4Letter,
   toggleSuggestionLine,
+  validateProposalActions,
 } from '../src/features/detail/closureProposalModel.ts';
 
 test('parseClosureProposal devuelve null si el servidor no autorizo la propuesta', () => {
@@ -29,6 +31,7 @@ test('parseClosureProposal parsea firmante, bloqueo y sugerencias con fidelidad'
       date_label: '17 del mes de diciembre de 2026',
       city: 'Santiago',
       requester_name: 'Ana Pérez',
+      contact_restrictions: 'No llamar a teléfono fijo.',
       signer: {
         name: 'CAROLINA MUÑOZ SOTO',
         role: 'DIRECTORA UNIDAD DE PROTECCIÓN Y REPRESENTACIÓN JUDICIAL',
@@ -46,6 +49,7 @@ test('parseClosureProposal parsea firmante, bloqueo y sugerencias con fidelidad'
   assert.equal(info.folio, 'REQ-A-000012');
   assert.equal(info.city, 'Santiago');
   assert.equal(info.requesterName, 'Ana Pérez');
+  assert.equal(info.contactRestrictions, 'No llamar a teléfono fijo.');
   assert.equal(info.blockedReason, null);
   assert.equal(info.signer?.name, 'CAROLINA MUÑOZ SOTO');
   assert.equal(info.signer?.substitute, false);
@@ -70,18 +74,20 @@ test('parseClosureProposal parsea firmante, bloqueo y sugerencias con fidelidad'
   assert.equal(blocked.signer, null);
 });
 
-test('letras del art. 4: formato en espanol y orden canonico a..p', () => {
-  assert.equal(ART4_LETTERS.length, 16);
+test('letras del art. 4: formato en espanol y orden canonico a..q incluyendo ñ y q', () => {
+  assert.equal(ART4_LETTERS.length, 18);
+  assert.ok(ART4_LETTERS.includes('ñ'));
+  assert.ok(ART4_LETTERS.includes('q'));
   assert.equal(formatArt4Letters([]), '');
   assert.equal(formatArt4Letters(['d']), 'd)');
   assert.equal(formatArt4Letters(['g', 'a']), 'a) y g)');
-  assert.equal(formatArt4Letters(['p', 'd', 'a']), 'a), d) y p)');
-  const next = toggleArt4Letter(['d'], 'a', true);
-  assert.deepEqual(next, ['a', 'd']);
-  assert.deepEqual(toggleArt4Letter(next, 'd', false), ['a']);
+  assert.equal(formatArt4Letters(['q', 'ñ', 'a']), 'a), ñ) y q)');
+  const next = toggleArt4Letter(['ñ'], 'q', true);
+  assert.deepEqual(next, ['ñ', 'q']);
+  assert.deepEqual(toggleArt4Letter(next, 'ñ', false), ['q']);
 });
 
-test('gestiones realizadas: precarga, alternancia de sugerencias, limpieza y tope', () => {
+test('gestiones realizadas: precarga, alternancia y validacion sin truncamiento silencioso', () => {
   const initial = initialActionsText([
     {id: 1, date: '01/12/2026', label: 'Orientación', text: '01/12/2026 — Orientación', source: 'REQ'},
     {id: 2, date: '02/12/2026', label: 'Oficio', text: '02/12/2026 — Oficio', source: 'CAS-A-000001'},
@@ -100,9 +106,16 @@ test('gestiones realizadas: precarga, alternancia de sugerencias, limpieza y top
     art4_letters: 'd) y g)',
     actions: ['Línea 1', 'Línea 2'],
   });
+  assert.equal(validateProposalActions(payload.actions), null);
 
+  // No trunca silenciosamente: conserva las 55 lineas y validateProposalActions reporta error claro
   const many = Array.from({length: 55}, (_, i) => `Gestión ${i + 1}`).join('\n');
-  assert.equal(parseActionsLines(many).length, MAX_PROPOSAL_ACTIONS);
+  const parsedMany = parseActionsLines(many);
+  assert.equal(parsedMany.length, 55);
+  assert.match(validateProposalActions(parsedMany) ?? '', new RegExp(`hasta ${MAX_PROPOSAL_ACTIONS}.*55`));
+
+  const tooLongLine = 'x'.repeat(MAX_PROPOSAL_ACTION_TEXT + 1);
+  assert.match(validateProposalActions([tooLongLine]) ?? '', /supera los 1\.000 caracteres/);
 });
 
 test('proposalFilename extrae el nombre neutro de Content-Disposition o usa respaldo', () => {

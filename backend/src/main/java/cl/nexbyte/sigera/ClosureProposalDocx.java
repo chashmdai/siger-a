@@ -41,9 +41,20 @@ final class ClosureProposalDocx {
     static final List<String> REQUIRED_MARKERS = List.of(
         M_FOLIO, M_CITY, M_DAY, M_MONTH, M_YEAR, M_REQUESTER, M_ART4, M_ACTIONS
     );
+    static final List<String> SIGNER_MARKERS = List.of(
+        M_SIGNER_NAME, M_SIGNER_ROLE, M_SIGNER_INST
+    );
+    static final Set<String> KNOWN_MARKERS = Set.of(
+        M_FOLIO, M_CITY, M_DAY, M_MONTH, M_YEAR, M_REQUESTER, M_ART4, M_ACTIONS,
+        M_SIGNER_NAME, M_SIGNER_ROLE, M_SIGNER_INST
+    );
+    static final Set<String> HEADER_FOOTER_MARKERS = Set.of(
+        M_FOLIO, M_CITY, M_DAY, M_MONTH, M_YEAR, M_REQUESTER, M_ART4
+    );
     private static final int MAX_ZIP_ENTRIES = 200;
     private static final long MAX_UNCOMPRESSED_BYTES = 20L * 1024L * 1024L;
     private static final Pattern MARKER_PATTERN = Pattern.compile("\\{\\{[A-Z0-9_]+\\}\\}");
+    private static final Pattern ANY_MARKER_PATTERN = Pattern.compile("\\{\\{[^\\{\\}]*\\}\\}");
 
     record Values(
         String folio,
@@ -94,6 +105,8 @@ final class ClosureProposalDocx {
         normalizeSplitMarkers(doc);
 
         String allText = collectParagraphText(doc);
+        validateUnknownMarkers(allText, KNOWN_MARKERS);
+
         List<String> missing = new ArrayList<>();
         for (String marker : REQUIRED_MARKERS) {
             if (!allText.contains(marker)) missing.add(marker);
@@ -102,7 +115,14 @@ final class ClosureProposalDocx {
             throw new Problem(409, "La plantilla de propuesta de cierre no es válida: faltan marcadores obligatorios (" + String.join(", ", missing) + ").");
         }
 
-        boolean hasExplicitSigner = allText.contains(M_SIGNER_NAME) && allText.contains(M_SIGNER_ROLE) && allText.contains(M_SIGNER_INST);
+        List<String> missingSigner = new ArrayList<>();
+        for (String marker : SIGNER_MARKERS) {
+            if (!allText.contains(marker)) missingSigner.add(marker);
+        }
+        if (!missingSigner.isEmpty() && missingSigner.size() < SIGNER_MARKERS.size()) {
+            throw new Problem(409, "La plantilla de propuesta de cierre tiene un bloque de firma incompleto: faltan " + String.join(", ", missingSigner) + ".");
+        }
+        boolean hasExplicitSigner = missingSigner.isEmpty();
         Map<String, String> allScalar = new LinkedHashMap<>(scalar);
         if (hasExplicitSigner) {
             allScalar.put(M_SIGNER_NAME, signerName);
@@ -118,18 +138,33 @@ final class ClosureProposalDocx {
 
         entries.put("word/document.xml", writeXml(doc));
 
-        // Sustituye marcadores escalares en encabezados o pies si una plantilla personalizada los incluye.
+        // Valida y sustituye marcadores escalares en encabezados o pies si una plantilla personalizada los incluye.
         for (String name : new ArrayList<>(entries.keySet())) {
             if ((name.startsWith("word/header") || name.startsWith("word/footer")) && name.endsWith(".xml")) {
                 Document part = parseXml(entries.get(name));
                 normalizeSplitMarkers(part);
-                if (replaceScalars(part, allScalar)) {
+                String partText = collectParagraphText(part);
+                validateUnknownMarkers(partText, HEADER_FOOTER_MARKERS);
+                if (replaceScalars(part, scalar)) {
                     entries.put(name, writeXml(part));
                 }
             }
         }
 
         return writeZip(entries);
+    }
+
+    /** Rechaza cualquier marcador {{...}} que no pertenezca al conjunto admitido por el contrato de plantilla. */
+    private static void validateUnknownMarkers(String text, Set<String> allowed) {
+        Matcher m = ANY_MARKER_PATTERN.matcher(text);
+        var unknown = new LinkedHashSet<String>();
+        while (m.find()) {
+            String token = m.group();
+            if (!allowed.contains(token)) unknown.add(token);
+        }
+        if (!unknown.isEmpty()) {
+            throw new Problem(409, "La plantilla de propuesta de cierre contiene marcadores no reconocidos (" + String.join(", ", unknown) + ").");
+        }
     }
 
     /** Elimina caracteres de control XML 1.0 invalidos y compacta saltos de linea en una sola linea limpia. */

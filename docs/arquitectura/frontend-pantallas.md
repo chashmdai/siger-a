@@ -109,8 +109,9 @@ animación y el indicador de tiempo. Los avisos internos conservan su propia ban
   abrir una rectificación.
 - Propuesta de cierre de REQ (D110): `RequirementDetail.tsx` y `decisionModel.ts` muestran «Generar propuesta de cierre
   de requerimiento» solo en REQ cerrado cuando el servidor entrega `closure_proposal`. `ClosureProposalDialog.tsx` y
-  `closureProposalModel.ts` (`tests/closureProposal.test.ts`) muestran folio, fecha de Chile y firmante en solo lectura,
-  permiten editar ciudad, requirente, letras `a)`–`p)` del art. 4 y gestiones sugeridas, y descargan por `downloadPost`.
+  `closureProposalModel.ts` (`tests/closureProposal.test.ts`) muestran folio, fecha de Chile, firmante en solo lectura y
+  advertencia DI-20 si existe, permiten editar ciudad, requirente, letras `a)`–`q)` (incl. `ñ)`) del art. 4 y gestiones
+  (validando tope sin truncar), y descargan por `downloadPost`.
 
 ## Explorador y seguimiento
 

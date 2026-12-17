@@ -151,8 +151,12 @@ public class ClosureProposalService {
         out.put("folio", s(req, "folio"));
         out.put("date_label", formatDateLabel(date));
         out.put("city", auth.defaultCity());
-        String presenter = com != null && access.comRead(a, com) ? ClosureProposalDocx.sanitizeSingleLine(s(com, "presenter")) : "";
+        boolean canReadCom = com != null && access.comRead(a, com);
+        String presenter = canReadCom ? ClosureProposalDocx.sanitizeSingleLine(s(com, "presenter")) : "";
         out.put("requester_name", presenter);
+        // DI-20: advertencia visual de restricciones de contacto declaradas (nunca va al Word ni a la auditoria).
+        String restrictions = canReadCom ? s(com, "contact_restrictions").strip() : "";
+        out.put("contact_restrictions", restrictions.isEmpty() ? null : restrictions);
         if (auth.signer() != null) {
             var s = auth.signer();
             var signerMap = new LinkedHashMap<String, Object>();

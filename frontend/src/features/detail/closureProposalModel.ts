@@ -1,9 +1,10 @@
 import type {Row} from '../../lib/rows';
 import {bool, list, number, obj, text} from '../../lib/rows.ts';
 
-/** Letras del articulo 4 de la Ley N° 21.067 (a hasta p). */
-export const ART4_LETTERS = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l', 'm', 'n', 'o', 'p'] as const;
+/** Letras del articulo 4 de la Ley N° 21.067 (a hasta q, incluyendo ñ). */
+export const ART4_LETTERS = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l', 'm', 'n', 'ñ', 'o', 'p', 'q'] as const;
 export const MAX_PROPOSAL_ACTIONS = 40;
+export const MAX_PROPOSAL_ACTION_TEXT = 1000;
 
 export type ProposalSigner = {
   name: string;
@@ -29,6 +30,7 @@ export type ClosureProposalInfo = {
   dateLabel: string;
   city: string;
   requesterName: string;
+  contactRestrictions: string | null;
   signer: ProposalSigner | null;
   suggestions: ProposalSuggestion[];
 };
@@ -54,6 +56,7 @@ export function parseClosureProposal(r: Row): ClosureProposalInfo | null {
     scopeName: text(signerRaw, 'scope_name'),
   } : null;
   const blocked = text(raw, 'blocked_reason').trim();
+  const restrictions = text(raw, 'contact_restrictions').trim();
   return {
     eligible: true,
     blockedReason: blocked || null,
@@ -61,6 +64,7 @@ export function parseClosureProposal(r: Row): ClosureProposalInfo | null {
     dateLabel: text(raw, 'date_label'),
     city: text(raw, 'city'),
     requesterName: text(raw, 'requester_name'),
+    contactRestrictions: restrictions || null,
     signer,
     suggestions: list(raw, 'suggestions').map(item => ({
       id: number(item, 'id'),
@@ -94,9 +98,21 @@ export function initialActionsText(suggestions: readonly ProposalSuggestion[]): 
   return suggestions.map(s => s.text.trim()).filter(Boolean).join('\n');
 }
 
-/** Convierte el textarea editable en lista de gestiones limpias (sin lineas vacias, hasta MAX_PROPOSAL_ACTIONS). */
+/** Convierte el textarea editable en lista de gestiones limpias (sin truncamiento silencioso). */
 export function parseActionsLines(raw: string): string[] {
-  return raw.split(/\r?\n/).map(line => line.trim()).filter(Boolean).slice(0, MAX_PROPOSAL_ACTIONS);
+  return raw.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+}
+
+/** Valida los limites de gestiones realizadas antes de enviar, evitando truncamiento silencioso. */
+export function validateProposalActions(actions: readonly string[]): string | null {
+  if (actions.length > MAX_PROPOSAL_ACTIONS) {
+    return `Se admiten hasta ${MAX_PROPOSAL_ACTIONS} gestiones realizadas (actualmente ${actions.length}). Reduce el listado antes de descargar.`;
+  }
+  const tooLong = actions.findIndex(line => line.length > MAX_PROPOSAL_ACTION_TEXT);
+  if (tooLong >= 0) {
+    return `La gestión #${tooLong + 1} supera los ${MAX_PROPOSAL_ACTION_TEXT.toLocaleString('es-CL')} caracteres permitidos.`;
+  }
+  return null;
 }
 
 /** Agrega o quita una sugerencia en el texto editable respetando las ediciones manuales existentes. */

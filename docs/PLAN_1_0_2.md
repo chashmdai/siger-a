@@ -60,7 +60,7 @@ Esta versión **NO** incorpora y debe mantener intacto (verificable con `git dif
 Archivo verificado: 12 298 bytes, contenedor OOXML válido con 12 entradas (`word/document.xml`, `word/styles.xml`, `word/numbering.xml`, `word/fontTable.xml`, `word/settings.xml`, `word/theme/theme1.xml`, relaciones y `docProps`). Fuente base `Cabin` tamaño `22` (11 pt), párrafos justificados (`w:jc w:val="both"`), viñeta `ListParagraph` (`numId="1"`).
 
 #### Observaciones de redacción y forma en la plantilla original (registradas para Gerencia — NO modificadas por iniciativa propia)
-1. **Dominio con error tipográfico:** el penúltimo bloque dice `www.defensorinaninez.cl` (y el hipervínculo `rId2` apunta a `http://www.defensorinaninez.cl/`) en lugar de `www.defensorianinez.cl`.
+1. **Dominio con error tipográfico (corregido en H01 por autorización expresa de Gerencia):** el original contenía `www.defensorinaninez.cl` (y `rId2` `http://www.defensorinaninez.cl/`); corregido en `backend/templates/propuesta-cierre-req.docx` a `www.defensorianinez.cl` y `http://www.defensorianinez.cl/` sin alterar el resto del texto institucional.
 2. **Omisión gramatical y punto final:** en el párrafo del artículo 16 dice *«conforme a lo dispone el artículo 16 de la Ley N° 21.067»* (falta «que») y termina en *«procesos judiciales o administrativos»* sin punto final.
 3. **Idioma de revisión ortográfica XML:** los `w:lang` del documento original están marcados como `es-MX` en lugar de `es-CL`.
 4. **Concordancia singular/plural en «letra»:** el texto dice *«artículo 4 letra ... Ley N° 21.067»*; si se ingresan múltiples letras (p. ej. `d) y g)`), el sustantivo «letra» permanece en singular conforme al texto institucional preservado.

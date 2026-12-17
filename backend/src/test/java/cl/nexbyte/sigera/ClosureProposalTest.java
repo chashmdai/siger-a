@@ -284,6 +284,11 @@ class ClosureProposalTest {
         assertTrue(text.contains("Ref.: Comunica cierre de REQ. " + folio), text);
         assertTrue(text.contains("Valparaíso, 8 del mes de marzo de 2027"), text);
         assertFalse(text.contains("2026"), "No debe mantener el año 2026 fijo");
+        assertTrue(text.contains("www.defensorianinez.cl"), "Debe contener el dominio institucional corregido");
+        assertFalse(text.contains("defensorinaninez"), "No debe contener la errata defensorinaninez");
+        String relsXml = new String(readZipEntries(dl.bytes()).get("word/_rels/document.xml.rels"), StandardCharsets.UTF_8);
+        assertTrue(relsXml.contains("http://www.defensorianinez.cl/"), "El hipervinculo debe apuntar a defensorianinez.cl");
+        assertFalse(relsXml.contains("defensorinaninez"), "El hipervinculo no debe contener defensorinaninez");
         assertTrue(text.contains("SR. (SRA) Juan Carlos Pérez & Compañía <Prueba>"), text);
         assertTrue(text.contains("artículo 4 letra d) y g) Ley N° 21.067"), text);
         assertTrue(text.contains("Orientación especializada <confidencialidad & cuidado> $1"), text);
@@ -523,7 +528,60 @@ class ClosureProposalTest {
             assertEquals(409, missingMarker.status);
             assertTrue(missingMarker.getMessage().contains("{{LETRAS_ART4}}"), missingMarker.getMessage());
 
-            // 5c. Ruta de plantilla inexistente -> 409
+            // 5c. Plantilla con marcador desconocido -> 409
+            Path unknownTpl = dir.resolve("custom-unknown.docx");
+            var unknownEntries = readZipEntries(baseBytes);
+            String unknownXml = new String(unknownEntries.get("word/document.xml"), StandardCharsets.UTF_8)
+                .replace("Atte. ", "Atte. {{CAMPO_DESCONOCIDO}} ");
+            unknownEntries.put("word/document.xml", unknownXml.getBytes(StandardCharsets.UTF_8));
+            Files.write(unknownTpl, packZip(unknownEntries));
+            service.setConfiguredTemplate(unknownTpl.toString());
+
+            Problem unknownEx = assertThrows(Problem.class, () ->
+                service.generate(access.actor("coord.biobio.cp"), reqId, new Input(Map.of())));
+            assertEquals(409, unknownEx.status);
+            assertTrue(unknownEx.getMessage().contains("{{CAMPO_DESCONOCIDO}}"), unknownEx.getMessage());
+
+            // 5d. Plantilla con marcador desconocido en encabezado -> 409
+            Path badHdrTpl = dir.resolve("custom-bad-hdr.docx");
+            var badHdrEntries = readZipEntries(baseBytes);
+            badHdrEntries.put("word/header1.xml", ("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+                + "<w:hdr xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\">"
+                + "<w:p><w:r><w:t>{{ENCABEZADO_INVALIDO}}</w:t></w:r></w:p></w:hdr>").getBytes(StandardCharsets.UTF_8));
+            Files.write(badHdrTpl, packZip(badHdrEntries));
+            service.setConfiguredTemplate(badHdrTpl.toString());
+            assertEquals(409, assertThrows(Problem.class, () ->
+                service.generate(access.actor("coord.biobio.cp"), reqId, new Input(Map.of()))).status);
+
+            // 5e. Plantilla con bloque de firma incompleto (solo FIRMANTE_NOMBRE) -> 409
+            Path partialSignerTpl = dir.resolve("custom-partial-signer.docx");
+            var partialEntries = readZipEntries(baseBytes);
+            String partialXml = new String(partialEntries.get("word/document.xml"), StandardCharsets.UTF_8)
+                .replace("Atte. ", "Atte. {{FIRMANTE_NOMBRE}} ");
+            partialEntries.put("word/document.xml", partialXml.getBytes(StandardCharsets.UTF_8));
+            Files.write(partialSignerTpl, packZip(partialEntries));
+            service.setConfiguredTemplate(partialSignerTpl.toString());
+
+            Problem partialEx = assertThrows(Problem.class, () ->
+                service.generate(access.actor("coord.biobio.cp"), reqId, new Input(Map.of())));
+            assertEquals(409, partialEx.status);
+            assertTrue(partialEx.getMessage().contains("bloque de firma incompleto"), partialEx.getMessage());
+
+            // 5f. Plantilla con los 3 marcadores de firma completos -> sustituye sin duplicar
+            Path fullSignerTpl = dir.resolve("custom-full-signer.docx");
+            var fullEntries = readZipEntries(baseBytes);
+            String fullXml = new String(fullEntries.get("word/document.xml"), StandardCharsets.UTF_8)
+                .replace("Atte. ", "Atte. {{FIRMANTE_NOMBRE}} | {{FIRMANTE_CARGO}} | {{FIRMANTE_INSTITUCION}}");
+            fullEntries.put("word/document.xml", fullXml.getBytes(StandardCharsets.UTF_8));
+            Files.write(fullSignerTpl, packZip(fullEntries));
+            service.setConfiguredTemplate(fullSignerTpl.toString());
+
+            var dlFull = service.generate(access.actor("coord.biobio.cp"), reqId, new Input(Map.of()));
+            String txtFull = extractDocxText(dlFull.bytes());
+            assertTrue(txtFull.contains("SOFÍA HERRERA MORA | COORDINADOR (A) SEDE BIOBÍO | DEFENSORÍA DE LOS DERECHOS DE LA NIÑEZ"), txtFull);
+            assertEquals(txtFull.indexOf("SOFÍA HERRERA MORA"), txtFull.lastIndexOf("SOFÍA HERRERA MORA"), "No debe duplicar la firma");
+
+            // 5g. Ruta de plantilla inexistente -> 409
             service.setConfiguredTemplate(dir.resolve("no-existe.docx").toString());
             assertEquals(409, assertThrows(Problem.class, () ->
                 service.generate(access.actor("coord.biobio.cp"), reqId, new Input(Map.of()))).status);
@@ -532,6 +590,35 @@ class ClosureProposalTest {
                 walk.sorted(Comparator.reverseOrder()).forEach(p -> { try { Files.deleteIfExists(p); } catch (Exception ignored) {} });
             }
         }
+    }
+
+    // --- 7. Restricciones de contacto DI-20 y rechazo sin truncamiento (>40 gestiones) ---
+
+    @Test
+    void restriccionesDeContactoDi20YLimiteDeGestiones() throws Exception {
+        long reqId = createReq(scopeRegValpo, uCoordValpo, "CERRADO", "Requirente DI20");
+        long comId = n(db.one("SELECT communication_id FROM requirement WHERE id=?", reqId), "communication_id");
+        db.update("UPDATE communication SET contact_restrictions=? WHERE id=?", "No enviar correspondencia al domicilio particular.", comId);
+
+        var detail = queries.detail(access.actor("coord.valpo.cp"), "REQ", reqId);
+        @SuppressWarnings("unchecked")
+        var cp = (Map<String, Object>) detail.get("closure_proposal");
+        assertNotNull(cp);
+        assertEquals("No enviar correspondencia al domicilio particular.", cp.get("contact_restrictions"));
+
+        // El DOCX y la auditoria NO deben incluir las restricciones de contacto
+        var dl = service.generate(access.actor("coord.valpo.cp"), reqId, new Input(Map.of("actions", List.of("Orientación"))));
+        assertFalse(extractDocxText(dl.bytes()).contains("domicilio particular"), "DI-20 no debe ir en el texto del Word");
+        var audit = db.one("SELECT note FROM audit_event WHERE action=? AND resource_id=? ORDER BY id DESC LIMIT 1",
+            ClosureProposalService.AUDIT_ACTION, reqId);
+        assertFalse(s(audit, "note").contains("domicilio particular"), "DI-20 no debe ir en auditoria");
+
+        // Mas de 40 gestiones: 400 sin truncamiento silencioso
+        var tooMany = new ArrayList<String>();
+        for (int i = 1; i <= 41; i++) tooMany.add("Gestión " + i);
+        Problem ex = assertThrows(Problem.class, () ->
+            service.generate(access.actor("coord.valpo.cp"), reqId, new Input(Map.of("actions", tooMany))));
+        assertEquals(400, ex.status);
     }
 
     // --- 6. Descarga HTTP real con sesion, CSRF y headers de seguridad ---

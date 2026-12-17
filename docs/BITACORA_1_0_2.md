@@ -15,6 +15,7 @@ Autorización: ejecución integral de S01–S05 por Gerencia General; publicaci�
 | S03 | Frontend: acción en REQ cerrado, diálogo editable y pruebas unitarias | 2026-12-17 | **CERRADO** |
 | S04 | Verificación integral, auditoría, suites completas y evidencia visual | 2026-12-17 | **CERRADO** |
 | S05 | Documentación, decisiones funcionales, versión 1.0.2 y publicación de `feat/1.0.2` | 2026-12-17 | **CERRADO** |
+| H01 | Correcciones de auditoría (letras `ñ)`/`q)`, sin truncamiento, validación estricta de plantilla, aviso DI-20 y dominio) + build oficial | 2026-12-17 | **CERRADO** |
 
 ---
 
@@ -81,3 +82,16 @@ Autorización: ejecución integral de S01–S05 por Gerencia General; publicaci�
 - **Verificación sobre `1.0.2`:** `npm run typecheck` (0 errores), `npm test` (419/419 OK), `npm run build` (OK), `ClosureProposalTest` + `PermisosFinalesTest` + `ScriptsUpdaterContractTest` + `StatCutsTest` (37/37 OK).
 - **Manifiesto fuente:** `SOURCE_SHA256.txt` regenerado desde el índice de git.
 - **Publicación:** publicada únicamente la rama `feat/1.0.2` en `origin`. `main` permanece intacta en `v1.0.1` (`7afef63`); sin etiqueta, paquete ni despliegue a la espera de autorización de Gerencia.
+
+---
+
+## Registro de H01 — Correcciones de auditoría y preparación del paquete oficial (2026-12-17)
+
+- **Correcciones implementadas (GO gerencial):**
+  1. **Selector completo del art. 4 Ley N° 21.067:** incorporadas las letras `ñ)` y `q)` en `closureProposalModel.ts` (18 letras, `a)`–`q)`).
+  2. **Sin truncamiento silencioso de gestiones:** `parseActionsLines` conserva todas las líneas; `validateProposalActions` bloquea y advierte explícitamente si se superan 40 gestiones o 1.000 caracteres por línea, alineado con el `400` del backend.
+  3. **Validación estricta de plantilla (`ClosureProposalDocx.java`):** rechaza con `409` cualquier marcador `{{...}}` no reconocido (en cuerpo, encabezados o pies de página) y cualquier bloque de firma incompleto (solo se admiten los 3 marcadores de firma completos o ninguno).
+  4. **Advertencia de restricciones de contacto DI-20:** `ClosureProposalService.prepare` expone `contact_restrictions` cuando existe y el actor lee la COM; `ClosureProposalDialog.tsx` muestra advertencia `<Callout tone="warn">` antes de emitir, sin incluirlas jamás en el Word ni en la auditoría.
+  5. **Corrección autorizada del dominio en la plantilla:** actualizado `www.defensorinaninez.cl` → `www.defensorianinez.cl` en `word/document.xml` y `http://www.defensorianinez.cl/` en `word/_rels/document.xml.rels` de `backend/templates/propuesta-cierre-req.docx`, sin tocar el resto de la redacción institucional ni el archivo original de `Downloads`.
+- **Verificación H01:** frontend `typecheck` (0 errores), `npm test` (419/419 OK) y `npm run build` (OK); H2 `ClosureProposalTest` (7/7), `PermisosFinalesTest` (8/8), `StatCutsTest` (18/18), `ScriptsUpdaterContractTest` (5/5); MySQL 8.4.13 desechable `ClosureProposalTest` + `PermisosFinalesTest` (15/15 OK); apertura real en Microsoft Word verificada con `www.defensorianinez.cl`.
+- **Manifiesto fuente, rama y build oficial:** `SOURCE_SHA256.txt` regenerado desde el índice de git, commit de H01 publicado en `origin/feat/1.0.2` (`main` intacta, sin etiqueta ni despliegue) y ZIP de actualización generado mediante `scripts/Build.ps1` desde árbol limpio del commit final de `feat/1.0.2`.

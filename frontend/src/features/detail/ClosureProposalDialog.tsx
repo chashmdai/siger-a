@@ -16,6 +16,7 @@ import {
   proposalFilename,
   toggleArt4Letter,
   toggleSuggestionLine,
+  validateProposalActions,
 } from './closureProposalModel';
 
 /**
@@ -50,6 +51,7 @@ export function ClosureProposalDialog({reqId, info, ctx, close}: {
   }, []);
 
   const currentLines = parseActionsLines(actionsText);
+  const actionsError = validateProposalActions(currentLines);
   const blocked = info.blockedReason !== null || info.signer === null;
 
   function onToggleLetter(letter: string, checked: boolean) {
@@ -61,6 +63,10 @@ export function ClosureProposalDialog({reqId, info, ctx, close}: {
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (blocked || busy) return;
+    if (actionsError) {
+      setError(actionsError);
+      return;
+    }
     setBusy(true);
     setError('');
     try {
@@ -117,6 +123,13 @@ export function ClosureProposalDialog({reqId, info, ctx, close}: {
             <p className="proposal-signer-line"><strong>{info.signer.role}</strong></p>
             <p className="proposal-signer-line"><strong>{info.signer.institution}</strong></p>
           </section>
+        )}
+
+        {info.contactRestrictions && (
+          <Callout tone="warn" title="Restricciones de contacto (DI-20)">
+            <p className="preserve">{info.contactRestrictions}</p>
+            <p className="field-help">Ten presentes estas precauciones antes de remitir o entregar el documento físico. No se incluyen en el Word ni en la auditoría.</p>
+          </Callout>
         )}
 
         <label className="field">
@@ -198,16 +211,17 @@ export function ClosureProposalDialog({reqId, info, ctx, close}: {
             />
             <small className="field-help">Solo se sugieren actuaciones vigentes, no reservadas y legibles, sin información reservada ni datos de terceros. Si queda vacío, figurará «XX».</small>
           </label>
+          {actionsError && <Callout tone="warn">{actionsError}</Callout>}
         </fieldset>
 
-        {error && <ErrorMessage>{error}</ErrorMessage>}
+        {error && !actionsError && <ErrorMessage>{error}</ErrorMessage>}
       </div>
 
       <div className="modal-foot">
         <small className="muted">La descarga queda registrada en la auditoría sin almacenar datos del requirente ni el texto de las gestiones.</small>
         <div className="actions">
           <button type="button" onClick={exit} disabled={busy}>Cancelar</button>
-          <button type="submit" className="primary" disabled={busy || blocked}>
+          <button type="submit" className="primary" disabled={busy || blocked || actionsError !== null}>
             <Busy busy={busy} label="Generando documento" idle={<><Icon name="download" size={18}/>Descargar Word (.docx)</>}/>
           </button>
         </div>
