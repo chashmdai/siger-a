@@ -14,7 +14,8 @@ Plan de ingeniería: `docs/PLAN_1_0_1.md`.
 | S02 | Subrogancias indefinidas/prorrogables, elegibilidad P3, autocierre acotado, `REQ_ASSIGN_ATTENTION` y `CASE_REASSIGN_PORTFOLIO` | 2026-12-15 | **COMPLETADO** (H2 verde: `RulesTest`, `RegionalSupervisionContinuityTest`, `RegionalSupervisionTest`, `InstitutionalReaderTest`, `ImmutabilityTest`, `PermisosFinalesTest`, `H2Upgrade080Test`, `H2Upgrade091Test`) |
 | S03 | Interfaz frontend, pruebas integrales, documentación y revisión | 2026-12-15 | **COMPLETADO** — recibido favorablemente por Gerencia (`2b1fc8d`) |
 | S04 | Auditoría independiente, correcciones H01–H04 y regresión integral H2 + MySQL 8.4 | 2026-12-15 | **APROBADO** por Gerencia (`02ac61b`) |
-| S05 | Corrección H06, `MySqlSuite` 8.4, versión `1.0.1`, `SOURCE_SHA256.txt`, paquete institucional y Sandbox | 2026-12-15 | **COMPLETADO** — en espera de aceptación manual de Gerencia |
+| S05 | Corrección H06, `MySqlSuite` 8.4, versión `1.0.1`, `SOURCE_SHA256.txt`, paquete institucional y Sandbox | 2026-12-15 | **COMPLETADO** (`18611d0`) |
+| Cierre | Integración fast-forward a `main`, etiqueta `v1.0.1`, paquete institucional definitivo (`-IncludeJava`) y ensayo `1.0.0/V31 → 1.0.1/V32` en MySQL 8.4 | 2026-12-17 | **ENTREGADA** — autorización excepcional de Gerencia; despliegue reservado a Gerencia |
 
 ---
 
@@ -100,3 +101,11 @@ Plan de ingeniería: `docs/PLAN_1_0_1.md`.
   - `SOURCE_SHA256.txt` regenerado desde el índice de git de `feat/1.0.1`.
   - Paquete institucional (`release/SIGER-*.zip` con `manifest.json` y `SHA256SUMS.txt`) generado vía `scripts/Build.ps1` sobre el commit limpio de `feat/1.0.1` (ejecutando `Check-Scripts.ps1`, `npm ci`, `npm run build`, `npm test` y `mvnw clean verify` completo) y Sandbox aislado levantado con datos sintéticos e integraciones desactivadas para aceptación manual de Gerencia.
 - **Pendiente tras aceptación manual de Gerencia:** fusión a `main`, etiqueta definitiva `v1.0.1` y autorización de despliegue.
+
+---
+
+## Cierre de versión 1.0.1 (2026-12-17)
+
+- **Autorización excepcional de Gerencia:** se prescinde de la aceptación manual previa en Sandbox y se autoriza la integración en `main`, la publicación de la etiqueta `v1.0.1` y la preparación del paquete institucional definitivo para actualización directa de producción por parte de Gerencia (sin ejecutar despliegue).
+- **Integración:** `main` avanzada por fast-forward (`52b0314..18611d0`) desde `feat/1.0.1`, sin cambios funcionales adicionales, seguida de este commit de cierre documental (`ESTADO.md`, `BITACORA_1_0_1.md` y `SOURCE_SHA256.txt` regenerado desde el índice).
+- **Paquete definitivo y verificación:** generado desde clon limpio del commit de cierre en `main` mediante `scripts/Build.ps1 -IncludeJava` (sin `-SkipChecks`, incluyendo Java 25 portable), verificado íntegramente (paridad ZIP/carpeta, `SHA256SUMS.txt`, `manifest.json`, `build-info.properties` en el JAR, ausencia de datos sintéticos o secretos) y validada la compatibilidad de actualización directa `1.0.0/V31 → 1.0.1/V32` sobre MySQL 8.4.13 desechable con el JAR definitivo. Las huellas definitivas del paquete constan en el mensaje de la etiqueta anotada `v1.0.1`.

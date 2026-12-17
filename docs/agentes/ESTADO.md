@@ -3,7 +3,7 @@
 Única fuente del estado. Lo actualiza el commit de entrega de cada versión o un cambio de documentación autorizado por
 el responsable. Para versiones trabajadas por gates, el estado de los gates está en la bitácora de su versión.
 
-Actualizado: 2026-12-15 (SIGER 1.0.1 preparada en `feat/1.0.1` para aceptación manual de Gerencia — esquema 32; `main` sigue en 1.0.0 / `v1.0.0`, sin fusión ni etiqueta definitiva; producción en 0.9.8 confirmada por el responsable; UV-1.0.0, U-1.0.0 y P-1.0.0 pendientes).
+Actualizado: 2026-12-17 (SIGER 1.0.1 entregada en `main` con la etiqueta `v1.0.1`, esquema 32; autorización excepcional de Gerencia para prescindir de la aceptación manual previa en Sandbox y proceder a la preparación de actualización directa de producción; U-1.0.1 pendiente de ejecución manual por Gerencia).
 
 ## Serie 0.9.x (plazo 31/12/2026; hoja de ruta `docs/PLAN_0_9_0.md`)
 
@@ -19,11 +19,11 @@ Actualizado: 2026-12-15 (SIGER 1.0.1 preparada en `feat/1.0.1` para aceptación 
 | 0.9.8 | **INTEGRADA EN `main`** (0.9.8.B, `4fdc3d3`; aceptación cerrada e integración autorizada por Gerencia General de Nexbyte. Paquete de la etiqueta `v0.9.8`, en producción según confirmación del responsable del 2026-12-10) | Encargo directo | - | `docs/arquitectura/frontend-diseno.md` |
 | 0.9.9 | **ENTREGADA CON 1.0.0** (fast-forward de `feat/0.9.9`, `a644f4b`; sin etiqueta ni paquete propios: va en el paquete de `v1.0.0`. D97-D99: sin resolución en el acto, primeras atenciones en Requerimientos y correo del Formulario con la comunicación completa; sin migraciones; despliegue sujeto al respaldo escrito de la Defensoría, D97) | Encargo directo | - | - |
 | 1.0.0 | **ENTREGADA** en `main` (fast-forward `8fd04f1..051889d` de `feat/1.0.0` más el commit de preparación de la entrega), etiqueta `v1.0.0`, con el paquete y sus huellas en el mensaje de la etiqueta. Revisión independiente favorable (estática, sobre `051889d` frente a `8fd04f1`) y aceptación manual de Gerencia en Sandbox. D100-D105: TI combinable, distribución mínima, estructura administrable (V31), parametrización fuera del producto, terminología y ayuda contextual, y notificaciones con lectura al abrir y «Marcar todas como leídas». La mensajería al requirente (correo y mensajes del cierre) queda trasladada a 1.0.2 (P5 de 1.0.1) | Encargo directo | - | - |
-| 1.0.1 | **PREPARADA EN `feat/1.0.1`** (gates S00–S05 completados; pendiente de aceptación manual en Sandbox, fusión a `main` y etiqueta `v1.0.1`). D106–D109 (V32): supervisión territorial regional (`SUPERVISION_REGIONAL`, P1–P2), elegibilidad regional P3, subrogancias indefinidas con revisión periódica y prórroga (`SUBSTITUTE_EXTEND`, P4), distinción deshabilitación vs. revocación, autocierre acotado (`SUBROGANCIA_AUTORIZADA`), reasignación de atención en REQ sin Caso (`REQ_ASSIGN_ATTENTION`) y reasignación masiva informada de cartera (`CASE_REASSIGN_PORTFOLIO` + vista previa `POST /api/portfolio/reassign-preview`) | `docs/PLAN_1_0_1.md` | `docs/BITACORA_1_0_1.md` | - |
+| 1.0.1 | **ENTREGADA** en `main` (fast-forward `52b0314..18611d0` de `feat/1.0.1` más el commit de preparación de la entrega), etiqueta `v1.0.1`, con el paquete definitivo y sus huellas en el mensaje de la etiqueta. Gerencia autorizó excepcionalmente prescindir de la aceptación manual previa en Sandbox. D106–D109 (V32): supervisión territorial regional (`SUPERVISION_REGIONAL`, P1–P2), elegibilidad regional P3, subrogancias indefinidas con revisión periódica y prórroga (`SUBSTITUTE_EXTEND`, P4), distinción deshabilitación vs. revocación, autocierre acotado (`SUBROGANCIA_AUTORIZADA`), reasignación de atención en REQ sin Caso (`REQ_ASSIGN_ATTENTION`) y reasignación masiva informada de cartera (`CASE_REASSIGN_PORTFOLIO` + vista previa `POST /api/portfolio/reassign-preview`) | `docs/PLAN_1_0_1.md` | `docs/BITACORA_1_0_1.md` | - |
 | SMS (siguiente número libre) | BLOQUEADA (insumos institucionales) | `docs/PLAN_0_9_X_PDF_SMS.md` | - | - |
 
-Versión declarada en el código (`backend/pom.xml`, `frontend/package.json`): 1.0.1 en `feat/1.0.1` (1.0.0 en `main`).
-Última migración: V32 (esquema 32) en `feat/1.0.1` (V31 en `main`).
+Versión declarada en el código (`backend/pom.xml`, `frontend/package.json`): 1.0.1 en `main`.
+Última migración: V32 (esquema 32) en `main`.
 
 ## Producción y SIGER Validación
 
@@ -50,6 +50,7 @@ Versión declarada en el código (`backend/pom.xml`, `frontend/package.json`): 1
 | `siger-v0.9.2-r3` (Formulario) | `release-0301581219fa` (B13b, desde `0301581`); instalada en producción (F2-0.9.2, 2026-12-04) | `BITACORA_0_9_2.md`, B13b |
 | `v0.9.8` | `SIGER-20261209-013436.zip` (desde `fc8e681`), esquema 30; en producción desde la confirmación del 2026-12-10 | mensaje de la etiqueta `v0.9.8` |
 | `v1.0.0` | paquete de la entrega 1.0.0 (incluye 0.9.9), esquema 31; nombre y huellas en el mensaje de la etiqueta | mensaje de la etiqueta `v1.0.0` |
+| `v1.0.1` | paquete institucional definitivo de la entrega 1.0.1 (con Java 25), esquema 32; nombre y huellas en el mensaje de la etiqueta | mensaje de la etiqueta `v1.0.1` y `BITACORA_1_0_1.md` |
 
 Nombre, tamaño y SHA-256 de cada paquete: en su registro.
 
@@ -57,6 +58,7 @@ Nombre, tamaño y SHA-256 de cada paquete: en su registro.
 
 | Paso | Versión | Estado | Fuente |
 |---|---|---|---|
+| U-1.0.1: actualización directa de SIGER a 1.0.1 en producción con el paquete definitivo de `v1.0.1` (esquema 32) | 1.0.1 | PENDIENTE: la ejecuta Gerencia personalmente con el paquete de `v1.0.1` (autorización excepcional del 2026-12-17 prescindiendo de aceptación previa en Sandbox) | `DESPLIEGUE_VM.md` §10 |
 | UV-1.0.0: actualización de SIGER Validación (DDN-TEST-SIGER) con el paquete de `v1.0.0` | 1.0.0 | PENDIENTE: la ejecuta Gerencia a mano, con el paquete registrado en el catálogo del Updater o por la vía manual | `DESPLIEGUE_VM.md` §9 |
 | U-1.0.0: actualización de SIGER a 1.0.0 en DDN-SIGER | 1.0.0 | PENDIENTE: la ejecuta Gerencia a mano, con UV-1.0.0 conforme y el respaldo escrito de la Defensoría (D97) | `DESPLIEGUE_VM.md` §9 |
 | UV-0.9.2: actualización de SIGER Validación (DDN-TEST-SIGER) con el paquete de B10 | 0.9.2 | SUPERADO (cierre administrativo del responsable, 2026-12-10): 0.9.8 contiene 0.9.2 | `BITACORA_0_9_2.md`, pasos en producción |
