@@ -66,6 +66,7 @@ class PermisosFinalesTest {
         r("GET /api/administration",Kind.OTRA,"/administration",null);
         r("POST /api/administration/territorial-effect",Kind.OTRA,"/administration/territorial-effect","{}");
         r("POST /api/close-notice/preview",Kind.OTRA,"/close-notice/preview","{}");
+        r("POST /api/requirements/{id}/closure-proposal",Kind.OTRA,"/requirements/1/closure-proposal","{}");
         r("POST /api/portfolio/reassign-preview",Kind.OTRA,"/portfolio/reassign-preview","{}");
         r("POST /api/commands",Kind.OTRA,"/commands","{}");
         r("POST /api/documents",Kind.OTRA,"/documents",null);
@@ -159,7 +160,7 @@ class PermisosFinalesTest {
         var stale=ROUTES.keySet().stream().filter(k->!real.contains(k)).collect(Collectors.toCollection(TreeSet::new));
         assertEquals(Set.of(),missing,"rutas sin clasificar en PermisosFinalesTest.ROUTES");
         assertEquals(Set.of(),stale,"rutas clasificadas que ya no existen");
-        assertEquals(44,real.size(),"cantidad de rutas /api (escrita a mano: 43 al cierre de 1.0.0, mas POST /api/portfolio/reassign-preview de 1.0.1 H02)");
+        assertEquals(45,real.size(),"cantidad de rutas /api (escrita a mano: 44 al cierre de 1.0.1, mas POST /api/requirements/{id}/closure-proposal de 1.0.2)");
     }
 
     @Test void sinSesionSoloLasPublicas()throws Exception{
@@ -270,5 +271,16 @@ class PermisosFinalesTest {
         }
         assertEquals(9,posts,"POST estadisticos y de reportes (a mano; B11b agrega POST /api/stats/records)");
         assertEquals(before,audited());
+    }
+
+    /** Propuesta de cierre de REQ (1.0.2): 401 sin sesion, 403 sin CSRF, GET 405 con Allow POST y 403 a TI. */
+    @Test void propuestaDeCierreDeRequerimiento()throws Exception{
+        var route=ROUTES.get("POST /api/requirements/{id}/closure-proposal");
+        assertEquals(401,new Browser(null).call("POST",route,true).statusCode(),"sin sesion");
+        var ti=new Browser(account("ti.final","TI"));
+        assertEquals(403,ti.call("POST",route,false).statusCode(),"sin CSRF");
+        var get=ti.call("GET",new Route(route.kind(),route.sample(),null),true);
+        assertEquals(405,get.statusCode(),"GET debe responder 405");
+        assertTrue(get.headers().allValues("Allow").stream().anyMatch(a->a.contains("POST")),"Allow POST");
     }
 }

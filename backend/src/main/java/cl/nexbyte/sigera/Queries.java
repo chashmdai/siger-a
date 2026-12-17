@@ -14,10 +14,11 @@ public class Queries {
     private final StatCompleteness completeness;
     private final Invitations invitations;
     private final CloseNotices notices;
+    private final ClosureProposalService closureProposals;
     /** Ambito receptor del Formulario (siger.formulario.pull.scope): no se cierra (Personnel.centralCloseBlockers). */
     private final String formularioScope;
-    public Queries(Db db,Access access,Attention attention,Integrations integrations,Documents documents,OriginRelease origin,StatCatalogs catalogs,IntakeRecord intake,StatValues stats,Rights rights,Lifecycle life,StatCompleteness completeness,StatEngine engine,Invitations invitations,CloseNotices notices,
-                   @org.springframework.beans.factory.annotation.Value("${siger.formulario.pull.scope:}")String formularioScope){this.formularioScope=formularioScope;this.notices=notices;this.invitations=invitations;this.completeness=completeness;this.engine=engine;this.intake=intake;this.stats=stats;this.rights=rights;this.life=life;this.db=db;this.access=access;this.attention=attention;this.integrations=integrations;this.documents=documents;this.origin=origin;this.catalogs=catalogs;}
+    public Queries(Db db,Access access,Attention attention,Integrations integrations,Documents documents,OriginRelease origin,StatCatalogs catalogs,IntakeRecord intake,StatValues stats,Rights rights,Lifecycle life,StatCompleteness completeness,StatEngine engine,Invitations invitations,CloseNotices notices,ClosureProposalService closureProposals,
+                   @org.springframework.beans.factory.annotation.Value("${siger.formulario.pull.scope:}")String formularioScope){this.formularioScope=formularioScope;this.notices=notices;this.closureProposals=closureProposals;this.invitations=invitations;this.completeness=completeness;this.engine=engine;this.intake=intake;this.stats=stats;this.rights=rights;this.life=life;this.db=db;this.access=access;this.attention=attention;this.integrations=integrations;this.documents=documents;this.origin=origin;this.catalogs=catalogs;}
     public Map<String,Object> workspace(Actor a){
         // Las carteras se consultan por /worklist. Aqui solo contexto acotado de funciones temporales:
         // TI administra todas las subrogancias (D1); supervision regional visualiza las de sedes regionales (1.0.1, P2);
@@ -252,6 +253,8 @@ public class Queries {
                 out.put("links",db.rows("SELECT l.*,c.folio AS com_folio FROM communication_link l JOIN communication c ON c.id=l.communication_id WHERE l.requirement_id=? ORDER BY l.id",id).stream().filter(l->wide||a.head(scope)||s(l,"state").equals("ADMITIDA")&&(l.get("target_case_id")==null?access.reqMain(a,r):access.caseRead(a,db.one("SELECT * FROM case_record WHERE id=?",n(l,"target_case_id"))))).toList());
                 out.put("flows",db.rows("SELECT * FROM flow_request WHERE requirement_id=? ORDER BY id",id).stream().filter(f->flowVisible(a,f)).toList());
                 out.put("reopenings",reopenings(a,r,wide));
+                var proposal=closureProposals.prepare(a,r,com);
+                if(proposal!=null)out.put("closure_proposal",proposal);
             }
             case "CAS" -> {
                 var c=access.caseForRead(a,id);scope=n(c,"scope_id");out=caseSummary(a,c);

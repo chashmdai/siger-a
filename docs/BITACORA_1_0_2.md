@@ -11,7 +11,7 @@ Autorización: ejecución integral de S01–S05 por Gerencia General; publicaci�
 | Gate | Descripción | Fecha | Estado |
 |---|---|---|---|
 | S01 | Reconocimiento, verificación de plantilla fuente y planificación | 2026-12-17 | **CERRADO** |
-| S02 | Backend: autorización, motor DOCX, validación de plantilla, descarga POST/CSRF y auditoría | 2026-12-17 | ABIERTO |
+| S02 | Backend: autorización, motor DOCX, validación de plantilla, descarga POST/CSRF y auditoría | 2026-12-17 | **CERRADO** |
 | S03 | Frontend: acción en REQ cerrado, diálogo editable y pruebas unitarias | 2026-12-17 | ABIERTO |
 | S04 | Verificación integral, auditoría, suites completas y evidencia visual | 2026-12-17 | ABIERTO |
 | S05 | Documentación, decisiones funcionales, versión 1.0.2 y publicación de `feat/1.0.2` | 2026-12-17 | ABIERTO |
@@ -30,3 +30,17 @@ Autorización: ejecución integral de S01–S05 por Gerencia General; publicaci�
 - **Arquitectura contrastada con el código real:** revisados `Access.java`, `Queries.java`, `CloseNotices.java`, `Xlsx.java`, `Api.java`, `Lifecycle.java`, `BusinessCalendar.java`, `Bootstrap.java`, `PermisosFinalesTest.java`, `RequirementDetail.tsx`, `decisionModel.ts`, `ActionDialog.tsx`, `api.ts` y `labels.ts`.
 - **Entregables de S01:** `docs/PLAN_1_0_2.md` y `docs/BITACORA_1_0_2.md`.
 - **Restricciones cumplidas:** sin cambios de código, sin migraciones, sin dependencias nuevas, `main` intacta.
+
+---
+
+## Registro de S02 — Backend (2026-12-17)
+
+- **Plantilla versionada y sustituible:** creada `backend/src/main/resources/templates/propuesta-cierre-req.docx` como copia parametrizada con 8 marcadores obligatorios (`{{FOLIO_REQ}}`, `{{CIUDAD}}`, `{{DIA}}`, `{{MES}}`, `{{ANIO}}`, `{{NOMBRE_REQUIRENTE}}`, `{{LETRAS_ART4}}`, `{{GESTIONES}}`), sin año 2026 fijo y terminando en «Atte.», manteniendo intacto el archivo fuente original (SHA-256 verificado). Propiedad externa opcional `siger.closure-proposal.template` en `application.properties`.
+- **Motor OOXML (`ClosureProposalDocx.java`):** implementado únicamente con biblioteca estándar de Java (`java.util.zip` + DOM XML con XXE deshabilitado). Reagrupa marcadores partidos en múltiples `<w:r><w:t>`, sustituye en una sola pasada (evitando expansión recursiva), clona el párrafo de lista de gestiones, agrega el bloque de firma en Cabin 11 pt negrita centrado tras «Atte.» y preserva estilos, encabezados, pies e imágenes.
+- **Servicio y API (`ClosureProposalService.java`, `Queries.java`, `Api.java`):**
+  - Autorización estricta y determinación de firmante exclusivamente en servidor (Sedes regionales, Nivel central UPR, particularidad `UPR-REQ` → Dirección efectiva de UPR con bloqueo 409 si falta, subrogancias D106–D109 con `(S)`, `SUPERVISION_REGIONAL` sola denegada).
+  - Precarga `closure_proposal` en `GET /api/detail/REQ/{id}` solo cuando el REQ está `CERRADO` y el actor tiene competencia; sugerencias construidas solo desde actuaciones vigentes, no reservadas y legibles (fecha + rótulo de `TIPO_ACTUACION`, nunca cuerpo libre ni datos de terceros).
+  - Ruta única `POST /api/requirements/{id}/closure-proposal` (CSRF, `Content-Disposition` neutro `<FOLIO>-propuesta-cierre.docx`, `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`).
+  - Auditoría `PROPUESTA_CIERRE_GENERADA` identificando actor, REQ, ámbito y autoridad firmante, sin datos personales del requirente ni contenido de gestiones.
+- **Pruebas S02 en verde:** `ClosureProposalTest` (6/6), `PermisosFinalesTest` (8/8, 45 rutas `/api` clasificadas), `InstitutionalReaderTest` (18/18), `ImmutabilityTest` (2/2), `RegionalSupervisionContinuityTest` (3/3).
+- **Restricciones cumplidas:** sin migraciones, sin dependencias nuevas, sin cambios en cierre ordinario, `CloseNotices`, `Access` ni `scripts/`.
