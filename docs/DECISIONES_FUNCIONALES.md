@@ -1,6 +1,6 @@
 # Base funcional de esta reconstruccion
 
-## Indice de decisiones D1-D111
+## Indice de decisiones D1-D112
 
 Una fila por decision: titulo, seccion donde esta su texto completo y estado. Regla de vigencia: "D1-D74 siguen
 vigentes sin cambio salvo lo que digan D44-D49 [...] y D75-D84" (seccion "Precision 0.9.2"). El texto de cada
@@ -119,6 +119,7 @@ decision no cambia; una decision nueva agrega su fila.
 | D109 | Reasignación de atención sin Caso y de cartera de Casos y tareas | Precisión 1.0.1 | vigente (P5 traslada mensajería al requirente a 1.0.2) |
 | D110 | Propuesta de cierre de requerimiento en Word (`.docx`) | Precisión 1.0.2 | vigente |
 | D111 | Presentación institucional de los avisos internos por correo | Precisión 1.0.3 | vigente con la precisión de 1.0.4 |
+| D112 | Registrar comunicaciones es una facultad transversal; la atención directa exige jefatura principal receptora | Precisión 1.0.5 | vigente |
 
 Corte de decisiones: conversacion del 7 de noviembre de 2026 con el responsable del proyecto. Los documentos de octubre son referencias, no mandatos para reproducir todas sus decisiones tecnicas. Esta lista no acredita designaciones personales, produccion o cumplimiento completo.
 
@@ -968,3 +969,9 @@ Aprobada por Gerencia General el 2026-12-17 (rama `feat/1.0.3`, sujeta a aprobac
 Aprobada por Gerencia General el 2026-12-17 (rama `feat/1.0.4` desde `feat/1.0.3`, sujeta a aprobación final; esquema 32, sin migraciones ni dependencias nuevas).
 
 - **Precisión de D111 (identidad visual institucional y logotipo embebido).** Autoriza exclusivamente la incorporación del logotipo institucional oficial horizontal de la Defensoría de la Niñez como recurso PNG local derivado del SVG oficial del Formulario Web (`backend/templates/logo-ddn.png`), incrustado mediante adjunto en línea CID (`cid:siger-logo-ddn`) sobre superficie blanca respetando proporciones y área de seguridad, con identificación textual alternativa (`alt="Defensoría de la Niñez"` y bloque textual SIGER). Siguen prohibidos las imágenes remotas, rastreadores, hojas de estilo, scripts y cualquier otra imagen embebida. Incorpora la franja institucional de ocho colores del Formulario Web (`#2FA9D7`, `#F05A30`, `#8BC53F`, `#FFE72C`, `#FAAF4C`, `#E34D7F`, `#9E1F63`, `#57585B`, expresados en `rgb()`) y la familia visual del Formulario Web en los 49 eventos y los dos avisos de Distribución (D97). `GraphMail` agrega únicamente el soporte indispensable de adjuntos binarios locales en línea (`#microsoft.graph.fileAttachment`, `isInline=true`) para mensajes HTML, sin alterar el comportamiento del transporte ni el correo en texto plano al requirente.
+
+## Precisión 1.0.5
+
+Encargo directo del responsable del 2026-12-21 (rama `feat/1.0.5` desde `feat/1.0.4`; esquema 32, sin migraciones ni cambios en las reglas de autorización).
+
+- **D112. Registrar comunicaciones es una facultad transversal; la atención directa exige jefatura principal receptora.** Registrar comunicaciones (COM_CREATE) es una facultad de ADMINISTRATIVO, PROFESIONAL, JEFATURA y DIRECCION con concesión vigente en un ámbito habilitado (`Access.registrar`, sin cambios). La adscripción institucional (`home_scope`) es una preferencia: el formulario la propone si es elegible; si no, propone el único ámbito elegible y, con varios, exige elegir uno; nunca impide registrar en un ámbito autorizado ni autoriza por sí sola. Registrar no concede facultades de distribución, gestión ni cierre, y no se extiende a funciones solo técnicas, de consulta o sin registro (TI, AUDITORIA, LECTURA, REPORTES, CONSULTA_INSTITUCIONAL, SUPERVISION_REGIONAL, DISTRIBUIDOR sin otra función). La atención directa (ATTENTION_CREATE, D98) exige además una jefatura principal receptora válida para el ámbito, determinada por la misma regla que la SOL (`Access.solDestination`); el catálogo la publica por ámbito habilitado como `attention_principal` (null si el ámbito no tiene recepción). En un ámbito sin recepción, como DAI, se registran comunicaciones pero no atenciones directas, y no se crea un REQ automáticamente. El menú, Inicio y los accesos directos `#atencion` y `#nuevo` muestran solo las acciones disponibles; sin ámbito elegible, la pantalla lo explica en vez del formulario.

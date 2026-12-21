@@ -2,7 +2,8 @@ import {useEffect, useState} from 'react';
 import {request} from '../../lib/api';
 import type {Row} from '../../lib/rows';
 import {list, number, obj, text, when} from '../../lib/rows';
-import {has, REGISTRAR_ROLES} from '../../lib/access';
+import {has} from '../../lib/access';
+import {attentionScopes, intakeScopes} from '../../lib/registration';
 import {scopeOf} from '../../lib/catalog';
 import type {Context} from '../../app/context';
 import {BOARD_DETAIL, boardRoute, reopeningRoute} from '../../app/routes';
@@ -48,16 +49,17 @@ export default function Dashboard({ctx, version}: {ctx: Context; version: number
 
   const sections = list(data, 'sections'), section = dashboardSection(sections, selected), role = section ? text(section, 'id') : '';
   const queues = list(data, 'queues').filter(q => shown(role, q));
-  const registrar = has(ctx.user, ...REGISTRAR_ROLES), operative = has(ctx.user, 'ADMINISTRATIVO', 'PROFESIONAL', 'JEFATURA', 'DIRECCION', 'DISTRIBUIDOR');
+  // D112: solo las acciones de registro realmente disponibles en los ambitos vigentes (registration.ts).
+  const attention = attentionScopes(ctx.user, ctx.catalog).length > 0, registrar = intakeScopes(ctx.user, ctx.catalog).length > 0;
   // La primera atencion es la accion principal solo de quien atiende publico; para las demas funciones es un acceso mas.
   const attends = has(ctx.user, 'ADMINISTRATIVO');
   const rows = pendingRows(queues);
 
   return <section className="dashboard">
     <PageHeader help="inicio" title={role === 'technical' ? 'Salud operativa' : today()} lead={section ? say(text(section, 'help')) : 'Consultando tus funciones vigentes…'}
-      aside={(registrar || operative) && <div className="quick-actions">
-        {registrar && <a className={'button' + (attends ? ' primary' : '')} href="#atencion"><Icon name="attention" size={18}/>Atención directa</a>}
-        {operative && <a className="button" href="#nuevo"><Icon name="inbox" size={18}/>Registrar comunicación</a>}
+      aside={(attention || registrar) && <div className="quick-actions">
+        {attention && <a className={'button' + (attends ? ' primary' : '')} href="#atencion"><Icon name="attention" size={18}/>Atención directa</a>}
+        {registrar && <a className="button" href="#nuevo"><Icon name="inbox" size={18}/>Registrar comunicación</a>}
       </div>}/>
     {data.substituting === true && <Callout tone="warn" title="Estás ejerciendo una subrogancia">Ves también las funciones del titular en sus mismos ámbitos. Tu cartera personal se mantiene separada.</Callout>}
     {sections.length > 1 && <div className="workspace-tabs segmented" role="group" aria-label="Espacios de trabajo">

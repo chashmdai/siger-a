@@ -64,6 +64,7 @@ public class Queries {
         var catalogScopes=db.rows("SELECT * FROM org_scope ORDER BY id").stream().map(x->{
             var row=new LinkedHashMap<String,Object>(x);row.put("level",b(x,"regional")?"REGIONAL":"CENTRAL");
             row.put("receives",access.destination(x)?DESTINATION_OPERATIONS:List.of());
+            row.put("attention_principal",b(x,"enabled")?attentionPrincipal(n(x,"id")):null);
             row.put("coverage",territory.coverage(n(x,"id")));return (Map<String,Object>)row;}).toList();
         Map<String,Object> result=new LinkedHashMap<>();result.put("scopes",catalogScopes);result.put("central_coverage",territory.central());
         result.put("regions",AdultIdentity.REGIONS.entrySet().stream().map(e->Map.of("code",e.getKey(),"name",e.getValue())).toList());result.put("units",db.rows("SELECT * FROM org_unit ORDER BY code"));result.put("roles",Roles.json());result.put("reports",Reports.catalog());
@@ -88,6 +89,15 @@ public class Queries {
             }
             return person;
         }).toList());return result;
+    }
+    /**
+     * Jefatura principal que recibiria una atencion directa registrada en el ambito (1.0.5, D112): la misma regla que
+     * aplica ATTENTION_CREATE (Access.solDestination). null si el ambito no tiene recepcion (rechazo funcional, 409),
+     * como DAI: ahi se registran comunicaciones, pero no atenciones directas. Otro error no se oculta.
+     */
+    Long attentionPrincipal(long scope){
+        try{return access.solDestination(new Input(Map.of("scope_id",scope))).scope();}
+        catch(Problem p){if(p.status==409)return null;throw p;}
     }
     boolean solVisible(Actor a,Map<String,Object> s){
         if(a.institutionalReader()||access.matterSol(a,s)||access.regionalSol(a,s))return true;

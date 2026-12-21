@@ -13,7 +13,7 @@ const everything: User = {id: 1, username: 'todas', name: 'Todas las funciones',
 const sentences = (key: string) => helpOf(key)?.sentences ?? [];
 
 test('cada ruta del menu tiene ayuda de dos a cuatro frases', () => {
-  const items = menuItems(menuFor(everything, 0));
+  const items = menuItems(menuFor(everything, 0, {scopes: [{id: 3, enabled: true, attention_principal: 3}]}));
   assert.equal(items.length, 18, 'todas las vistas del menu');
   for (const item of items) {
     const help = helpOf(item.path);
@@ -31,7 +31,7 @@ test('las secciones con efectos no evidentes tienen ayuda', () => {
 });
 
 test('glosario D104 en el menu y en la ayuda, con los nombres anteriores para la paleta', () => {
-  const byPath = Object.fromEntries(menuItems(menuFor(everything, 0)).map(i => [i.path, i]));
+  const byPath = Object.fromEntries(menuItems(menuFor(everything, 0, {scopes: [{id: 3, enabled: true, attention_principal: 3}]})).map(i => [i.path, i]));
   assert.equal(byPath.atencion.label, 'Atención directa');
   assert.equal(byPath.nuevo.label, 'Registrar comunicación');
   assert.equal(byPath.avisos.label, 'Notificaciones');

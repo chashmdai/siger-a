@@ -10,7 +10,9 @@ const UPR_REQ = 3, UPD = 5;
 const READS = ['ADMINISTRATIVO', 'PROFESIONAL', 'JEFATURA', 'DIRECCION', 'DISTRIBUIDOR', 'LECTURA', 'CONSULTA_INSTITUCIONAL', 'SUPERVISION_REGIONAL'];
 const user = (...grants: Grant[]): User => ({id: 9, username: 'cuenta', name: 'Cuenta Sintética', home_scope: UPR_REQ, must_change: false, grants, substitutions: [],
   can_search: grants.some(g => READS.includes(g.role))});
-const paths = (u: User, unread = 0) => menuItems(menuFor(u, unread)).map(i => i.path);
+// Catalogo sintetico: los dos ambitos tienen jefatura principal receptora (D112: attention_principal).
+const CATALOG = {scopes: [UPR_REQ, UPD].map(id => ({id, enabled: true, attention_principal: id}))};
+const paths = (u: User, unread = 0) => menuItems(menuFor(u, unread, CATALOG)).map(i => i.path);
 const READER: Grant = {role: 'CONSULTA_INSTITUCIONAL', scope: null};
 const BOARDS = ['com', 'sol', 'req', 'cas', 'flujos'];
 const PERSONAL = ['inicio', 'avisos'];
@@ -20,7 +22,7 @@ test('lector institucional puro: bandejas de expedientes, sin gestión, tareas n
   const menu = paths(user(READER));
   assert.deepEqual(menu, ['inicio', SEARCH, 'avisos', 'com', 'sol', 'req', 'cas', 'flujos']);
   for (const hidden of ['tareas', 'atencion', 'atenciones', 'nuevo', 'subrogancias', 'administracion', 'calendario', 'auditoria']) assert.ok(!menu.includes(hidden), hidden);
-  assert.deepEqual(menuFor(user(READER), 0).map(g => g.title), ['Mi trabajo', 'Expedientes']);
+  assert.deepEqual(menuFor(user(READER), 0, CATALOG).map(g => g.title), ['Mi trabajo', 'Expedientes']);
 });
 
 test('lector + Profesional: suma las bandejas del lector a su trabajo profesional', () => {
@@ -43,14 +45,14 @@ test('Dirección + consulta: mismo menú que la Dirección sola (ya ve todas las
 test('TI: solo administración, además de inicio y avisos', () => {
   const menu = paths(user({role: 'TI', scope: null}));
   assert.deepEqual(menu, [...PERSONAL, 'subrogancias', 'administracion', 'calendario', 'catalogos', 'auditoria']);
-  assert.deepEqual(menuFor(user({role: 'TI', scope: null}), 0).map(g => g.title), ['Mi trabajo', 'Administración']);
+  assert.deepEqual(menuFor(user({role: 'TI', scope: null}), 0, CATALOG).map(g => g.title), ['Mi trabajo', 'Administración']);
 });
 
 test('cuenta sin funciones: solo inicio y avisos, con el contador de no leídos', () => {
   assert.deepEqual(paths(user()), PERSONAL);
-  const avisos = menuItems(menuFor(user(), 4)).find(i => i.path === 'avisos');
+  const avisos = menuItems(menuFor(user(), 4, CATALOG)).find(i => i.path === 'avisos');
   assert.equal(avisos?.badge, 4);
-  assert.equal(menuItems(menuFor(user(), 0)).find(i => i.path === 'avisos')?.badge, undefined);
+  assert.equal(menuItems(menuFor(user(), 0, CATALOG)).find(i => i.path === 'avisos')?.badge, undefined);
 });
 
 test('buscador: solo cuentas que leen expedientes (operativas, Lectura, consulta institucional, Dirección con materia)', () => {
@@ -63,7 +65,7 @@ test('buscador: solo cuentas que leen expedientes (operativas, Lectura, consulta
   for (const [label, grants] of cases) {
     const menu = paths(user(...grants));
     assert.equal(menu[1], SEARCH, label);
-    assert.equal(menuItems(menuFor(user(...grants), 0)).find(i => i.path === SEARCH)?.label, 'Buscar persona o folio', label);
+    assert.equal(menuItems(menuFor(user(...grants), 0, CATALOG)).find(i => i.path === SEARCH)?.label, 'Buscar persona o folio', label);
   }
 });
 
@@ -80,7 +82,7 @@ test('Reportes de gestión: solo con can_report (lo decide el servidor), tambié
   const reporter: User = {...user({role: 'REPORTES', scope: null}), can_report: true};
   // E12 agrega el Explorador estadistico con la misma regla.
   assert.deepEqual(paths(reporter), ['inicio', 'avisos', 'reportes', 'estadisticas']);
-  assert.ok(menuFor(reporter, 0).some(g => g.title === 'Análisis'));
+  assert.ok(menuFor(reporter, 0, CATALOG).some(g => g.title === 'Análisis'));
   // Una concesion que no rige (can_report falso) no muestra la entrada; TI nunca la tiene.
   assert.ok(!paths(user({role: 'REPORTES', scope: null})).includes('reportes'));
   assert.ok(!paths(user({role: 'TI', scope: null})).includes('reportes'));
@@ -94,7 +96,7 @@ test('Explorador estadístico (E12): solo con can_report, junto a Reportes de ge
   const menu = paths(reporter);
   assert.ok(menu.includes('estadisticas'));
   assert.equal(menu.indexOf('estadisticas'), menu.indexOf('reportes') + 1);
-  assert.equal(menuItems(menuFor(reporter, 0)).find(i => i.path === 'estadisticas')?.label, 'Explorador estadístico');
+  assert.equal(menuItems(menuFor(reporter, 0, CATALOG)).find(i => i.path === 'estadisticas')?.label, 'Explorador estadístico');
   for (const grants of [[{role: 'TI', scope: null}], [{role: 'REPORTES', scope: null}], [{role: 'GESTION_ESTADISTICA', scope: null}], [READER], [{role: 'AUDITORIA', scope: UPR_REQ}],
     [{role: 'DIRECCION', scope: UPD}]] as Grant[][]) assert.ok(!paths(user(...grants)).includes('estadisticas'), grants.map(g => g.role).join('+'));
 });

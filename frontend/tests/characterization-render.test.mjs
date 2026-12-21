@@ -22,7 +22,7 @@ before(async () => {
 after(async () => {await vite?.close();});
 
 const item = (code, label, extra = {}) => ({code, label, parent_code: null, level: 1, selectable: true, description: null, ...extra});
-const CATALOG = {regions: [], people: [], scopes: [{id: 3, code: 'UPR', name: 'Unidad de Protección', enabled: true}],
+const CATALOG = {regions: [], people: [], scopes: [{id: 3, code: 'UPR', name: 'Unidad de Protección', enabled: true, attention_principal: 3}],
   stat_catalogs: {catalogs: [
     {catalog: 'TIPO_SOLICITUD', label: 'Tipo de solicitud', version: {id: 11}, items: [item('VULNERACION', 'Vulneración de derechos'), item('CONSULTA', 'Consulta u orientación', {description: 'Pide información u orientación, sin antecedentes de vulneración.'})]},
     {catalog: 'TIPO_REQUIRENTE', label: 'Tipo de requirente', version: {id: 12}, items: [item('NNA', 'Niño, niña o adolescente')]},
@@ -30,7 +30,7 @@ const CATALOG = {regions: [], people: [], scopes: [{id: 3, code: 'UPR', name: 'U
     {catalog: 'TIPO_ACTUACION', label: 'Tipo de actuación', version: {id: 14}, items: [item('OFICIO', 'Oficio', {description: 'Se clasifica por su propósito: Oficio solo si no corresponde a otro tipo.'})]},
   ], special: [{code: 'SIN_INFORMACION', label: 'Sin información'}, {code: 'NO_DECLARADO', label: 'No declarado'}, {code: 'NO_APLICA', label: 'No aplica'}]},
   stat_completeness: {intake: ['TIPO_SOLICITUD', 'TIPO_REQUIRENTE', 'VIA_INGRESO'], vulnerability: [], duplicate: ['TIPO_SOLICITUD', 'TIPO_REQUIRENTE', 'VIA_INGRESO']}};
-const ctx = {user: {id: 5, name: 'Rosa Registro', home_scope: 3, grants: [{role: 'REGISTRO', scope: 3}]}, catalog: CATALOG, act: () => {}, go: () => {}, reload: () => {}, message: () => {}};
+const ctx = {user: {id: 5, name: 'Rosa Registro', home_scope: 3, grants: [{role: 'ADMINISTRATIVO', scope: 3}]}, catalog: CATALOG, act: () => {}, go: () => {}, reload: () => {}, message: () => {}};
 const visible = html => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
 const CODES = /\b(VULNERACION|CONSULTA|PRESENCIAL|INTEGRANTE_DEFENSORIA|SIN_INFORMACION|NO_DECLARADO|NO_APLICA|TIPO_SOLICITUD|TIPO_REQUIRENTE|VIA_INGRESO|INFORMADO|PENDIENTE|FUNCIONARIO|SISTEMA|RETROSPECTIVA|OFICIO)\b/;
 const variable = (v, label, state = 'PENDIENTE', code = null, extra = {}) => ({variable: v, label, state, code, value_label: code ? 'Niño, niña o adolescente' : null, catalog_current: true, proposal: null, origin: code ? 'FUNCIONARIO' : null, history: [], ...extra});

@@ -24,10 +24,10 @@ before(async () => {
 });
 after(async () => {await vite?.close();});
 
-const CATALOG = {regions: [], people: [{id: 5, name: 'Rosa Registro'}], scopes: [{id: 3, code: 'UPR', name: 'Unidad de Protección', enabled: true}],
+const CATALOG = {regions: [], people: [{id: 5, name: 'Rosa Registro'}], scopes: [{id: 3, code: 'UPR', name: 'Unidad de Protección', enabled: true, attention_principal: 3}],
   stat_catalogs: {catalogs: [{catalog: 'RELACION', version: {id: 3}, items: [{code: 'MADRE', label: 'Madre', selectable: true, level: 1}, {code: 'OTRO_FAMILIAR', label: 'Otro familiar', selectable: true, level: 1}]},
     {catalog: 'TIPO_INSTITUCION', version: {id: 4}, items: [{code: 'EDUCACION', label: 'Establecimiento educativo', selectable: true, level: 1}]}]}};
-const ctx = {user: {id: 5, name: 'Rosa Registro', home_scope: 3, grants: [{role: 'REGISTRO', scope: 3}]}, catalog: CATALOG, act: () => {}, go: () => {}, reload: () => {}, message: () => {}};
+const ctx = {user: {id: 5, name: 'Rosa Registro', home_scope: 3, grants: [{role: 'ADMINISTRATIVO', scope: 3}]}, catalog: CATALOG, act: () => {}, go: () => {}, reload: () => {}, message: () => {}};
 /** Texto visible: sin etiquetas ni atributos (los codigos pueden ir en value, nunca a la vista). */
 const visible = html => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
 const CODES = /\b(MADRE|OTRO_FAMILIAR|EDUCACION|DOCUMENTO_EXTRANJERO|NO_DISPONIBLE|REQUIRENTE|OTRA_PERSONA|ACOMPANANTE)\b/;

@@ -175,7 +175,7 @@ export default function App() {
   // D105: tras leer una notificacion, la insignia se actualiza de inmediato (ademas de la consulta de cada minuto).
   const notices = () => {void api.request<{unread: number}>('/notices/unread').then(v => setUnread(v.unread)).catch(() => {});};
   const ctx: Context = {user, catalog, act: setAction, go, reload, message, notices};
-  const groups = menuFor(user, unread);
+  const groups = menuFor(user, unread, catalog);
   let content;
   if (isDetail) content = detail ? <Detail kind={kind} row={detail} ctx={ctx} reopeningId={reopeningTarget(route)}/> : error ? null : <div className="detail-loading" role="status" aria-label="Cargando ficha"><Skeleton title lines={2}/><span className="skeleton block"/><Skeleton lines={4}/></div>;
   else if (BOARDS.includes(view)) content = <WorkspaceList key={view} kind={view} initialFilter={filter} ctx={ctx} version={tick}/>;

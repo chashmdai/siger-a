@@ -47,7 +47,9 @@ en su Coordinadora. `Access.solDestination` la aplica en los cinco usos: `COM_RO
 redistribución), `FLOW_REQUEST` (colaboración, transferencia y derivación), `ATTENTION_SEND` a jefatura y el
 principal de `ATTENTION_CREATE`. Una unidad sin recepción se rechaza con «La dependencia no tiene recepción de SOL
 habilitada.» y sin escrituras. El catálogo publica por ámbito `level`, `state` y `receives` (todas las sedes, también
-proyectadas y cerradas) y `regions`. `NATIONAL_MATTERS` (UPR, UPD y UEP) y UPR-REQ no dependen de `org_unit`.
+proyectadas y cerradas), `attention_principal` (1.0.5, D112: el principal que `solDestination` daría a
+`ATTENTION_CREATE` en un ámbito habilitado; null si no hay recepción, como DAI, o si el ámbito no está habilitado;
+`Queries.attentionPrincipal`, `RegistrationScopesTest`) y `regions`. `NATIONAL_MATTERS` (UPR, UPD y UEP) y UPR-REQ no dependen de `org_unit`.
 
 ## Cierre
 

@@ -56,7 +56,8 @@ export function pendingLink(user: User, variable: string, pending = 1): {href: s
   const kind = boardFor(variable);
   if (!kind) return null;
   if (pending === 0) return {href: null, text: NO_PENDING_TEXT};
-  const has = menuItems(menuFor(user, 0)).some(i => i.path === kind);
+  // Solo se consultan las bandejas com y req, que no dependen del catalogo (D112 afecta solo las acciones de registro).
+  const has = menuItems(menuFor(user, 0, {})).some(i => i.path === kind);
   if (!has) return {href: null, text: NO_BOARD_TEXT + '.'};
   return {href: '#' + boardRoute(kind, PENDING_FILTER), text: kind === 'com' ? 'Ver las comunicaciones con datos pendientes' : 'Ver los requerimientos con datos pendientes'};
 }

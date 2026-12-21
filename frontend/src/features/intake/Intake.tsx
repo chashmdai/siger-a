@@ -4,7 +4,7 @@ import {command, discardDraft, draftDocuments, stageIntakeDocument} from '../../
 import type {Result} from '../../lib/api';
 import type {Row} from '../../lib/rows';
 import {localTime, number, text, when} from '../../lib/rows';
-import {registersAt} from '../../lib/access';
+import {attentionScopes, intakeScopes, resolveScope} from '../../lib/registration';
 import {scopeOf, scopes} from '../../lib/catalog';
 import {CHANNELS} from '../../lib/fields';
 import {CHANNEL_LABELS, labeled} from '../../lib/labels';
@@ -43,7 +43,7 @@ function Section({n, children, lead}: {n: number; children: ReactNode; lead?: Re
  * La clave de operacion se conserva mientras la pantalla siga abierta, para reintentos seguros.
  */
 export default function Intake({ctx, completed}: {ctx: Context; completed: (r: Result) => void}) {
-  const [scope, setScope] = useState(String(ctx.user.home_scope)), [channel, setChannel] = useState('PRESENCIAL'), [received, setReceived] = useState(localTime());
+  const [scopeChoice, setScope] = useState(''), [channel, setChannel] = useState('PRESENCIAL'), [received, setReceived] = useState(localTime());
   const [values, setValues] = useState<Record<string, string>>({subject: '', body: ''});
   const [intake, setIntake] = useState<IntakeData>(emptyIntake), [kind, setKind] = useState<PresenterKind>('PERSONA');
   // Caracterizacion del ingreso (E09): opcional; sin listado vigente no aparece. Lo minimo sigue siendo asunto y relato.
@@ -57,7 +57,9 @@ export default function Intake({ctx, completed}: {ctx: Context; completed: (r: R
     void draftDocuments().then(d => {if (live) setDrafts(d);}).catch(e => {if (live) setError((e as Error).message);});
     return () => {live = false;};
   }, [ctx.user.id]);
-  const allowed = scopes(ctx.catalog, s => registersAt(ctx.user, number(s, 'id')));
+  // D112: ambitos con funcion de registro vigente; la adscripcion es una preferencia, no un requisito (registration.ts).
+  const eligible = intakeScopes(ctx.user, ctx.catalog), scope = resolveScope(scopeChoice, ctx.user.home_scope, eligible);
+  const allowed = scopes(ctx.catalog, s => eligible.includes(number(s, 'id')));
   const change = (field: string, value: string) => setValues(v => ({...v, [field]: value}));
   const codes = statCodes(ctx.catalog);
   const problems = intakeProblems(intake, kind, {}, codes);
@@ -67,6 +69,7 @@ export default function Intake({ctx, completed}: {ctx: Context; completed: (r: R
 
   async function prepare() {
     if (!file) return;
+    if (!scope) {setError('Selecciona el ámbito de captura antes de preparar adjuntos.'); return;}
     setBusy(true);
     setError('');
     try {
@@ -97,6 +100,7 @@ export default function Intake({ctx, completed}: {ctx: Context; completed: (r: R
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (file) {setError('Prepara el archivo elegido o retíralo antes de confirmar el ingreso.'); return;}
+    if (!eligible.includes(Number(scope))) {setError('Selecciona el ámbito de captura.'); return;}
     if (Object.keys(problems).length) {setAttempted(true); setError('Revisa los datos marcados. Puedes dejarlos en blanco si aún no se conocen.'); return;}
     // La caracterizacion se revisa con el canal elegido al final (cambiar el canal cambia la via derivada).
     const statVars = newRecordVars(ctx.catalog, channel), statIssue = statProblems(statVars, stat, [])[0];
@@ -116,10 +120,16 @@ export default function Intake({ctx, completed}: {ctx: Context; completed: (r: R
     return <label><span>{label}{required && <span className="required-mark" aria-hidden="true">*</span>}</span><input type={type} required={required} maxLength={max} value={values[name]} onChange={e => change(name, e.target.value)}/>{help && <small>{help}</small>}</label>;
   }
 
+  // Acceso directo por #nuevo sin ambito elegible (D112): se explica en vez de mostrar un formulario que el servidor rechazaria.
+  if (eligible.length === 0) return <>
+    <PageHeader help="nuevo" eyebrow={<><Icon name="inbox" size={14}/>Comunicación externa</>} title="Registrar comunicación" lead="Registra lo recibido tal como llegó, pendiente de distribución."/>
+    <Callout tone="info" title="Sin función de registro vigente">Registrar comunicaciones requiere una función Administrativa, Profesional, de Jefatura o de Dirección vigente en un ámbito habilitado.</Callout>
+  </>;
+
   return <>
     <PageHeader help="nuevo" eyebrow={<><Icon name="inbox" size={14}/>Comunicación externa</>} title="Registrar comunicación"
       lead="Registra lo recibido tal como llegó. Se crea solo la Comunicación (COM), pendiente de distribución."/>
-    <Callout title="¿Estás atendiendo directamente a una persona?">Usa <a href="#atencion">Atención directa</a>: crea la Comunicación (COM) y el Requerimiento (REQ) desde el primer registro y permite continuar la ficha.</Callout>
+    {attentionScopes(ctx.user, ctx.catalog).length > 0 && <Callout title="¿Estás atendiendo directamente a una persona?">Usa <a href="#atencion">Atención directa</a>: crea la Comunicación (COM) y el Requerimiento (REQ) desde el primer registro y permite continuar la ficha.</Callout>}
     <div className="intake-layout">
       <nav className="intake-index" aria-label="Secciones del ingreso">
         <ol>{SECTIONS.map(([id, title], i) => <li key={id}><a href={'#ingreso-' + id} onClick={e => {e.preventDefault(); document.getElementById('ingreso-' + id)?.scrollIntoView({behavior: 'smooth', block: 'start'});}}><span className="section-number" aria-hidden="true">{i + 1}</span>{title}</a></li>)}</ol>
@@ -128,7 +138,7 @@ export default function Intake({ctx, completed}: {ctx: Context; completed: (r: R
         <fieldset disabled={busy}>
           <Section n={1}>
             <div className="form-grid">
-              <label><span>Ámbito de captura<span className="required-mark" aria-hidden="true">*</span></span><select required disabled={selected.length > 0} value={scope} onChange={e => setScope(e.target.value)}>{allowed.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}</select>{selected.length > 0 && <small>Los adjuntos preparados pertenecen a este ámbito. Desmárcalos antes de cambiarlo.</small>}</label>
+              <label><span>Ámbito de captura<span className="required-mark" aria-hidden="true">*</span></span><select required disabled={selected.length > 0} value={scope} onChange={e => setScope(e.target.value)}>{scope === '' && <option value="">Selecciona un ámbito</option>}{allowed.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}</select>{selected.length > 0 && <small>Los adjuntos preparados pertenecen a este ámbito. Desmárcalos antes de cambiarlo.</small>}</label>
               <label><span>Fecha y hora de recepción<span className="required-mark" aria-hidden="true">*</span></span><input type="datetime-local" value={received} required onChange={e => setReceived(e.target.value)}/></label>
             </div>
             <ChipRadios legend="Canal real" value={channel} options={labeled(CHANNELS, CHANNEL_LABELS)} onChange={setChannel}/>
@@ -148,7 +158,7 @@ export default function Intake({ctx, completed}: {ctx: Context; completed: (r: R
           <Section n={5} lead="Se preparan en almacenamiento privado y se incorporan con la COM al confirmar. Siempre quedan en cuarentena.">
             <div className="file-picker">
               <input type="file" key={fileEpoch} aria-label="Original, máximo 25 MiB" onChange={e => {setFile(e.target.files?.[0] ?? null); uploadKey.current = crypto.randomUUID();}}/>
-              <button type="button" disabled={!file} onClick={() => void prepare()}><Icon name="upload" size={18}/>Preparar adjunto</button>
+              <button type="button" disabled={!file || !scope} onClick={() => void prepare()}><Icon name="upload" size={18}/>Preparar adjunto</button>
               {file && <button type="button" className="ghost" onClick={clearFile}>Retirar archivo elegido</button>}
             </div>
             {drafts.length > 0 && <>

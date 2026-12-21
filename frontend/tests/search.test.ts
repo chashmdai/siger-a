@@ -32,7 +32,7 @@ test('la ruta nunca contiene el término: siempre #buscar, sin parámetros', () 
     assert.equal(entry.route, SEARCH_ROUTE);
   }
   const reader = {id: 1, username: 'x', name: 'X', home_scope: 1, must_change: false, grants: [{role: 'LECTURA', scope: 1}], substitutions: [], can_search: true};
-  assert.equal(menuItems(menuFor(reader, 0)).find(i => i.path.startsWith('buscar'))?.path, 'buscar');
+  assert.equal(menuItems(menuFor(reader, 0, {})).find(i => i.path.startsWith('buscar'))?.path, 'buscar');
 });
 
 test('estado en la pestaña: filtros conservados al volver de una ficha y borrados al cerrar sesión', () => {

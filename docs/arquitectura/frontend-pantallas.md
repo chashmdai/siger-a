@@ -6,7 +6,10 @@ temas y tipografía: `frontend-diseno.md`. Índice: `docs/ARQUITECTURA.md`. Deci
 ## Armazón
 
 `app/Shell.tsx`: carril (`--rail-*`) con el emblema sobre su placa, navegación de `app/menu.ts` (grupos Mi trabajo,
-Atención ciudadana, Expedientes, Análisis y Administración; mismas condiciones de visibilidad), y el menú de sesión
+Atención ciudadana, Expedientes, Análisis y Administración; mismas condiciones de visibilidad; «Atención directa» y
+«Registrar comunicación», en el menú y en Inicio, solo con ámbitos elegibles de `lib/registration.ts`, D112, que
+también fija el ámbito de `Attention.tsx` e `Intake.tsx`: la adscripción si es elegible, el único elegible o una
+elección explícita; sin ámbito elegible, `#atencion` y `#nuevo` lo explican), y el menú de sesión
 (popover nativo) con apariencia, «Actualizar mis permisos», «Cerrar sesión», versión y commit de compilación. El pie
 del carril muestra el nombre completo y hasta tres líneas de funciones; el menú se abre sobre el botón. La barra
 de contexto abre la paleta Ctrl+K. Bajo 1080 px el carril es un cajón (`<dialog>`). `PageHeader` no dibuja rótulos

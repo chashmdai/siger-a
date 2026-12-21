@@ -4,7 +4,7 @@ import {command, request} from '../../lib/api';
 import type {Result} from '../../lib/api';
 import type {Row} from '../../lib/rows';
 import {bool, list, localTime, number, obj, text, when} from '../../lib/rows';
-import {registersAt} from '../../lib/access';
+import {attentionScopes, intakeScopes, resolveScope} from '../../lib/registration';
 import {nameOf, scopeOf, scopes} from '../../lib/catalog';
 import {CHANNELS} from '../../lib/fields';
 import {CHANNEL_LABELS, labeled} from '../../lib/labels';
@@ -54,7 +54,7 @@ export default function Attention({ctx, row, completed}: {ctx: Context; row?: Ro
   const saved = row ? obj(info, 'form') : {};
   const [form, setForm] = useState<AttentionData>(() => prepareFicha(saved));
   const [touched, setTouched] = useState<Set<string>>(() => new Set()), [attempted, setAttempted] = useState(false);
-  const [editing, setEditing] = useState(isNew), [scope, setScope] = useState(String(ctx.user.home_scope)), [channel, setChannel] = useState('PRESENCIAL'), [received, setReceived] = useState(localTime());
+  const [editing, setEditing] = useState(isNew), [scopeChoice, setScope] = useState(''), [channel, setChannel] = useState('PRESENCIAL'), [received, setReceived] = useState(localTime());
   const [step, setStep] = useState(1), [dirty, setDirty] = useState(false), [reason, setReason] = useState(''), [error, setError] = useState(''), [busy, setBusy] = useState(false), [uncertain, setUncertain] = useState(false), [preview, setPreview] = useState<Row | null>(null);
   const [attachments, setAttachments] = useState<string[]>([]), [unprepared, setUnprepared] = useState(false), [contextOpen, setContextOpen] = useState(false);
   // Caracterizacion del ingreso (E09): opcional; solo variables con listado vigente; la atencion urgente no la exige.
@@ -65,6 +65,8 @@ export default function Attention({ctx, row, completed}: {ctx: Context; row?: Ro
   const pending = useRef<Pending | null>(null);
   const top = useRef<HTMLDivElement>(null);
   const canRead = isNew || bool(info, 'can_read'), editable = isNew || bool(info, 'can_edit');
+  // D112: solo ambitos con funcion de registro y jefatura principal receptora; la adscripcion es una preferencia (registration.ts).
+  const eligible = attentionScopes(ctx.user, ctx.catalog), scope = resolveScope(scopeChoice, ctx.user.home_scope, eligible);
 
   // Proteccion de cambios sin guardar: cierre de pestana, navegacion interna y enlaces.
   useEffect(() => {
@@ -135,7 +137,7 @@ export default function Attention({ctx, row, completed}: {ctx: Context; row?: Ro
       const where = Math.min(...marked.map(problemStep));
       setAttempted(true); setError(`Revisa los datos marcados en ${STEPS[where - 1].title}. Puedes dejarlos en blanco si aún no se conocen.`); goStep(where); return;
     }
-    if (isNew && (!scope || !received || Number.isNaN(new Date(received).getTime()))) {setContextOpen(true); setError('Selecciona el ámbito y una fecha de recepción válida.'); goStep(1); return;}
+    if (isNew && (!eligible.includes(Number(scope)) || !received || Number.isNaN(new Date(received).getTime()))) {setContextOpen(true); setError('Selecciona el ámbito y una fecha de recepción válida.'); goStep(1); return;}
     const statVars = newRecordVars(ctx.catalog, channel), statIssue = isNew ? statProblems(statVars, stat, [])[0] : undefined, statBlock = isNew ? statPayload(statVars, stat) : undefined;
     if (statIssue) {setContextOpen(true); setError('Caracterización del ingreso: ' + statIssue); goStep(1); return;}
     if (!isNew && !reason.trim()) {setError('Indica el motivo de la complementación.'); return;}
@@ -171,12 +173,20 @@ export default function Attention({ctx, row, completed}: {ctx: Context; row?: Ro
     <Handoffs info={info} row={row!} ctx={ctx}/>
   </Panel>;
 
+  // Acceso directo por #atencion sin ambito elegible (D112): se explica en vez de mostrar un formulario que el servidor rechazaria.
+  if (isNew && eligible.length === 0) return <section className="attention attention-new">
+    <PageHeader help="atencion" title="Atención directa" lead="Primer contacto atendido en el momento. Crea la Comunicación (COM) y el Requerimiento (REQ) con su jefatura principal."/>
+    {intakeScopes(ctx.user, ctx.catalog).length > 0
+      ? <Callout tone="info" title="Tus ámbitos no reciben atenciones directas">Ninguno de tus ámbitos vigentes tiene una jefatura principal receptora. Puedes <a href="#nuevo">registrar la comunicación</a> para su distribución.</Callout>
+      : <Callout tone="info" title="Sin función de registro vigente">Registrar atenciones directas requiere una función Administrativa, Profesional, de Jefatura o de Dirección vigente en un ámbito habilitado.</Callout>}
+  </section>;
+
   // Contexto del ingreso (0.9.4): sus valores por omision (tu ambito, ahora, presencial) se ven en una linea y se cambian al abrirla.
-  const contextSummary = [CHANNEL_LABELS[channel] ?? channel, scopeOf(ctx.catalog, Number(scope)), received ? when(new Date(received).getTime()) : 'sin fecha'].join(' · ');
-  const intakeContext = isNew ? <Fold title="Contexto del ingreso" icon="inbox" hint={contextSummary.replace(/\.$/, '') + '. Cámbialo si no corresponde.'} open={contextOpen}>
+  const contextSummary = [CHANNEL_LABELS[channel] ?? channel, scope ? scopeOf(ctx.catalog, Number(scope)) : 'ámbito por elegir', received ? when(new Date(received).getTime()) : 'sin fecha'].join(' · ');
+  const intakeContext = isNew ? <Fold title="Contexto del ingreso" icon="inbox" hint={contextSummary.replace(/\.$/, '') + '. Cámbialo si no corresponde.'} open={contextOpen || scope === ''}>
     <FormSection title="Contexto del ingreso" icon="inbox" lead="La identidad y las facultades de quien registra provienen de su sesión; no se elige un rol para obtener permisos.">
     <div className="form-grid">
-      <LabeledField label="Ámbito donde se atiende" required><select required value={scope} onChange={e => {setScope(e.target.value); setAttachments([]); setDirty(true);}}>{scopes(ctx.catalog, s => registersAt(ctx.user, number(s, 'id'))).map(o => <option key={o.value} value={o.value}>{o.label}</option>)}</select></LabeledField>
+      <LabeledField label="Ámbito donde se atiende" required><select required value={scope} onChange={e => {setScope(e.target.value); setAttachments([]); setDirty(true);}}>{scope === '' && <option value="">Selecciona un ámbito</option>}{scopes(ctx.catalog, s => eligible.includes(number(s, 'id'))).map(o => <option key={o.value} value={o.value}>{o.label}</option>)}</select></LabeledField>
       <LabeledField label="Recepción efectiva" required><input type="datetime-local" required value={received} onChange={e => {setReceived(e.target.value); setDirty(true);}}/></LabeledField>
     </div>
     <ChipRadios legend="Canal" value={channel} options={labeled(CHANNELS, CHANNEL_LABELS)} onChange={v => {setChannel(v); setDirty(true);}}/>
@@ -240,7 +250,8 @@ export default function Attention({ctx, row, completed}: {ctx: Context; row?: Ro
               <LabeledField label="Motivo de esta complementación o rectificación" required help="Queda registrado junto a la nueva versión."><input required maxLength={2000} value={reason} onChange={e => {setReason(e.target.value); setDirty(true);}}/></LabeledField>
             </section>}
           </fieldset>
-          {isNew && <PreparedFiles ctx={ctx} scope={Number(scope)} selected={attachments} select={v => {setAttachments(v); setDirty(true);}} disabled={locked} pendingFile={setUnprepared}/>}
+          {isNew && (scope ? <PreparedFiles ctx={ctx} scope={Number(scope)} selected={attachments} select={v => {setAttachments(v); setDirty(true);}} disabled={locked} pendingFile={setUnprepared}/>
+            : <Callout tone="info" title="Adjuntos">Selecciona el ámbito donde se atiende, en Contexto del ingreso, para preparar adjuntos.</Callout>)}
           {error && <ErrorMessage>{error}</ErrorMessage>}
           {uncertain && <Callout tone="warn" title="No se conoce el resultado">Reintenta con la misma clave, sin modificar la captura. No se generará un segundo ingreso.</Callout>}
         </div>

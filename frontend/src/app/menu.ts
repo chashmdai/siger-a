@@ -1,5 +1,7 @@
 import type {User} from '../lib/access';
 import {has} from '../lib/access.ts';
+import type {Row} from '../lib/rows';
+import {attentionScopes, intakeScopes} from '../lib/registration.ts';
 import type {IconName} from '../components/Icon';
 
 /** aliases: nombres anteriores de la vista (D104), para que la paleta la siga encontrando. */
@@ -8,9 +10,10 @@ export type MenuGroup = {title: string; items: MenuItem[]};
 
 /**
  * Navegacion segun funciones vigentes, agrupada por el tipo de trabajo. Ocultar una entrada no
- * reemplaza la autorizacion del servidor.
+ * reemplaza la autorizacion del servidor. Las acciones de registro (D112) dependen ademas de los ambitos del catalogo:
+ * Atencion directa solo con un ambito con jefatura principal receptora; Registrar comunicacion, con cualquier ambito de registro.
  */
-export function menuFor(user: User, unread: number): MenuGroup[] {
+export function menuFor(user: User, unread: number, catalog: Row): MenuGroup[] {
   const management = has(user, 'JEFATURA', 'DIRECCION');
   const operative = has(user, 'ADMINISTRATIVO', 'PROFESIONAL', 'JEFATURA', 'DIRECCION', 'DISTRIBUIDOR');
   // La consulta institucional (D4) y la supervision territorial nacional (1.0.1) leen bandejas de expedientes sin gestion.
@@ -26,8 +29,8 @@ export function menuFor(user: User, unread: number): MenuGroup[] {
       [{path: 'avisos', label: 'Notificaciones', icon: 'bell', badge: unread || undefined, hint: 'Notificaciones internas de SIGER', aliases: ['Mis avisos', 'Avisos internos']}, true],
     ]],
     ['Atención ciudadana', [
-      [{path: 'atencion', label: 'Atención directa', icon: 'attention', hint: 'Primer contacto atendido en el momento (crea COM y REQ)', aliases: ['Nueva atención', 'Primera atención']}, has(user, 'ADMINISTRATIVO', 'PROFESIONAL', 'JEFATURA', 'DIRECCION')],
-      [{path: 'nuevo', label: 'Registrar comunicación', icon: 'inbox', hint: 'Comunicación recibida para su distribución (solo COM)', aliases: ['Ingreso por clasificar']}, operative],
+      [{path: 'atencion', label: 'Atención directa', icon: 'attention', hint: 'Primer contacto atendido en el momento (crea COM y REQ)', aliases: ['Nueva atención', 'Primera atención']}, attentionScopes(user, catalog).length > 0],
+      [{path: 'nuevo', label: 'Registrar comunicación', icon: 'inbox', hint: 'Comunicación recibida para su distribución (solo COM)', aliases: ['Ingreso por clasificar']}, intakeScopes(user, catalog).length > 0],
     ]],
     ['Expedientes', [
       [{path: 'com', label: 'Comunicaciones', icon: 'mail'}, read],
