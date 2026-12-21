@@ -59,6 +59,10 @@ export default function Intake({ctx, completed}: {ctx: Context; completed: (r: R
   }, [ctx.user.id]);
   // D112: ambitos con funcion de registro vigente; la adscripcion es una preferencia, no un requisito (registration.ts).
   const eligible = intakeScopes(ctx.user, ctx.catalog), scope = resolveScope(scopeChoice, ctx.user.home_scope, eligible);
+  // El primer ambito resuelto queda fijado: una recarga del catalogo no lo cambia sin aviso (si deja de ser elegible, queda por elegir).
+  useEffect(() => {if (!scopeChoice && scope) setScope(scope);}, [scopeChoice, scope]);
+  // Con adjuntos marcados el ambito no se cambia, salvo que el anterior haya dejado de ser elegible.
+  const scopeLocked = selected.length > 0 && scope !== '';
   const allowed = scopes(ctx.catalog, s => eligible.includes(number(s, 'id')));
   const change = (field: string, value: string) => setValues(v => ({...v, [field]: value}));
   const codes = statCodes(ctx.catalog);
@@ -138,7 +142,7 @@ export default function Intake({ctx, completed}: {ctx: Context; completed: (r: R
         <fieldset disabled={busy}>
           <Section n={1}>
             <div className="form-grid">
-              <label><span>Ámbito de captura<span className="required-mark" aria-hidden="true">*</span></span><select required disabled={selected.length > 0} value={scope} onChange={e => setScope(e.target.value)}>{scope === '' && <option value="">Selecciona un ámbito</option>}{allowed.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}</select>{selected.length > 0 && <small>Los adjuntos preparados pertenecen a este ámbito. Desmárcalos antes de cambiarlo.</small>}</label>
+              <label><span>Ámbito de captura<span className="required-mark" aria-hidden="true">*</span></span><select required disabled={scopeLocked} value={scope} onChange={e => {setScope(e.target.value); setSelected([]);}}>{scope === '' && <option value="">Selecciona un ámbito</option>}{allowed.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}</select>{scopeLocked && <small>Los adjuntos preparados pertenecen a este ámbito. Desmárcalos antes de cambiarlo.</small>}{selected.length > 0 && !scopeLocked && <small>El ámbito anterior ya no está disponible. Al elegir otro se desmarcan los adjuntos; los preparados se conservan.</small>}</label>
               <label><span>Fecha y hora de recepción<span className="required-mark" aria-hidden="true">*</span></span><input type="datetime-local" value={received} required onChange={e => setReceived(e.target.value)}/></label>
             </div>
             <ChipRadios legend="Canal real" value={channel} options={labeled(CHANNELS, CHANNEL_LABELS)} onChange={setChannel}/>

@@ -80,9 +80,33 @@ class RegistrationScopesTest {
         long ugi=scope("UGI");String who=staff("administrativo.adscrito.sintetico",scope("UPR-REQ"),"ADMINISTRATIVO",ugi);
         assertNotNull(run(who,"COM_CREATE",com(ugi)).id());
         long req=run(who,"ATTENTION_CREATE",attention(ugi)).id();
-        assertEquals(ugi,n(db.one("SELECT principal_scope FROM requirement WHERE id=?",req),"principal_scope"));
+        assertScopes(req,ugi,ugi,ugi);
         // La adscripcion sola no autoriza: registrar en UPR-REQ sigue rechazado (403).
         assertEquals(403,assertThrows(Problem.class,()->run(who,"COM_CREATE",com(scope("UPR-REQ")))).status);
+    }
+
+    /** origin_scope de la COM, principal_scope y attention_scope del REQ creado por ATTENTION_CREATE. */
+    void assertScopes(long req,long origin,long principal,long attention){
+        var r=db.one("SELECT r.principal_scope,r.attention_scope,c.origin_scope FROM requirement r JOIN communication c ON c.id=r.communication_id WHERE r.id=?",req);
+        assertEquals(origin,n(r,"origin_scope"),"origin_scope");
+        assertEquals(principal,n(r,"principal_scope"),"principal_scope");
+        assertEquals(attention,n(r,"attention_scope"),"attention_scope");
+    }
+
+    @Test void sedeRegionalSeRecibeASiMismaEnElCatalogoYEnLaAtencion(){
+        long reg=scope("REG-DEMO");
+        assertEquals(reg,catalogScopes("ti").get(reg).get("attention_principal"));
+        db.update("UPDATE staff SET must_change=FALSE WHERE username='profesional.regional'");
+        long req=run("profesional.regional","ATTENTION_CREATE",attention(reg)).id();
+        assertScopes(req,reg,reg,reg);
+        long com=run("profesional.regional","COM_CREATE",com(reg)).id();
+        assertEquals(reg,n(db.one("SELECT origin_scope FROM communication WHERE id=?",com),"origin_scope"));
+    }
+
+    @Test void areaSubordinadaRegistraConLaDireccionDeSuUnidadComoPrincipal(){
+        long area=scope("UPD-EDU");String who=staff("profesional.area.sintetico",scope("UPR-REQ"),"PROFESIONAL",area);
+        long req=run(who,"ATTENTION_CREATE",attention(area)).id();
+        assertScopes(req,area,scope("UPD"),area);
     }
 
     @Test void rolesSinFacultadDeRegistroSiguenRechazados(){

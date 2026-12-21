@@ -24,8 +24,8 @@ test('administrativo adscrito a un ámbito distinto del autorizado: se seleccion
   assert.deepEqual(intakeScopes(u, CATALOG), [UGI]);
   assert.deepEqual(attentionScopes(u, CATALOG), [UGI]);
   assert.equal(resolveScope('', u.home_scope, intakeScopes(u, CATALOG)), String(UGI));
-  // Un valor previo no elegible (como la adscripcion) nunca queda como ambito interno.
-  assert.equal(resolveScope(String(UPR_REQ), u.home_scope, [UGI]), String(UGI));
+  // Un valor previo no elegible (como la adscripcion) nunca queda como ambito interno ni se sustituye por otro.
+  assert.equal(resolveScope(String(UPR_REQ), u.home_scope, [UGI]), '');
   assert.ok(paths(u).includes('atencion') && paths(u).includes('nuevo'));
 });
 
@@ -34,6 +34,15 @@ test('la adscripción elegible es la preferida; con varios elegibles sin adscrip
   assert.equal(resolveScope('', DAI, [UPR_REQ, UGI]), '');
   assert.equal(resolveScope(String(UPR_REQ), UGI, [UPR_REQ, UGI]), String(UPR_REQ), 'la elección explícita se conserva');
   assert.equal(resolveScope('', UGI, []), '');
+});
+
+test('recarga del catálogo: un ámbito elegido que pierde elegibilidad queda por elegir, sin sustituirse en silencio', () => {
+  // UGI estaba elegido (o fijado al abrir); tras la recarga solo queda UPR-REQ, que además es la adscripción.
+  assert.equal(resolveScope(String(UGI), UPR_REQ, [UPR_REQ]), '');
+  assert.equal(resolveScope(String(UGI), UPR_REQ, [UPR_REQ, UGI]), String(UGI), 'si sigue elegible se conserva');
+  // Solo sin elección previa se propone uno: la adscripción elegible o el único elegible.
+  assert.equal(resolveScope('', UPR_REQ, [UPR_REQ]), String(UPR_REQ));
+  assert.equal(resolveScope('', DAI, [UGI]), String(UGI));
 });
 
 test('profesional en DAI: registra comunicaciones, sin atención directa', () => {

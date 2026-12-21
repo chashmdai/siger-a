@@ -18,11 +18,13 @@ export const attentionScopes = (user: User, catalog: Row): number[] =>
   enabledScopes(catalog).filter(s => s.attention_principal != null && registersAt(user, number(s, 'id'))).map(s => number(s, 'id'));
 
 /**
- * Ambito vigente del formulario: el elegido si sigue siendo elegible; si no, la adscripcion si es elegible (es una
- * preferencia, no un requisito); si no, el unico elegible. Con varios y ninguno elegido, '' exige elegir.
+ * Ambito vigente del formulario. Sin eleccion previa: la adscripcion si es elegible (es una preferencia, no un
+ * requisito); si no, el unico elegible; con varios, '' exige elegir. Un ambito ya elegido (o fijado al abrir el
+ * formulario) nunca se sustituye: si deja de ser elegible, por ejemplo al recargar el catalogo, devuelve '' y la
+ * cuenta debe volver a elegir.
  */
 export function resolveScope(chosen: string, home: number, eligible: number[]): string {
-  if (chosen && eligible.includes(Number(chosen))) return chosen;
+  if (chosen) return eligible.includes(Number(chosen)) ? chosen : '';
   if (eligible.includes(home)) return String(home);
   return eligible.length === 1 ? String(eligible[0]) : '';
 }

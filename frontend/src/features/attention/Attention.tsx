@@ -67,6 +67,8 @@ export default function Attention({ctx, row, completed}: {ctx: Context; row?: Ro
   const canRead = isNew || bool(info, 'can_read'), editable = isNew || bool(info, 'can_edit');
   // D112: solo ambitos con funcion de registro y jefatura principal receptora; la adscripcion es una preferencia (registration.ts).
   const eligible = attentionScopes(ctx.user, ctx.catalog), scope = resolveScope(scopeChoice, ctx.user.home_scope, eligible);
+  // El primer ambito resuelto queda fijado: una recarga del catalogo no lo cambia sin aviso (si deja de ser elegible, queda por elegir).
+  useEffect(() => {if (isNew && !scopeChoice && scope) setScope(scope);}, [isNew, scopeChoice, scope]);
 
   // Proteccion de cambios sin guardar: cierre de pestana, navegacion interna y enlaces.
   useEffect(() => {
