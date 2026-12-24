@@ -535,8 +535,9 @@ public class Personnel {
         String pass=password(in.secret("password",72));require(!passwords.matches(pass,verified),"La clave nueva debe ser diferente.");
         String encoded=passwords.encode(pass);
         tx.executeWithoutResult(st->{
-            db.lock();access.actor(username);
+            db.lock();var actor=access.actor(username);
             require(verified.equals(passwordHash(id)),"La clave cambió mientras se confirmaba esta operación. Ingresa nuevamente.");
+            Access.currentSession(actor);
             db.update("UPDATE staff SET password_hash=?,must_change=FALSE,security_version=security_version+1 WHERE id=?",encoded,id);
             db.audit(id,"CLAVE_CAMBIADA","USUARIO",id,null,"");
         });

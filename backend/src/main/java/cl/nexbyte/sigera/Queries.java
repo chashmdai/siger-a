@@ -2,6 +2,9 @@ package cl.nexbyte.sigera;
 
 import java.util.*;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionTemplate;
 import cl.nexbyte.sigera.Access.Actor;
 import static cl.nexbyte.sigera.Db.*;
 
@@ -15,10 +18,11 @@ public class Queries {
     private final Invitations invitations;
     private final CloseNotices notices;
     private final ClosureProposalService closureProposals;
+    private final TransactionTemplate snapshot;
     /** Ambito receptor del Formulario (siger.formulario.pull.scope): no se cierra (Personnel.centralCloseBlockers). */
     private final String formularioScope;
-    public Queries(Db db,Access access,Attention attention,Integrations integrations,Documents documents,OriginRelease origin,StatCatalogs catalogs,IntakeRecord intake,StatValues stats,Rights rights,Lifecycle life,StatCompleteness completeness,StatEngine engine,Invitations invitations,CloseNotices notices,ClosureProposalService closureProposals,
-                   @org.springframework.beans.factory.annotation.Value("${siger.formulario.pull.scope:}")String formularioScope){this.formularioScope=formularioScope;this.notices=notices;this.closureProposals=closureProposals;this.invitations=invitations;this.completeness=completeness;this.engine=engine;this.intake=intake;this.stats=stats;this.rights=rights;this.life=life;this.db=db;this.access=access;this.attention=attention;this.integrations=integrations;this.documents=documents;this.origin=origin;this.catalogs=catalogs;}
+    public Queries(Db db,Access access,Attention attention,Integrations integrations,Documents documents,OriginRelease origin,StatCatalogs catalogs,IntakeRecord intake,StatValues stats,Rights rights,Lifecycle life,StatCompleteness completeness,StatEngine engine,Invitations invitations,CloseNotices notices,ClosureProposalService closureProposals,PlatformTransactionManager transactions,
+                   @org.springframework.beans.factory.annotation.Value("${siger.formulario.pull.scope:}")String formularioScope){this.snapshot=new TransactionTemplate(transactions);snapshot.setIsolationLevel(TransactionDefinition.ISOLATION_REPEATABLE_READ);this.formularioScope=formularioScope;this.notices=notices;this.closureProposals=closureProposals;this.invitations=invitations;this.completeness=completeness;this.engine=engine;this.intake=intake;this.stats=stats;this.rights=rights;this.life=life;this.db=db;this.access=access;this.attention=attention;this.integrations=integrations;this.documents=documents;this.origin=origin;this.catalogs=catalogs;}
     public Map<String,Object> workspace(Actor a){
         // Las carteras se consultan por /worklist. Aqui solo contexto acotado de funciones temporales:
         // TI administra todas las subrogancias (D1); supervision regional visualiza las de sedes regionales (1.0.1, P2);
@@ -179,7 +183,13 @@ public class Queries {
         out.put("assignment_pending",db.count("SELECT COUNT(*) FROM case_assignment WHERE case_id=? AND current_flag=TRUE AND acknowledged_ms IS NULL",n(c,"id"))>0);
         return out;
     }
-    public Map<String,Object> detail(Actor a,String kind,long id){
+    /**
+     * Ficha completa de un registro, leida en una sola instantanea de la base (1.0.6). Son decenas de sentencias: sueltas,
+     * un comando confirmado entre dos de ellas mezclaba la COM anterior con la ficha de ingreso o las versiones nuevas (y
+     * lo mismo entre el estado de un Caso y sus tareas). No bloquea a los comandos ni los espera.
+     */
+    public Map<String,Object> detail(Actor a,String kind,long id){return Objects.requireNonNull(snapshot.execute(st->read(a,kind,id)));}
+    private Map<String,Object> read(Actor a,String kind,long id){
         Map<String,Object> out;long scope;
         switch(kind){
             case "COM" -> {

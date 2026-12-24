@@ -189,11 +189,13 @@ public class Documents {
         return new Stored(name,key,HexFormat.of().formatHex(digest.digest()),count,dest);
     }
     private Actor active(String username){var a=access.actor(username);if(a.mustChange())throw new Problem(428,"Cambia la clave temporal.");return a;}
+    /** Con el lock tomado: ademas, la sesion que pidio la escritura sigue vigente. */
+    private Actor writer(String username){var a=active(username);Access.currentSession(a);return a;}
     public Map<String,Object> stage(String username,long scope,UUID token,MultipartFile file)throws Exception{
         Actor initial=active(username);access.scope(scope);if(!initial.registrar(scope))Problem.denied();
         var stored=conserve(file);boolean[] used={false};
         try{return tx.execute(status->{
-            db.lock();var a=active(username);access.scope(scope);if(!a.registrar(scope))Problem.denied();
+            db.lock();var a=writer(username);access.scope(scope);if(!a.registrar(scope))Problem.denied();
             var prior=db.rows("SELECT * FROM intake_upload WHERE token=?",token.toString());
             if(!prior.isEmpty()){
                 var old=prior.getFirst();require(n(old,"user_id")==a.id()&&n(old,"scope_id")==scope&&s(old,"sha256").equals(stored.hash())&&s(old,"name").equals(stored.name()),"Clave de carga reutilizada con otros datos.");
@@ -207,7 +209,7 @@ public class Documents {
     }
     public List<Map<String,Object>> drafts(String username){var a=active(username);return db.rows("SELECT token,scope_id,name,size_bytes,created_ms FROM intake_upload WHERE user_id=? AND communication_id IS NULL ORDER BY created_ms",a.id());}
     public void discard(String username,UUID token)throws IOException{
-        String key=tx.execute(status->{db.lock();var a=active(username);var found=db.rows("SELECT * FROM intake_upload WHERE token=? AND user_id=?",token.toString(),a.id());
+        String key=tx.execute(status->{db.lock();var a=writer(username);var found=db.rows("SELECT * FROM intake_upload WHERE token=? AND user_id=?",token.toString(),a.id());
             if(found.isEmpty())return null;var r=found.getFirst();require(r.get("communication_id")==null,"Ya esta incorporado a una COM; no se elimina.");
             db.update("DELETE FROM intake_upload WHERE token=?",token.toString());return s(r,"storage_key");});
         if(key!=null)Files.deleteIfExists(path(key));
@@ -233,7 +235,7 @@ public class Documents {
         require(description!=null&&description.length()<=500,"Descripcion demasiado larga.");
         var stored=conserve(upload);boolean[] used={false};
         try{return tx.execute(status->{
-            db.lock();Actor a=active(username);long scope=authorize(a,kind,target,true,reserved);boolean effectiveReserved=reserved;
+            db.lock();Actor a=writer(username);long scope=authorize(a,kind,target,true,reserved);boolean effectiveReserved=reserved;
             if(note!=null){
                 var n=db.one("SELECT * FROM management_note WHERE id=?",note);
                 require(kind.equals("CAS")&&Objects.equals(nullableId(n,"case_id"),target)||kind.equals("REQ")&&n.get("case_id")==null&&n(n,"requirement_id")==target,"La actuacion debe pertenecer a esta misma gestion.");

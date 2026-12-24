@@ -97,6 +97,40 @@ class HttpRobustnessTest {
         }
     }
 
+    /**
+     * La sesion se comprueba tambien al ejecutar: una operacion que ya paso el filtro y espera el lock no se escribe si,
+     * entretanto, TI repuso la clave o cambio las funciones de la cuenta (security_version).
+     */
+    @Test void loQueEsperaNoSeEjecutaSiSuSesionDejoDeEstarVigente()throws Exception{
+        var b=browser("administrativo");String user="administrativo";
+        long scope=n(db.one("SELECT id FROM org_scope WHERE code='UPR-REQ'"),"id"),id=n(db.one("SELECT id FROM staff WHERE username=?",user),"id");
+        var held=new CountDownLatch(1);var release=new CountDownLatch(1);var key=UUID.randomUUID();var file=UUID.randomUUID();
+        try(var pool=Executors.newVirtualThreadPerTaskExecutor()){
+            var holder=pool.submit(()->new TransactionTemplate(transactions).executeWithoutResult(st->{
+                db.lock();held.countDown();try{release.await(60,TimeUnit.SECONDS);}catch(InterruptedException e){Thread.currentThread().interrupt();}
+                db.update("UPDATE staff SET security_version=security_version+1 WHERE id=?",id);
+            }));
+            assertTrue(held.await(10,TimeUnit.SECONDS));
+            var command=pool.submit(()->b.post("/commands","application/json","{\"key\":\""+key+"\",\"type\":\"COM_CREATE\",\"data\":{\"scope_id\":"+scope
+                +",\"channel\":\"TELEFONO\",\"received_at\":\"2026-01-05T12:00:00Z\",\"subject\":\"Sintetica en espera\",\"body\":\"Sintetica\",\"intake\":{}}}"));
+            var upload=pool.submit(()->b.post("/intake/documents?scope="+scope+"&key="+file,"multipart/form-data; boundary=x",
+                "--x\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a.txt\"\r\nContent-Type: text/plain\r\n\r\nsintetico\r\n--x--\r\n"));
+            Thread.sleep(1_000); // ambas pasaron el filtro y esperan el lock
+            assertFalse(command.isDone()||upload.isDone(),"esperan el lock");
+            release.countDown();holder.get(10,TimeUnit.SECONDS);
+            for(var r:List.of(command.get(30,TimeUnit.SECONDS),upload.get(30,TimeUnit.SECONDS))){
+                assertEquals(401,r.statusCode(),r.body());assertTrue(r.body().contains("ingresa nuevamente"),r.body());
+            }
+        }finally{release.countDown();}
+        assertEquals(0,db.count("SELECT COUNT(*) FROM command_log WHERE command_key=?",key.toString()));
+        assertEquals(0,db.count("SELECT COUNT(*) FROM communication WHERE subject='Sintetica en espera'"));
+        assertEquals(0,db.count("SELECT COUNT(*) FROM intake_upload WHERE token=?",file.toString()));
+        // El filtro cierra la sesion en la consulta siguiente; con una nueva, la misma accion y la misma clave se ejecutan.
+        assertEquals(401,b.get("/session").statusCode());assertEquals(204,b.login(user,PASSWORD));
+        assertEquals(200,b.post("/commands","application/json","{\"key\":\""+key+"\",\"type\":\"COM_CREATE\",\"data\":{\"scope_id\":"+scope
+            +",\"channel\":\"TELEFONO\",\"received_at\":\"2026-01-05T12:00:00Z\",\"subject\":\"Sintetica en espera\",\"body\":\"Sintetica\",\"intake\":{}}}").statusCode());
+    }
+
     @Test void elTurnoVencidoRespondeOcupadoSinEjecutar()throws Exception{
         var turn=new CommandTurn(100);var inside=new CountDownLatch(1);var release=new CountDownLatch(1);
         try(var pool=Executors.newVirtualThreadPerTaskExecutor()){

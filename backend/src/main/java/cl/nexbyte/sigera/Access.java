@@ -85,6 +85,17 @@ public class Access {
         var grants=db.rows(GRANTS+" AND g.user_id=?",now,now,n(u,"id"));
         return resolve(u,grants,db.rows(EFFECTIVE_SUBSTITUTIONS,now,now,now,now),nationalRoots());
     }
+    static final String SESSION_ENDED="Tu sesión dejó de estar vigente mientras la operación esperaba su turno. Este envío no se ejecutó; ingresa nuevamente.";
+    /**
+     * La sesion web que pidio esta escritura sigue vigente (1.0.6). El filtro de SecurityConfig la compara al llegar la
+     * solicitud, pero la operacion puede esperar despues su turno o el lock: si entretanto cambio la clave, las funciones
+     * o el perfil de la cuenta (security_version), no se ejecuta. Se llama una vez, con el lock tomado y antes de
+     * escribir. Fuera de una solicitud web (trabajadores, Bootstrap) no hay sesion que comprobar.
+     */
+    static void currentSession(Actor a){
+        var auth=org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+        if(auth!=null&&auth.getPrincipal() instanceof SecurityConfig.Principal p&&(p.id()!=a.id()||p.version()!=a.securityVersion()))throw new Problem(401,SESSION_ENDED);
+    }
     public Actor user(long id) { return actor(s(db.one("SELECT username FROM staff WHERE id=?",id),"username")); }
     /** Personal habilitado con sus funciones vigentes, en orden de usuario, con consultas constantes. */
     public List<Actor> enabledActors() {

@@ -69,6 +69,7 @@ public class Workflow {
         db.lock();
         afterPreviousCommand();
         Actor a=access.actor(username);
+        Access.currentSession(a);
         if(a.mustChange())throw new Problem(428,"Cambia la clave temporal antes de operar.");
         String hash=hash(Arrays.asList(cmd.type(),cmd.id(),cmd.revision(),ordered(cmd.data())));
         var previous=db.rows("SELECT * FROM command_log WHERE command_key=?",cmd.key().toString());

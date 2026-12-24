@@ -31,9 +31,12 @@ de tiempo más reciente. Cada script se opera según `DESPLIEGUE_VM.md`.
 transacción (60 s; luego 503 sin escrituras, reintentable con la misma clave): uno largo ya no agota el pool ni detiene
 las lecturas. No reemplaza a `Db.lock()`. `HttpDeadline` limita el intercambio completo con Graph (40 s) y con el
 Formulario (el doble del plazo de cada solicitud), también el cuerpo de la respuesta, que `HttpRequest.timeout` no cubre.
+Con el lock tomado, los comandos, las cargas de documentos y el cambio de clave comprueban que la sesión que los pidió
+siga vigente (`Access.currentSession`; 401 sin escrituras si cambió `security_version`): el filtro solo la mira al llegar.
+`Queries.detail` lee la ficha completa en una instantánea (`REPEATABLE_READ`), sin esperar a los comandos ni detenerlos.
 Los trabajadores usan `Integrations.worker`: al detener el servicio termina el ciclo en curso y se descarta la espera del
 siguiente. `ApiErrors` responde los rechazos de Spring con su estado 4xx, sin registrar un incidente, y no informa como
-incidente que el cliente cierre la conexión. Pruebas en `HttpRobustnessTest` y `HttpDeadlineTest`.
+incidente que el cliente cierre la conexión. Pruebas en `HttpRobustnessTest`, `HttpDeadlineTest` y `DetailSnapshotTest`.
 
 ## Panorama (texto movido de ARQUITECTURA.md)
 
