@@ -1551,11 +1551,11 @@ try{
         Start-Sleep -Milliseconds 1100
         $r=Invoke-H06sImport $h6Pass $h7Pkg '-Confirm:$false'
         Assert-H06s ($r.Code -eq 0 -and $r.Text -match 'Plan: 25 archivos del paquete \(3 REEMPLAZAR, 22 SIN_CAMBIO\)' -and $r.Text -match '(?m)^Resultado: CORRECTO\.$' -and $r.Text -match 'ya descifra los clixml' -and @(Get-H06sRotations).Count -eq $h7RotBase+2) "repetir la importacion ($($r.Text))."
-        # La verificacion posterior exige la ACL privada de cada clixml: con lectura para Todos, la informa (ACL).
+        # La verificacion posterior exige la ACL privada de cada clixml: con lectura para Todos, la informa (ACL). Solo se escriben los permisos: Set-Acl exigiria consola elevada.
         $h7AclFile=Join-Path $vm 'config\formulario-pull-token.clixml'
         Assert-H06s (@((Test-ImportedConfig $h7Exported $h7Crypto.Fp $vm (Join-Path $PSScriptRoot 'AckKeyCheck.java')).Findings).Count -eq 0) 'control: la verificacion posterior sin cambios debe ser correcta.'
-        $h7Acl=Get-Acl -LiteralPath $h7AclFile;$h7Acl.AddAccessRule((New-Object Security.AccessControl.FileSystemAccessRule((New-Object Security.Principal.SecurityIdentifier('S-1-1-0')),'Read','Allow')));Set-Acl -LiteralPath $h7AclFile -AclObject $h7Acl
-        try{Assert-H06s (@((Test-ImportedConfig $h7Exported $h7Crypto.Fp $vm (Join-Path $PSScriptRoot 'AckKeyCheck.java')).Findings) -ccontains 'ACL:config\formulario-pull-token.clixml') 'la verificacion posterior debe informar un clixml con permisos amplios.'}finally{Set-PrivateFileAcl $h7AclFile}
+        $h7Acl=[IO.File]::GetAccessControl($h7AclFile,'Access');$h7Rule=New-Object Security.AccessControl.FileSystemAccessRule((New-Object Security.Principal.SecurityIdentifier('S-1-1-0')),'Read','Allow');$h7Acl.AddAccessRule($h7Rule);[IO.File]::SetAccessControl($h7AclFile,$h7Acl)
+        try{Assert-H06s (@((Test-ImportedConfig $h7Exported $h7Crypto.Fp $vm (Join-Path $PSScriptRoot 'AckKeyCheck.java')).Findings) -ccontains 'ACL:config\formulario-pull-token.clixml') 'la verificacion posterior debe informar un clixml con permisos amplios.'}finally{$h7Acl.RemoveAccessRuleSpecific($h7Rule);[IO.File]::SetAccessControl($h7AclFile,$h7Acl);Require-PrivateFile $h7AclFile}
         # 6. Test-ServiceIdentity.ps1 (comprobacion de Set-ServicePassword.ps1) cuenta los clixml que descifra.
         function Invoke-H06sIdentity{$old=$ErrorActionPreference;$ErrorActionPreference='Continue';try{$o=@(& $psExe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'Test-ServiceIdentity.ps1') -Root $vm 2>&1|ForEach-Object {[string]$_})}finally{$ErrorActionPreference=$old};return (($o|Where-Object {$_.StartsWith('{')}|Select-Object -Last 1)|ConvertFrom-Json)}
         $h7IdCheck=Invoke-H06sIdentity
