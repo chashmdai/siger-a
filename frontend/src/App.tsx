@@ -16,6 +16,7 @@ import Administration from './features/admin/Administration';
 import Substitutions from './features/admin/Substitutions';
 import Calendar from './features/admin/Calendar';
 import StatCatalogs from './features/admin/StatCatalogs';
+import {firstFailure, sessionChange} from './app/sessionModel';
 import {has} from './lib/access';
 import Dashboard from './features/dashboard/Dashboard';
 import WorkspaceList from './features/worklist/WorkspaceList';
@@ -67,6 +68,13 @@ export default function App() {
   }, []);
   const closeToast = useCallback((id: number) => setToasts(items => items.filter(item => item.id !== id)), []);
 
+  // Contador de avisos: accesorio y por su cuenta. Su fallo no detiene ni descarta nada mas, y una respuesta atrasada o de
+  // otra cuenta no se aplica.
+  const account = useRef<number | null>(null), counts = useRef(0);
+  const refreshUnread = useCallback(() => {
+    const turn = ++counts.current;
+    void api.request<{unread: number}>('/notices/unread').then(v => {if (turn === counts.current) setUnread(v.unread);}).catch(() => {});
+  }, []);
   // Sesion y contexto comun. Se recarga tras cada comando, al recuperar el foco y ante 401/428. Varias cargas pueden
   // coincidir: solo la ultima se aplica, para que una respuesta atrasada no reponga una sesion o un catalogo anteriores.
   const loads = useRef(0), signedIn = useRef(false);
@@ -75,31 +83,42 @@ export default function App() {
     try {
       const next = await api.session();
       if (!latest()) return;
-      setS(next);
-      const expired = signedIn.current && !next.authenticated;
-      signedIn.current = next.authenticated;
-      if (next.authenticated && !next.user?.must_change) {
-        const [c, w, n] = await Promise.all([api.request('/catalog'), api.request('/workspace'), api.request<{unread: number}>('/notices/unread')]);
-        if (!latest()) return;
-        setCatalog(c);
-        setWorkspace(w);
-        setUnread(n.unread);
-      } else {
-        // Sin sesion no queda ningun termino de busqueda en la pestana (G08b, G08c).
+      const change = sessionChange(account.current, next);
+      account.current = change.account;
+      if (change.clear) {
+        // Sin cuenta, o con otra que ingreso desde otra pestana, no queda en esta nada de la anterior: tampoco un
+        // termino de busqueda (G08b, G08c) ni un dialogo abierto.
+        counts.current++;
         clearTabSearches();
         setCatalog({});
         setWorkspace({});
         setSheet(null);
+        setAction(null);
+        setPalette(false);
         setUnread(0);
         setToasts([]);
       }
-      setFailure(expired ? 'Tu sesión terminó. Ingresa nuevamente.' : '');
+      setS(next);
+      const expired = signedIn.current && !next.authenticated;
+      signedIn.current = next.authenticated;
+      let problem = expired ? 'Tu sesión terminó. Ingresa nuevamente.' : '';
+      if (change.account !== null) {
+        refreshUnread();
+        const results = await Promise.allSettled([api.request('/catalog'), api.request('/workspace')]);
+        if (!latest()) return;
+        const [c, w] = results;
+        if (c.status === 'fulfilled') setCatalog(c.value);
+        if (w.status === 'fulfilled') setWorkspace(w.value);
+        problem = firstFailure(results);
+        if (change.switched) message(`La sesión de este navegador ahora es de ${next.user?.name}.`);
+      }
+      setFailure(problem);
     } catch (e) {
       if (latest()) setFailure((e as Error).message);
     } finally {
       if (latest()) setLoading(false);
     }
-  }, []);
+  }, [message, refreshUnread]);
   useEffect(() => {void load();}, [load, tick]);
   useEffect(() => {
     const changed = () => {setRoute(currentRoute()); setFailure('');};
@@ -116,10 +135,10 @@ export default function App() {
   useEffect(() => {
     if (!s?.authenticated || s.user?.must_change) return;
     const timer = window.setInterval(() => {
-      if (document.visibilityState === 'visible') void api.request<{unread: number}>('/notices/unread').then(v => setUnread(v.unread)).catch(() => {});
+      if (document.visibilityState === 'visible') refreshUnread();
     }, 60000);
     return () => window.clearInterval(timer);
-  }, [s?.authenticated, s?.user?.must_change]);
+  }, [s?.authenticated, s?.user?.must_change, refreshUnread]);
   // Ficha de detalle: se consulta con los permisos actuales en cada cambio de ruta o recarga.
   // Al recargar la misma ficha se conserva la version visible hasta recibir la nueva (sin parpadeo).
   useEffect(() => {
@@ -131,7 +150,7 @@ export default function App() {
         .catch(e => {if (live) setSheet(old => ({route, row: old?.route === route ? old.row : undefined, error: (e as Error).message}));});
     }
     return () => {live = false;};
-  }, [route, tick, s?.authenticated, s?.user?.must_change]);
+  }, [route, tick, s?.authenticated, s?.user?.must_change, s?.user?.id]);
   // Cada pantalla nueva comienza arriba y el foco pasa al contenido (lectores de pantalla y teclado).
   const page = route.split('?')[0];
   useEffect(() => {
@@ -153,6 +172,7 @@ export default function App() {
   function allowLeave() {return window.dispatchEvent(new Event('siger-before-navigation', {cancelable: true}));}
   function go(kind: string, id: number) {location.hash = `${kind}/${id}`;}
   function completed(r: Result, source?: Action) {
+    if (s?.user?.id !== account.current) return; // respuesta tardia de una cuenta que ya no es la de esta pestana
     const type = source?.type;
     message(commandMessage(type, r.message, r.kind));
     reload();
@@ -167,6 +187,8 @@ export default function App() {
       clearTabSearches();
       loads.current++; // una carga iniciada con la sesion anterior ya no se aplica
       signedIn.current = false;
+      account.current = null;
+      counts.current++;
       setS(null);
       setAction(null);
       setSheet(null);
@@ -181,12 +203,11 @@ export default function App() {
   if (loading && !s) return <Splash error={failure}/>;
   if (!s?.authenticated || !s.user) return <Login error={failure} done={() => {setFailure(''); reload();}}/>;
   const user = s.user;
-  if (user.must_change) return <PasswordChange user={user} done={() => {signedIn.current = false; setS(null); reload();}}/>;
+  if (user.must_change) return <PasswordChange key={user.id} user={user} done={() => {signedIn.current = false; setS(null); reload();}}/>;
 
   const {view, filter, isDetail, kind} = parseRoute(route);
   // D105: tras leer una notificacion, la insignia se actualiza de inmediato (ademas de la consulta de cada minuto).
-  const notices = () => {void api.request<{unread: number}>('/notices/unread').then(v => setUnread(v.unread)).catch(() => {});};
-  const ctx: Context = {user, catalog, act: setAction, go, reload, message, notices};
+  const ctx: Context = {user, catalog, act: setAction, go, reload, message, notices: refreshUnread};
   const groups = menuFor(user, unread, catalog);
   const shown = sheet?.route === route ? sheet : null;
   let content;
@@ -208,7 +229,8 @@ export default function App() {
     default: content = <Dashboard ctx={ctx} version={tick}/>;
   }
 
-  return <Shell sourceCommit={s?.source_commit} groups={groups} view={view} user={user} toasts={toasts} closeToast={closeToast}
+  // La clave por cuenta vuelve a montar todo: ningun borrador ni dato consultado por una cuenta pasa a la siguiente.
+  return <Shell key={user.id} sourceCommit={s?.source_commit} groups={groups} view={view} user={user} toasts={toasts} closeToast={closeToast}
     refresh={() => {if (allowLeave()) {setFailure(''); reload();}}} logout={() => void logout()} palette={() => setPalette(true)}>
     {failure && <ErrorMessage>{failure}</ErrorMessage>}
     {isDetail && shown?.error && <ErrorMessage>{'No fue posible abrir la ficha. ' + shown.error}</ErrorMessage>}
