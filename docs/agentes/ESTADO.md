@@ -3,7 +3,7 @@
 Única fuente del estado. Lo actualiza el commit de entrega de cada versión o un cambio de documentación autorizado por
 el responsable. Para versiones trabajadas por gates, el estado de los gates está en la bitácora de su versión.
 
-Actualizado: 2026-12-24 (1.0.2 en `main` con `v1.0.2`, esquema 32; 1.0.3 a 1.0.6 en sus ramas `feat/`, sin migraciones; `main` intacta).
+Actualizado: 2026-12-24 (1.0.2 en `main` con `v1.0.2`, esquema 32; 1.0.3 a 1.0.7 en sus ramas `feat/`, sin migraciones; `main` intacta).
 
 ## Serie 0.9.x (plazo 31/12/2026; hoja de ruta `docs/PLAN_0_9_0.md`)
 
@@ -25,10 +25,11 @@ Actualizado: 2026-12-24 (1.0.2 en `main` con `v1.0.2`, esquema 32; 1.0.3 a 1.0.6
 | 1.0.4 | **LISTA PARA REVISIÓN EN `feat/1.0.4`** (desde `feat/1.0.3`; `main` intacta en `v1.0.2`). Precisión D111 (V32): franja 8 colores, `logo-ddn.png` por CID en `GraphMail`, familia Formulario Web, móvil 390 px y `docs/vistas-previas-1.0.4` | Encargo directo (N02) | `docs/BITACORA_1_0_4.md` | - |
 | 1.0.5 | **LISTA PARA REVISIÓN EN `feat/1.0.5`** (hotfix desde `feat/1.0.4`, `7dbd573`). D112: registro transversal, `attention_principal` en el catálogo, ámbitos elegibles (`lib/registration.ts`) en Atención directa, Registrar comunicación, menú e Inicio (BUG-01); ámbito fijado sin sustitución al recargar | Encargo directo | - | - |
 | 1.0.6 | **LISTA PARA REVISIÓN EN `feat/1.0.6`** (calidad, desde `feat/1.0.5`; V32). Aislamiento entre cuentas y permisos perdidos, ediciones simultáneas, sesión vigente al ejecutar, límite de Graph común y persistente y avisos de invitaciones sin envío | Encargo directo | - | - |
+| 1.0.7 | **EMPAQUETADA EN `feat/1.0.7`** (desde `feat/1.0.6`; V32), etiqueta `v1.0.7`. Un saludo TLS cortado con el Formulario se informa como `TLS_NO_ESTABLECIDO` y no como certificado inválido | Encargo directo | - | - |
 | SMS (siguiente número libre) | BLOQUEADA (insumos institucionales) | `docs/PLAN_0_9_X_PDF_SMS.md` | - | - |
 
-Versión declarada en el código (`backend/pom.xml`, `frontend/package.json`): 1.0.2 en `main`; 1.0.3 a 1.0.6, cada una en su rama.
-Última migración: V32 (esquema 32) en `main` y de `feat/1.0.3` a `feat/1.0.6`.
+Versión declarada en el código (`backend/pom.xml`, `frontend/package.json`): 1.0.2 en `main`; 1.0.3 a 1.0.7, cada una en su rama.
+Última migración: V32 (esquema 32) en `main` y de `feat/1.0.3` a `feat/1.0.7`.
 
 ## Producción y SIGER Validación
 
@@ -57,6 +58,7 @@ Versión declarada en el código (`backend/pom.xml`, `frontend/package.json`): 1
 | `v1.0.0` | paquete de la entrega 1.0.0 (incluye 0.9.9), esquema 31; nombre y huellas en el mensaje de la etiqueta | mensaje de la etiqueta `v1.0.0` |
 | `v1.0.1` | paquete institucional definitivo de la entrega 1.0.1 (con Java 25), esquema 32; nombre y huellas en el mensaje de la etiqueta | mensaje de la etiqueta `v1.0.1` y `BITACORA_1_0_1.md` |
 | `v1.0.2` | `SIGER-20261217-050904.zip` (con Java 25, desde `ccc5015`), esquema 32; huellas en el mensaje de la etiqueta | mensaje de la etiqueta `v1.0.2` y `BITACORA_1_0_2.md` |
+| `v1.0.7` | paquete de 1.0.7 (con Java 25), esquema 32; nombre y huellas en el mensaje de la etiqueta | mensaje de la etiqueta `v1.0.7` |
 
 Nombre, tamaño y SHA-256 de cada paquete: en su registro.
 
