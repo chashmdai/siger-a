@@ -54,6 +54,8 @@ class DocumentReleaseTest {
     }
 
     @Autowired Db db;@Autowired Documents documents;@Autowired Workflow flow;
+    org.springframework.transaction.support.TransactionTemplate tx;
+    @Autowired void transactions(org.springframework.transaction.PlatformTransactionManager manager){tx=new org.springframework.transaction.support.TransactionTemplate(manager);}
     static long scope,ti,other;
 
     @BeforeEach void setup(){
@@ -217,6 +219,39 @@ class DocumentReleaseTest {
         DURING.set(c->{});VERSION.set("ClamAV 1.4.1/27000/"+LocalDateTime.now().minusDays(10).format(java.time.format.DateTimeFormatter.ofPattern("EEE MMM d HH:mm:ss yyyy",Locale.ENGLISH)));
         documents.scan("ti.doc",original("sin analisis"));
         assertEquals(0L,leftovers.get());
+    }
+
+    /**
+     * 1.0.6: el motor corre fuera de toda transaccion. Mientras analiza, un comando sobre el mismo original se rechaza de
+     * inmediato (antes esperaba la fila con el lock global tomado) y ningun otro comando se detiene; una deteccion que
+     * llega despues impide regularizar.
+     */
+    @Test void elAnalisisEnCursoNoRetieneLaBaseYNoDejaSalirElOriginal()throws Exception{
+        long id=original("original en analisis"),free=original("otro original");
+        for(long d:List.of(id,free))db.update("UPDATE document_item SET upload_key=? WHERE id=?",UUID.randomUUID().toString(),d);
+        var started=new java.util.concurrent.CountDownLatch(1);var finish=new java.util.concurrent.CountDownLatch(1);
+        EXIT.set(1);OUTPUT.set("%s: Firma.Sintetica FOUND");
+        DURING.set(c->{started.countDown();try{assertTrue(finish.await(30,java.util.concurrent.TimeUnit.SECONDS));}catch(InterruptedException e){throw new IllegalStateException(e);}});
+        try(var pool=java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor()){
+            var scan=pool.submit(()->documents.scan("ti.doc",id));
+            try{
+                assertTrue(started.await(10,java.util.concurrent.TimeUnit.SECONDS));
+                // Nadie retiene la fila: se puede bloquear sin esperar mientras el motor trabaja.
+                assertTimeoutPreemptively(Duration.ofSeconds(1),()->tx.executeWithoutResult(st->db.one("SELECT id FROM document_item WHERE id=? FOR UPDATE",id)));
+                for(Runnable r:List.<Runnable>of(()->regularize(id),()->release(id,Map.of("reason","x")),()->documents.scan("ti.doc",id))){
+                    var e=assertThrows(Problem.class,r::run);
+                    assertEquals(409,e.status);assertEquals(Documents.SCANNING,e.getMessage());
+                }
+                regularize(free); // otro original sigue su curso
+                assertFalse(quarantined(free));
+            }finally{finish.countDown();}
+            assertEquals("INFECTADO",scan.get(10,java.util.concurrent.TimeUnit.SECONDS).get("verdict"));
+        }
+        assertEquals(409,assertThrows(Problem.class,()->regularize(id)).status);
+        assertTrue(quarantined(id));
+        // Tambien tras un fallo queda disponible para otro analisis.
+        DURING.set(c->{});EXIT.set(0);OUTPUT.set("");
+        assertEquals("LIMPIO",documents.scan("ti.doc",id).get("verdict"));
     }
 
     @Test void sinMotorConfiguradoNoHayAnalisisNiLiberacion(){

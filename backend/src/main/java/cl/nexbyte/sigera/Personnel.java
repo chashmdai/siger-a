@@ -4,6 +4,8 @@ import java.util.*;
 import java.time.LocalDate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import cl.nexbyte.sigera.Access.Actor;
 import static cl.nexbyte.sigera.Db.*;
 import static cl.nexbyte.sigera.Problem.require;
@@ -18,16 +20,17 @@ public class Personnel {
     private final Db db;private final Access access;private final PasswordEncoder passwords;private final Integrations integrations;private final MailOutbox mail;
     private final CitizenMail citizen;
     private final Documents documents;private final Holidays holidays;private final StatCatalogs catalogs;private final Units units;
+    private final TransactionTemplate tx;
     /** Codigo del ambito receptor del Formulario (siger.formulario.pull.scope; vacio = sin consumidor configurado). */
     private final String formularioScope;
-    public Personnel(Db db,Access access,PasswordEncoder passwords,Integrations integrations,MailOutbox mail,Documents documents,Holidays holidays,StatCatalogs catalogs,CitizenMail citizen,Units units,
-                     @org.springframework.beans.factory.annotation.Value("${siger.formulario.pull.scope:}")String formularioScope){this.db=db;this.access=access;this.passwords=passwords;this.integrations=integrations;this.mail=mail;this.documents=documents;this.holidays=holidays;this.catalogs=catalogs;this.citizen=citizen;this.units=units;this.formularioScope=formularioScope;}
+    public Personnel(Db db,Access access,PasswordEncoder passwords,Integrations integrations,MailOutbox mail,Documents documents,Holidays holidays,StatCatalogs catalogs,CitizenMail citizen,Units units,PlatformTransactionManager manager,
+                     @org.springframework.beans.factory.annotation.Value("${siger.formulario.pull.scope:}")String formularioScope){this.db=db;this.access=access;this.passwords=passwords;this.integrations=integrations;this.mail=mail;this.documents=documents;this.holidays=holidays;this.catalogs=catalogs;this.citizen=citizen;this.units=units;this.tx=new TransactionTemplate(manager);this.formularioScope=formularioScope;}
     public Workflow.Result run(Actor a,String type,long id,Long revision,Input in){
         switch(type){
             case "STAFF_CREATE" -> {
                 ti(a);String username=in.text("username",64,true).toLowerCase(Locale.ROOT);
                 require(username.matches("[a-z0-9][a-z0-9._-]{2,63}"),"Usuario: 3 a 64 caracteres sin espacios.");
-                long scope=in.id("scope_id");access.staffableScope(scope);String password=password(in.text("password",72,true));
+                long scope=in.id("scope_id");access.staffableScope(scope);String password=password(in.secret("password",72));
                 long user=db.insert("INSERT INTO staff(username,name,email,password_hash,home_scope) VALUES(?,?,?,?,?)",username,in.text("name",160,true),in.text("email",200,false),passwords.encode(password),scope);
                 audit(a,"CUENTA_CREADA","USUARIO",user,null,in.reason());return Workflow.done("USUARIO",user);
             }
@@ -42,7 +45,7 @@ public class Personnel {
                 keepTi();audit(a,"CUENTA_ACTUALIZADA","USUARIO",id,null,moved+in.reason());return Workflow.done("USUARIO",id);
             }
             case "STAFF_RESET" -> {
-                ti(a);db.one("SELECT id FROM staff WHERE id=? AND technical=FALSE",id);String pass=password(in.text("password",72,true));
+                ti(a);db.one("SELECT id FROM staff WHERE id=? AND technical=FALSE",id);String pass=password(in.secret("password",72));
                 db.update("UPDATE staff SET password_hash=?,must_change=TRUE,security_version=security_version+1 WHERE id=?",passwords.encode(pass),id);
                 audit(a,"CLAVE_TEMPORAL_REPUESTA","USUARIO",id,null,in.reason());return Workflow.done("USUARIO",id);
             }
@@ -522,5 +525,22 @@ public class Personnel {
         return db.count("SELECT COUNT(*) FROM role_assignment g JOIN org_scope s ON s.id=g.scope_id WHERE g.role_code='JEFATURA' AND s.regional=TRUE AND g.revoked_at IS NULL AND (g.valid_until IS NULL OR g.valid_until>?)",System.currentTimeMillis());
     }
     void audit(Actor a,String action,String kind,long id,Long scope,String reason){db.audit(a.id(),action,kind,id,scope,reason);}
-    static String password(String p){require(p.length()>=14&&p.getBytes(java.nio.charset.StandardCharsets.UTF_8).length<=72,"La clave necesita al menos 14 caracteres y un maximo de 72 bytes.");return p;}
+    /**
+     * Cambio de la propia clave. BCrypt (cientos de milisegundos por operacion) corre antes de tomar el lock global, que
+     * detiene a todos los comandos; con el lock se exige que la clave verificada siga siendo la vigente.
+     */
+    void changePassword(String username,Input in){
+        long id=access.actor(username).id();String verified=passwordHash(id);
+        if(!passwords.matches(in.secret("current",72),verified))throw new Problem(403,"La clave actual no es correcta.");
+        String pass=password(in.secret("password",72));require(!passwords.matches(pass,verified),"La clave nueva debe ser diferente.");
+        String encoded=passwords.encode(pass);
+        tx.executeWithoutResult(st->{
+            db.lock();access.actor(username);
+            require(verified.equals(passwordHash(id)),"La clave cambió mientras se confirmaba esta operación. Ingresa nuevamente.");
+            db.update("UPDATE staff SET password_hash=?,must_change=FALSE,security_version=security_version+1 WHERE id=?",encoded,id);
+            db.audit(id,"CLAVE_CAMBIADA","USUARIO",id,null,"");
+        });
+    }
+    private String passwordHash(long id){return s(db.one("SELECT password_hash FROM staff WHERE id=?",id),"password_hash");}
+    static String password(String p){require(p.equals(p.strip()),"La clave no puede empezar ni terminar con espacios.");require(p.length()>=14&&p.getBytes(java.nio.charset.StandardCharsets.UTF_8).length<=72,"La clave necesita al menos 14 caracteres y un maximo de 72 bytes.");return p;}
 }

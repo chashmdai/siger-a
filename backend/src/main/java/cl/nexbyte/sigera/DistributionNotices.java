@@ -25,6 +25,12 @@ public class DistributionNotices {
     static final int BATCH=100;
     private final Db db;
     private final Access access;
+    /**
+     * Ultima COM revisada de un recorrido con mas de un lote (0 = desde el principio): sin este avance, cien COM antiguas
+     * que nadie puede distribuir ocupaban todos los lotes y las siguientes nunca se avisaban. Solo en memoria: un
+     * reinicio empieza de nuevo y el propio aviso evita repetir.
+     */
+    private long after;
     public DistributionNotices(Db db,Access access){this.db=db;this.access=access;}
 
     /** Un ciclo; devuelve cuantas COM recibieron su aviso (al menos un destinatario). */
@@ -36,7 +42,8 @@ public class DistributionNotices {
             +" AND NOT EXISTS(SELECT 1 FROM solicitation s WHERE s.communication_id=c.id)"
             +" AND NOT EXISTS(SELECT 1 FROM communication_link l WHERE l.communication_id=c.id)"
             +" AND NOT EXISTS(SELECT 1 FROM inbox_notice i WHERE i.resource_type='COM' AND i.resource_id=c.id AND i.text_value IN (?,?))"
-            +" ORDER BY c.id LIMIT "+BATCH,TEXT,RISK_TEXT);
+            +" AND c.id>? ORDER BY c.id LIMIT "+BATCH,TEXT,RISK_TEXT,after);
+        after=pending.size()==BATCH?n(pending.getLast(),"id"):0;
         for(var com:pending){
             access.notifyDistributors(com,BoardQueries.riskAffirmative(com.get("risk_value"))?RISK_TEXT:TEXT);
             if(db.count("SELECT COUNT(*) FROM inbox_notice WHERE resource_type='COM' AND resource_id=? AND text_value IN (?,?)",n(com,"id"),TEXT,RISK_TEXT)>0)delivered++;

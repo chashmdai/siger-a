@@ -57,18 +57,17 @@ final class GraphMail {
         this.tenant=tenant;this.client=client;this.sender=sender;this.secret=secret;this.connection=connection;
     }
 
+    /** Plazo total de cada solicitud (conexion, cabeceras y cuerpo): la cota con que MailWorker calcula su ciclo. */
+    private static final Duration TOTAL=Duration.ofSeconds(40);
     private static Connection jdk(){
         var http=HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).followRedirects(HttpClient.Redirect.NEVER).version(HttpClient.Version.HTTP_1_1).build();
         return (uri,headers,body)->{
             var b=HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(30)).header("User-Agent","SIGER/"+SigerApplication.version()).POST(HttpRequest.BodyPublishers.ofByteArray(body));
             headers.forEach(b::header);
-            HttpResponse<java.io.InputStream> r;
-            try{r=http.send(b.build(),HttpResponse.BodyHandlers.ofInputStream());}
+            HttpResponse<byte[]> r;
+            try{r=HttpDeadline.send(http,b.build(),HttpResponse.BodyHandlers.limiting(HttpResponse.BodyHandlers.ofByteArray(),32768),TOTAL);}
             catch(HttpConnectTimeoutException|ConnectException e){throw new NotSent(e);}
-            try(var in=r.body()){
-                byte[] bytes=in.readNBytes(32769);if(bytes.length>32768)throw new IOException("Respuesta fuera de limites");
-                return new Response(r.statusCode(),bytes,r.headers().firstValue("Retry-After").orElse(null),requestId(r.headers()));
-            }
+            return new Response(r.statusCode(),r.body(),r.headers().firstValue("Retry-After").orElse(null),requestId(r.headers()));
         };
     }
     /** request-id de Graph o, en el endpoint OAuth (que no lo envia), x-ms-request-id. Se valida despues como GUID. */

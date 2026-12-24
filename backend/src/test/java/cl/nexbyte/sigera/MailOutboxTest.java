@@ -59,6 +59,16 @@ class MailOutboxTest {
         return flow.run(user,new Workflow.Command(UUID.randomUUID(),type,id,revision,data));
     }
 
+    /** 1.0.6: la parada no espera el proximo sondeo; antes la espera pendiente la retenia hasta su plazo. */
+    @Test void laParadaNoEsperaElProximoSondeo()throws Exception{
+        var worker=new MailWorker(outbox,GraphMailTest.graph(new GraphMailTest.Fake()),integrations,citizen,60_000,10,45_000);
+        worker.start();
+        for(long end=System.currentTimeMillis()+10_000;!"OPERATIVO".equals(s(db.one("SELECT state FROM integration_status WHERE name=?",Integrations.CORREO),"state"))&&System.currentTimeMillis()<end;)Thread.sleep(20);
+        long start=System.nanoTime();worker.stop();
+        assertTrue(System.nanoTime()-start<5_000_000_000L,"parada en "+(System.nanoTime()-start)/1_000_000+" ms");
+        assertEquals("DETENIDO",s(db.one("SELECT state FROM integration_status WHERE name=?",Integrations.CORREO),"state"));
+    }
+
     @Test void correoNaceEnElMismoCommitQueElAvisoYElProcesoSinServicioNoEnvia(){
         assertThrows(IllegalStateException.class,()->new TransactionTemplate(transactions).executeWithoutResult(st->{
             access.notice(ana,"Aviso revertido.","CAS",1);throw new IllegalStateException("rollback");}));

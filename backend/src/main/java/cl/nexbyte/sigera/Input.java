@@ -13,6 +13,11 @@ public record Input(Map<String,Object> values) {
         if (s.length()>max || required && s.isEmpty() || s.indexOf(0)>=0) throw new Problem(400,"Revisa el campo "+key+" (máximo "+max+" caracteres).");
         return s;
     }
+    /** Clave tal como se escribio: el ingreso la compara sin recortar, asi que aqui tampoco se recorta. */
+    public String secret(String key, int max) {
+        if (!(values.get(key) instanceof String s) || s.isBlank() || s.length()>max || s.indexOf(0)>=0) throw new Problem(400,"Revisa el campo "+key+" (máximo "+max+" caracteres).");
+        return s;
+    }
     public long id(String key) {
         Long n=optionalId(key); if(n==null)throw new Problem(400,"Falta "+key);return n;
     }

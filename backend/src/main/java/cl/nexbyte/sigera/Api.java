@@ -7,9 +7,7 @@ import org.springframework.boot.info.BuildProperties;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.http.*;
 import org.springframework.security.core.Authentication;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.csrf.CsrfToken;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 import static cl.nexbyte.sigera.Db.*;
@@ -18,11 +16,11 @@ import static cl.nexbyte.sigera.Db.*;
 @RequestMapping("/api")
 public class Api {
     final Attention attention;final BoardQueries boards;volatile boolean ready;
-    final Access access;final Workflow flow;final Queries queries;final Documents documents;final Db db;final PasswordEncoder passwords;
+    final Access access;final Workflow flow;final Queries queries;final Documents documents;final Db db;final CommandTurn turn;
     final Integrations integrations;final PersonSearch search;final Holidays holidays;final Reports reports;final Personnel personnel;final CaseCommands cases;final StatCatalogs catalogs;final IntakeRecord intake;final StatEngine stats;final StatCuts cuts;final StatViews views;final StatExport statsExport;final StatSeries statSeries;final Tracking tracking;final CloseNotices notices;final ClosureProposalService closureProposals;final StatRecords statRecords;final String environment;final String releaseVersion;final String sourceCommit;
-    public Api(Access access,Workflow flow,Queries queries,Documents documents,Db db,PasswordEncoder passwords,BoardQueries boards,Attention attention,Integrations integrations,PersonSearch search,Holidays holidays,Reports reports,Personnel personnel,CaseCommands cases,StatCatalogs catalogs,IntakeRecord intake,StatEngine stats,StatCuts cuts,StatViews views,StatExport statsExport,StatSeries statSeries,Tracking tracking,CloseNotices notices,ClosureProposalService closureProposals,StatRecords statRecords,
+    public Api(Access access,Workflow flow,Queries queries,Documents documents,Db db,CommandTurn turn,BoardQueries boards,Attention attention,Integrations integrations,PersonSearch search,Holidays holidays,Reports reports,Personnel personnel,CaseCommands cases,StatCatalogs catalogs,IntakeRecord intake,StatEngine stats,StatCuts cuts,StatViews views,StatExport statsExport,StatSeries statSeries,Tracking tracking,CloseNotices notices,ClosureProposalService closureProposals,StatRecords statRecords,
                @org.springframework.beans.factory.annotation.Value("${siger.environment-label:}")String environment,BuildProperties buildProperties){
-        this.attention=attention;this.access=access;this.flow=flow;this.queries=queries;this.documents=documents;this.db=db;this.passwords=passwords;this.boards=boards;
+        this.attention=attention;this.access=access;this.flow=flow;this.queries=queries;this.documents=documents;this.db=db;this.turn=turn;this.boards=boards;
         this.integrations=integrations;this.search=search;this.holidays=holidays;this.reports=reports;this.personnel=personnel;this.cases=cases;this.catalogs=catalogs;this.intake=intake;this.stats=stats;this.cuts=cuts;this.views=views;this.environment=environment.strip();this.releaseVersion=buildProperties.getVersion();
         String commit=buildProperties.get("sourceCommit");
         this.sourceCommit=commit!=null&&commit.matches("[0-9a-f]{40}")?commit:null;
@@ -40,15 +38,11 @@ public class Api {
             user.put("can_manage_stats",!Roles.ruling(a,Roles.GESTION_ESTADISTICA).isEmpty());result.put("user",user);if(sourceCommit!=null)result.put("source_commit",sourceCommit);}
         return result;
     }
-    @PostMapping("/password") @Transactional public Map<String,String> password(Authentication auth,@RequestBody Map<String,Object> body,HttpServletRequest req){
-        db.lock();var a=access.actor(name(auth));var in=new Input(body);var user=db.one("SELECT password_hash FROM staff WHERE id=?",a.id());
-        if(!passwords.matches(in.text("current",72,true),s(user,"password_hash")))throw new Problem(403,"La clave actual no es correcta.");
-        String pass=Personnel.password(in.text("password",72,true));Problem.require(!passwords.matches(pass,s(user,"password_hash")),"La clave nueva debe ser diferente.");
-        db.update("UPDATE staff SET password_hash=?,must_change=FALSE,security_version=security_version+1 WHERE id=?",passwords.encode(pass),a.id());
-        db.audit(a.id(),"CLAVE_CAMBIADA","USUARIO",a.id(),null,"");
+    @PostMapping("/password") public Map<String,String> password(Authentication auth,@RequestBody Map<String,Object> body,HttpServletRequest req){
+        personnel.changePassword(name(auth),new Input(body));
         // La sesion se cierra solo si la nueva clave y su auditoria quedaron confirmadas.
         var session=req.getSession(false);
-        if(session!=null)org.springframework.transaction.support.TransactionSynchronizationManager.registerSynchronization(new org.springframework.transaction.support.TransactionSynchronization(){@Override public void afterCommit(){try{session.invalidate();}catch(IllegalStateException alreadyClosed){}}});
+        if(session!=null)try{session.invalidate();}catch(IllegalStateException alreadyClosed){}
         return Map.of("message","Clave actualizada. Ingresa nuevamente.");
     }
     @GetMapping("/attention/{id}/versions/{version}") public Map<String,Object> attentionVersion(Authentication a,@PathVariable long id,@PathVariable long version){return attention.version(access.actor(name(a)),id,version);}
@@ -156,7 +150,7 @@ public class Api {
     }
     /** Vista previa sin escrituras de la reasignacion de cartera de Casos y tareas (1.0.1, H02): solo jefatura del ambito. */
     @PostMapping("/portfolio/reassign-preview") public Map<String,Object> portfolioReassignPreview(Authentication a,@RequestBody Map<String,Object> body){return cases.previewPortfolioReassign(access.actor(name(a)),new Input(body));}
-    @PostMapping("/commands") public Workflow.Result command(Authentication a,@RequestBody Workflow.Command command){return flow.run(name(a),command);}
+    @PostMapping("/commands") public Workflow.Result command(Authentication a,@RequestBody Workflow.Command command){return turn.run(()->flow.run(name(a),command));}
     @PostMapping(value="/documents",consumes=MediaType.MULTIPART_FORM_DATA_VALUE)
     public Map<String,Object> upload(Authentication a,@RequestParam String kind,@RequestParam long target,@RequestParam(defaultValue="false")boolean reserved,@RequestParam(required=false)Long note,@RequestParam(required=false)Long previous,@RequestParam(defaultValue="OTRO")String type,@RequestParam(defaultValue="")String description,@RequestParam UUID key,@RequestParam MultipartFile file)throws Exception{return documents.upload(name(a),kind,target,reserved,note,previous,type,description,key,file);}
     /** Analisis antivirus de un original en cuarentena (solo TI). Registra evidencia; no libera ni entrega contenido. */
@@ -175,13 +169,8 @@ public class Api {
         var a=access.actor(name(auth));if(!Reports.canExport(a))Problem.denied();if(!Set.of("REQ","CAS","COM").contains(kind))throw new Problem(400,"Reporte desconocido.");
         String board=switch(kind){case "REQ"->"req";case "CAS"->"cas";default->"com";};
         String scopeColumn=switch(kind){case "REQ"->"principal_scope";case "CAS"->"scope_id";default->"origin_scope";};
-        var rows=new ArrayList<Map<String,Object>>();
-        for(int page=0;;page++){
-            var chunk=boards.page(a,board,page,100,"","all",null);
-            Problem.require(((Number)chunk.get("total")).longValue()<=10000,"El resumen excede 10000 filas. Utiliza una extracción acotada; no se entrega un archivo truncado.");
-            @SuppressWarnings("unchecked") var items=(List<Map<String,Object>>)chunk.get("items");rows.addAll(items);
-            if(items.isEmpty()||rows.size()>=((Number)chunk.get("total")).longValue())break;
-        }
+        var rows=boards.readable(a,board,10000);
+        Problem.require(rows.size()<=10000,"El resumen excede 10000 filas. Utiliza una extracción acotada; no se entrega un archivo truncado.");
         var codes=new HashMap<Long,String>();for(var x:db.rows("SELECT id,code FROM org_scope"))codes.put(n(x,"id"),s(x,"code"));
         var out=new Csv(List.of("folio","estado","ambito","creado"));
         for(var row:rows)out.row(Arrays.asList(s(row,"folio"),s(row,"state"),row.get(scopeColumn)==null?null:codes.get(((Number)row.get(scopeColumn)).longValue()),Csv.when(nullableId(row,"created_ms"))));

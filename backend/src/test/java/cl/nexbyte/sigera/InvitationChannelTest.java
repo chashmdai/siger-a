@@ -116,6 +116,17 @@ class InvitationChannelTest {
     String link(long id){return (String)mail(id).get("link");}
     void due(){db.update("UPDATE invitation_sync SET next_ms=0 WHERE state='REINTENTABLE'");}
 
+    /** 1.0.6: la parada no espera el proximo sondeo y deja DETENIDO tambien si un ciclo terminaba en ese momento. */
+    @Test void laParadaNoEsperaElProximoSondeoYQuedaDetenido()throws Exception{
+        var worker=new InvitationChannel(db,transactions,access,invitations,mail,integrations,new FormularioClient(URI.create(fake.origin()),BEARER,null,true),ack,60_000,10,45_000);
+        worker.start();
+        for(long end=System.currentTimeMillis()+10_000;!"OPERATIVO".equals(state())&&System.currentTimeMillis()<end;)Thread.sleep(20);
+        long start=System.nanoTime();worker.stop();
+        assertTrue(System.nanoTime()-start<5_000_000_000L,"parada en "+(System.nanoTime()-start)/1_000_000+" ms");
+        assertEquals("DETENIDO",state());
+    }
+    private String state(){return s(db.one("SELECT state FROM integration_channel_status WHERE name=?",InvitationChannel.NAME),"state");}
+
     // --- Publicacion -------------------------------------------------------------------------------------------------
     @Test void publicaFirmadoConLaEtiquetaYLiberaElCorreo(CapturedOutput output){
         var c=invited();

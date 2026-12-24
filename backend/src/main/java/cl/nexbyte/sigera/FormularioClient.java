@@ -9,6 +9,7 @@ import java.security.KeyStore;
 import java.security.cert.*;
 import java.time.Duration;
 import java.util.*;
+import java.util.concurrent.atomic.AtomicInteger;
 import javax.net.ssl.*;
 import tools.jackson.core.StreamReadConstraints;
 import tools.jackson.core.StreamReadFeature;
@@ -40,8 +41,12 @@ final class FormularioClient {
     }
 
     private final URI origin;private final String token;private final HttpClient http;
+    /** Plazo de respuesta (cabeceras) de cada solicitud; el intercambio completo, con su cuerpo, dispone del doble. */
+    private final Duration timeout;
 
-    FormularioClient(URI origin,String token,Path ca,boolean loopbackHttp){
+    FormularioClient(URI origin,String token,Path ca,boolean loopbackHttp){this(origin,token,ca,loopbackHttp,Duration.ofSeconds(30));}
+    FormularioClient(URI origin,String token,Path ca,boolean loopbackHttp,Duration timeout){
+        this.timeout=timeout;
         if(origin==null||origin.getHost()==null||origin.getRawUserInfo()!=null||origin.getRawQuery()!=null||origin.getRawFragment()!=null
             ||!Set.of("","/").contains(Objects.toString(origin.getRawPath(),"")))throw new IllegalStateException("Origen del Formulario invalido.");
         boolean loopback=Set.of("127.0.0.1","localhost").contains(origin.getHost());
@@ -69,7 +74,7 @@ final class FormularioClient {
             .header("User-Agent","SIGER/"+SigerApplication.version()).header("Authorization","Bearer "+token);
     }
     private <T> HttpResponse<T> send(HttpRequest request,HttpResponse.BodyHandler<T> handler)throws Failure{
-        try{return http.send(request,handler);}
+        try{return HttpDeadline.send(http,request,handler,request.timeout().orElse(timeout).multipliedBy(2));}
         catch(InterruptedException e){Thread.currentThread().interrupt();throw new Failure(0,"INTERRUMPIDO");}
         catch(HttpTimeoutException e){throw new Failure(0,"TIEMPO_AGOTADO");}
         catch(SSLException e){throw new Failure(0,"TLS_NO_VERIFICADO");}
@@ -95,51 +100,28 @@ final class FormularioClient {
         }
         return new Probe(codes[0],codes[1],codes[2]);
     }
-    private static byte[] read(InputStream in,int max)throws IOException{
-        try(in){byte[] out=in.readNBytes(max+1);if(out.length>max)throw new IOException("Respuesta excesiva");return out;}
-    }
-
-    /**
-     * POST /reclamar con {"limite":1} y X-Formulario-Versiones: 1.0,1.1. Devuelve 0 o 1 reservas.
-     * Solo 200 con un lote bien formado; cualquier otro estado es un fallo, nunca un lote vacio.
-     */
-    List<Claim> claim()throws Failure{
-        var response=send(request("/reclamar",Duration.ofSeconds(30)).header("Content-Type","application/json").header("Accept","application/json")
-            .header("X-Formulario-Versiones","1.0,1.1").POST(HttpRequest.BodyPublishers.ofString("{\"limite\":1}",StandardCharsets.UTF_8)).build(),HttpResponse.BodyHandlers.ofInputStream());
-        byte[] body;
-        try{if(response.statusCode()!=200){response.body().close();throw new Failure(response.statusCode(),"RECLAMO_HTTP_"+response.statusCode());}body=read(response.body(),MAX_CLAIM);}
-        catch(IOException e){throw new Failure(response.statusCode(),"RECLAMO_INCOMPLETO");}
-        try{
-            JsonNode root=JSON.readTree(body),list=root.path("entregas");
-            if(!root.isObject()||root.size()!=1||!list.isArray()||list.size()>1)throw new IllegalArgumentException();
-            var out=new ArrayList<Claim>();
-            for(var item:list){
-                if(!item.isObject()||item.size()!=4||!item.path("venceEn").canConvertToExactIntegral()||!item.path("intento").canConvertToExactIntegral()||!item.path("entrega").isObject())throw new IllegalArgumentException();
-                var lease=UUID.fromString(id(item.path("reserva").asString()));
-                long until=item.path("venceEn").asLong();int attempt=item.path("intento").asInt();
-                if(attempt<1||attempt>10||until<=System.currentTimeMillis())throw new IllegalArgumentException();
-                String operation=id(item.path("entrega").path("comunicacion").path("id").asString());
-                out.add(new Claim(lease,until,attempt,operation,JSON.writeValueAsString(item.path("entrega"))));
-            }
-            return List.copyOf(out);
-        }catch(RuntimeException e){throw new Failure(200,"RECLAMO_MAL_FORMADO");}
-    }
-
-    // --- Reclamo con la variante de antecedentes (0.9.1, gate A02; traspaso H2 de A00) ----------------------------------
     /** Versiones del reclamo: las de v0.8.1 o, con siger.antecedentes.enabled=true, tambien ANT-1.0 (RC1 responde 400 a ANT-1.0). */
     static final String VERSIONS="1.0,1.1",VERSIONS_ANT="1.0,1.1,ANT-1.0";
     /**
-     * POST /reclamar con las versiones dadas (solo VERSIONS o VERSIONS_ANT). Con VERSIONS es exactamente claim() de
-     * v0.8.1, sin cambios; con VERSIONS_ANT, la misma peticion y la misma lectura del lote con la cabecera ampliada.
+     * POST /reclamar con {"limite":1} y X-Formulario-Versiones (solo VERSIONS o VERSIONS_ANT). Devuelve 0 o 1 reservas.
+     * Solo 200 con un lote bien formado; cualquier otro estado es un fallo, nunca un lote vacio.
      */
     List<Claim> claim(String versions)throws Failure{
-        if(VERSIONS.equals(versions))return claim();
-        if(!VERSIONS_ANT.equals(versions))throw new IllegalArgumentException("Versiones del reclamo no admitidas.");
-        var response=send(request("/reclamar",Duration.ofSeconds(30)).header("Content-Type","application/json").header("Accept","application/json")
-            .header("X-Formulario-Versiones",VERSIONS_ANT).POST(HttpRequest.BodyPublishers.ofString("{\"limite\":1}",StandardCharsets.UTF_8)).build(),HttpResponse.BodyHandlers.ofInputStream());
-        byte[] body;
-        try{if(response.statusCode()!=200){response.body().close();throw new Failure(response.statusCode(),"RECLAMO_HTTP_"+response.statusCode());}body=read(response.body(),MAX_CLAIM);}
-        catch(IOException e){throw new Failure(response.statusCode(),"RECLAMO_INCOMPLETO");}
+        if(!VERSIONS.equals(versions)&&!VERSIONS_ANT.equals(versions))throw new IllegalArgumentException("Versiones del reclamo no admitidas.");
+        var request=request("/reclamar",timeout).header("Content-Type","application/json").header("Accept","application/json")
+            .header("X-Formulario-Versiones",versions).POST(HttpRequest.BodyPublishers.ofString("{\"limite\":1}",StandardCharsets.UTF_8)).build();
+        // El estado se conserva aparte: un cuerpo cortado o detenido despues de las cabeceras se informa con el suyo.
+        var status=new AtomicInteger();byte[] body;
+        try{
+            body=send(request,info->{
+                status.set(info.statusCode());
+                return info.statusCode()==200?HttpResponse.BodyHandlers.limiting(HttpResponse.BodyHandlers.ofByteArray(),MAX_CLAIM).apply(info):HttpResponse.BodySubscribers.replacing(new byte[0]);
+            }).body();
+        }catch(Failure f){
+            if(status.get()==0||f.code.equals("INTERRUMPIDO"))throw f;
+            throw new Failure(status.get(),status.get()==200?"RECLAMO_INCOMPLETO":"RECLAMO_HTTP_"+status.get());
+        }
+        if(status.get()!=200)throw new Failure(status.get(),"RECLAMO_HTTP_"+status.get());
         try{
             JsonNode root=JSON.readTree(body),list=root.path("entregas");
             if(!root.isObject()||root.size()!=1||!list.isArray()||list.size()>1)throw new IllegalArgumentException();
@@ -185,7 +167,7 @@ final class FormularioClient {
     /** POST /{id}/confirmacion con la reserva y la recepcion firmada conservada. Devuelve el estado HTTP (204 = aceptado). */
     int confirm(String operation,UUID lease,String receipt)throws Failure{
         String body="{\"reserva\":\""+lease+"\",\"recepcion\":"+receipt+"}";
-        var response=send(request("/"+id(operation)+"/confirmacion",Duration.ofSeconds(30)).header("Content-Type","application/json")
+        var response=send(request("/"+id(operation)+"/confirmacion",timeout).header("Content-Type","application/json")
             .POST(HttpRequest.BodyPublishers.ofString(body,StandardCharsets.UTF_8)).build(),HttpResponse.BodyHandlers.discarding());
         return response.statusCode();
     }
@@ -194,7 +176,7 @@ final class FormularioClient {
     int fail(String operation,UUID lease,String code)throws Failure{
         if(!Set.of("TRANSITORIO","CONTRATO_INVALIDO","RECEPTOR_NO_DISPONIBLE","CONFIRMACION_AMBIGUA").contains(code))throw new IllegalArgumentException();
         String body="{\"reserva\":\""+lease+"\",\"codigo\":\""+code+"\"}";
-        var response=send(request("/"+id(operation)+"/fallo",Duration.ofSeconds(30)).header("Content-Type","application/json")
+        var response=send(request("/"+id(operation)+"/fallo",timeout).header("Content-Type","application/json")
             .POST(HttpRequest.BodyPublishers.ofString(body,StandardCharsets.UTF_8)).build(),HttpResponse.BodyHandlers.discarding());
         return response.statusCode();
     }
@@ -217,7 +199,7 @@ final class FormularioClient {
     private int invitation(String suffix,String keyId,String signature,byte[] body)throws Failure{
         if(keyId==null||!keyId.matches("[A-Za-z0-9_-]{1,64}")||signature==null||!signature.matches("[A-Za-z0-9_-]{86}")||body==null||body.length>8192)
             throw new IllegalArgumentException();
-        var request=HttpRequest.newBuilder(URI.create(origin+INVITATIONS+suffix)).timeout(Duration.ofSeconds(30))
+        var request=HttpRequest.newBuilder(URI.create(origin+INVITATIONS+suffix)).timeout(timeout)
             .header("User-Agent","SIGER/"+SigerApplication.version()).header("Authorization","Bearer "+token)
             .header("Content-Type","application/json").header("X-Siger-Clave",keyId).header("X-Siger-Firma",signature)
             .POST(HttpRequest.BodyPublishers.ofByteArray(body)).build();

@@ -310,6 +310,15 @@ public class BoardQueries {
         return Map.of("items",rows,"total",total,"page",actual,"size",size);
     }
     /**
+     * Todas las filas legibles de una bandeja, sin filtro y en su orden, en una sola sentencia (1.0.6, resumen exportable):
+     * recorrer las paginas leia cada una en otro instante y un registro nuevo entre dos repetia u omitia filas. Devuelve
+     * hasta max+1 filas: una de mas indica que se supera el limite.
+     */
+    List<Map<String,Object>> readable(Actor a,String kind,int max){
+        Spec s=spec(new Visibility(a),kind);
+        return db.rows("SELECT "+s.select()+" FROM "+s.from()+" WHERE "+s.permission()+" ORDER BY "+s.order()+" LIMIT ?",max+1);
+    }
+    /**
      * Expedientes de la consulta rapida (0.9.2, B11b; D84): las filas, el orden, la paginacion y la lectura (Visibility, sin
      * cambios) de la bandeja req o cas sobre los ids del CTE ids que entrega el motor (StatSource.Plan.members). counted (M)
      * = expedientes del conjunto; readable (N) = los que la cuenta puede leer; la pagina, solo de los legibles. Se llama

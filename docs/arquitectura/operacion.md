@@ -27,6 +27,14 @@ escrita, actualiza atómicamente `bindAddress` a `0.0.0.0`. El firewall y el cer
 nombre exacto, con confirmación escrita. Protege el esquema activo y todos los esquemas de ensayo empatados en la marca
 de tiempo más reciente. Cada script se opera según `DESPLIEGUE_VM.md`.
 
+**Esperas acotadas (1.0.6).** `CommandTurn` da el turno a los comandos por orden de llegada antes de abrir su
+transacción (60 s; luego 503 sin escrituras, reintentable con la misma clave): uno largo ya no agota el pool ni detiene
+las lecturas. No reemplaza a `Db.lock()`. `HttpDeadline` limita el intercambio completo con Graph (40 s) y con el
+Formulario (el doble del plazo de cada solicitud), también el cuerpo de la respuesta, que `HttpRequest.timeout` no cubre.
+Los trabajadores usan `Integrations.worker`: al detener el servicio termina el ciclo en curso y se descarta la espera del
+siguiente. `ApiErrors` responde los rechazos de Spring con su estado 4xx, sin registrar un incidente, y no informa como
+incidente que el cliente cierre la conexión. Pruebas en `HttpRobustnessTest` y `HttpDeadlineTest`.
+
 ## Panorama (texto movido de ARQUITECTURA.md)
 
 Los scripts (Windows PowerShell 5.1) ejecutan Java por ruta absoluta, MySQL en instancia independiente, configuracion,

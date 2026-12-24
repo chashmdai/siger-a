@@ -43,7 +43,7 @@ final class InvitationChannel {
     private final Integrations integrations;
     private final FormularioClient client;private final FormularioAck ack;
     private final long intervalMs;private final int batch;private final long stopWaitMs;
-    private final ScheduledExecutorService executor=Executors.newSingleThreadScheduledExecutor(r->{var t=new Thread(r,"siger-antecedentes");t.setDaemon(true);return t;});
+    private final ScheduledExecutorService executor=Integrations.worker("siger-antecedentes",1);
     private volatile boolean stopping;private String lastState="";private int failures;
     /** Fila de integration_channel_status (V26); la pausa es la de FORMULARIO_PULL (sin fila en integration_control). */
     static final String NAME=Integrations.INVITACIONES;
@@ -200,9 +200,10 @@ final class InvitationChannel {
     }
     void stop(){
         stopping=true;executor.shutdown();
-        integrations.channelState(NAME,"DETENIDO",null,null);
         try{if(!executor.awaitTermination(stopWaitMs,TimeUnit.MILLISECONDS)){executor.shutdownNow();executor.awaitTermination(5,TimeUnit.SECONDS);}}
         catch(InterruptedException e){Thread.currentThread().interrupt();executor.shutdownNow();}
+        // Despues del ciclo en curso, que registra su propio resultado: antes, ese registro borraba DETENIDO.
+        integrations.channelState(NAME,"DETENIDO",null,null);
         LOG.info("Canal de solicitudes de antecedentes detenido.");
     }
 

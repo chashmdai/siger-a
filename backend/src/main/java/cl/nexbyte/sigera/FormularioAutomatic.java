@@ -31,8 +31,7 @@ final class FormularioAutomatic {
     FormularioAutomatic(FormularioConsumer consumer,FormularioReception reception,Integrations integrations,long pollMs,long leaseMs,long stopWaitMs){
         if(pollMs<1_000||leaseMs<60_000||stopWaitMs<1_000)throw new IllegalStateException("Intervalos del consumidor automatico fuera de rango.");
         this.consumer=consumer;this.reception=reception;this.integrations=integrations;this.pollMs=pollMs;this.leaseMs=leaseMs;this.stopWaitMs=stopWaitMs;
-        this.executor=new ScheduledThreadPoolExecutor(2,r->{var t=new Thread(r,"siger-formulario");t.setDaemon(true);return t;});
-        executor.setExecuteExistingDelayedTasksAfterShutdownPolicy(false);
+        this.executor=Integrations.worker("siger-formulario",2);
     }
 
     void start(){

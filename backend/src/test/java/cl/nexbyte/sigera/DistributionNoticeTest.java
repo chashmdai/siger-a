@@ -123,6 +123,29 @@ class DistributionNoticeTest {
         assertEquals(0,db.count(NOTICES,routed));
     }
 
+    /** 1.0.6: un lote completo de COM que nadie puede distribuir no deja sin aviso a las posteriores. */
+    @Test void lasQueNadiePuedeDistribuirNoDetienenALasSiguientes(){
+        try{
+            // Sin cuentas de distribucion, las COM del nivel central quedan sin destinatario; la de la sede avisa a su jefatura.
+            for(long d:distributors())db.update("UPDATE staff SET enabled=FALSE WHERE id=?",d);
+            for(int i=0;i<DistributionNotices.BATCH;i++)received("lote-"+i,scope("UPR-REQ"));
+            long last=received("lote-sede",scope("REG-DEMO"));
+            assertEquals(0,notices.deliver(),"primer lote: ninguna tiene destinatario");
+            assertEquals(1,notices.deliver(),"segundo lote: la posterior");
+            assertTrue(arrivals(last)>0);
+            // El recorrido vuelve al principio: las antiguas se avisan en cuanto hay quien distribuya, una sola vez.
+            db.update("UPDATE staff SET enabled=TRUE WHERE id=?",user("distribucion"));
+            assertEquals(DistributionNotices.BATCH,notices.deliver()+notices.deliver());
+            assertEquals(0,notices.deliver());
+        }finally{
+            db.update("UPDATE communication SET state='INVALIDA' WHERE external_source='PRUEBA_LOTE'");
+            for(long d:distributors())db.update("UPDATE staff SET enabled=TRUE WHERE id=?",d);
+        }
+    }
+    private long received(String id,long origin){
+        return db.insert("INSERT INTO communication(folio,channel,received_ms,subject,body,origin_scope,created_by,created_ms,state,external_source,external_id) VALUES(?,'FORMULARIO',1,'Sintetica','Sintetica',?,?,1,'NUEVA','PRUEBA_LOTE',?)",id,origin,user("administrativo"),id);
+    }
+
     @Test void sinQuienDistribuyaElAvisoSaleDespuesUnaVez(){
         try{
             for(long d:distributors())db.update("UPDATE staff SET enabled=FALSE WHERE id=?",d);

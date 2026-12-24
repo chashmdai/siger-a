@@ -21,7 +21,7 @@ final class MailWorker {
     private final MailOutbox outbox;private final GraphMail graph;private final Integrations integrations;
     private final CitizenMail citizen;
     private final long intervalMs;private final int batch;private final long stopWaitMs;
-    private final ScheduledExecutorService executor=Executors.newSingleThreadScheduledExecutor(r->{var t=new Thread(r,"siger-correo");t.setDaemon(true);return t;});
+    private final ScheduledExecutorService executor=Integrations.worker("siger-correo",1);
     private volatile boolean stopping;private int failures;private String lastState="";
     private boolean preferCitizen;
     /** Cota de un ciclo (lote de hasta 10 envios, cada uno con token y sendMail de 40 s como maximo): pasado el plazo el latido vence. */

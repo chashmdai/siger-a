@@ -1,6 +1,7 @@
 package cl.nexbyte.sigera;
 
 import java.util.*;
+import java.util.concurrent.ScheduledThreadPoolExecutor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.core.env.Environment;
@@ -44,6 +45,17 @@ public class Integrations {
     /** Pausa auditada; la del canal de invitaciones es la de FORMULARIO_PULL. */
     boolean paused(String name){
         return b(db.one("SELECT paused FROM integration_control WHERE name=?",name.equals(INVITACIONES)?FORMULARIO:name),"paused");
+    }
+
+    /**
+     * Hilos demonio de un trabajador permanente. Al cerrarse terminan los ciclos en curso y descartan las esperas
+     * pendientes: con la politica por defecto, la parada del servicio esperaba el proximo sondeo (15 s) o toda la espera
+     * tras un incidente (hasta 5 min, cortada por el tope de cada trabajador).
+     */
+    static ScheduledThreadPoolExecutor worker(String name,int threads){
+        var executor=new ScheduledThreadPoolExecutor(threads,r->{var t=new Thread(r,name);t.setDaemon(true);return t;});
+        executor.setExecuteExistingDelayedTasksAfterShutdownPolicy(false);
+        return executor;
     }
 
     /** Latido de un ciclo. Nunca propaga un fallo de la base: el trabajador sigue su espera. */

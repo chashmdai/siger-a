@@ -45,19 +45,37 @@ public class Documents {
         }catch(IOException|GeneralSecurityException|RuntimeException e){return null;}
     }
 
+    /** Originales con un analisis en curso en este proceso, el unico que analiza. */
+    private final Set<Long> scanning=java.util.concurrent.ConcurrentHashMap.newKeySet();
+    static final String SCANNING="El original se está analizando. Espera el resultado y vuelve a intentarlo.";
     /**
-     * Analisis antivirus de un original en cuarentena (solo TI, sin acceso al contenido). Corre fuera del lock global;
-     * verifica el SHA-256 custodiado antes y despues del analisis y registra la evidencia en document_scan. No libera.
+     * Original que un comando va a sacar de cuarentena (con el lock global): sin un analisis en curso, cuyo resultado puede
+     * ser una deteccion. El analisis se anota en scanning antes de leer la fila y se retira despues de confirmar su
+     * evidencia, ambas con el mismo lock: o el comando lo ve en curso, o su instantanea ya incluye la evidencia.
+     */
+    private Map<String,Object> releasable(long id){
+        require(!scanning.contains(id),SCANNING);
+        return db.one("SELECT * FROM document_item WHERE id=?",id);
+    }
+
+    /**
+     * Analisis antivirus de un original en cuarentena (solo TI, sin acceso al contenido). Verifica el SHA-256 custodiado
+     * antes y despues del analisis y registra la evidencia en document_scan. No libera. El motor (hasta varios minutos)
+     * corre fuera de toda transaccion (1.0.6): antes retenia una conexion y la fila, y un comando sobre el mismo original
+     * la esperaba con el lock global tomado, deteniendo a los demas.
      */
     public Map<String,Object> scan(String username,long id){
         Actor a=active(username);if(!a.role("TI"))Problem.denied();
-        return Objects.requireNonNull(tx.execute(st->scanLocked(a,id)));
+        require(scanning.add(id),SCANNING);
+        try{
+            var d=Objects.requireNonNull(tx.execute(st->{db.lock();return db.one("SELECT id,storage_key,sha256,size_bytes,quarantined FROM document_item WHERE id=?",id);}));
+            require(b(d,"quarantined"),"El documento no esta en cuarentena.");
+            require(scanner.configured(),"No hay un motor antivirus configurado; los originales permanecen en cuarentena.");
+            return analyze(a,id,d);
+        }finally{scanning.remove(id);}
     }
 
-    private Map<String,Object> scanLocked(Actor a,long id){
-        var d=db.one("SELECT id,storage_key,sha256,size_bytes,quarantined FROM document_item WHERE id=? FOR UPDATE",id);
-        require(b(d,"quarantined"),"El documento no esta en cuarentena.");
-        require(scanner.configured(),"No hay un motor antivirus configurado; los originales permanecen en cuarentena.");
+    private Map<String,Object> analyze(Actor a,long id,Map<String,Object> d){
         long started=System.currentTimeMillis();String expected=s(d,"sha256");
         DocumentScanner.Verdict v;
         if(!expected.equals(storedHash(s(d,"storage_key"),n(d,"size_bytes"))))v=new DocumentScanner.Verdict("ERROR",null,scanner.engine(),null,"INTEGRIDAD_PREVIA_FALLIDA");
@@ -68,6 +86,10 @@ public class Documents {
                 v=new DocumentScanner.Verdict("ERROR",v.exitCode(),v.engine(),v.engineVersion(),"INTEGRIDAD_POSTERIOR_FALLIDA");
         }
         var verdict=v;long finished=System.currentTimeMillis();
+        return Objects.requireNonNull(tx.execute(st->{db.lock();return evidence(a,id,expected,verdict,started,finished);}));
+    }
+    /** Evidencia del analisis y su auditoria, en una transaccion corta con el lock global. */
+    private Map<String,Object> evidence(Actor a,long id,String expected,DocumentScanner.Verdict verdict,long started,long finished){
         long scan=db.insert("INSERT INTO document_scan(document_id,sha256,engine,engine_version,verdict,exit_code,detail,requested_by,started_ms,finished_ms) VALUES(?,?,?,?,?,?,?,?,?,?)",
                 id,expected,verdict.engine(),verdict.engineVersion(),verdict.verdict(),verdict.exitCode(),verdict.detail(),a.id(),started,finished);
         db.audit(a.id(),verdict.verdict().equals("INFECTADO")?"DOCUMENTO_INFECTADO_DETECTADO":"DOCUMENTO_ANALIZADO","DOCUMENTO",id,null,
@@ -83,7 +105,7 @@ public class Documents {
      */
     Workflow.Result release(Actor a,long id,Input in){
         if(!a.role("TI"))Problem.denied();
-        var d=db.one("SELECT id,storage_key,sha256,size_bytes,quarantined FROM document_item WHERE id=?",id);
+        var d=releasable(id);
         require(b(d,"quarantined"),"El documento ya no esta en cuarentena.");
         if(syntheticRelease&&in.flag("synthetic_review")){
             db.update("UPDATE document_item SET quarantined=FALSE WHERE id=?",id);
@@ -113,7 +135,7 @@ public class Documents {
     Workflow.Result regularize(Actor a,long id,Input in){
         if(!a.role("TI"))Problem.denied();
         String reason=in.reason();
-        var d=db.one("SELECT * FROM document_item WHERE id=? FOR UPDATE",id);
+        var d=releasable(id);
         if(!b(d,"quarantined")&&db.count("SELECT COUNT(*) FROM audit_event WHERE resource_type='DOCUMENTO' AND resource_id=? AND action=?",id,REGULARIZED)>0)
             return Workflow.done("DOCUMENTO",id);
         String problem=regularizationProblem(d);
