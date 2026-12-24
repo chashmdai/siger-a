@@ -53,8 +53,10 @@ const RETURN_TO_SOL = new Set(['SOL_ROUTE', 'SOL_RETURN', 'SOL_DISCARD']);
 
 export default function App() {
   const [s, setS] = useState<Session | null>(null), [catalog, setCatalog] = useState<Row>({}), [workspace, setWorkspace] = useState<Row>({});
-  const [route, setRoute] = useState(currentRoute()), [detail, setDetail] = useState<Row | null>(null), [loading, setLoading] = useState(true);
-  const [error, setError] = useState(''), [action, setAction] = useState<Action | null>(null), [tick, setTick] = useState(0), [unread, setUnread] = useState(0);
+  const [route, setRoute] = useState(currentRoute()), [loading, setLoading] = useState(true);
+  // Ficha abierta con la ruta a la que pertenece: al cambiar de ruta la anterior deja de mostrarse en el mismo render.
+  const [sheet, setSheet] = useState<{route: string; row?: Row; error?: string} | null>(null);
+  const [failure, setFailure] = useState(''), [action, setAction] = useState<Action | null>(null), [tick, setTick] = useState(0), [unread, setUnread] = useState(0);
   const [palette, setPalette] = useState(false);
   const [toasts, setToasts] = useState<ToastItem[]>([]), toastId = useRef(0);
   const message = useCallback((content: string, tone: ToastTone = 'success') => {
@@ -65,34 +67,42 @@ export default function App() {
   }, []);
   const closeToast = useCallback((id: number) => setToasts(items => items.filter(item => item.id !== id)), []);
 
-  // Sesion y contexto comun. Se recarga tras cada comando, al recuperar el foco y ante 401/428.
+  // Sesion y contexto comun. Se recarga tras cada comando, al recuperar el foco y ante 401/428. Varias cargas pueden
+  // coincidir: solo la ultima se aplica, para que una respuesta atrasada no reponga una sesion o un catalogo anteriores.
+  const loads = useRef(0), signedIn = useRef(false);
   const load = useCallback(async () => {
+    const turn = ++loads.current, latest = () => turn === loads.current;
     try {
       const next = await api.session();
+      if (!latest()) return;
       setS(next);
+      const expired = signedIn.current && !next.authenticated;
+      signedIn.current = next.authenticated;
       if (next.authenticated && !next.user?.must_change) {
-        const [c, w] = await Promise.all([api.request('/catalog'), api.request('/workspace')]);
+        const [c, w, n] = await Promise.all([api.request('/catalog'), api.request('/workspace'), api.request<{unread: number}>('/notices/unread')]);
+        if (!latest()) return;
         setCatalog(c);
         setWorkspace(w);
-        setUnread((await api.request<{unread: number}>('/notices/unread')).unread);
+        setUnread(n.unread);
       } else {
         // Sin sesion no queda ningun termino de busqueda en la pestana (G08b, G08c).
         clearTabSearches();
         setCatalog({});
         setWorkspace({});
-        setDetail(null);
+        setSheet(null);
         setUnread(0);
         setToasts([]);
       }
+      setFailure(expired ? 'Tu sesión terminó. Ingresa nuevamente.' : '');
     } catch (e) {
-      setError((e as Error).message);
+      if (latest()) setFailure((e as Error).message);
     } finally {
-      setLoading(false);
+      if (latest()) setLoading(false);
     }
   }, []);
   useEffect(() => {void load();}, [load, tick]);
   useEffect(() => {
-    const changed = () => {setRoute(currentRoute()); setError('');};
+    const changed = () => {setRoute(currentRoute()); setFailure('');};
     window.addEventListener('hashchange', changed);
     return () => window.removeEventListener('hashchange', changed);
   }, []);
@@ -112,13 +122,13 @@ export default function App() {
   }, [s?.authenticated, s?.user?.must_change]);
   // Ficha de detalle: se consulta con los permisos actuales en cada cambio de ruta o recarga.
   // Al recargar la misma ficha se conserva la version visible hasta recibir la nueva (sin parpadeo).
-  const shownDetail = useRef('');
   useEffect(() => {
     let live = true;
     const {kind, id} = parseRoute(route);
-    if (shownDetail.current !== route) {setDetail(null); shownDetail.current = route;}
+    setSheet(old => old?.route === route ? old : null); // al volver a una ficha se consulta de nuevo, sin mostrar la anterior
     if (s?.authenticated && !s.user?.must_change && DETAIL_KINDS.includes(kind) && id) {
-      void api.request(`/detail/${kind}/${id}`).then(d => {if (live) setDetail(d);}).catch(e => {if (live) setError((e as Error).message);});
+      void api.request(`/detail/${kind}/${id}`).then(row => {if (live) setSheet({route, row});})
+        .catch(e => {if (live) setSheet(old => ({route, row: old?.route === route ? old.row : undefined, error: (e as Error).message}));});
     }
     return () => {live = false;};
   }, [route, tick, s?.authenticated, s?.user?.must_change]);
@@ -155,29 +165,32 @@ export default function App() {
     try {
       await api.request('/logout', {method: 'POST'});
       clearTabSearches();
+      loads.current++; // una carga iniciada con la sesion anterior ya no se aplica
+      signedIn.current = false;
       setS(null);
       setAction(null);
-      setDetail(null);
+      setSheet(null);
       setToasts([]);
       location.hash = 'inicio';
       reload();
     } catch (e) {
-      setError((e as Error).message);
+      setFailure((e as Error).message);
     }
   }
 
-  if (loading && !s) return <Splash error={error}/>;
-  if (!s?.authenticated || !s.user) return <Login error={error} done={() => {setError(''); reload();}}/>;
+  if (loading && !s) return <Splash error={failure}/>;
+  if (!s?.authenticated || !s.user) return <Login error={failure} done={() => {setFailure(''); reload();}}/>;
   const user = s.user;
-  if (user.must_change) return <PasswordChange user={user} done={() => {setS(null); reload();}}/>;
+  if (user.must_change) return <PasswordChange user={user} done={() => {signedIn.current = false; setS(null); reload();}}/>;
 
   const {view, filter, isDetail, kind} = parseRoute(route);
   // D105: tras leer una notificacion, la insignia se actualiza de inmediato (ademas de la consulta de cada minuto).
   const notices = () => {void api.request<{unread: number}>('/notices/unread').then(v => setUnread(v.unread)).catch(() => {});};
   const ctx: Context = {user, catalog, act: setAction, go, reload, message, notices};
   const groups = menuFor(user, unread, catalog);
+  const shown = sheet?.route === route ? sheet : null;
   let content;
-  if (isDetail) content = detail ? <Detail kind={kind} row={detail} ctx={ctx} reopeningId={reopeningTarget(route)}/> : error ? null : <div className="detail-loading" role="status" aria-label="Cargando ficha"><Skeleton title lines={2}/><span className="skeleton block"/><Skeleton lines={4}/></div>;
+  if (isDetail) content = shown?.row ? <Detail kind={kind} row={shown.row} ctx={ctx} reopeningId={reopeningTarget(route)}/> : shown?.error ? null : <div className="detail-loading" role="status" aria-label="Cargando ficha"><Skeleton title lines={2}/><span className="skeleton block"/><Skeleton lines={4}/></div>;
   else if (BOARDS.includes(view)) content = <WorkspaceList key={view} kind={view} initialFilter={filter} ctx={ctx} version={tick}/>;
   else switch (view) {
     case 'atencion': content = <Attention ctx={ctx} completed={r => completed(r)}/>; break;
@@ -196,8 +209,9 @@ export default function App() {
   }
 
   return <Shell sourceCommit={s?.source_commit} groups={groups} view={view} user={user} toasts={toasts} closeToast={closeToast}
-    refresh={() => {if (allowLeave()) {setError(''); reload();}}} logout={() => void logout()} palette={() => setPalette(true)}>
-    {error && <ErrorMessage>{isDetail ? 'No fue posible abrir la ficha. ' + error : error}</ErrorMessage>}
+    refresh={() => {if (allowLeave()) {setFailure(''); reload();}}} logout={() => void logout()} palette={() => setPalette(true)}>
+    {failure && <ErrorMessage>{failure}</ErrorMessage>}
+    {isDetail && shown?.error && <ErrorMessage>{'No fue posible abrir la ficha. ' + shown.error}</ErrorMessage>}
     <div className="page" key={isDetail ? route : view}>{content}</div>
     {action && <ActionDialog key={action.type + ':' + action.id} action={action} close={() => setAction(null)} completed={r => completed(r, action)}/>}
     {palette && <CommandPalette groups={groups} canSearch={user.can_search === true} close={() => setPalette(false)}/>}

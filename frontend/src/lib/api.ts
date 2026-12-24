@@ -1,5 +1,5 @@
 import type {Row} from './rows';
-import {text} from './rows';
+import {text} from './rows.ts';
 import type {User} from './access';
 
 export type Session = {authenticated: boolean; environment: string; source_commit?: string; user?: User; csrf: {token: string; header: string}};
@@ -31,28 +31,49 @@ export async function request<T = Row>(path: string, options: RequestInit = {}):
   }
 }
 
-async function send<T>(path: string, options: RequestInit): Promise<T> {
+/**
+ * Sin respuesta legible (red caida, servicio detenido o respuesta cortada). El error no lleva status a proposito: quien
+ * envio un comando no sabe si quedo registrado y solo debe reintentar con la misma clave.
+ */
+const NO_RESPONSE = 'No hubo respuesta de SIGER. Revisa la conexión y vuelve a intentarlo.';
+const noResponse = (options: RequestInit) => (e: unknown): never => {
+  if (options.signal?.aborted) throw e;
+  throw new Error(NO_RESPONSE);
+};
+
+/** Respuesta correcta de /api; un rechazo se convierte en error con el mensaje del servidor y su status. */
+async function respond(path: string, options: RequestInit, failure: (status: number) => string): Promise<Response> {
   const headers = new Headers(options.headers);
   if (options.method && options.method !== 'GET' && csrf) headers.set(csrf.header, csrf.token);
-  const response = await fetch('/api' + path, {...options, headers, credentials: 'same-origin', cache: 'no-store'});
+  const response = await fetch('/api' + path, {...options, headers, credentials: 'same-origin', cache: 'no-store'}).catch(noResponse(options));
   if (!response.ok) {
     if (response.status === 401 || response.status === 428) window.dispatchEvent(new Event('siger-session'));
     const body: Row = await response.json().catch(() => ({}));
-    const message = text(body, 'message') || GENERIC_ERRORS[response.status] || `No se pudo confirmar la operación (${response.status}). Reintenta sin cambiar los datos.`;
+    const message = text(body, 'message') || GENERIC_ERRORS[response.status] || failure(response.status);
     throw Object.assign(new Error(message), {status: response.status});
   }
+  return response;
+}
+
+async function send<T>(path: string, options: RequestInit): Promise<T> {
+  const response = await respond(path, options, status => `No se pudo confirmar la operación (${status}). Reintenta sin cambiar los datos.`);
   if (response.status === 204) return undefined as T;
-  return response.json() as Promise<T>;
+  return response.json().catch(noResponse(options)) as Promise<T>;
 }
 
 /** Etiqueta de entorno que define el servidor (vacia en el servicio institucional). */
 let environmentLabel = '';
 export const environment = () => environmentLabel;
 
+let sessions = 0;
+/** Sesion vigente. Con varias consultas en curso solo la ultima fija el token: el de una respuesta atrasada ya no sirve. */
 export async function session() {
+  const turn = ++sessions;
   const s = await request<Session>('/session');
-  csrf = s.csrf;
-  environmentLabel = (s.environment ?? '').trim();
+  if (turn === sessions) {
+    csrf = s.csrf;
+    environmentLabel = (s.environment ?? '').trim();
+  }
   return s;
 }
 
@@ -65,7 +86,7 @@ export const postJson = (path: string, body: unknown) =>
   request(path, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
 
 // --- Documentos ---------------------------------------------------------------------------
-/** Original o documento de gestion; siempre queda en cuarentena. */
+/** Original o documento de gestion, custodiado y disponible segun las facultades de cada cuenta (D85). */
 export function uploadDocument(fields: Record<string, string | undefined>, file: File) {
   const data = new FormData();
   for (const [k, v] of Object.entries(fields)) if (v !== undefined) data.set(k, v);
@@ -84,22 +105,13 @@ export const draftDocuments = () => request<Row[]>('/intake/documents');
 export const discardDraft = (token: string) => request('/intake/documents/' + encodeURIComponent(token), {method: 'DELETE'});
 
 // --- Exportacion (G12) --------------------------------------------------------------------
-/**
- * Descarga un archivo pedido por POST (los filtros van en el cuerpo, nunca en la URL), con el token CSRF. El nombre
- * sale de Content-Disposition; un rechazo trae el mensaje del servidor (403, 409 por el limite de filas).
- */
-export async function downloadPost(path: string, body: unknown, fallback: string, nameOf: (header: string | null, fallback: string) => string) {
+type NameOf = (header: string | null, fallback: string) => string;
+/** Guarda la respuesta como archivo; el nombre sale de Content-Disposition y un rechazo trae el mensaje del servidor. */
+async function download(path: string, options: RequestInit, fallback: string, nameOf: NameOf) {
   track(1);
   try {
-    const headers = new Headers({'Content-Type': 'application/json'});
-    if (csrf) headers.set(csrf.header, csrf.token);
-    const response = await fetch('/api' + path, {method: 'POST', headers, body: JSON.stringify(body), credentials: 'same-origin', cache: 'no-store'});
-    if (!response.ok) {
-      if (response.status === 401 || response.status === 428) window.dispatchEvent(new Event('siger-session'));
-      const data: Row = await response.json().catch(() => ({}));
-      throw Object.assign(new Error(text(data, 'message') || GENERIC_ERRORS[response.status] || `No se pudo generar el archivo (${response.status}).`), {status: response.status});
-    }
-    const url = URL.createObjectURL(await response.blob());
+    const response = await respond(path, options, status => `No se pudo generar el archivo (${status}).`);
+    const url = URL.createObjectURL(await response.blob().catch(noResponse(options)));
     const link = document.createElement('a');
     link.href = url;
     link.download = nameOf(response.headers.get('Content-Disposition'), fallback);
@@ -111,29 +123,8 @@ export async function downloadPost(path: string, body: unknown, fallback: string
     track(-1);
   }
 }
-
-/**
- * Descarga un archivo pedido por GET sin datos en la URL (E13: plantilla de las series historicas). El nombre sale de
- * Content-Disposition; un rechazo trae el mensaje del servidor.
- */
-export async function downloadGet(path: string, fallback: string, nameOf: (header: string | null, fallback: string) => string) {
-  track(1);
-  try {
-    const response = await fetch('/api' + path, {method: 'GET', credentials: 'same-origin', cache: 'no-store'});
-    if (!response.ok) {
-      if (response.status === 401 || response.status === 428) window.dispatchEvent(new Event('siger-session'));
-      const data: Row = await response.json().catch(() => ({}));
-      throw Object.assign(new Error(text(data, 'message') || GENERIC_ERRORS[response.status] || 'No se pudo descargar el archivo.'), {status: response.status});
-    }
-    const url = URL.createObjectURL(await response.blob());
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = nameOf(response.headers.get('Content-Disposition'), fallback);
-    document.body.append(link);
-    link.click();
-    link.remove();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-  } finally {
-    track(-1);
-  }
-}
+/** Archivo pedido por POST: los filtros van en el cuerpo, nunca en la URL, con el token CSRF. */
+export const downloadPost = (path: string, body: unknown, fallback: string, nameOf: NameOf) =>
+  download(path, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)}, fallback, nameOf);
+/** Archivo pedido por GET sin datos en la URL (E13: plantilla de las series historicas). */
+export const downloadGet = (path: string, fallback: string, nameOf: NameOf) => download(path, {}, fallback, nameOf);

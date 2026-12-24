@@ -14,7 +14,6 @@ export function when(value: unknown) {
   return new Intl.DateTimeFormat('es-CL', {dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Santiago'}).format(new Date(Number(value)));
 }
 
-/** Valor para <input type="datetime-local"> en la zona del navegador, desplazado en milisegundos. */
 /** Valor para <input type="datetime-local"> en la zona del navegador. Un instante nulo o 0 (sin fecha registrada) queda vacio. */
 export const localInput = (ms: number | null | undefined) => ms == null || ms <= 0 ? '' : new Date(ms - new Date(ms).getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 

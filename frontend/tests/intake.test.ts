@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import {readdirSync, readFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {comCreatePayload, completePayload, emptyIntake, INTAKE_KEYS, INTAKE_ROLES, INTAKE_SCHEMA, intakeFromSaved, intakePayload, intakeProblems, LEGACY_COM_FIELDS, MAX_PERSONS, presenterKindOf} from '../src/features/intake/intakeModel.ts';
+import {comCreatePayload, completePayload, currentVersion, emptyIntake, INTAKE_KEYS, INTAKE_ROLES, INTAKE_SCHEMA, intakeFromSaved, intakePayload, intakeProblems, LEGACY_COM_FIELDS, MAX_PERSONS, presenterKindOf, staleEdit} from '../src/features/intake/intakeModel.ts';
 import {emptyPerson, PERSON_FIELDS} from '../src/lib/person/personModel.ts';
 
 const root = (path: string) => fileURLToPath(new URL(path, import.meta.url));
@@ -79,4 +79,15 @@ test('ninguna pantalla envia el formato anterior de COM_CREATE ni la resolucion 
   const intake = readFileSync(senders[0], 'utf8');
   assert.ok(intake.includes("command('COM_CREATE', null, null, payload") && intake.includes('comCreatePayload('));
   assert.ok(!/\bpersons\b\s*[,}]|contact_email|presenter_domicile/.test(intake.slice(intake.indexOf('async function submit'))), 'sin campos sueltos');
+});
+
+test('la edicion solo se envia sobre la version de la que partio', () => {
+  const before = {versions: [{id: 7}, {id: 3}]}, base = currentVersion(before);
+  assert.equal(base, '7');
+  assert.equal(staleEdit(base, before), null);
+  assert.match(staleEdit(base, {versions: [{id: 9}, {id: 7}, {id: 3}]}) ?? '', /cambió mientras la editabas/);
+  // Una ficha sin versiones tambien detecta la primera complementacion ajena.
+  assert.equal(currentVersion({}), '');
+  assert.equal(staleEdit('', {versions: []}), null);
+  assert.ok(staleEdit('', {versions: [{id: 1}]}));
 });

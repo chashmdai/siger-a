@@ -8,7 +8,7 @@ import {Busy, ErrorMessage} from '../../components/Primitives';
 
 /** Original aportado durante la primera atencion abierta: se adjunta a la COM, separado de la gestion. */
 export function OriginalUpload({ctx, row}: {ctx: Context; row: Row}) {
-  const [file, setFile] = useState<File | null>(null), [busy, setBusy] = useState(false), [error, setError] = useState('');
+  const [file, setFile] = useState<File | null>(null), [busy, setBusy] = useState(false), [error, setError] = useState(''), [epoch, setEpoch] = useState(0);
   const key = useRef(crypto.randomUUID());
   async function upload(e: FormEvent) {
     e.preventDefault();
@@ -17,6 +17,10 @@ export function OriginalUpload({ctx, row}: {ctx: Context; row: Row}) {
     setError('');
     try {
       await uploadDocument({kind: 'COM', target: String(row.communication_id), type: 'OTRO', key: key.current}, file);
+      // Cargado: el mismo archivo no debe volver a enviarse con otro clic.
+      setFile(null);
+      setEpoch(v => v + 1);
+      key.current = crypto.randomUUID();
       ctx.message('Original custodiado dentro de la misma atención.');
       ctx.reload();
     } catch (e) {
@@ -30,7 +34,7 @@ export function OriginalUpload({ctx, row}: {ctx: Context; row: Row}) {
     <div className="disclosure-body">
       <p className="muted">No es un documento de gestión profesional. Puedes cargarlo durante la primera atención abierta.</p>
       <form onSubmit={upload} className="file-picker">
-        <input type="file" required disabled={busy} aria-label="Elegir archivo original" onChange={e => {setFile(e.target.files?.[0] ?? null); key.current = crypto.randomUUID();}}/>
+        <input key={epoch} type="file" required disabled={busy} aria-label="Elegir archivo original" onChange={e => {setFile(e.target.files?.[0] ?? null); key.current = crypto.randomUUID();}}/>
         <button className="primary" disabled={busy || !file}><Busy busy={busy} label="Conservando…" idle="Conservar original"/></button>
       </form>
       {error && <ErrorMessage>{error}</ErrorMessage>}

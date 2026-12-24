@@ -159,7 +159,7 @@ export default function Intake({ctx, completed}: {ctx: Context; completed: (r: R
             <label><span>Relato original y antecedentes disponibles<span className="required-mark" aria-hidden="true">*</span></span><textarea required rows={6} maxLength={20000} value={values.body} onChange={e => change('body', e.target.value)}/></label>
             <FactsAndInstitutions c={c}/>
           </Section>
-          <Section n={5} lead="Se preparan en almacenamiento privado y se incorporan con la COM al confirmar. Siempre quedan en cuarentena.">
+          <Section n={5} lead="Se preparan en almacenamiento privado y se incorporan con la COM al confirmar.">
             <div className="file-picker">
               <input type="file" key={fileEpoch} aria-label="Original, máximo 25 MiB" onChange={e => {setFile(e.target.files?.[0] ?? null); uploadKey.current = crypto.randomUUID();}}/>
               <button type="button" disabled={!file || !scope} onClick={() => void prepare()}><Icon name="upload" size={18}/>Preparar adjunto</button>

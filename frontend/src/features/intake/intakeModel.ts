@@ -64,5 +64,14 @@ export function comCreatePayload(base: {scope: string; channel: string; received
   return {scope_id: base.scope, channel: base.channel, received_at: new Date(base.received).toISOString(), subject: base.subject, body: base.body,
     attachment_tokens: base.attachments, intake: intakePayload(data, kind), ...(stat ? {stat} : {})};
 }
+/** Version vigente de la ficha: la primera de versions, que el servidor entrega de la mas reciente a la mas antigua. */
+export const currentVersion = (info: Record<string, unknown>): string => str((info.versions as {id?: unknown}[] | undefined)?.[0]?.id);
+/**
+ * Motivo para no enviar una edicion que partio de otra version, o null si sigue siendo la vigente. Si la pantalla se
+ * recarga durante la edicion trae una revision nueva: el servidor aceptaria con ella los datos de la version anterior y
+ * reemplazaria sin aviso lo que registro otra persona.
+ */
+export const staleEdit = (base: string, info: Record<string, unknown>): string | null => currentVersion(info) === base ? null
+  : 'La ficha cambió mientras la editabas y no se guardó nada. Copia lo que necesites, cancela la edición, revisa la versión vigente y vuelve a ingresar tus cambios.';
 /** Datos de COM_COMPLETE (id = COM y su revision; motivo obligatorio). */
 export const completePayload = (data: IntakeData, kind: PresenterKind, reason: string) => ({intake: intakePayload(data, kind), reason});
