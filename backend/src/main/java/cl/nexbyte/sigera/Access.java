@@ -131,8 +131,9 @@ public class Access {
 
     // --- Ambitos y receptores --------------------------------------------------------------
     public Map<String,Object> scope(long id) {
-        var r=db.one("SELECT * FROM org_scope WHERE id=?",id);Problem.require(b(r,"enabled"),"Ámbito no habilitado.");return r;
+        return requireEnabled(db.one("SELECT * FROM org_scope WHERE id=?",id));
     }
+    private static Map<String,Object> requireEnabled(Map<String,Object> r){Problem.require(b(r,"enabled"),"Ámbito no habilitado.");return r;}
     /**
      * Ambito donde TI puede adscribir cuentas u otorgar funciones (0.5.0, D7-D8): ACTIVA o PROYECTADA (dotacion
      * preparada, rige al activar la sede). Una sede CERRADA no recibe cuentas ni funciones.
@@ -144,25 +145,54 @@ public class Access {
     }
     public static final String PROJECTED="PROYECTADA",ACTIVE="ACTIVA",CLOSED="CERRADA";
     /**
-     * Unidad central cuya Direccion recibe SOL, flujos y entregas a jefatura: org_unit.receives (1.0.0, D102, V31; antes la
-     * lista fija UPR, UPD, UEP y UGI). TI la administra con UNIT_CREATE y UNIT_UPDATE.
+     * Regla unica de recepcion sobre los ambitos y las unidades leidos una vez: la aplica cada comando (solDestination) y el
+     * catalogo la publica para todos los ambitos con esa misma lectura (1.0.6; antes consultaba la base ambito por ambito).
+     * units: unidades centrales cuya Direccion recibe SOL, flujos y entregas a jefatura (org_unit.receives; 1.0.0, D102,
+     * V31; antes la lista fija UPR, UPD, UEP y UGI). TI las administra con UNIT_CREATE y UNIT_UPDATE.
      */
-    boolean receives(String unit){return db.count("SELECT COUNT(*) FROM org_unit WHERE code=? AND receives=TRUE",unit)>0;}
-    /**
-     * Ambito que recibe lo enviado a s (SOL, colaboracion, transferencia, derivacion y entrega a jefatura), o null si
-     * no recibe. Misma regla para validar cada comando (solDestination) y para publicar destinos en el catalogo:
-     * una sede activa se recibe a si misma; una unidad central, en su Direccion (UPR-REQ, en su Coordinadora).
-     */
-    Long receiverOf(Map<String,Object> s){
-        if(!b(s,"enabled"))return null;
-        if(b(s,"regional"))return n(s,"id");
-        if(!receives(s(s,"unit_code")))return null;
-        if("UPR-REQ".equals(s(s,"code")))return n(s,"id");
-        var roots=db.rows("SELECT id FROM org_scope WHERE unit_code=? AND site_code='CENTRAL' AND COALESCE(area_code,'')='' AND enabled=TRUE",s(s,"unit_code"));
-        return roots.size()==1?n(roots.getFirst(),"id"):null;
+    record Reception(Map<Long,Map<String,Object>> scopes,Set<String> units){
+        /**
+         * Ambito que recibe lo enviado a s (SOL, colaboracion, transferencia, derivacion y entrega a jefatura), o null si
+         * no recibe: una sede activa se recibe a si misma; una unidad central, en su Direccion (UPR-REQ, en su Coordinadora).
+         */
+        Long receiverOf(Map<String,Object> s){
+            if(!b(s,"enabled"))return null;
+            if(b(s,"regional"))return n(s,"id");
+            if(!units.contains(s(s,"unit_code")))return null;
+            if("UPR-REQ".equals(s(s,"code")))return n(s,"id");
+            var roots=scopes.values().stream().filter(r->b(r,"enabled")&&s(r,"unit_code").equals(s(s,"unit_code"))&&s(r,"site_code").equals("CENTRAL")&&s(r,"area_code").isEmpty()).toList();
+            return roots.size()==1?n(roots.getFirst(),"id"):null;
+        }
+        /** Destino publicable: el ambito se recibe a si mismo. */
+        boolean destination(Map<String,Object> s){return Objects.equals(receiverOf(s),n(s,"id"));}
+        private Map<String,Object> scope(long id){
+            var r=scopes.get(id);if(r==null)throw new Problem(404,"Registro no disponible.");
+            return requireEnabled(r);
+        }
+        /** Destino efectivo de lo enviado a un ambito y, opcionalmente, a una de sus areas. */
+        SolDestination resolve(long scope,Long area){
+            var selected=scope(scope);Long proposed=area;
+            // Compatibilidad con solicitudes que indiquen directamente el ambito de un area.
+            if(proposed==null&&!s(selected,"area_code").isBlank())proposed=n(selected,"id");
+            if(proposed!=null){
+                var r=scope(proposed);
+                Problem.require(!b(selected,"regional")&&!b(r,"regional")&&!s(r,"area_code").isBlank()
+                    &&s(selected,"unit_code").equals(s(r,"unit_code"))&&s(selected,"site_code").equals(s(r,"site_code")),
+                    "El area debe pertenecer a la unidad seleccionada.");
+            }
+            if(b(selected,"regional"))return new SolDestination(n(selected,"id"),null);
+            String unit=s(selected,"unit_code");
+            Problem.require(units.contains(unit),"La dependencia no tiene recepción de SOL habilitada.");
+            if(proposed!=null&&"UPR-REQ".equals(s(scope(proposed),"code")))return new SolDestination(proposed,proposed);
+            Long target=receiverOf(selected);
+            Problem.require(target!=null,"Falta habilitar la Dirección destinataria de "+unit+".");
+            return new SolDestination(target,proposed);
+        }
     }
-    /** Destino publicable: el ambito se recibe a si mismo. */
-    public boolean destination(Map<String,Object> s){return Objects.equals(receiverOf(s),n(s,"id"));}
+    Reception reception(){
+        var scopes=new LinkedHashMap<Long,Map<String,Object>>();for(var r:db.rows("SELECT * FROM org_scope ORDER BY id"))scopes.put(n(r,"id"),r);
+        return new Reception(scopes,db.rows("SELECT code FROM org_unit WHERE receives=TRUE").stream().map(r->s(r,"code")).collect(java.util.stream.Collectors.toSet()));
+    }
     public boolean regional(long scope){return b(db.one("SELECT regional FROM org_scope WHERE id=?",scope),"regional");}
     /** La unidad recibe SOL en Direccion; solo UPR-REQ tiene coordinacion de area como destinataria. */
     public boolean solReceiver(Actor a,long scope){var s=db.one("SELECT * FROM org_scope WHERE id=?",scope);return b(s,"enabled")&&receiver(a,s);}
@@ -183,25 +213,7 @@ public class Access {
         return "UPR-REQ".equals(code)?"Coordinadora de Requerimientos":"Dirección "+unit;
     }
     public record SolDestination(long scope, Long area) { }
-    public SolDestination solDestination(Input in){
-        var selected=scope(in.id("scope_id"));
-        Long proposed=in.optionalId("area_scope_id");
-        // Compatibilidad con solicitudes que indiquen directamente el ambito de un area.
-        if(proposed==null&&!s(selected,"area_code").isBlank())proposed=n(selected,"id");
-        if(proposed!=null){
-            var area=scope(proposed);
-            Problem.require(!b(selected,"regional")&&!b(area,"regional")&&!s(area,"area_code").isBlank()
-                &&s(selected,"unit_code").equals(s(area,"unit_code"))&&s(selected,"site_code").equals(s(area,"site_code")),
-                "El area debe pertenecer a la unidad seleccionada.");
-        }
-        if(b(selected,"regional"))return new SolDestination(n(selected,"id"),null);
-        String unit=s(selected,"unit_code");
-        Problem.require(receives(unit),"La dependencia no tiene recepción de SOL habilitada.");
-        if(proposed!=null&&"UPR-REQ".equals(s(scope(proposed),"code")))return new SolDestination(proposed,proposed);
-        Long target=receiverOf(selected);
-        Problem.require(target!=null,"Falta habilitar la Dirección destinataria de "+unit+".");
-        return new SolDestination(target,proposed);
-    }
+    public SolDestination solDestination(Input in){return reception().resolve(in.id("scope_id"),in.optionalId("area_scope_id"));}
     /** Profesional elegible de cualquier area de la unidad, sin otorgarle permisos sobre toda ella. */
     public long solAttentionScope(Actor receiver,long staffId,long scope,Long area){
         var target=scope(scope);var user=user(staffId);

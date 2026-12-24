@@ -137,8 +137,8 @@ class UnitStructureTest {
         var catalog=(List<Map<String,Object>>)queries.catalog(access.actor(DIST)).get("scopes");
         assertTrue(catalog.stream().filter(x->s(x,"unit_code").equals("AAII")).allMatch(x->((List<?>)x.get("receives")).isEmpty()));
         setReception("AAII",true);
-        assertTrue(access.destination(db.one("SELECT * FROM org_scope WHERE id=?",root)));
-        assertFalse(access.destination(db.one("SELECT * FROM org_scope WHERE code='AAII-COOP'")));
+        assertTrue(access.reception().destination(db.one("SELECT * FROM org_scope WHERE id=?",root)));
+        assertFalse(access.reception().destination(db.one("SELECT * FROM org_scope WHERE code='AAII-COOP'")));
     }
 
     // --- Recepcion en los cinco usos de solDestination/receiverOf ----------------------------------------------------
@@ -251,7 +251,7 @@ class UnitStructureTest {
         on(TI,"SCOPE_CLOSE","org_scope",root,map("reason","Cierre de la raiz"));
         for(long x:List.of(root,area)){
             var s=db.one("SELECT * FROM org_scope WHERE id=?",x);
-            assertEquals(Access.CLOSED,s(s,"state"));assertFalse(b(s,"enabled"));assertFalse(access.destination(s));
+            assertEquals(Access.CLOSED,s(s,"state"));assertFalse(b(s,"enabled"));assertFalse(access.reception().destination(s));
         }
         assertEquals(1,db.count("SELECT COUNT(*) FROM audit_event WHERE action='AMBITO_CERRADO' AND resource_id=?",root));
         // Deja de ser destino y de recibir cuentas y funciones.

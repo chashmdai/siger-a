@@ -126,7 +126,7 @@ class MySql84Upgrade091Test {
         assertTrue(db.count("SELECT COUNT(*) FROM org_unit WHERE receives=FALSE")>0,"y en ninguna otra");
         var scopes=db.rows("SELECT * FROM org_scope ORDER BY id");long receiving=0;
         for(var x:scopes){
-            assertEquals(receiverBeforeV31(db,x),access.receiverOf(x),"receptor de "+s(x,"code"));
+            assertEquals(receiverBeforeV31(db,x),access.reception().receiverOf(x),"receptor de "+s(x,"code"));
             if(Objects.equals(receiverBeforeV31(db,x),n(x,"id")))receiving++;
         }
         assertTrue(receiving>0,"el volcado tiene destinos");

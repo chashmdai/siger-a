@@ -20,7 +20,7 @@ operativos de REQ consideran Casos legibles y, para la jefatura principal, los e
 - `Db`: envoltorio de JdbcTemplate con SQL directo (filas `Map<String,Object>` con claves en minusculas), sin capas JPA
   ni entidades, y el lock global (`Db.lock()`).
 - `Access`: funciones y ambitos efectivos (titular/subrogante), lectura y escritura por registro, destinos validos
-  (`receiverOf`/`destination`) y lectura por materia. Una sola regla resuelve una cuenta o todo el personal habilitado.
+  (`Access.Reception`) y lectura por materia. Una sola regla resuelve una cuenta o todo el personal habilitado.
 - `Queries` / `BoardQueries`: lecturas por GET (detalle autorizado, catalogo, workspace, administracion) y bandejas
   paginadas, contadores y dashboard, limitados siempre al alcance del actor.
 - `BoardQueries.Visibility`: la misma visibilidad en SQL para bandejas, conteos, dashboard y buscador (equivalencia

@@ -56,15 +56,15 @@ public class Queries {
     static final List<String> DESTINATION_OPERATIONS=List.of("SOL","COLABORACION","TRANSFERENCIA","DERIVACION","ENTREGA");
     public Map<String,Object> catalog(Actor a){
         // Todos los ambitos, tambien las sedes PROYECTADA y CERRADA (con su estado, para etiquetas), con su nivel y las
-        // operaciones que reciben segun la misma regla que valida cada comando (Access.destination); solo un ambito
+        // operaciones que reciben segun la misma regla que valida cada comando (Access.Reception); solo un ambito
         // activo recibe. La entrega a un profesional se publica aparte, por persona (handoff_scopes).
         // Cobertura territorial vigente (0.7.0, D18): cobertura adicional abierta de cada sede (rige si la sede esta
         // ACTIVA; en una PROYECTADA queda preparada) y regiones que atiende el nivel central. Solo codigos de region.
-        var territory=Territory.load(db);
-        var catalogScopes=db.rows("SELECT * FROM org_scope ORDER BY id").stream().map(x->{
+        var territory=Territory.load(db);var reception=access.reception();
+        var catalogScopes=reception.scopes().values().stream().map(x->{
             var row=new LinkedHashMap<String,Object>(x);row.put("level",b(x,"regional")?"REGIONAL":"CENTRAL");
-            row.put("receives",access.destination(x)?DESTINATION_OPERATIONS:List.of());
-            row.put("attention_principal",b(x,"enabled")?attentionPrincipal(n(x,"id")):null);
+            row.put("receives",reception.destination(x)?DESTINATION_OPERATIONS:List.of());
+            row.put("attention_principal",b(x,"enabled")?attentionPrincipal(reception,n(x,"id")):null);
             row.put("coverage",territory.coverage(n(x,"id")));return (Map<String,Object>)row;}).toList();
         Map<String,Object> result=new LinkedHashMap<>();result.put("scopes",catalogScopes);result.put("central_coverage",territory.central());
         result.put("regions",AdultIdentity.REGIONS.entrySet().stream().map(e->Map.of("code",e.getKey(),"name",e.getValue())).toList());result.put("units",db.rows("SELECT * FROM org_unit ORDER BY code"));result.put("roles",Roles.json());result.put("reports",Reports.catalog());
@@ -95,8 +95,8 @@ public class Queries {
      * aplica ATTENTION_CREATE (Access.solDestination). null si el ambito no tiene recepcion (rechazo funcional, 409),
      * como DAI: ahi se registran comunicaciones, pero no atenciones directas. Otro error no se oculta.
      */
-    Long attentionPrincipal(long scope){
-        try{return access.solDestination(new Input(Map.of("scope_id",scope))).scope();}
+    private static Long attentionPrincipal(Access.Reception reception,long scope){
+        try{return reception.resolve(scope,null).scope();}
         catch(Problem p){if(p.status==409)return null;throw p;}
     }
     boolean solVisible(Actor a,Map<String,Object> s){
@@ -243,7 +243,7 @@ public class Queries {
                 var r=access.reqForRead(a,id);scope=n(r,"principal_scope");out=reqSummary(a,r);
                 out.put("attention",attention.view(a,r));
                 var areas=db.rows("SELECT id FROM org_scope WHERE unit_code=(SELECT unit_code FROM org_scope WHERE id=?) AND site_code=(SELECT site_code FROM org_scope WHERE id=?) AND enabled=TRUE ORDER BY id",scope,scope);
-                out.put("case_scopes",areas.stream().map(x->n(x,"id")).filter(sc->access.canOpenCaseUnder(scope,sc)&&a.head(sc)).toList());
+                out.put("case_scopes",areas.stream().map(x->n(x,"id")).filter(sc->a.head(sc)&&access.canOpenCaseUnder(scope,sc)).toList());
                 if(r.get("solicitation_id")!=null)out.put("requested_area_scope",db.one("SELECT requested_area_scope FROM solicitation WHERE id=?",n(r,"solicitation_id")).get("requested_area_scope"));
                 var com=db.one("SELECT * FROM communication WHERE id=?",n(r,"communication_id"));out.put("can_read_com",access.comRead(a,com));
                 // Asunto del ingreso (0.9.4, F1): la misma regla que la bandeja de REQ y que el motivo de la caracterizacion.
@@ -348,10 +348,13 @@ public class Queries {
      * actuacion segun su version y sus instituciones (D36, E06). Nada de una constancia oculta sale de aqui.
      */
     private List<Map<String,Object>> notes(List<Map<String,Object>> visible){
+        var institutions=life.institutions(visible.stream().map(x->n(x,"id")).toList());
+        var labels=new HashMap<String,String>(); // version:codigo -> rotulo: pocas combinaciones para muchas constancias
         return visible.stream().map(x->{
             var row=new LinkedHashMap<String,Object>(x);
-            row.put("action_label",StatValues.itemLabel(db,nullableId(x,"action_catalog_version"),(String)x.get("action_type")));
-            row.put("institutions",life.institutions(n(x,"id")));
+            Long version=nullableId(x,"action_catalog_version");String type=(String)x.get("action_type");
+            row.put("action_label",version==null||type==null?null:labels.computeIfAbsent(version+":"+type,k->StatValues.itemLabel(db,version,type)));
+            row.put("institutions",institutions.getOrDefault(n(x,"id"),List.of()));
             return (Map<String,Object>)row;
         }).toList();
     }

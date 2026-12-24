@@ -202,13 +202,20 @@ public class Lifecycle {
         return new ActionType(code,version);
     }
     /** Instituciones de una constancia, con las claves de institutions_list (type_version = version del tipo). */
-    List<Map<String,Object>> institutions(long note){
-        return db.rows("SELECT name,type_code,catalog_version_id,role,region_code,commune FROM note_institution WHERE note_id=? ORDER BY sort",note).stream().map(r->{
-            var m=new LinkedHashMap<String,Object>();
-            m.put("name",s(r,"name"));m.put("type_code",s(r,"type_code"));m.put("type_version",r.get("catalog_version_id")==null?"":n(r,"catalog_version_id"));
-            m.put("role",s(r,"role"));m.put("region_code",s(r,"region_code"));m.put("commune",s(r,"commune"));
-            return (Map<String,Object>)m;
-        }).toList();
+    List<Map<String,Object>> institutions(long note){return institutions(List.of(note)).getOrDefault(note,List.of());}
+    /** Instituciones de varias constancias, en su orden; las que no tienen no aparecen. */
+    Map<Long,List<Map<String,Object>>> institutions(List<Long> notes){
+        var out=new HashMap<Long,List<Map<String,Object>>>();
+        for(int from=0;from<notes.size();from+=500){
+            var some=notes.subList(from,Math.min(notes.size(),from+500));
+            for(var r:db.rows("SELECT note_id,name,type_code,catalog_version_id,role,region_code,commune FROM note_institution WHERE note_id IN ("+String.join(",",Collections.nCopies(some.size(),"?"))+") ORDER BY note_id,sort",some.toArray())){
+                var m=new LinkedHashMap<String,Object>();
+                m.put("name",s(r,"name"));m.put("type_code",s(r,"type_code"));m.put("type_version",r.get("catalog_version_id")==null?"":n(r,"catalog_version_id"));
+                m.put("role",s(r,"role"));m.put("region_code",s(r,"region_code"));m.put("commune",s(r,"commune"));
+                out.computeIfAbsent(n(r,"note_id"),k->new ArrayList<>()).add(m);
+            }
+        }
+        return out;
     }
     private static String blank(String v){return v==null||v.isEmpty()?null:v;}
 }

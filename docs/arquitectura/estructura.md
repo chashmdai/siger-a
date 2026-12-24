@@ -41,8 +41,9 @@ coherente con `enabled`, `opens_ms` y `revision`. TI los administra con `SCOPE_C
 
 ## Recepción y destinos
 
-`Access.receiverOf`/`destination` es la regla única de destino: una sede activa se recibe a sí misma; un ámbito
-central de una unidad que recibe (`Access.receives`), en su raíz central habilitada (si hay exactamente una); UPR-REQ,
+`Access.Reception` (`receiverOf`, `destination` y `resolve`, sobre los ámbitos y unidades leídos una vez por
+`Access.reception()`, también para todo el catálogo) es la regla única de destino: una sede activa se recibe a sí misma; un ámbito
+central de una unidad que recibe (`org_unit.receives`), en su raíz central habilitada (si hay exactamente una); UPR-REQ,
 en su Coordinadora. `Access.solDestination` la aplica en los cinco usos: `COM_ROUTE`, `SOL_ROUTE` (redirección y
 redistribución), `FLOW_REQUEST` (colaboración, transferencia y derivación), `ATTENTION_SEND` a jefatura y el
 principal de `ATTENTION_CREATE`. Una unidad sin recepción se rechaza con «La dependencia no tiene recepción de SOL
