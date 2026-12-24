@@ -20,7 +20,7 @@ class GraphMailTest {
 
     record Call(URI uri,Map<String,String> headers,String body){}
     /** Conexion programable: responde en orden; registra cada solicitud. */
-    static final class Fake implements GraphMail.Connection {
+    static class Fake implements GraphMail.Connection {
         final List<Call> calls=new ArrayList<>();final Deque<Object> answers=new ArrayDeque<>();
         Fake token(){answers.add(new GraphMail.Response(200,"{\"access_token\":\"bearer-sintetico\",\"expires_in\":3600}".getBytes(StandardCharsets.UTF_8),null,null));return this;}
         Fake status(int status,String retryAfter){answers.add(new GraphMail.Response(status,new byte[0],retryAfter,"12345678-1234-4234-8234-123456789abc"));return this;}

@@ -49,6 +49,7 @@ class CitizenMailTest {
     @BeforeEach void isolateQueue(){
         db.update("DELETE FROM citizen_mail_attempt");
         db.update("DELETE FROM citizen_mail");
+        MailOutboxTest.endLimit(db);
     }
 
     private long user(String name){return n(db.one("SELECT id FROM staff WHERE username=?",name),"id");}
@@ -401,7 +402,7 @@ class CitizenMailTest {
         w.tick();w.tick();
         assertEquals("PENDIENTE",s(mail(c.cas()),"state"));assertEquals(2,fake.calls.size());
         // En el otro sentido, con los intentos que antes la agotaban.
-        db.update("UPDATE mail_outbox SET next_ms=? WHERE state='REINTENTABLE'",System.currentTimeMillis()-1);
+        MailOutboxTest.endLimit(db);
         db.update("UPDATE citizen_mail SET attempts=7,next_ms=0 WHERE case_id=?",c.cas());
         db.update("DELETE FROM mail_attempt");db.update("DELETE FROM mail_outbox");
         fake.status(429,"600");w.tick();
@@ -411,6 +412,47 @@ class CitizenMailTest {
         new TransactionTemplate(transactions).executeWithoutResult(st->access.notice(user(PROF),"Tienes una tarea asignada en un Caso.","CAS",c.cas()));
         w.tick();assertEquals(3,fake.calls.size());
         db.update("DELETE FROM mail_outbox");
+        db.update("UPDATE staff SET email=? WHERE username=?",address,PROF);
+    }
+
+    /** La espera es del buzon: sigue aunque el correo que la origino deje de esperar, o no llegue a hacerlo. */
+    @Test void laLimitacionSobreviveAlCorreoQueLaOrigino(){
+        var address=db.one("SELECT email FROM staff WHERE username=?",PROF).get("email");
+        db.update("UPDATE staff SET email='prof@example.cl' WHERE username=?",PROF);
+        for(String end:List.of("VENCE","SE_REVOCA","VENCE_EN_VUELO")){
+            isolateQueue();
+            var c=chain(true,false);long invitation=invite(c.cas(),true);
+            Runnable close=()->{
+                if(end.equals("SE_REVOCA"))command(PROF,"INVITE_REVOKE","case_invitation",invitation,Map.of());
+                else{expire(invitation);citizen.minimizeExpired();}
+            };
+            db.update("DELETE FROM mail_attempt");db.update("DELETE FROM mail_outbox");
+            var fake=new GraphMailTest.Fake(){
+                @Override public GraphMail.Response post(java.net.URI uri,Map<String,String> headers,byte[] body)throws java.io.IOException{
+                    if(end.equals("VENCE_EN_VUELO")&&uri.getPath().endsWith("/sendMail")&&calls.size()==1)close.run();
+                    return super.post(uri,headers,body);
+                }
+            };
+            fake.token().status(429,"600");
+            tick(fake);
+            if(!end.equals("VENCE_EN_VUELO")){assertEquals("REINTENTABLE",s(mail(c.cas()),"state"));close.run();}
+            assertEquals("DESCARTADO",s(mail(c.cas()),"state"),end);
+            // Ni la otra cola ni otra invitacion salen durante el plazo, tampoco con un trabajador nuevo (reinicio).
+            db.update("DELETE FROM mail_attempt");db.update("DELETE FROM mail_outbox");
+            new TransactionTemplate(transactions).executeWithoutResult(st->access.notice(user(PROF),"Tienes una tarea asignada en un Caso.","CAS",c.cas()));
+            var other=chain(true,false);invite(other.cas(),true);
+            tick(fake);tick(fake);
+            assertEquals(2,fake.calls.size(),end+": ninguna solicitud durante el plazo");
+            assertEquals("PENDIENTE",s(mail(other.cas()),"state"),end);
+            // Cumplido el plazo, ambas colas salen.
+            MailOutboxTest.endLimit(db);
+            db.update("DELETE FROM mail_outbox WHERE recipient_id<>?",user(PROF));
+            var after=new GraphMailTest.Fake().token();for(int i=0;i<10;i++)after.status(202,null);
+            tick(after);
+            assertEquals("ACEPTADO",s(mail(other.cas()),"state"),end);
+            assertTrue(db.count("SELECT COUNT(*) FROM mail_outbox WHERE state='ACEPTADO'")>0,end);
+        }
+        db.update("DELETE FROM mail_attempt");db.update("DELETE FROM mail_outbox");
         db.update("UPDATE staff SET email=? WHERE username=?",address,PROF);
     }
 

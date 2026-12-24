@@ -45,7 +45,7 @@ class MailOutboxTest {
             external=staff("externa.correo","alguien@example.com",true);
             noMail=staff("sincorreo.correo",null,true);
         }
-        db.update("DELETE FROM mail_attempt");db.update("DELETE FROM mail_outbox");db.update("DELETE FROM inbox_notice");
+        db.update("DELETE FROM mail_attempt");db.update("DELETE FROM mail_outbox");db.update("DELETE FROM inbox_notice");endLimit(db);
         db.update("UPDATE integration_control SET paused=FALSE");
     }
     long notice(long user){
@@ -223,9 +223,9 @@ class MailOutboxTest {
             assertStatus("DEGRADADO","GRAPH_HTTP_429");
         }
         // Otro limite al cumplirse el plazo: una sola solicitud, y se vuelve a esperar.
-        due(id);fake.status(429,"5");w.tick();w.tick();
+        endLimit(db);due(id);fake.status(429,"5");w.tick();w.tick();
         assertEquals(3,fake.calls.size());
-        db.update("UPDATE mail_outbox SET next_ms=0");fake.status(202,null).status(202,null);w.tick();
+        endLimit(db);db.update("UPDATE mail_outbox SET next_ms=0");fake.status(202,null).status(202,null);w.tick();
         assertEquals(List.of("ACEPTADO","ACEPTADO"),List.of(s(row(id),"state"),s(row(fresh),"state")));
         assertStatus("OPERATIVO",null);
     }
@@ -254,6 +254,8 @@ class MailOutboxTest {
         var st=status();
         assertEquals(Arrays.asList(state,error),Arrays.asList(s(st,"state"),st.get("last_error")));
     }
+    /** El plazo que pidio Microsoft ya paso. */
+    static void endLimit(Db db){db.update("UPDATE integration_channel_status SET next_ms=0 WHERE name='CORREO_LIMITE'");}
     void due(long id){db.update("UPDATE mail_outbox SET next_ms=0 WHERE id=?",id);}
 
     @Test void unCicloSinEnviosNoBorraElFalloDelServicio(){
@@ -290,7 +292,7 @@ class MailOutboxTest {
         // Sin permiso, sin conexion o sin respuesta cierta, los demas correos fallarian igual: esperan intactos.
         for(var fake:List.of(new GraphMailTest.Fake().token().status(403,null),new GraphMailTest.Fake().token().status(429,"60"),
                 new GraphMailTest.Fake().token().fail(new GraphMail.NotSent(new java.net.ConnectException())),new GraphMailTest.Fake().token().status(503,null))){
-            db.update("DELETE FROM mail_attempt");db.update("DELETE FROM mail_outbox");
+            db.update("DELETE FROM mail_attempt");db.update("DELETE FROM mail_outbox");endLimit(db);
             notice(ana);long second=notice(ana),third=notice(ana);
             worker(fake).tick();
             assertEquals(2,fake.calls.size(),"token y un solo envio");

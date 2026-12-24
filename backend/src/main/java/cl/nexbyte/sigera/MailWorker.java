@@ -118,14 +118,19 @@ final class MailWorker {
             var claim=citizen.reserve(item.id());
             if(claim==null)return null;
             var result=graph.send(claim.message());
-            settle(()->citizen.finish(claim,result));
+            settle(result,()->citizen.finish(claim,result));
             return result;
         }
         var claim=outbox.reserve(item.id());
         if(claim==null)return null;
         var result=graph.send(outbox.message(claim));
-        settle(()->outbox.finish(claim,result));
+        settle(result,()->outbox.finish(claim,result));
         return result;
+    }
+    /** Guarda el resultado y, aparte, la espera de un 429: la falla de uno no impide el otro. */
+    private void settle(GraphMail.Result result,Runnable finish){
+        long until=System.currentTimeMillis()+1000L*result.retryAfterSeconds();
+        try{settle(finish);}finally{if(result.limited())settle(()->integrations.limitMail(until));}
     }
     /**
      * El resultado ya existe y no se puede volver a obtener: una falla pasajera de la base al guardarlo dejaria AMBIGUO un

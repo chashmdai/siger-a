@@ -58,7 +58,8 @@ complemento `stat_export_cut_*` congela folios, procedencia REQ/CAS e integridad
 `Xlsx` y `XlsxReader` implementan los formatos con la JDK. El detalle de rutas y reglas está en
 `CONTRATO_EXPORTACION_SERIES_0_8_0.md`.
 V25: `case_invitation`, `invitation_sync`, `citizen_mail`, `citizen_mail_attempt` y la marca del aviso de
-cierre en `case_record`. V26: `integration_channel_status` (estado del canal de invitaciones, sin CHECK).
+cierre en `case_record`. V26: `integration_channel_status` (estado del canal de invitaciones, sin CHECK; desde 1.0.6 guarda también la
+espera de Graph, `CORREO_LIMITE`, sin migración).
 V27: `org_scope.opened_day` (apertura efectiva, `aaaa-mm-dd`), `activated_ms`, `activated_by` (FK a `staff`) y
 `activation_reconstructed`; carga de la activacion desde la auditoria con el marcador `ACTIVACION_SEDES_V27`, tambien
 con `migrate-only` (`territorio.md`).

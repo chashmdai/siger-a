@@ -23,6 +23,11 @@ public class Integrations {
     static final String INVITACIONES="FORMULARIO_INVITACIONES";
     /** Nombres admitidos en integration_channel_status (la tabla no tiene CHECK: la lista se valida aqui). */
     static final Set<String> CHANNELS=Set.of(INVITACIONES);
+    /**
+     * Espera que pidio Microsoft para el buzon remitente (HTTP 429): fila propia de integration_channel_status, creada con
+     * la primera limitacion, cuyo next_ms es el fin del plazo. No es un canal con latido, por eso no esta en CHANNELS.
+     */
+    private static final String MAIL_LIMIT="CORREO_LIMITE";
     /** Correo al ciudadano (0.9.2, B04): solo un codigo de /api/health; comparte trabajador y pausa con CORREO_GRAPH. */
     static final String CORREO_CIUDADANO="CORREO_CIUDADANO";
     private static final Map<Long,String> IDS=Map.of(1L,FORMULARIO,2L,CORREO);
@@ -66,12 +71,17 @@ public class Integrations {
         return db.count("SELECT COUNT(*) FROM mail_outbox WHERE state='AMBIGUO'")+db.count("SELECT COUNT(*) FROM citizen_mail WHERE state='AMBIGUO'")>0;
     }
     /**
-     * Hasta cuando Microsoft pidio esperar (HTTP 429), o 0. El limite es del buzon remitente: rige para las dos colas. Sale
-     * de los propios correos que esperan, asi que sobrevive a un reinicio.
+     * Hasta cuando Microsoft pidio esperar (HTTP 429), o 0. El limite es del buzon remitente: rige para las dos colas y no
+     * depende del correo que lo origino, que entretanto puede vencer o descartarse. Sobrevive a un reinicio.
      */
     long mailLimitedUntil(long now){
-        String until="SELECT COALESCE(MAX(next_ms),0) FROM %s WHERE state='REINTENTABLE' AND next_ms>? AND last_http="+GraphMail.LIMITED;
-        return Math.max(db.count(until.formatted("mail_outbox"),now),db.count(until.formatted("citizen_mail"),now));
+        return db.count("SELECT COALESCE(MAX(next_ms),0) FROM integration_channel_status WHERE name=? AND next_ms>?",MAIL_LIMIT,now);
+    }
+    /** Registra la espera; una mas corta no acorta la vigente. Solo la escribe MailWorker (un hilo). */
+    void limitMail(long until){
+        long now=System.currentTimeMillis();
+        if(db.update("UPDATE integration_channel_status SET next_ms=GREATEST(COALESCE(next_ms,0),?),updated_ms=? WHERE name=?",until,now,MAIL_LIMIT)==0)
+            db.update("INSERT INTO integration_channel_status(name,state,next_ms,updated_ms) VALUES(?,'LIMITADO',?,?)",MAIL_LIMIT,until,now);
     }
     /** Un rechazo definitivo se mantiene a la vista un dia: no se reintenta y nadie mas lo informa a TI. */
     static final long REJECTED_VISIBLE_MS=86_400_000L;

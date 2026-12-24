@@ -14,7 +14,7 @@ Leer si el gate toca: `MailWorker`, `GraphMail`, la salud de Graph o del canal d
 | Otro 4xx | `RECHAZADO`: es del mensaje | `GRAPH` | sí | sigue |
 | 5xx o respuesta perdida | `AMBIGUO`: solo TI decide (`MAIL_RESOLVE`) | `GRAPH` | sí | se detiene |
 
-**Limitación (429).** El límite es del buzón remitente, no de un correo: mientras una fila de cualquiera de las dos colas espere por un 429 (`Integrations.mailLimitedUntil`), `MailWorker` no envía nada. El plazo sale de `next_ms`, así que sobrevive a un reinicio. No hay máximo de intentos: `REINTENTABLE` solo describe causas ajenas al mensaje, y un correo espera hasta salir o hasta que deje de corresponder (cuenta sin acceso, invitación no vigente).
+**Limitación (429).** El límite es del buzón remitente, no de un correo: hasta cumplir su plazo, `MailWorker` no envía nada de ninguna de las dos colas. La espera se guarda aparte de los correos (`Integrations.limitMail`, fila `CORREO_LIMITE` de `integration_channel_status`, creada con el primer 429): sigue vigente aunque el correo que la originó venza o se descarte, y tras un reinicio. No hay máximo de intentos: `REINTENTABLE` solo describe causas ajenas al mensaje, y un correo espera hasta salir o hasta que deje de corresponder (cuenta sin acceso, invitación no vigente).
 
 `GraphCheck` (prueba manual) sigue publicando 403 y 404 como `RECHAZADO` en fase `GRAPH`: es su contrato con `Test-GraphMail.ps1`. Si la base falla al guardar un resultado, `MailWorker` repite el guardado (`settle`), nunca el envío.
 
