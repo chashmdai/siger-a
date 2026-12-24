@@ -307,7 +307,7 @@ Con `config\correo-graph.json` en modo `GRAPH` y el secreto en `config\graph-cli
 ```
 
 - El correo lleva solo el texto generico del aviso, el enlace opcional y una referencia; nunca datos de expedientes. El destinatario se resuelve en cada intento desde su cuenta vigente: cuenta inactiva, sin correo, dominio no permitido o aviso ya leido en SIGER se suprimen sin enviar.
-- Cada intento queda registrado **antes** de la red (`mail_attempt`). 202 = aceptado por Graph (no es entrega). Sin token, sin conexion o con 401, 403 o 404 (permiso `Mail.Send`, politica de acceso o buzon remitente) el correo espera sin gastar intentos y sale al corregirlo; un 429 se reintenta hasta 8 veces; otro 4xx se rechaza.
+- Cada intento queda registrado **antes** de la red (`mail_attempt`). 202 = aceptado por Graph (no es entrega). Sin token, sin conexion o con 401, 403 o 404 (permiso `Mail.Send`, politica de acceso o buzon remitente) el correo espera sin gastar intentos y sale al corregirlo; un 429 detiene todo el correo hasta cumplir el plazo que indica Microsoft, sin gastar intentos; otro 4xx se rechaza.
 - **Envio ambiguo**: un 5xx, una respuesta perdida o un intento interrumpido por caida quedan `AMBIGUO` y **nunca se reenvian solos**. TI decide en Auditoria y operacion reenviar (el destinatario podria recibirlo dos veces) o descartar; la decision queda auditada.
 - Activar el correo no envia avisos anteriores. Con `"mode":"DESACTIVADO"` o sin archivo no hay correo.
 

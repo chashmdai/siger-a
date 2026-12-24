@@ -65,6 +65,14 @@ public class Integrations {
     boolean uncertainMail(){
         return db.count("SELECT COUNT(*) FROM mail_outbox WHERE state='AMBIGUO'")+db.count("SELECT COUNT(*) FROM citizen_mail WHERE state='AMBIGUO'")>0;
     }
+    /**
+     * Hasta cuando Microsoft pidio esperar (HTTP 429), o 0. El limite es del buzon remitente: rige para las dos colas. Sale
+     * de los propios correos que esperan, asi que sobrevive a un reinicio.
+     */
+    long mailLimitedUntil(long now){
+        String until="SELECT COALESCE(MAX(next_ms),0) FROM %s WHERE state='REINTENTABLE' AND next_ms>? AND last_http="+GraphMail.LIMITED;
+        return Math.max(db.count(until.formatted("mail_outbox"),now),db.count(until.formatted("citizen_mail"),now));
+    }
     /** Un rechazo definitivo se mantiene a la vista un dia: no se reintenta y nadie mas lo informa a TI. */
     static final long REJECTED_VISIBLE_MS=86_400_000L;
     /**

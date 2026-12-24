@@ -206,14 +206,37 @@ class MailOutboxTest {
         assertEquals(0,db.count("SELECT COUNT(*) FROM mail_attempt"));
     }
 
-    @Test void reintentosAcotadosYTokenFallidoNoConsumeIntentos(){
+    /** 1.0.6: el limite es del buzon. Antes, cada ciclo insistia con otro correo durante el plazo y el octavo 429 lo rechazaba. */
+    @Test void laLimitacionDetieneTodoElCorreoHastaSuPlazoSinAgotarlo(){
         long id=notice(ana);
+        db.update("UPDATE mail_outbox SET attempts=7 WHERE id=?",id);
         var fake=new GraphMailTest.Fake().token().status(429,"120");var w=worker(fake);
         long now=System.currentTimeMillis();w.tick();
-        assertEquals("REINTENTABLE",s(row(id),"state"));assertTrue(n(row(id),"next_ms")>=now+119_000);assertEquals(1,n(row(id),"attempts"));
-        db.update("UPDATE mail_outbox SET next_ms=0,attempts=7 WHERE id=?",id);
-        fake.status(429,"5");w.tick();
-        assertEquals("RECHAZADO",s(row(id),"state"));assertEquals("REINTENTOS_AGOTADOS",s(row(id),"last_phase"));
+        assertEquals(List.of("REINTENTABLE",7L,429L),List.of(s(row(id),"state"),n(row(id),"attempts"),n(row(id),"last_http")));
+        assertTrue(n(row(id),"next_ms")>=now+120_000);
+        // Un correo nuevo tampoco sale mientras dure el plazo, ni tras reiniciar el servicio.
+        long fresh=notice(ana);
+        for(var worker:List.of(w,worker(fake))){
+            assertEquals(1_000,worker.tick());
+            assertEquals(2,fake.calls.size(),"ninguna solicitud durante el plazo");
+            assertEquals(List.of("PENDIENTE",0L),List.of(s(row(fresh),"state"),n(row(fresh),"attempts")));
+            assertStatus("DEGRADADO","GRAPH_HTTP_429");
+        }
+        // Otro limite al cumplirse el plazo: una sola solicitud, y se vuelve a esperar.
+        due(id);fake.status(429,"5");w.tick();w.tick();
+        assertEquals(3,fake.calls.size());
+        db.update("UPDATE mail_outbox SET next_ms=0");fake.status(202,null).status(202,null);w.tick();
+        assertEquals(List.of("ACEPTADO","ACEPTADO"),List.of(s(row(id),"state"),s(row(fresh),"state")));
+        assertStatus("OPERATIVO",null);
+    }
+
+    /** Un intento gastado en resultados inciertos que TI reenvio no convierte una espera ajena al correo en un rechazo. */
+    @Test void tokenFallidoNoConsumeIntentosNiRechaza(){
+        long id=notice(ana);
+        db.update("UPDATE mail_outbox SET attempts=9 WHERE id=?",id);
+        worker(new GraphMailTest.Fake().status(401,null)).tick();
+        assertEquals(List.of("REINTENTABLE",9L),List.of(s(row(id),"state"),n(row(id),"attempts")));
+        db.update("DELETE FROM mail_attempt");db.update("DELETE FROM mail_outbox");
         // Credencial de cliente rechazada: se detiene el lote, no se consumen intentos y el estado queda degradado.
         long x=notice(ana),y=notice(ana);
         var bad=new GraphMailTest.Fake().status(401,null);

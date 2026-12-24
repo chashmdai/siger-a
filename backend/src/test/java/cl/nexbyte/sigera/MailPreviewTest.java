@@ -18,7 +18,7 @@ import static cl.nexbyte.sigera.Db.*;
 import static cl.nexbyte.sigera.FormularioDocs.*;
 
 /**
- * Generacion y verificacion estructural de vistas previas HTML y EML (RFC 5322 / RFC 2047) de los 50 avisos internos
+ * Generacion y verificacion estructural de vistas previas HTML y EML (RFC 5322 / RFC 2047) de los 51 avisos internos
  * y 7 variantes institucionales (1.0.3, D111). Usa exclusivamente datos ficticios, reloj y correlacion fijos y dominio
  * ejemplo.invalid. Salida en SIGER_MAIL_PREVIEWS_DIR o target/mail-previews.
  */
@@ -83,7 +83,7 @@ class MailPreviewTest {
         var items=new ArrayList<PreviewItem>();
         int idx=0;
 
-        // 1. Los 50 eventos del catalogo institucional.
+        // 1. Los 51 eventos del catalogo institucional.
         for(var entry:NoticeMail.CATALOG.entrySet()){
             idx++;
             String notice=entry.getKey();
@@ -95,7 +95,7 @@ class MailPreviewTest {
             String slug=String.format(Locale.ROOT,"%02d-%s",idx,slug(entry.getValue().title()));
             items.add(writePreview(outDir,idx,slug,"Evento "+idx,entry.getValue().title(),composed,corr));
         }
-        assertEquals(50,idx,"deben generarse los 50 eventos del catalogo");
+        assertEquals(51,idx,"deben generarse los 51 eventos del catalogo");
 
         // 2. Variantes obligatorias (7).
         var variants=List.of(
@@ -136,7 +136,7 @@ class MailPreviewTest {
 
         writeIndex(outDir,items);
         assertTrue(Files.exists(outDir.resolve("index.html")));
-        assertEquals(57,items.size());
+        assertEquals(58,items.size());
     }
 
     private record EventSpec(NoticeMail.Context context,String route,String expectedPath,String communication,String suffix){}
@@ -286,7 +286,7 @@ class MailPreviewTest {
             +"<img src=\""+MailHtml.LOGO_FILENAME+"\" alt=\""+MailHtml.LOGO_ALT+"\" width=\"180\" height=\"79\" style=\"display:block;border:0\">"
             +"<div><p style=\"margin:0 0 2px;font-size:12px;font-weight:bold;letter-spacing:0.8px;text-transform:uppercase;color:rgb(81,104,115)\">Defensoría de la Niñez · SIGER 1.0.4 (D111)</p>"
             +"<h1 style=\"margin:0;font-size:21px;color:rgb(32,62,76)\">Vistas previas de correos internos institucionales</h1></div></div>"
-            +"<p style=\"margin:0 0 18px;color:rgb(81,104,115)\">50 eventos del catálogo institucional y 7 variantes (todos con datos ficticios, dominio ejemplo.invalid, logotipo PNG local y franja institucional de 8 colores). "
+            +"<p style=\"margin:0 0 18px;color:rgb(81,104,115)\">51 eventos del catálogo institucional y 7 variantes (todos con datos ficticios, dominio ejemplo.invalid, logotipo PNG local y franja institucional de 8 colores). "
             +"Abre los archivos <strong>HTML</strong> en un navegador o los <strong>EML</strong> (multipart/related con CID embebido) en Outlook clásico para Windows y en el nuevo Outlook o Outlook web.</p>"
             +"<table style=\"width:100%;border-collapse:collapse\">"
             +"<thead><tr style=\"background-color:rgb(241,246,248);text-align:left\">"

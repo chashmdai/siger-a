@@ -386,12 +386,89 @@ class CitizenMailTest {
         assertEquals(2,count(c.cas()));
     }
 
-    @Test void agotadoODescartadoPorTiAvisaYUnaInvitacionInactivaNo(){
-        var c=chain(true,false);invite(c.cas(),true);
-        db.update("UPDATE citizen_mail SET attempts=7 WHERE case_id=?",c.cas());
-        tick(new GraphMailTest.Fake().token().status(429,"60"));
-        assertEquals(List.of("RECHAZADO","REINTENTOS_AGOTADOS"),List.of(s(mail(c.cas()),"state"),s(mail(c.cas()),"last_phase")));
-        assertEquals(1,unsentNotices(PROF,c.cas()));
+    /** El limite de Graph es del buzon: un 429 en una cola detiene tambien la otra, y la invitacion conserva su enlace. */
+    @Test void laLimitacionDeUnaColaDetieneLaOtraYNoAgotaLaInvitacion(){
+        var c=chain(true,false);
+        db.update("DELETE FROM mail_attempt");db.update("DELETE FROM mail_outbox");
+        new TransactionTemplate(transactions).executeWithoutResult(st->access.notice(user(PROF),"Tienes una tarea asignada en un Caso.","CAS",c.cas()));
+        var address=db.one("SELECT email FROM staff WHERE username=?",PROF).get("email");
+        db.update("UPDATE staff SET email='prof@example.cl' WHERE username=?",PROF);
+        var fake=new GraphMailTest.Fake().token().status(429,"600");
+        var w=new MailWorker(internal,GraphMailTest.graph(fake),integrations,citizen,1_000,10,1_000);
+        w.tick();
+        assertEquals(List.of("REINTENTABLE",429L),List.of(s(db.one("SELECT state FROM mail_outbox"),"state"),n(db.one("SELECT last_http FROM mail_outbox"),"last_http")));
+        invite(c.cas(),true);
+        w.tick();w.tick();
+        assertEquals("PENDIENTE",s(mail(c.cas()),"state"));assertEquals(2,fake.calls.size());
+        // En el otro sentido, con los intentos que antes la agotaban.
+        db.update("UPDATE mail_outbox SET next_ms=? WHERE state='REINTENTABLE'",System.currentTimeMillis()-1);
+        db.update("UPDATE citizen_mail SET attempts=7,next_ms=0 WHERE case_id=?",c.cas());
+        db.update("DELETE FROM mail_attempt");db.update("DELETE FROM mail_outbox");
+        fake.status(429,"600");w.tick();
+        var m=mail(c.cas());
+        assertEquals(List.of("REINTENTABLE",7L,429L),List.of(s(m,"state"),n(m,"attempts"),n(m,"last_http")));assertNotNull(m.get("link"));
+        assertEquals(0,unsentNotices(PROF,c.cas()));
+        new TransactionTemplate(transactions).executeWithoutResult(st->access.notice(user(PROF),"Tienes una tarea asignada en un Caso.","CAS",c.cas()));
+        w.tick();assertEquals(3,fake.calls.size());
+        db.update("DELETE FROM mail_outbox");
+        db.update("UPDATE staff SET email=? WHERE username=?",address,PROF);
+    }
+
+    private void expire(long invitation){db.update("UPDATE case_invitation SET expires_ms=1 WHERE id=?",invitation);}
+    private long expiredNotices(String user,long cas){
+        return db.count("SELECT COUNT(*) FROM inbox_notice WHERE user_id=? AND resource_type='CAS' AND resource_id=? AND text_value=?",user(user),cas,CitizenMail.EXPIRED_NOTICE);
+    }
+    /** Vencia en silencio: el correo se descartaba y nadie sabia que el requirente nunca recibio la solicitud. */
+    @Test void unaInvitacionQueVenceSinEnvioAvisaUnaVez(){
+        // Nunca publicada, por enviar, esperando un reintento o incierta: quien la creo y el responsable lo saben.
+        for(String state:List.of("RETENIDO","PENDIENTE","REINTENTABLE","AMBIGUO")){
+            var c=chain(true,false);long invitation=invite(c.cas(),!state.equals("RETENIDO"));
+            db.update("UPDATE citizen_mail SET state=?,next_ms=? WHERE case_id=?",state,System.currentTimeMillis()+600_000,c.cas());
+            db.update("UPDATE case_record SET responsible_id=? WHERE id=?",user(HEAD),c.cas());
+            expire(invitation);
+            citizen.minimizeExpired();citizen.minimizeExpired();
+            assertEquals(List.of(1L,1L),List.of(expiredNotices(PROF,c.cas()),expiredNotices(HEAD,c.cas())),state);
+            assertEquals(0,unsentNotices(PROF,c.cas()),state);
+            assertEquals(state.equals("AMBIGUO")?"AMBIGUO":"DESCARTADO",s(mail(c.cas()),"state"));assertNull(mail(c.cas()).get("link"));
+            if(state.equals("AMBIGUO"))command("ti","MAIL_RESOLVE",null,n(mail(c.cas()),"id"),Map.of("queue","CIUDADANA","decision","DESCARTAR"));
+            assertEquals(1,expiredNotices(PROF,c.cas()),"la decision posterior de TI no repite el aviso");
+        }
+        // El trabajador puede llegar antes que el barrido.
+        var d=chain(true,false);expire(invite(d.cas(),true));
+        tick(new GraphMailTest.Fake());citizen.minimizeExpired();
+        assertEquals(1,expiredNotices(PROF,d.cas()));
+        // Enviada, o ya informada al rechazarse: su vencimiento no agrega nada.
+        var sent=chain(true,false);long ok=invite(sent.cas(),true);tick(new GraphMailTest.Fake().token().status(202,null));
+        var refused=chain(true,false);long bad=invite(refused.cas(),true);tick(new GraphMailTest.Fake().token().status(400,null));
+        expire(ok);expire(bad);citizen.minimizeExpired();
+        assertEquals(List.of(0L,0L,1L),List.of(expiredNotices(PROF,sent.cas()),expiredNotices(PROF,refused.cas()),unsentNotices(PROF,refused.cas())));
+    }
+
+    /** Vence con el correo en vuelo: decide el resultado, una sola vez. */
+    @Test void elVencimientoConElCorreoEnVueloEsperaSuResultado(){
+        var retry=new GraphMail.Result("REINTENTABLE","GRAPH",429,60,null);
+        for(var e:Map.of("ACEPTADO",new GraphMail.Result("ACEPTADO","GRAPH",202,0,null),"DESCARTADO",retry,
+                "RECHAZADO",new GraphMail.Result("RECHAZADO","GRAPH",400,0,null),"AMBIGUO",new GraphMail.Result("AMBIGUO","GRAPH",503,0,null)).entrySet()){
+            var c=chain(true,false);long invitation=invite(c.cas(),true);
+            var claim=Objects.requireNonNull(citizen.reserve(n(mail(c.cas()),"id")));
+            expire(invitation);citizen.minimizeExpired();
+            assertEquals(0,expiredNotices(PROF,c.cas()),"aun puede salir");
+            citizen.finish(claim,e.getValue());
+            assertEquals(e.getKey(),s(mail(c.cas()),"state"));
+            assertEquals(e.getKey().equals("ACEPTADO")?0:1,expiredNotices(PROF,c.cas()),e.getKey());
+        }
+        // Interrumpido por una caida: avisa al recuperarlo, y la respuesta tardia no lo repite.
+        var c=chain(true,false);long invitation=invite(c.cas(),true);
+        var claim=Objects.requireNonNull(citizen.reserve(n(mail(c.cas()),"id")));
+        expire(invitation);citizen.minimizeExpired();
+        db.update("UPDATE citizen_mail SET lease_until_ms=1 WHERE id=?",claim.id());
+        citizen.recover();
+        assertEquals(1,expiredNotices(PROF,c.cas()));
+        citizen.finish(claim,new GraphMail.Result("RECHAZADO","GRAPH",400,0,null));
+        assertEquals(1,expiredNotices(PROF,c.cas()));
+    }
+
+    @Test void descartadoPorTiAvisaYUnaInvitacionInactivaNo(){
         // TI descarta un incierto: tampoco habra otro envio.
         var d=chain(true,false);invite(d.cas(),true);
         tick(new GraphMailTest.Fake().token().fail(new IOException("Fallo sintético")));

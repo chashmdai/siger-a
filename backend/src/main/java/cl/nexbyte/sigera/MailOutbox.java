@@ -51,7 +51,7 @@ public class MailOutbox {
     private final Db db;private final TransactionTemplate tx;
     /** Comunicacion completa de los avisos del Formulario (D97). Por proveedor: FormularioMail depende de Access, que depende de este outbox. */
     private final ObjectProvider<FormularioMail> formulario;
-    private final boolean enabled;private final Set<String> domains;private final String link;private final String environmentLabel;private final int maxAttempts;
+    private final boolean enabled;private final Set<String> domains;private final String link;private final String environmentLabel;
 
     record Claim(long id,String claim,String address,String correlation,String subject,String text){@Override public String toString(){return "Claim["+id+"]";}}
 
@@ -68,12 +68,10 @@ public class MailOutbox {
         this.domains=Set.copyOf(list);
         this.link=env.getProperty("siger.mail.link","").strip();
         this.environmentLabel=env.getProperty("siger.environment-label","").strip();
-        this.maxAttempts=env.getProperty("siger.mail.max-attempts",Integer.class,8);
         if(enabled){
             // Destinatarios institucionales: dominio permitido explicito, nunca cualquier direccion escrita en una cuenta.
             if(domains.isEmpty()||!domains.stream().allMatch(d->d.matches("[a-z0-9-]+(\\.[a-z0-9-]+)+")))throw new IllegalStateException("El correo Graph exige siger.mail.allowed-domains (dominios institucionales separados por coma).");
             if(!link.isEmpty()&&!link.matches("https://[A-Za-z0-9.-]+(:[0-9]{1,5})?/?"))throw new IllegalStateException("siger.mail.link debe ser una URL https sin ruta.");
-            if(maxAttempts<1||maxAttempts>20)throw new IllegalStateException("siger.mail.max-attempts fuera de rango.");
         }
     }
     boolean enabled(){return enabled;}
@@ -205,22 +203,32 @@ public class MailOutbox {
 
     /**
      * Resultado despues de la red. Tambien completa un intento ya recuperado como AMBIGUO (respuesta tardia con la
-     * misma reserva). Un REINTENTABLE espera Retry-After o espera exponencial; al agotar intentos queda RECHAZADO.
+     * misma reserva). Un REINTENTABLE con seguridad no salio por una causa ajena al mensaje: espera y se repite hasta
+     * que salga o deje de corresponder (nextMs); nunca se rechaza por cansancio.
      */
     void finish(Claim c,GraphMail.Result result){
         tx.executeWithoutResult(st->{
             long now=System.currentTimeMillis();
             var rows=db.rows("SELECT attempts FROM mail_outbox WHERE id=? AND claim_id=? AND state IN ('EN_INTENTO','AMBIGUO')",c.id(),c.claim());
             if(!rows.isEmpty()){
-                String state=result.state(),phase=result.phase();
+                String state=result.state();
                 int attempts=(int)n(rows.getFirst(),"attempts")+result.spent();
-                if(state.equals("REINTENTABLE")&&attempts>=maxAttempts){state="RECHAZADO";phase="REINTENTOS_AGOTADOS";}
-                long next=state.equals("REINTENTABLE")?now+Math.max(result.retryAfterSeconds(),Math.min(3600L,60L<<Math.min(attempts,6)))*1000L:now;
+                long next=nextMs(result,state,attempts,now);
                 db.update("UPDATE mail_outbox SET state=?,attempts=?,next_ms=?,claim_id=?,lease_until_ms=NULL,last_phase=?,last_http=?,last_request_id=?,accepted_ms=CASE WHEN ?='ACEPTADO' THEN ? ELSE accepted_ms END,updated_ms=? WHERE id=?",
-                    state,attempts,next,state.equals("AMBIGUO")?c.claim():null,phase,result.http(),result.requestId(),state,now,now,c.id());
+                    state,attempts,next,state.equals("AMBIGUO")?c.claim():null,result.phase(),result.http(),result.requestId(),state,now,now,c.id());
             }
             db.update("UPDATE mail_attempt SET state=?,phase=?,http_status=?,request_id=?,finished_ms=? WHERE claim_id=?",result.state(),result.phase(),result.http(),result.requestId(),now,c.claim());
         });
+    }
+
+    /**
+     * Proximo intento, comun a las dos colas: en un 429, el plazo que pidio Microsoft (Integrations.mailLimitedUntil lo aplica a
+     * todo el buzon); en otro reintento, la mayor entre la espera del fallo y una creciente de 1 min a 1 h. En un estado
+     * final es el instante del resultado.
+     */
+    static long nextMs(GraphMail.Result result,String state,int attempts,long now){
+        if(!state.equals("REINTENTABLE"))return now;
+        return now+1000L*(result.limited()?result.retryAfterSeconds():Math.max(result.retryAfterSeconds(),Math.min(3600L,60L<<Math.min(attempts,6))));
     }
 
     /** MAIL_RESOLVE: TI decide sobre un correo AMBIGUO (REENVIAR o DESCARTAR); dentro de la transaccion de Workflow. */

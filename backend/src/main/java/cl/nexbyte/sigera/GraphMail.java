@@ -22,6 +22,8 @@ final class GraphMail {
     private static final String GUID="[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}";
     static final String ADDRESS="[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)+";
 
+    /** HTTP con que Microsoft limita la frecuencia de solicitudes. */
+    static final int LIMITED=429;
     /** Largo maximo del cuerpo: texto plano (correo al ciudadano) y HTML (avisos internos, 0.9.9). */
     static final int TEXT_MAX=4000,HTML_MAX=1_000_000;
     /** Recurso binario local embebido por CID en correos HTML (1.0.4, precision de D111). */
@@ -44,8 +46,10 @@ final class GraphMail {
      * Graph), ACCESO (Graph rechaza a SIGER o a su buzon: 401, 403 y 404) y GRAPH (Graph respondio, o pudo recibirlo).
      */
     record Result(String state,String phase,Integer http,long retryAfterSeconds,String requestId){
-        /** Solo cuenta contra el maximo del mensaje lo que Graph proceso: una caida o un permiso retirado no lo agotan. */
-        int spent(){return phase.equals("GRAPH")?1:0;}
+        /** Graph (o su endpoint OAuth) pidio esperar: rige para todo el buzon remitente, no solo para este mensaje. */
+        boolean limited(){return http!=null&&http==LIMITED;}
+        /** Cuenta como intento solo lo que Graph proceso: una caida, un permiso retirado o una limitacion no lo son. */
+        int spent(){return phase.equals("GRAPH")&&!limited()?1:0;}
         /** Codigo tecnico para el estado de la integracion y el log: fase y HTTP, sin destinatario ni contenido. */
         String code(){
             if(state.equals("AMBIGUO"))return "ENVIO_AMBIGUO";
@@ -98,7 +102,7 @@ final class GraphMail {
         Response r;
         try{r=connection.post(URI.create(TOKEN_HOST+tenant+"/oauth2/v2.0/token"),Map.of("Content-Type","application/x-www-form-urlencoded"),form.getBytes(StandardCharsets.UTF_8));}
         catch(IOException e){return new Result("REINTENTABLE","TOKEN",null,60,null);}
-        if(r.status()!=200)return new Result("REINTENTABLE","TOKEN",r.status(),r.status()==429?wait(r.retryAfter()):300,safeId(r.requestId()));
+        if(r.status()!=200)return new Result("REINTENTABLE","TOKEN",r.status(),r.status()==LIMITED?wait(r.retryAfter()):300,safeId(r.requestId()));
         try{
             var data=json.readTree(r.body());String access=data.path("access_token").asString("");long seconds=data.path("expires_in").asLong(0);
             if(access.isBlank()||access.length()>16000||access.chars().anyMatch(Character::isISOControl)||seconds<60)throw new IllegalArgumentException();
@@ -156,7 +160,7 @@ final class GraphMail {
         // un destinatario invalido es 400. El token se descarta: uno nuevo trae los permisos ya corregidos.
         if(status==401||status==403||status==404){synchronized(this){token=null;tokenUntil=0;}return new Result("REINTENTABLE","ACCESO",status,status==401?60:300,id);}
         // 429: limitacion, Graph no lo acepto. Un 5xx queda AMBIGUO.
-        if(status==429)return new Result("REINTENTABLE","GRAPH",429,wait(r.retryAfter()),id);
+        if(status==LIMITED)return new Result("REINTENTABLE","GRAPH",LIMITED,wait(r.retryAfter()),id);
         if(status>=400&&status<500)return new Result("RECHAZADO","GRAPH",status,0,id);
         return new Result("AMBIGUO","GRAPH",status,0,id);
     }

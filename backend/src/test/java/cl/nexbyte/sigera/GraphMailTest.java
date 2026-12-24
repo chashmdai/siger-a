@@ -84,9 +84,18 @@ class GraphMailTest {
             var r=graph(new Fake().token().status(status,null)).send(message());
             assertEquals(List.of("RECHAZADO","RECHAZADO_HTTP_"+status,1),List.of(r.state(),r.code(),r.spent()));
         }
-        assertEquals(1,graph(new Fake().token().status(429,null)).send(message()).spent());
         assertEquals("TOKEN_HTTP_SIN_RESPUESTA",graph(new Fake().fail(new IOException("sin red"))).send(message()).code());
         assertEquals("ENVIO_AMBIGUO",graph(new Fake().token().status(503,null)).send(message()).code());
+    }
+
+    /** 1.0.6: una limitacion no es del mensaje (antes, ocho lo rechazaban) y lleva el plazo que pidio Microsoft. */
+    @Test void laLimitacionNoGastaIntentos(){
+        for(var r:List.of(graph(new Fake().token().status(429,"900")).send(message()),graph(new Fake().status(429,"900")).send(message()))){
+            assertEquals(List.of("REINTENTABLE",900L,0,true),List.of(r.state(),r.retryAfterSeconds(),r.spent(),r.limited()));
+            assertEquals(1_900_000L,MailOutbox.nextMs(r,r.state(),7,1_000_000L),"el plazo pedido, sin la espera creciente");
+        }
+        assertEquals(60,graph(new Fake().token().status(429,null)).send(message()).retryAfterSeconds());
+        assertFalse(graph(new Fake().token().status(403,null)).send(message()).limited());
     }
 
     /** 1.0.6: con el saludo TLS fallido (inspeccion de red, certificado) la solicitud no llego a salir: no es AMBIGUO. */

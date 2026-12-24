@@ -15,8 +15,9 @@ import org.springframework.core.env.Environment;
  * Envio permanente del outbox por Graph (solo con siger.mail.mode=GRAPH). Cada ciclo: recupera intentos vencidos como
  * AMBIGUO, toma un lote acotado y envia uno a uno con intento durable previo a la red. Un fallo del servicio (token,
  * permiso o buzon del remitente, limitacion, sin conexion o sin respuesta cierta) detiene el lote: insistir con los
- * demas correos solo gastaria intentos o dejaria mas resultados inciertos para TI. Un rechazo es del mensaje y el lote
- * sigue. Respeta la pausa auditada de TI y registra su latido.
+ * demas correos solo dejaria mas resultados inciertos para TI. Un rechazo es del mensaje y el lote sigue. Tras un 429 no
+ * envia nada de ninguna cola hasta cumplir el plazo que pidio Microsoft: el limite es del buzon, e insistir con otro
+ * correo lo prolonga. Respeta la pausa auditada de TI y registra su latido.
  *
  * El estado dice lo ultimo que se supo de Graph, no lo que hizo el ultimo ciclo: un ciclo sin envios no prueba nada. Un
  * fallo del servicio deja DEGRADADO hasta que Graph acepte otro correo (tambien tras una pausa o un reinicio), y el
@@ -63,7 +64,9 @@ final class MailWorker {
             if(integrations.paused(name)){integrations.record(name,"PAUSADO",null,false,failures,fault,System.currentTimeMillis()+intervalMs);changed("PAUSADO");return intervalMs;}
             int recovered=outbox.recover()+citizen.recover();
             if(recovered>0)LOG.warn("{} correo(s) quedaron AMBIGUO tras un intento interrumpido; requieren decision de TI.",recovered);
-            var due=work();int sent=0;boolean failed=false;
+            long limited=integrations.mailLimitedUntil(System.currentTimeMillis());
+            if(limited>0&&fault==null)fault="GRAPH_HTTP_"+GraphMail.LIMITED;
+            var due=limited>0?List.<Work>of():work();int sent=0;boolean failed=false;
             for(var item:due){
                 if(stopping)break;
                 var result=send(item);
