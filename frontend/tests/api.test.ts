@@ -60,6 +60,55 @@ test('una sesion atrasada no repone un token anterior', async () => {
   await read;
 });
 
+test('una respuesta atendida para otra cuenta se descarta y recarga la sesión', async () => {
+  const signed = (id: number) => json({authenticated: true, environment: '', user: {id}, csrf: {token: 't' + id, header: 'X-CSRF-TOKEN'}});
+  const answer = (body: unknown, owner: number, status = 200) => new Response(JSON.stringify(body), {status, headers: {'X-Siger-Cuenta': String(owner)}});
+  const enter = async (id: number) => {const s = api.session(); next().resolve(signed(id)); await s;};
+  await enter(3);
+  const own = api.request('/detail/CAS/1');
+  next().resolve(answer({folio: 'CAS-1'}, 3));
+  assert.deepEqual(await own, {folio: 'CAS-1'});
+  // En otra pestaña ingresó la cuenta 4: ni sus datos ni el rechazo de su sesión llegan a la pantalla de la 3.
+  for (const [body, status] of [[{folio: 'ajeno'}, 200], [{message: 'ajeno'}, 403]] as const) {
+    events.length = 0;
+    const other = api.request('/detail/CAS/1');
+    next().resolve(answer(body, 4, status));
+    await assert.rejects(other, (e: Failure) => e.status === 403 && api.denied(e) && !e.message.includes('ajeno'));
+    assert.ok(events.includes('siger-session'));
+  }
+  // Y lo pedido por la 3 que llega cuando la pantalla ya es de la 4.
+  const late = api.request('/catalog'), pendingLate = next();
+  await enter(4);
+  pendingLate.resolve(answer({}, 3));
+  await assert.rejects(late, (e: Failure) => e.status === 403);
+  // La sesión misma siempre se lee: es la que informa el cambio.
+  const session = api.session();
+  next().resolve(new Response(JSON.stringify({authenticated: false, environment: '', csrf: {token: 't', header: 'X-CSRF-TOKEN'}}), {headers: {'X-Siger-Cuenta': '3'}}));
+  assert.equal((await session).authenticated, false);
+});
+
+test('un token vencido pide recargar la sesión; un permiso negado no', async () => {
+  events.length = 0;
+  const denied = api.command('CASE_NOTE', 1, 1, {}, 'clave');
+  next().resolve(json({message: 'No tienes permiso vigente para esta operación o recurso.'}, 403));
+  await assert.rejects(denied, (e: Failure) => e.status === 403);
+  assert.ok(!events.includes('siger-session'));
+  // Una lectura tampoco: la recarga hace lecturas y se repetiría sin fin.
+  const read = api.request('/catalog');
+  next().resolve(new Response('', {status: 403}));
+  await assert.rejects(read, (e: Failure) => e.status === 403);
+  assert.ok(!events.includes('siger-session'));
+  const stale = api.command('CASE_NOTE', 1, 1, {}, 'clave');
+  next().resolve(new Response('', {status: 403}));
+  await assert.rejects(stale, (e: Failure) => e.status === 403 && /Vuelve a intentarlo/.test(e.message));
+  assert.ok(events.includes('siger-session'));
+});
+
+test('solo la negación del servidor retira lo que ya se leyó', () => {
+  for (const status of [401, 403, 404]) assert.equal(api.denied(Object.assign(new Error(), {status})), true);
+  for (const status of [undefined, 409, 429, 500, 503]) assert.equal(api.denied(Object.assign(new Error(), {status})), false);
+});
+
 test('la barra de progreso vuelve a cero tambien cuando una descarga se rechaza', async () => {
   const busy: number[] = [];
   (globalThis as unknown as {window: {dispatchEvent: (e: CustomEvent) => boolean}}).window.dispatchEvent = e => {if (e.type === 'siger-busy') busy.push(e.detail); return true;};

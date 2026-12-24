@@ -6,10 +6,14 @@ export type Session = {authenticated: boolean; environment: string; source_commi
 export type Result = {kind: string; id: number; message: string};
 
 let csrf: Session['csrf'] | undefined;
+/** Cuenta de lo que esta en pantalla (la de la ultima sesion consultada); null sin sesion. */
+let account: number | null = null;
+/** Cuenta con que el servidor atendio la solicitud (SecurityConfig.ACCOUNT_HEADER). */
+const ACCOUNT_HEADER = 'X-Siger-Cuenta';
 
 const GENERIC_ERRORS: Record<number, string> = {
   401: 'Tu sesión terminó o los datos de ingreso no son correctos.',
-  403: 'Acción no autorizada o sesión desactualizada. Actualiza la pantalla.',
+  403: 'Acción no autorizada o sesión desactualizada. Vuelve a intentarlo.',
   428: 'Debes cambiar tu clave temporal.',
   429: 'Demasiados intentos. Espera antes de volver a ingresar.',
 };
@@ -41,16 +45,31 @@ const noResponse = (options: RequestInit) => (e: unknown): never => {
   throw new Error(NO_RESPONSE);
 };
 
-/** Respuesta correcta de /api; un rechazo se convierte en error con el mensaje del servidor y su status. */
+/** El servidor nego el recurso, o ya no existe para esta cuenta: lo que se habia leido no se sigue mostrando. */
+export const denied = (e: unknown) => [401, 403, 404].includes((e as {status?: number}).status ?? 0);
+
+/**
+ * Respuesta correcta de /api; un rechazo se convierte en error con el mensaje del servidor y su status. La sesion es del
+ * navegador: si otra pestana cambio de cuenta, la respuesta atendida para otra que la de esta pantalla se descarta entera
+ * (un comando no llega a ejecutarse: su token CSRF es de la sesion anterior) y se pide recargar la sesion.
+ */
 async function respond(path: string, options: RequestInit, failure: (status: number) => string): Promise<Response> {
   const headers = new Headers(options.headers);
   if (options.method && options.method !== 'GET' && csrf) headers.set(csrf.header, csrf.token);
   const response = await fetch('/api' + path, {...options, headers, credentials: 'same-origin', cache: 'no-store'}).catch(noResponse(options));
+  const owner = response.headers.get(ACCOUNT_HEADER);
+  if (path !== '/session' && account !== null && owner !== null && owner !== String(account)) {
+    window.dispatchEvent(new Event('siger-session'));
+    throw Object.assign(new Error('La sesión de este navegador cambió de cuenta.'), {status: 403});
+  }
   if (!response.ok) {
-    if (response.status === 401 || response.status === 428) window.dispatchEvent(new Event('siger-session'));
     const body: Row = await response.json().catch(() => ({}));
-    const message = text(body, 'message') || GENERIC_ERRORS[response.status] || failure(response.status);
-    throw Object.assign(new Error(message), {status: response.status});
+    const reason = text(body, 'message');
+    // Una escritura con 403 sin mensaje llevaba un token vencido (la misma cuenta volvio a ingresar en otra pestana): con
+    // la sesion recargada, repetir la accion funciona sin perder lo escrito.
+    const stale = response.status === 403 && !reason && (options.method ?? 'GET') !== 'GET';
+    if (response.status === 401 || response.status === 428 || stale) window.dispatchEvent(new Event('siger-session'));
+    throw Object.assign(new Error(reason || GENERIC_ERRORS[response.status] || failure(response.status)), {status: response.status});
   }
   return response;
 }
@@ -66,12 +85,13 @@ let environmentLabel = '';
 export const environment = () => environmentLabel;
 
 let sessions = 0;
-/** Sesion vigente. Con varias consultas en curso solo la ultima fija el token: el de una respuesta atrasada ya no sirve. */
+/** Sesion vigente. Con varias consultas en curso solo la ultima fija el token y la cuenta: los de una respuesta atrasada ya no sirven. */
 export async function session() {
   const turn = ++sessions;
   const s = await request<Session>('/session');
   if (turn === sessions) {
     csrf = s.csrf;
+    account = s.authenticated && s.user ? s.user.id : null;
     environmentLabel = (s.environment ?? '').trim();
   }
   return s;

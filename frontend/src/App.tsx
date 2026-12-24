@@ -16,7 +16,7 @@ import Administration from './features/admin/Administration';
 import Substitutions from './features/admin/Substitutions';
 import Calendar from './features/admin/Calendar';
 import StatCatalogs from './features/admin/StatCatalogs';
-import {firstFailure, sessionChange} from './app/sessionModel';
+import {firstFailure, permissionsOf, sessionChange} from './app/sessionModel';
 import {has} from './lib/access';
 import Dashboard from './features/dashboard/Dashboard';
 import WorkspaceList from './features/worklist/WorkspaceList';
@@ -49,6 +49,8 @@ function clearTabSearches() {
   clearSearch(store);
   clearBoardSearch(store);
 }
+/** La cuenta o sus funciones cambiaron: lo guardado en memoria con el alcance anterior deja de servir (statQuery.ts). */
+const accessChanged = () => window.dispatchEvent(new Event('siger-access'));
 
 const RETURN_TO_SOL = new Set(['SOL_ROUTE', 'SOL_RETURN', 'SOL_DISCARD']);
 
@@ -77,15 +79,17 @@ export default function App() {
   }, []);
   // Sesion y contexto comun. Se recarga tras cada comando, al recuperar el foco y ante 401/428. Varias cargas pueden
   // coincidir: solo la ultima se aplica, para que una respuesta atrasada no reponga una sesion o un catalogo anteriores.
-  const loads = useRef(0), signedIn = useRef(false);
+  const loads = useRef(0), signedIn = useRef(false), permissions = useRef('');
   const load = useCallback(async () => {
     const turn = ++loads.current, latest = () => turn === loads.current;
     try {
       const next = await api.session();
       if (!latest()) return;
-      const change = sessionChange(account.current, next);
+      const change = sessionChange(account.current, next), before = permissions.current;
       account.current = change.account;
+      permissions.current = permissionsOf(next);
       if (change.clear) {
+        accessChanged();
         // Sin cuenta, o con otra que ingreso desde otra pestana, no queda en esta nada de la anterior: tampoco un
         // termino de busqueda (G08b, G08c) ni un dialogo abierto.
         counts.current++;
@@ -101,6 +105,12 @@ export default function App() {
       setS(next);
       const expired = signedIn.current && !next.authenticated;
       signedIn.current = next.authenticated;
+      if (!change.clear && before && before !== permissions.current) {
+        // Las mismas personas con otras funciones: la ficha, la bandeja y el Inicio visibles se consultan de nuevo.
+        accessChanged();
+        setTick(v => v + 1);
+        return;
+      }
       let problem = expired ? 'Tu sesión terminó. Ingresa nuevamente.' : '';
       if (change.account !== null) {
         refreshUnread();
@@ -139,15 +149,21 @@ export default function App() {
     }, 60000);
     return () => window.clearInterval(timer);
   }, [s?.authenticated, s?.user?.must_change, refreshUnread]);
-  // Ficha de detalle: se consulta con los permisos actuales en cada cambio de ruta o recarga.
-  // Al recargar la misma ficha se conserva la version visible hasta recibir la nueva (sin parpadeo).
+  // Ficha de detalle: se consulta con los permisos actuales en cada cambio de ruta, de funciones o recarga.
+  // Al recargar la misma ficha se conserva la version visible hasta recibir la nueva (sin parpadeo), tambien si falla la
+  // conexion. Si el servidor la niega, se retira con el dialogo abierto sobre ella.
   useEffect(() => {
     let live = true;
     const {kind, id} = parseRoute(route);
     setSheet(old => old?.route === route ? old : null); // al volver a una ficha se consulta de nuevo, sin mostrar la anterior
     if (s?.authenticated && !s.user?.must_change && DETAIL_KINDS.includes(kind) && id) {
       void api.request(`/detail/${kind}/${id}`).then(row => {if (live) setSheet({route, row});})
-        .catch(e => {if (live) setSheet(old => ({route, row: old?.route === route ? old.row : undefined, error: (e as Error).message}));});
+        .catch(e => {
+          if (!live) return;
+          const gone = api.denied(e);
+          if (gone) setAction(null);
+          setSheet(old => ({route, row: !gone && old?.route === route ? old.row : undefined, error: (e as Error).message}));
+        });
     }
     return () => {live = false;};
   }, [route, tick, s?.authenticated, s?.user?.must_change, s?.user?.id]);
@@ -171,8 +187,11 @@ export default function App() {
   /** Las pantallas con cambios sin guardar pueden cancelar este evento. */
   function allowLeave() {return window.dispatchEvent(new Event('siger-before-navigation', {cancelable: true}));}
   function go(kind: string, id: number) {location.hash = `${kind}/${id}`;}
+  /** Una respuesta tardia no actua sobre la pantalla de otra cuenta: cada pantalla usa las acciones de la suya. */
+  const current = () => s?.user != null && s.user.id === account.current;
+  const own = <A extends unknown[]>(f: (...args: A) => void) => (...args: A) => {if (current()) f(...args);};
   function completed(r: Result, source?: Action) {
-    if (s?.user?.id !== account.current) return; // respuesta tardia de una cuenta que ya no es la de esta pestana
+    if (!current()) return;
     const type = source?.type;
     message(commandMessage(type, r.message, r.kind));
     reload();
@@ -188,6 +207,8 @@ export default function App() {
       loads.current++; // una carga iniciada con la sesion anterior ya no se aplica
       signedIn.current = false;
       account.current = null;
+      permissions.current = '';
+      accessChanged();
       counts.current++;
       setS(null);
       setAction(null);
@@ -207,7 +228,7 @@ export default function App() {
 
   const {view, filter, isDetail, kind} = parseRoute(route);
   // D105: tras leer una notificacion, la insignia se actualiza de inmediato (ademas de la consulta de cada minuto).
-  const ctx: Context = {user, catalog, act: setAction, go, reload, message, notices: refreshUnread};
+  const ctx: Context = {user, catalog, act: own(setAction), go: own(go), reload: own(reload), message: own(message), notices: own(refreshUnread)};
   const groups = menuFor(user, unread, catalog);
   const shown = sheet?.route === route ? sheet : null;
   let content;
@@ -215,7 +236,7 @@ export default function App() {
   else if (BOARDS.includes(view)) content = <WorkspaceList key={view} kind={view} initialFilter={filter} ctx={ctx} version={tick}/>;
   else switch (view) {
     case 'atencion': content = <Attention ctx={ctx} completed={r => completed(r)}/>; break;
-    case 'buscar': content = user.can_search ? <Search ctx={ctx}/> : <Dashboard ctx={ctx} version={tick}/>; break;
+    case 'buscar': content = user.can_search ? <Search key={tick} ctx={ctx}/> : <Dashboard ctx={ctx} version={tick}/>; break;
     // Seguimiento por folio (0.9.2, B01, D76): misma puerta que el buscador; una ruta invalida vuelve a Inicio.
     case 'seguimiento': {const target = trackTarget(route); content = user.can_search && target ? <Tracking key={route + tick} kind={target.kind} id={target.id}/> : <Dashboard ctx={ctx} version={tick}/>; break;}
     case 'nuevo': content = <Intake ctx={ctx} completed={r => completed(r)}/>; break;

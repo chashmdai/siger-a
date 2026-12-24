@@ -155,6 +155,31 @@ test('fila de consultas: una a la vez, caché de 5 minutos por cuerpo, cancelaci
   queue.clear();
 });
 
+test('un resultado en curso no queda en la caché si entretanto cambian la cuenta o sus funciones', async () => {
+  const release: ((n: number) => void)[] = [];
+  const queue = createQueue(() => new Promise(resolve => release.push(n => resolve({n}))));
+  const settle = () => new Promise(r => setTimeout(r, 0));
+  // Las funciones cambian (clear) con la consulta en vuelo: la siguiente se pide con el alcance nuevo.
+  const before = queue.query({measure: 'A'}, '5');
+  await settle();
+  queue.clear();
+  release.shift()!(1);
+  await before;
+  const after = queue.query({measure: 'A'}, '5');
+  await settle();
+  release.shift()!(2);
+  assert.deepEqual([(await after).cached, (await after).data], [false, {n: 2}]);
+  // Otra cuenta pide lo mismo mientras termina la consulta de la anterior.
+  const old = queue.query({measure: 'B'}, '5');
+  await settle();
+  const next = queue.query({measure: 'B'}, '9');
+  release.shift()!(3);
+  await old; await settle();
+  release.shift()!(4);
+  assert.deepEqual((await next).data, {n: 4});
+  assert.deepEqual((await queue.query({measure: 'B'}, '9')).data, {n: 4});
+});
+
 test('caracterización completa: cada filtro sale de las opciones de /api/catalog y excluye solo «Pendiente»', () => {
   const f = completeFilters(cat, CATALOG)!;
   assert.deepEqual(Object.keys(f).sort(), ['ESTADO_CONTEXTO', 'ESTADO_DERECHO', 'ESTADO_TIPO_REQUIRENTE', 'ESTADO_TIPO_SOLICITUD', 'ESTADO_VIA_INGRESO', 'REGION_REQUIRENTE']);

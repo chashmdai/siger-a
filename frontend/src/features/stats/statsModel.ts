@@ -274,14 +274,16 @@ export type Fetched = {data: Row; at: number; cached: boolean};
 export const CACHE_TTL = 5 * 60 * 1000;
 /**
  * Una consulta a la vez por cuenta (el servidor admite una: StatGuard), con cache de la sesion por cuerpo canonico. Las
- * pendientes se cancelan al cambiar de seccion; la que esta en curso termina y deja su resultado en la cache.
+ * pendientes se cancelan al cambiar de seccion; la que esta en curso termina y deja su resultado en la cache, salvo que
+ * entretanto se haya vaciado (clear) o cambiado la cuenta: ese resultado es del alcance anterior.
  */
 export function createQueue(send: (body: Row) => Promise<Row>, now: () => number = Date.now) {
   const cache = new Map<string, {data: Row; at: number}>();
-  type Job = {key: string; task: () => Promise<Row>; resolve: (f: Fetched) => void; reject: (e: unknown) => void; store: boolean};
+  type Job = {key: string; task: () => Promise<Row>; resolve: (f: Fetched) => void; reject: (e: unknown) => void; store: boolean; epoch: number};
   const pending: Job[] = [];
   const inflight = new Map<string, Promise<Fetched>>();
-  let running = false, owner = '';
+  let running = false, owner = '', epoch = 0;
+  const forget = () => {epoch++; cache.clear(); inflight.clear();};
   function pump() {
     if (running) return;
     const job = pending.shift();
@@ -289,7 +291,7 @@ export function createQueue(send: (body: Row) => Promise<Row>, now: () => number
     running = true;
     void job.task().then(data => {
       const at = now();
-      if (job.store) cache.set(job.key, {data, at});
+      if (job.store && job.epoch === epoch) cache.set(job.key, {data, at});
       job.resolve({data, at, cached: false});
     }, job.reject).finally(() => {running = false; pump();});
   }
@@ -302,14 +304,14 @@ export function createQueue(send: (body: Row) => Promise<Row>, now: () => number
   return {
     /** Consulta con cache; force la pide de nuevo. user separa la cache entre cuentas. */
     query(body: Row, user: string, force = false): Promise<Fetched> {
-      if (user !== owner) {cache.clear(); inflight.clear(); owner = user;}
+      if (user !== owner) {forget(); owner = user;}
       const key = canonical(body);
       const hit = force ? null : fresh(key);
       if (hit) return Promise.resolve({data: hit.data, at: hit.at, cached: true});
       // La misma consulta ya en la fila (dos tarjetas que piden lo mismo): una sola peticion.
       const same = inflight.get(key);
       if (same && !force) return same;
-      const promise = new Promise<Fetched>((resolve, reject) => {pending.push({key, task: () => send(body), resolve, reject, store: true}); pump();});
+      const promise = new Promise<Fetched>((resolve, reject) => {pending.push({key, task: () => send(body), resolve, reject, store: true, epoch}); pump();});
       inflight.set(key, promise);
       const done = () => {if (inflight.get(key) === promise) inflight.delete(key);};
       promise.then(done, done);
@@ -317,13 +319,13 @@ export function createQueue(send: (body: Row) => Promise<Row>, now: () => number
     },
     /** Otra operacion del cupo (descarga): en la misma fila y sin cache. */
     run(task: () => Promise<unknown>): Promise<void> {
-      return new Promise((resolve, reject) => {pending.push({key: '', task: async () => {await task(); return {};}, resolve: () => resolve(), reject, store: false}); pump();});
+      return new Promise((resolve, reject) => {pending.push({key: '', task: async () => {await task(); return {};}, resolve: () => resolve(), reject, store: false, epoch}); pump();});
     },
     /** Cancela las pendientes (no la que esta en curso). */
     cancelPending() {
       for (const job of pending.splice(0)) job.reject(new Cancelled());
     },
-    clear() {cache.clear(); inflight.clear();},
+    clear: forget,
     get busy() {return running;},
     get waiting() {return pending.length;},
   };

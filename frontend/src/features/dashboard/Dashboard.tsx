@@ -1,5 +1,5 @@
 import {useEffect, useState} from 'react';
-import {request} from '../../lib/api';
+import {denied, request} from '../../lib/api';
 import type {Row} from '../../lib/rows';
 import {list, number, obj, text, when} from '../../lib/rows';
 import {has} from '../../lib/access';
@@ -37,7 +37,7 @@ export default function Dashboard({ctx, version}: {ctx: Context; version: number
         const r = await request('/dashboard');
         if (active) {setData(r); setError('');}
       } catch (e) {
-        if (active) setError((e as Error).message);
+        if (active) {setError((e as Error).message); if (denied(e)) setData({});}
       } finally {
         if (active) setLoading(false);
       }

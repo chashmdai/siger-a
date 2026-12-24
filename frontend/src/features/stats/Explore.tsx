@@ -17,7 +17,7 @@ import {useStat} from './statQuery';
 import {queryTitle, ResultView} from './ResultView';
 import {SavedViews} from './SavedViews';
 import {ExportBar, FreezeButton} from './ExportBar';
-import {postJson, request} from '../../lib/api';
+import {denied, postJson, request} from '../../lib/api';
 import type {Row} from '../../lib/rows';
 import {list, number} from '../../lib/rows';
 import {Table} from '../../components/Table';
@@ -158,7 +158,7 @@ function QuickRecords({ctx, kind, query, close}: {ctx: Context; kind: 'req' | 'c
     setBusy(true);
     void postJson('/stats/records', recordsBody(query, page, PAGE_SIZE))
       .then(r => {if (active) {setData(r); setError('');}})
-      .catch(e => {if (active) setError(errorText(e as Error & {status?: number}));})
+      .catch(e => {if (active) {setError(errorText(e as Error & {status?: number})); if (denied(e)) setData(null);}})
       .finally(() => {if (active) setBusy(false);});
     return () => {active = false;};
   }, [query, page, ctx.user.id]);

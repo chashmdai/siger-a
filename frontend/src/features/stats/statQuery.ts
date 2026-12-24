@@ -5,10 +5,11 @@ import {Cancelled, createQueue, errorText} from './statsModel';
 
 /**
  * Fila unica de consultas estadisticas de la pestana (el servidor admite una consulta a la vez por cuenta) con su cache de
- * cinco minutos. La cache se vacia al perder o cerrar la sesion (evento siger-session) y al cambiar de cuenta.
+ * cinco minutos. La cache se vacia al perder o cerrar la sesion (eventos siger-session y siger-access), al cambiar de
+ * cuenta y al cambiar las funciones de la cuenta.
  */
 export const queue = createQueue(body => postJson('/stats/query', body));
-if (typeof window !== 'undefined') window.addEventListener('siger-session', () => queue.clear());
+if (typeof window !== 'undefined') for (const event of ['siger-session', 'siger-access']) window.addEventListener(event, () => queue.clear());
 
 export type StatState = {status: 'idle' | 'loading' | 'ok' | 'error'; data: Row | null; at: number; error: string; status429?: boolean};
 

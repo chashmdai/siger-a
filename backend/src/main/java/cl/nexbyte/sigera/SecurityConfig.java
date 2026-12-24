@@ -16,6 +16,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.AnonymousAuthenticationFilter;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.security.web.csrf.CsrfFilter;
 import org.springframework.security.web.csrf.HttpSessionCsrfTokenRepository;
 import org.springframework.web.filter.OncePerRequestFilter;
 import static cl.nexbyte.sigera.Db.*;
@@ -31,6 +32,12 @@ public class SecurityConfig {
         @Override public boolean isAccountNonLocked(){return true;}
         @Override public boolean isCredentialsNonExpired(){return true;}
     }
+    /**
+     * Cuenta con que se atendio una solicitud a /api (1.0.6). La sesion es del navegador: si otra pestana cambia de cuenta,
+     * la interfaz descarta con esta cabecera lo que no es de la suya (lib/api.ts). Solo la recibe la propia sesion, que ya
+     * conoce su id por /api/session.
+     */
+    static final String ACCOUNT_HEADER="X-Siger-Cuenta";
     @Bean PasswordEncoder encoder(){return new BCryptPasswordEncoder(12);}
 
     /**
@@ -76,6 +83,16 @@ public class SecurityConfig {
             .logout(l->l.logoutUrl("/api/logout").invalidateHttpSession(true).clearAuthentication(true).deleteCookies("SIGERA_SESSION").logoutSuccessHandler((q,r,a)->r.setStatus(204)))
             .exceptionHandling(e->e.authenticationEntryPoint((q,r,x)->r.setStatus(401)).accessDeniedHandler((q,r,x)->r.setStatus(403)))
             .headers(h->h.contentSecurityPolicy(p->p.policyDirectives("default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'")));
+        // Antes del control CSRF, para que tambien la lleve el rechazo de una pestana con el token de la cuenta anterior.
+        http.addFilterBefore(new OncePerRequestFilter(){
+            @Override protected void doFilterInternal(HttpServletRequest q,HttpServletResponse r,FilterChain chain)throws ServletException,IOException{
+                if(q.getRequestURI().startsWith("/api/")){
+                    var auth=SecurityContextHolder.getContext().getAuthentication();
+                    if(auth!=null&&auth.getPrincipal() instanceof Principal p)r.setHeader(ACCOUNT_HEADER,Long.toString(p.id()));
+                }
+                chain.doFilter(q,r);
+            }
+        },CsrfFilter.class);
         http.addFilterBefore(new OncePerRequestFilter(){
             @Override protected void doFilterInternal(HttpServletRequest q,HttpServletResponse r,FilterChain chain)throws ServletException,IOException{
                 if(q.getRequestURI().equals("/api/login")&&q.getMethod().equals("POST")){

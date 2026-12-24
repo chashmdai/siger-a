@@ -1,5 +1,5 @@
 import {useEffect, useRef, useState} from 'react';
-import {command, postJson, request} from '../../lib/api';
+import {command, denied, postJson, request} from '../../lib/api';
 import {sessionStore} from '../../lib/tabStore';
 import {BOARD_SEARCH_EVENT, readBoardQuery, saveBoardQuery} from './boardSearch';
 import type {Row} from '../../lib/rows';
@@ -240,7 +240,7 @@ export default function WorkspaceList({kind, initialFilter, ctx, version}: {kind
     setBusy(true);
     void postJson('/worklist/' + kind, worklistBody(page, PAGE_SIZE, query, state, scope, sort))
       .then(r => {if (active) {setData(r); setError('');}})
-      .catch(e => {if (active) setError((e as Error).message);})
+      .catch(e => {if (active) {setError((e as Error).message); if (denied(e)) setData(null);}})
       .finally(() => {if (active) setBusy(false);});
     return () => {active = false;};
   }, [kind, page, query, state, scope, sort, ctx.user.id, version]);
@@ -327,7 +327,7 @@ export default function WorkspaceList({kind, initialFilter, ctx, version}: {kind
       {error && <ErrorMessage>{error}</ErrorMessage>}
       {previewable && <p className="board-hint"><Icon name="info" size={16}/>Elige una fila para verla junto a la lista (con el teclado: flechas, Intro y Escape); el folio abre la ficha completa.</p>}
       <div className="table-busy" aria-busy={busy}>
-        {!data ? <div className="table-skeleton" aria-label="Consultando bandeja" role="status">{Array.from({length: 6}, (_, i) => <span key={i} className="skeleton line"/>)}</div>
+        {!data ? !error && <div className="table-skeleton" aria-label="Consultando bandeja" role="status">{Array.from({length: 6}, (_, i) => <span key={i} className="skeleton line"/>)}</div>
           : <Table rows={list(data, 'items').filter(r => (r.reopening_id != null) === forReopening)} columns={columnsFor(kind, ctx, state)} local={false} open={open} emptyIcon={board?.icon}
             sort={sort} onSort={key => {setSort(nextSort(sort, key)); setPage(0);}} selected={previewable ? selected : null} rowFocus={previewable}
             empty={filtered ? 'Sin resultados con esta búsqueda' : board?.empty ?? 'No hay registros para este filtro.'}

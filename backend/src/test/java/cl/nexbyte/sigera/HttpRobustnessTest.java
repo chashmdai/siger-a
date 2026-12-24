@@ -75,6 +75,29 @@ class HttpRobustnessTest {
         }finally{db.update("ALTER TABLE inbox_notice_fuera RENAME TO inbox_notice");}
     }
 
+    /**
+     * Dos pestanas del mismo navegador (una sola cookie): cada respuesta dice con que cuenta se atendio, tambien el rechazo
+     * de un comando enviado con el token de la cuenta anterior, que no se ejecuta.
+     */
+    @Test void cadaRespuestaDiceConQueCuentaSeAtendio()throws Exception{
+        var b=browser("profesional");
+        long first=n(db.one("SELECT id FROM staff WHERE username='profesional'"),"id"),second=n(db.one("SELECT id FROM staff WHERE username='coordinacion.requerimientos'"),"id");
+        for(String path:List.of("/session","/catalog","/detail/COM/999999"))assertEquals(Optional.of(""+first),b.get(path).headers().firstValue(SecurityConfig.ACCOUNT_HEADER),path);
+        String stale=b.token;
+        db.update("UPDATE staff SET password_hash=?,must_change=FALSE WHERE username='coordinacion.requerimientos'",encoder.encode(PASSWORD));
+        assertEquals(204,b.login("coordinacion.requerimientos",PASSWORD));
+        assertEquals(Optional.of(""+second),b.get("/catalog").headers().firstValue(SecurityConfig.ACCOUNT_HEADER));
+        String fresh=b.token,key=UUID.randomUUID().toString(),command="{\"key\":\""+key+"\",\"type\":\"NOTICE_READ_ALL\",\"data\":{\"up_to_id\":1}}";
+        b.token=stale;
+        var refused=b.post("/commands","application/json",command);
+        assertEquals(403,refused.statusCode());assertEquals("",refused.body(),"sin mensaje: la interfaz recarga la sesion");
+        assertEquals(Optional.of(""+second),refused.headers().firstValue(SecurityConfig.ACCOUNT_HEADER));
+        assertEquals(0,db.count("SELECT COUNT(*) FROM command_log WHERE command_key=?",key));
+        b.token=fresh;assertEquals(200,b.post("/commands","application/json",command).statusCode());
+        // Sin sesion, y fuera de /api, no se informa.
+        assertTrue(new Browser().get("/session").headers().firstValue(SecurityConfig.ACCOUNT_HEADER).isEmpty());
+    }
+
     /** Mientras algo retiene el lock global, los comandos esperan sin agotar el pool y las lecturas siguen respondiendo. */
     @Test void losComandosEnEsperaNoDejanSinConexionALasLecturas()throws Exception{
         var b=browser("profesional");
