@@ -77,8 +77,17 @@ final class FormularioClient {
         try{return HttpDeadline.send(http,request,handler,request.timeout().orElse(timeout).multipliedBy(2));}
         catch(InterruptedException e){Thread.currentThread().interrupt();throw new Failure(0,"INTERRUMPIDO");}
         catch(HttpTimeoutException e){throw new Failure(0,"TIEMPO_AGOTADO");}
-        catch(SSLException e){throw new Failure(0,"TLS_NO_VERIFICADO");}
+        catch(SSLException e){throw new Failure(0,certificate(e)?"TLS_NO_VERIFICADO":"TLS_NO_ESTABLECIDO");}
         catch(IOException e){throw new Failure(0,"ORIGEN_NO_DISPONIBLE");}
+    }
+    /**
+     * El certificado o el nombre del origen no se pudieron verificar. Un saludo TLS cortado (el Formulario o su proxy se
+     * reinician) tambien es SSLException, pero no es un problema de certificados: sin esta distincion TI lo revisaria en vano.
+     */
+    private static boolean certificate(Throwable e){
+        for(int depth=0;e!=null&&depth<10;e=e.getCause(),depth++)
+            if(e instanceof CertificateException||e instanceof CertPathValidatorException||e instanceof CertPathBuilderException||e instanceof SSLPeerUnverifiedException)return true;
+        return false;
     }
     /** Codigos HTTP de la sonda: sin credencial, con una invalida y con la configurada. */
     record Probe(int absent,int invalid,int valid){
