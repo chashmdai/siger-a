@@ -68,6 +68,8 @@ class GraphCheck {
                 r=mode.equals("TOKEN")?graph.checkToken()
                     :graph.send(new GraphMail.Message(to,SUBJECT,TEXT,UUID.randomUUID().toString()));
             }catch(RuntimeException e){r=new GraphMail.Result("ERROR","PROCESO",null,0,null);}
+            // Un solo envio, sin cola: 403 y 404 se informan como hasta ahora, RECHAZADO en fase GRAPH (contrato de Test-GraphMail.ps1).
+            if(r.phase().equals("ACCESO"))r=new GraphMail.Result(r.http()==401?r.state():"RECHAZADO","GRAPH",r.http(),0,r.requestId());
             String line="modo="+mode+" estado="+r.state()+" fase="+r.phase()+" http="+(r.http()==null?"-":r.http())+" requestId="+(r.requestId()==null?"-":r.requestId());
             LOG.info("{} {}",MARKER,line);
             context.close();

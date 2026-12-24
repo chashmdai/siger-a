@@ -16,7 +16,7 @@ import {Units, unitScopes} from './Units';
 import {unitOrders, unitsOf} from './unitsModel';
 import {CloseNoticeTemplate} from './CloseNoticeTemplate';
 import {grantOf, grantState} from './profile';
-import {countsText, INTEGRATIONS, integrationStatus, invitationIncident} from './integrationModel';
+import {countsText, incidentText, INTEGRATIONS, integrationStatus, mailTracking} from './integrationModel';
 
 const QUEUES = {INTERNA: 'Correo interno', CIUDADANA: 'Correo al ciudadano'};
 const REJECTION_LABELS: Record<string, string> = {
@@ -162,7 +162,8 @@ export default function Administration({ctx, auditOnly}: {ctx: Context; auditOnl
         {name: 'Incidente', render: r => {
           const incident = text(obj(r, 'status'), 'last_error');
           if (!incident) return <span className='muted'>Sin incidentes</span>;
-          return text(r, 'key') === 'FORMULARIO_INVITACIONES' ? invitationIncident(incident) : <code>{incident}</code>;
+          const said = incidentText(text(r, 'key'), incident);
+          return said === incident ? <code>{incident}</code> : <>{said}<br/><code>{incident}</code></>;
         }},
         {name: 'Contadores', render: r => countsText(obj(r, 'counts')) || '—'},
         {name: 'Control', render: r => text(r, 'key') === 'FORMULARIO_INVITACIONES' ? 'Comparte la pausa del consumidor'
@@ -185,6 +186,17 @@ export default function Administration({ctx, auditOnly}: {ctx: Context; auditOnl
           ]}/>
         </section>;
       })}
+      {list(graph, 'citizen_recent').length > 0 && <section>
+        <h3>Seguimiento de correos al ciudadano</h3>
+        <p>Los últimos 50, del más reciente al más antiguo. «Aceptado por Microsoft» no confirma la llegada: con la hora y el request-id se busca el mensaje en el seguimiento de Exchange y en «Enviados» del buzón remitente.</p>
+        <Table rows={list(graph, 'citizen_recent')} columns={[
+          {name: 'Correo', render: m => <><span className='cell-strong'>#{text(m, 'id')}</span><br/>{mailTracking(m).kind}</>},
+          {name: 'Publicación', render: m => mailTracking(m).publication || <span className='muted'>No requiere</span>},
+          {name: 'Envío', render: m => {const t = mailTracking(m); return <><span className={'chip' + (t.tone ? ' chip-' + t.tone : '')}>{t.state}</span><br/>{t.answer || <span className='muted'>Sin intentos</span>}</>;}},
+          {name: 'Fechas', render: m => <><span className='nowrap'>Creado: {when(m.created_ms)}</span><br/><span className='nowrap'>Último cambio: {when(m.accepted_ms ?? m.updated_ms)}</span></>},
+          {name: 'Referencias', render: m => <>Request-id: {text(m, 'last_request_id') ? <code>{text(m, 'last_request_id')}</code> : <span className='muted'>sin respuesta</span>}<br/>SIGER: <code>{text(m, 'correlation_id')}</code></>},
+        ]}/>
+      </section>}
     </Panel>}
     {auditOnly && ti && Object.keys(obj(data, 'close_notice_template')).length > 0 && <CloseNoticeTemplate ctx={ctx} template={obj(data, 'close_notice_template')}/>}
     {auditOnly && ti && <Panel title='Cuarentena documental' icon='lock' count={list(data, 'quarantine').length}

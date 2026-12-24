@@ -78,6 +78,25 @@ class IntegrationHealthTest {
         assertEquals("DESACTIVADO",new Integrations(db,new MockEnvironment()).health(CIUDADANO));
     }
 
+    /** 1.0.6: Graph puede responder y, aun asi, un correo a un requirente estar sin salir o sin confirmar. */
+    @Test void unCorreoCiudadanoSinResolverDegradaSoloSuCodigo(){
+        db.update("UPDATE integration_status SET state='OPERATIVO',next_ms=? WHERE name='CORREO_GRAPH'",System.currentTimeMillis()+30_000);
+        var on=new Integrations(db,graph(true));
+        db.update("INSERT INTO org_unit(code,name) VALUES('SLD','Salud')");
+        long scope=db.insert("INSERT INTO org_scope(code,name,unit_code,area_code,site_code) VALUES('SLD-1','Salud','SLD','A','CENTRAL')");
+        long user=db.insert("INSERT INTO staff(username,name,password_hash,enabled,home_scope,must_change) VALUES('salud','Salud','test-non-login',TRUE,?,FALSE)",scope);
+        long mail=db.insert("INSERT INTO citizen_mail(template,recipient,correlation_id,state,next_ms,requested_by,created_ms,updated_ms) VALUES('AVISO_CIERRE','persona@example.cl',?,'PENDIENTE',0,?,0,0)",UUID.randomUUID().toString(),user);
+        try{
+            for(var e:Map.of("PENDIENTE","OPERATIVO","REINTENTABLE","DEGRADADO","AMBIGUO","DEGRADADO","ACEPTADO","OPERATIVO").entrySet()){
+                db.update("UPDATE citizen_mail SET state=? WHERE id=?",e.getKey(),mail);
+                assertEquals(e.getValue(),on.health(CIUDADANO),e.getKey());assertEquals("OPERATIVO",on.health(Integrations.CORREO));
+            }
+            db.update("UPDATE citizen_mail SET state='AMBIGUO' WHERE id=?",mail);
+            db.update("UPDATE integration_control SET paused=TRUE WHERE name='CORREO_GRAPH'");
+            assertEquals("PAUSADO",on.health(CIUDADANO));
+        }finally{db.update("DELETE FROM citizen_mail WHERE id=?",mail);}
+    }
+
     @Test void vigilanteDetectaElCanalSinLatidoNoConPausaYAvisaAlRecuperarse(CapturedOutput output){
         var live=new Integrations(db,channelOn());var watchdog=new IntegrationWatchdog(live);
         long now=System.currentTimeMillis();

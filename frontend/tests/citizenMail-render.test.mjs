@@ -28,6 +28,30 @@ test('solo hay enlace a la entrega o al Caso cuando el permiso lo permite', () =
   }
 });
 
+// 1.0.6: una invitacion vigente cuyo correo no salio se veia igual que una enviada.
+test('la solicitud dice si su correo no salió, y solo mientras el enlace sirve', () => {
+  const render = item => renderToStaticMarkup(createElement(ui.CaseInvitations, {row: {invitations: [{id: 1, mail_id: 77, ...item}]}, ctx: {}}));
+  const warn = {REINTENTABLE: /volverá a intentarlo/, AMBIGUO: /TI debe decidir/, RECHAZADO: /no recibió el enlace\. Para enviarlo hay que revocar/, DESCARTADO: /TI descartó el envío/};
+  for (const [mail_state, expected] of Object.entries(warn)) {
+    const html = render({state: 'VIGENTE', mail_state});
+    assert.match(html, /Correo sin enviar o sin confirmar/);
+    assert.match(html, expected);
+    assert.match(html, /correo #77/);
+    for (const state of ['ENTREGADA', 'VENCIDA', 'REVOCADA', 'FALLIDA'])
+      assert.doesNotMatch(render({state, mail_state}), /correo #77|Correo sin enviar/, state);
+  }
+  for (const [state, mail_state, expected] of [['PUBLICANDO', 'RETENIDO', /cuando el Formulario publique/], ['VIGENTE', 'PENDIENTE', /por enviarse/], ['VIGENTE', 'EN_INTENTO', /por enviarse/]]) {
+    const html = render({state, mail_state});
+    assert.match(html, expected);
+    assert.doesNotMatch(html, /Correo sin enviar o sin confirmar/);
+  }
+  const accepted = render({state: 'VIGENTE', mail_state: 'ACEPTADO', mail_accepted_ms: 1000});
+  assert.match(accepted, /Correo aceptado para envío/);
+  assert.match(accepted, /No confirma que haya llegado/);
+  assert.doesNotMatch(accepted, /Correo sin enviar/);
+  assert.doesNotMatch(render({state: 'VIGENTE'}), /correo #|Correo sin enviar/, 'servidor sin el dato');
+});
+
 // 0.9.2 (D81): el aviso de cierre paso del Caso al REQ; la casilla del Caso se retiro.
 test('el cierre del REQ ofrece la casilla desmarcada y exige contacto seguro solo al avisar', async () => {
   assert.deepEqual(notice.closeNoticeAction({act: 'REQ_CLOSE', id: 5}, null).fields, [], 'sin oferta del servidor no hay casilla');

@@ -31,12 +31,19 @@ import static cl.nexbyte.sigera.Db.*;
  *   una invitacion REVOCADA, VENCIDA o FALLIDA (su correo sigue descartado).
  * - 4xx: RECHAZADA (definitivo). Una CREAR de una invitacion aun PUBLICANDO la deja FALLIDA, descarta el correo y avisa
  *   a quien la creo; si ya estaba revocada (409 del registro de revocada del Formulario) no hay aviso.
- * - 5xx, otra respuesta o fallo de red: REINTENTABLE con espera creciente de 10 s a 5 min.
- * Una CREAR de una invitacion que ya no esta PUBLICANDO queda OMITIDA sin enviarse; la REVOCAR si se envia. El log
- * solo lleva conteos y codigos: nunca el token, el RUN, el texto solicitado, el Bearer ni la clave.
+ * - 5xx, 408, 429 (temporales por definicion; las emite un intermediario, no el contrato), otra respuesta o fallo de red:
+ *   REINTENTABLE con espera creciente de 10 s a 5 min.
+ * Una CREAR de una invitacion que ya no esta PUBLICANDO queda OMITIDA sin enviarse; la REVOCAR si se envia. Una orden que
+ * falla dentro de SIGER espera su reintento (ERROR_INTERNO) sin detener a las demas. El log solo lleva conteos y codigos:
+ * nunca el token, el RUN, el texto solicitado, el Bearer ni la clave.
+ *
+ * El estado del canal sale de las ordenes, no del ultimo ciclo (1.0.6): con una orden por reintentar, o con la ultima
+ * resuelta rechazada por credencial (401 o 403), esta DEGRADADO aunque el ciclo no haya tenido nada que enviar. Mientras
+ * tanto sus invitaciones siguen sin publicar y sus correos retenidos. El ultimo exito es la ultima orden confirmada.
  */
 final class InvitationChannel {
     private static final Logger LOG=LoggerFactory.getLogger(InvitationChannel.class);
+    private static final String NO_ANSWER="SIN_RESPUESTA";
     static final long LEASE_MS=120_000L,MIN_BACKOFF_MS=10_000L,MAX_BACKOFF_MS=300_000L;
     private static final JsonMapper JSON=JsonMapper.builder().build();
     private final Db db;private final TransactionTemplate tx;private final Access access;private final Invitations invitations;private final CitizenMail mail;
@@ -91,7 +98,6 @@ final class InvitationChannel {
             var c=tick();
             if(c.confirmed()+c.retry()+c.rejected()+c.omitted()+c.expired()+c.recovered()>0)
                 LOG.info("Canal de antecedentes: confirmadas={} reintentables={} rechazadas={} omitidas={} vencidas={} recuperadas={}.",c.confirmed(),c.retry(),c.rejected(),c.omitted(),c.expired(),c.recovered());
-            changed(c.paused()?"PAUSADO":c.retry()>0?"DEGRADADO":"OPERATIVO");
         }catch(Throwable t){
             delay=MAX_BACKOFF_MS;changed("DEGRADADO");LOG.error("Ciclo del canal de antecedentes interrumpido ({}).",t.getClass().getSimpleName());
             failures++;integrations.channelRecord(NAME,"DEGRADADO",null,false,failures,"CICLO_"+t.getClass().getSimpleName(),System.currentTimeMillis()+delay);
@@ -116,37 +122,64 @@ final class InvitationChannel {
         }));
         if(integrations.paused(Integrations.FORMULARIO)){
             failures=0;
-            integrations.channelRecord(NAME,"PAUSADO",null,true,0,null,System.currentTimeMillis()+intervalMs);
+            integrations.channelRecord(NAME,"PAUSADO",null,false,0,null,System.currentTimeMillis()+intervalMs);changed("PAUSADO");
             return new Cycle(pre[0],pre[1],0,0,0,0,true);
         }
-        int confirmed=0,retry=0,rejected=0,omitted=0;String retryCode=null,rejectCode=null;
+        int confirmed=0,retry=0,rejected=0,omitted=0;
         var due=db.rows("SELECT id FROM invitation_sync WHERE state IN ('PENDIENTE','REINTENTABLE') AND next_ms<=? ORDER BY next_ms,id LIMIT "+batch,now);
         for(var row:due){
             if(stopping)break;
-            var order=reserve(n(row,"id"));
-            if(order==null){omitted+=omittedNow(n(row,"id"));continue;}
-            int status;
+            long id=n(row,"id");
             try{
-                String signature=ack.signInvitation(order.body());
-                status=order.operation().equals("CREAR")?client.publishInvitation(ack.keyId(),signature,order.body())
-                    :client.revokeInvitation(order.publicId(),ack.keyId(),signature,order.body());
-            }catch(FormularioClient.Failure f){status=0;}
-            String code=status==0?"SIN_RESPUESTA":"HTTP_"+status;
-            switch(finish(order,status)){
-                case "CONFIRMADA" -> confirmed++;
-                case "RECHAZADA" -> {rejected++;rejectCode="RECHAZADA_"+code;}
-                case "REINTENTABLE" -> {retry++;retryCode="REINTENTABLE_"+code;}
-                default -> {}
+                var order=reserve(id);
+                if(order==null){omitted+=omittedNow(id);continue;}
+                switch(finish(order,send(order))){
+                    case "CONFIRMADA" -> confirmed++;
+                    case "RECHAZADA" -> rejected++;
+                    case "REINTENTABLE" -> retry++;
+                    default -> {}
+                }
+            }catch(RuntimeException e){
+                LOG.error("Orden de antecedentes #{} aplazada por un error interno ({}).",id,e.getClass().getSimpleName());
+                postpone(id);retry++;
             }
         }
-        if(retry>0){
-            failures++;
-            integrations.channelRecord(NAME,"DEGRADADO",null,false,failures,retryCode,System.currentTimeMillis()+intervalMs);
-        }else{
-            failures=0;
-            integrations.channelRecord(NAME,"OPERATIVO",null,true,0,rejectCode,System.currentTimeMillis()+intervalMs);
-        }
+        var incident=incident();
+        if(incident!=null&&incident.degraded()){if(retry+rejected>0||failures==0)failures++;}else failures=0;
+        String state=failures>0?"DEGRADADO":"OPERATIVO";
+        integrations.channelRecord(NAME,state,null,confirmed>0,failures,incident==null?null:incident.code(),System.currentTimeMillis()+intervalMs);changed(state);
         return new Cycle(pre[0],pre[1],confirmed,retry,rejected,omitted,false);
+    }
+    /** Codigo HTTP de la respuesta, o 0 si no la hubo. */
+    private int send(Order order){
+        String signature=ack.signInvitation(order.body());
+        try{
+            return order.operation().equals("CREAR")?client.publishInvitation(ack.keyId(),signature,order.body())
+                :client.revokeInvitation(order.publicId(),ack.keyId(),signature,order.body());
+        }catch(FormularioClient.Failure f){return 0;}
+    }
+
+    private record Incident(String code,boolean degraded){}
+    /** Lo que las ordenes dicen del canal: la ultima por reintentar o, si no hay, la ultima resuelta si fue un rechazo. */
+    private Incident incident(){
+        var pending=db.rows("SELECT last_status,last_error FROM invitation_sync WHERE state='REINTENTABLE' ORDER BY updated_ms DESC,id DESC LIMIT 1");
+        if(!pending.isEmpty())return new Incident("REINTENTABLE_"+code(pending.getFirst()),true);
+        // En una orden resuelta next_ms es el instante del resultado (ix_invitation_sync_due).
+        long confirmed=db.count("SELECT COALESCE(MAX(next_ms),0) FROM invitation_sync WHERE state='CONFIRMADA'");
+        var refused=db.rows("SELECT last_status,last_error FROM invitation_sync WHERE state='RECHAZADA' AND next_ms>? ORDER BY next_ms DESC,id DESC LIMIT 1",confirmed);
+        if(refused.isEmpty())return null;
+        long status=refused.getFirst().get("last_status")==null?0:n(refused.getFirst(),"last_status");
+        return new Incident("RECHAZADA_"+code(refused.getFirst()),status==401||status==403);
+    }
+    private static String code(Map<String,Object> order){return order.get("last_error")!=null?s(order,"last_error"):"HTTP_"+s(order,"last_status");}
+
+    /** Aplaza una orden cuyo procesamiento fallo dentro de SIGER. Repetirla es seguro: es idempotente por publicId. */
+    private void postpone(long id){
+        tx.executeWithoutResult(st->{
+            db.lock();long now=System.currentTimeMillis();
+            db.update("UPDATE invitation_sync SET state='REINTENTABLE',attempts=attempts+1,next_ms=?,claim_id=NULL,lease_until_ms=NULL,last_status=NULL,last_error='ERROR_INTERNO',updated_ms=? WHERE id=? AND state IN ('PENDIENTE','REINTENTABLE','EN_INTENTO')",
+                now+MAX_BACKOFF_MS,now,id);
+        });
     }
     private int omittedNow(long id){return db.count("SELECT COUNT(*) FROM invitation_sync WHERE id=? AND state='OMITIDA'",id)>0?1:0;}
 
@@ -176,10 +209,10 @@ final class InvitationChannel {
             var rows=db.rows("SELECT attempts FROM invitation_sync WHERE id=? AND state='EN_INTENTO' AND claim_id=?",o.id(),o.claim());
             if(rows.isEmpty())return "IGNORADA";
             int attempts=(int)n(rows.getFirst(),"attempts")+1;
-            String state=status==200||status==201?"CONFIRMADA":status>=400&&status<500?"RECHAZADA":"REINTENTABLE";
+            String state=status==200||status==201?"CONFIRMADA":status>=400&&status<500&&status!=408&&status!=429?"RECHAZADA":"REINTENTABLE";
             long next=state.equals("REINTENTABLE")?now+Math.min(MAX_BACKOFF_MS,MIN_BACKOFF_MS<<Math.min(attempts-1,5)):now;
             db.update("UPDATE invitation_sync SET state=?,attempts=?,next_ms=?,claim_id=NULL,lease_until_ms=NULL,last_status=?,last_error=?,finished_ms=?,updated_ms=? WHERE id=?",
-                state,attempts,next,status==0?null:status,status==0?"SIN_RESPUESTA":null,state.equals("REINTENTABLE")?null:now,now,o.id());
+                state,attempts,next,status==0?null:status,status==0?NO_ANSWER:null,state.equals("REINTENTABLE")?null:now,now,o.id());
             if(o.operation().equals("CREAR"))applyCreate(o.invitation(),state,now);
             else if(state.equals("RECHAZADA"))LOG.warn("Revocacion de antecedentes rechazada por el Formulario (HTTP {}).",status);
             return state;

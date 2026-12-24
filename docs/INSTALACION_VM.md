@@ -307,7 +307,7 @@ Con `config\correo-graph.json` en modo `GRAPH` y el secreto en `config\graph-cli
 ```
 
 - El correo lleva solo el texto generico del aviso, el enlace opcional y una referencia; nunca datos de expedientes. El destinatario se resuelve en cada intento desde su cuenta vigente: cuenta inactiva, sin correo, dominio no permitido o aviso ya leido en SIGER se suprimen sin enviar.
-- Cada intento queda registrado **antes** de la red (`mail_attempt`). 202 = aceptado por Graph (no es entrega). 429 o fallo sin conexion se reintentan con espera, hasta 8 intentos; un 4xx se rechaza.
+- Cada intento queda registrado **antes** de la red (`mail_attempt`). 202 = aceptado por Graph (no es entrega). Sin token, sin conexion o con 401, 403 o 404 (permiso `Mail.Send`, politica de acceso o buzon remitente) el correo espera sin gastar intentos y sale al corregirlo; un 429 se reintenta hasta 8 veces; otro 4xx se rechaza.
 - **Envio ambiguo**: un 5xx, una respuesta perdida o un intento interrumpido por caida quedan `AMBIGUO` y **nunca se reenvian solos**. TI decide en Auditoria y operacion reenviar (el destinatario podria recibirlo dos veces) o descartar; la decision queda auditada.
 - Activar el correo no envia avisos anteriores. Con `"mode":"DESACTIVADO"` o sin archivo no hay correo.
 
@@ -379,7 +379,8 @@ Queda en `config\audit-search-key.clixml` (DPAPI de esa cuenta). El servicio la 
 - `Estado.ps1 -Alerta` termina con codigo 2 si SIGER no esta sano o una integracion permanente esta `SIN_LATIDO`, `DEGRADADO` o `NO_DISPONIBLE`; sirve para una tarea programada de monitoreo de la cuenta de servicio.
 - `/api/health` (solo localhost) incluye esos codigos, sin contadores ni datos.
 - Auditoria y operacion (TI): ultimo ciclo y exito, incidente, ACK pendientes o bloqueados, estado del outbox y correos ambiguos con su resolucion. No muestra documentos ni contenidos.
-- Un estado `DEGRADADO` persistente, ACK bloqueados o correos ambiguos requieren revision; no editar tablas ni borrar leases para limpiarlos.
+- Un estado `DEGRADADO` persistente, ACK bloqueados o correos ambiguos requieren revision; no editar tablas ni borrar leases para limpiarlos. El del correo se mantiene hasta el siguiente envio aceptado, aunque pasen ciclos sin correos.
+- Si un requirente no recibio su enlace, seguir «Diagnóstico» en `docs/arquitectura/correo-envio.md`: «Aceptado por Microsoft» no acredita la entrega.
 
 ### Liberacion segura de originales
 

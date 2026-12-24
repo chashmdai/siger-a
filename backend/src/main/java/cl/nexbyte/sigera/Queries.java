@@ -373,13 +373,15 @@ public class Queries {
     private void completeCitizenView(Actor a,Map<String,Object> c,Map<String,Object> out){
         var rows=(List<Map<String,Object>>)out.get("invitations");
         if(rows.isEmpty())return;
-        var accepted=new HashMap<Long,Long>();
-        for(var m:db.rows("SELECT invitation_id,accepted_ms FROM citizen_mail WHERE case_id=? AND invitation_id IS NOT NULL AND accepted_ms IS NOT NULL",n(c,"id")))
-            accepted.put(n(m,"invitation_id"),n(m,"accepted_ms"));
+        // Envio del correo de cada invitacion (1.0.6): estado, fecha y numero con que TI lo ubica. Sin direccion ni enlace.
+        var mails=new HashMap<Long,Map<String,Object>>();
+        for(var m:db.rows("SELECT id,invitation_id,state,accepted_ms FROM citizen_mail WHERE case_id=? AND invitation_id IS NOT NULL",n(c,"id")))
+            mails.put(n(m,"invitation_id"),m);
         for(var row:rows){
             Long delivered=nullableId(row,"delivered_communication_id");
             row.put("delivery_readable",delivered!=null&&readable(a,"COM",delivered));
-            row.put("mail_accepted_ms",accepted.get(n(row,"id")));
+            var mail=mails.getOrDefault(n(row,"id"),Map.of());
+            row.put("mail_id",mail.get("id"));row.put("mail_state",mail.get("state"));row.put("mail_accepted_ms",mail.get("accepted_ms"));
         }
     }
 

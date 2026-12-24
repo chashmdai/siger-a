@@ -330,6 +330,110 @@ class CitizenMailTest {
         assertEquals("DESCARTADO",s(mail(c.cas()),"state"));
     }
 
+    // --- 1.0.6: incidente del enlace que no llego con Graph operativo -------------------------------------------------
+    private long unsentNotices(String user,long cas){
+        return db.count("SELECT COUNT(*) FROM inbox_notice WHERE user_id=? AND resource_type='CAS' AND resource_id=? AND text_value=?",user(user),cas,CitizenMail.UNSENT_NOTICE);
+    }
+    private Map<?,?> invitationRow(String who,long cas){return (Map<?,?>)((List<?>)detail(who,cas).get("invitations")).getFirst();}
+    private Map<?,?> tracking(long mailId){
+        return ((List<?>)((Map<?,?>)integrations.overview().get(Integrations.CORREO)).get("citizen_recent")).stream().map(r->(Map<?,?>)r)
+            .filter(r->((Number)r.get("id")).longValue()==mailId).findFirst().orElseThrow();
+    }
+
+    /** Un permiso retirado o un buzon mal configurado se corrige: la invitacion espera con su enlace en vez de perderse. */
+    @Test void elRechazoDelRemitenteConservaLaInvitacionHastaCorregirlo(){
+        var c=chain(true,false);invite(c.cas(),true);
+        String link=s(mail(c.cas()),"link");
+        db.update("UPDATE citizen_mail SET attempts=7 WHERE case_id=?",c.cas());
+        for(int status:new int[]{403,404}){
+            db.update("UPDATE citizen_mail SET next_ms=0 WHERE case_id=?",c.cas());
+            tick(new GraphMailTest.Fake().token().status(status,null));
+            var m=mail(c.cas());
+            assertEquals(List.of("REINTENTABLE","ACCESO",(long)status,7L,link),List.of(s(m,"state"),s(m,"last_phase"),n(m,"last_http"),n(m,"attempts"),s(m,"link")));
+        }
+        assertEquals("REINTENTABLE",invitationRow(PROF,c.cas()).get("mail_state"));
+        assertEquals(0,unsentNotices(PROF,c.cas()));
+        db.update("UPDATE citizen_mail SET next_ms=0 WHERE case_id=?",c.cas());
+        var fake=new GraphMailTest.Fake().token().status(202,null);tick(fake);
+        assertEquals("ACEPTADO",s(mail(c.cas()),"state"));
+        assertTrue(fake.calls.getLast().body().contains(link),"sale el mismo enlace");
+    }
+
+    /** Si el correo termina sin salir, quien lo pidio lo sabe, la ficha lo dice y TI puede ubicarlo sin datos personales. */
+    @Test void unCorreoRechazadoAvisaYQuedaUbicable(CapturedOutput output){
+        var c=chain(true,false);long invitation=invite(c.cas(),true);
+        long id=n(mail(c.cas()),"id");String link=s(mail(c.cas()),"link");
+        tick(new GraphMailTest.Fake().token().status(400,null));
+        assertEquals("RECHAZADO",s(mail(c.cas()),"state"));assertNull(mail(c.cas()).get("link"));
+        assertEquals(1,unsentNotices(PROF,c.cas()));
+        for(String who:List.of(PROF,HEAD)){
+            var row=invitationRow(who,c.cas());
+            assertEquals(Arrays.asList("VIGENTE","RECHAZADO",id,null),Arrays.asList(row.get("state"),row.get("mail_state"),((Number)row.get("mail_id")).longValue(),row.get("mail_accepted_ms")));
+        }
+        var row=tracking(id);
+        assertEquals(List.of("RECHAZADO","GRAPH",400L,"12345678-1234-4234-8234-123456789abc",s(mail(c.cas()),"correlation_id"),"VIGENTE"),
+            List.of(row.get("state"),row.get("last_phase"),((Number)row.get("last_http")).longValue(),row.get("last_request_id"),row.get("correlation_id"),row.get("invitation_state")));
+        assertEquals(Set.of("id","template","state","attempts","created_ms","updated_ms","accepted_ms","next_ms","last_phase","last_http","last_request_id","correlation_id",
+            "invitation_state","publication_state","publication_http","publication_error"),row.keySet(),"sin destinatario, enlace, Caso ni REQ");
+        assertTrue(output.getAll().contains("Correo ciudadano #"+id+": RECHAZADO_HTTP_400"));
+        for(String secret:List.of(EMAIL,link,link.substring(link.indexOf('#')+1))){
+            assertFalse(output.getAll().contains(secret));assertFalse(integrations.overview().toString().contains(secret));
+            assertFalse(detail(HEAD,c.cas()).toString().contains(secret.equals(EMAIL)?link:secret));
+        }
+        // La salida es la de siempre: revocar y pedir otra, con un correo nuevo.
+        command(PROF,"INVITE_REVOKE","case_invitation",invitation,Map.of());
+        command(PROF,"CASE_INVITE","case_record",c.cas(),Map.of("request_text",TEXT));
+        assertEquals(2,count(c.cas()));
+    }
+
+    @Test void agotadoODescartadoPorTiAvisaYUnaInvitacionInactivaNo(){
+        var c=chain(true,false);invite(c.cas(),true);
+        db.update("UPDATE citizen_mail SET attempts=7 WHERE case_id=?",c.cas());
+        tick(new GraphMailTest.Fake().token().status(429,"60"));
+        assertEquals(List.of("RECHAZADO","REINTENTOS_AGOTADOS"),List.of(s(mail(c.cas()),"state"),s(mail(c.cas()),"last_phase")));
+        assertEquals(1,unsentNotices(PROF,c.cas()));
+        // TI descarta un incierto: tampoco habra otro envio.
+        var d=chain(true,false);invite(d.cas(),true);
+        tick(new GraphMailTest.Fake().token().fail(new IOException("Fallo sintético")));
+        assertEquals("AMBIGUO",invitationRow(PROF,d.cas()).get("mail_state"));assertEquals(0,unsentNotices(PROF,d.cas()),"TI aun no decide");
+        command("ti","MAIL_RESOLVE",null,n(mail(d.cas()),"id"),Map.of("queue","CIUDADANA","decision","DESCARTAR"));
+        assertEquals(1,unsentNotices(PROF,d.cas()));
+        // El responsable actual tambien recibe el aviso; una sola vez si es quien la creo.
+        var e=chain(true,false);invite(e.cas(),true);
+        db.update("UPDATE case_record SET responsible_id=? WHERE id=?",user(HEAD),e.cas());
+        tick(new GraphMailTest.Fake().token().status(400,null));
+        assertEquals(List.of(1L,1L),List.of(unsentNotices(PROF,e.cas()),unsentNotices(HEAD,e.cas())));
+        // Revocada mientras el correo estaba en vuelo: ya no hay nada que rehacer.
+        var f=chain(true,false);long revoked=invite(f.cas(),true);
+        var claim=Objects.requireNonNull(citizen.reserve(n(mail(f.cas()),"id")));
+        command(PROF,"INVITE_REVOKE","case_invitation",revoked,Map.of());
+        citizen.finish(claim,new GraphMail.Result("RECHAZADO","GRAPH",400,0,null));
+        assertEquals(0,unsentNotices(PROF,f.cas()));
+    }
+
+    /** Un correo que no se puede armar quedaba primero en la cola e interrumpia cada ciclo: ninguna invitacion salia. */
+    @Test void unCorreoQueNoSePuedeArmarNoDetieneLasInvitaciones(CapturedOutput output){
+        var bad=chain(false,false);closeCase(bad);closeReq(bad.req(),marked());
+        var good=chain(true,false);invite(good.cas(),true);
+        var broken=new Db(null){
+            @Override public List<Map<String,Object>> rows(String sql,Object... v){
+                if(sql.contains("FROM close_notice_template"))throw new IllegalStateException("dato-interno-no-logear");
+                return db.rows(sql,v);
+            }
+            @Override public int update(String sql,Object... v){return db.update(sql,v);}
+            @Override public long count(String sql,Object... v){return db.count(sql,v);}
+            @Override public void lock(){db.lock();}
+        };
+        var queue=new CitizenMail(broken,new MockEnvironment().withProperty("siger.mail.citizen.enabled","true").withProperty("siger.mail.mode","GRAPH"),transactions);
+        var fake=new GraphMailTest.Fake().token().status(202,null);
+        db.update("DELETE FROM mail_attempt");db.update("DELETE FROM mail_outbox");
+        new MailWorker(internal,GraphMailTest.graph(fake),integrations,queue,1_000,10,1_000).tick();
+        assertEquals("ACEPTADO",s(mail(good.cas()),"state"));
+        assertEquals(List.of("RECHAZADO","ERROR_COMPOSICION"),List.of(s(reqMail(bad.req()),"state"),s(reqMail(bad.req()),"last_phase")));
+        assertEquals(0,db.count("SELECT COUNT(*) FROM citizen_mail_attempt WHERE mail_id=?",n(reqMail(bad.req()),"id")));
+        assertTrue(output.getAll().contains("(IllegalStateException)"));assertFalse(output.getAll().contains("dato-interno-no-logear"));
+    }
+
     @Test void intentoInterrumpidoYResultadoTardioNoRestauranElEnlace(){
         var c=chain(true,false);
         long invitation=invite(c.cas(),true);

@@ -213,7 +213,7 @@ public class MailOutbox {
             var rows=db.rows("SELECT attempts FROM mail_outbox WHERE id=? AND claim_id=? AND state IN ('EN_INTENTO','AMBIGUO')",c.id(),c.claim());
             if(!rows.isEmpty()){
                 String state=result.state(),phase=result.phase();
-                int attempts=(int)n(rows.getFirst(),"attempts")+(phase.startsWith("GRAPH")?1:0);
+                int attempts=(int)n(rows.getFirst(),"attempts")+result.spent();
                 if(state.equals("REINTENTABLE")&&attempts>=maxAttempts){state="RECHAZADO";phase="REINTENTOS_AGOTADOS";}
                 long next=state.equals("REINTENTABLE")?now+Math.max(result.retryAfterSeconds(),Math.min(3600L,60L<<Math.min(attempts,6)))*1000L:now;
                 db.update("UPDATE mail_outbox SET state=?,attempts=?,next_ms=?,claim_id=?,lease_until_ms=NULL,last_phase=?,last_http=?,last_request_id=?,accepted_ms=CASE WHEN ?='ACEPTADO' THEN ? ELSE accepted_ms END,updated_ms=? WHERE id=?",

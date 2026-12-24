@@ -419,6 +419,7 @@ td.col-action { width: 1%; white-space: nowrap; }
 .health-list .facts > div { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr); align-items: baseline; gap: .75rem; }
 .health-list .facts dt { margin: 0; }
 .health-incident { display: flex; align-items: center; gap: .4rem; color: var(--warn-ink); overflow-wrap: anywhere; }
+.health-incident svg { flex: none; }
 .decision-blockers { margin: .5rem 0 0; padding-left: 1.1rem; font-size: var(--fs-2); }
 .decision-band:not(.idle) .decision-blockers { color: var(--decision-muted); }
 .action-bar:not(:has(button, a)) { display: none; }

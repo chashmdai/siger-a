@@ -225,6 +225,104 @@ class MailOutboxTest {
         assertEquals("DEGRADADO",s(st,"state"));assertEquals("TOKEN_HTTP_401",s(st,"last_error"));
     }
 
+    // --- 1.0.6: el estado dice lo ultimo que se supo de Graph, no lo que hizo el ultimo ciclo -------------------------
+    Map<String,Object> status(){return db.one("SELECT * FROM integration_status WHERE name='CORREO_GRAPH'");}
+    void assertStatus(String state,String error){
+        var st=status();
+        assertEquals(Arrays.asList(state,error),Arrays.asList(s(st,"state"),st.get("last_error")));
+    }
+    void due(long id){db.update("UPDATE mail_outbox SET next_ms=0 WHERE id=?",id);}
+
+    @Test void unCicloSinEnviosNoBorraElFalloDelServicio(){
+        long first=notice(ana);
+        worker(new GraphMailTest.Fake().token().status(202,null)).tick();
+        assertStatus("OPERATIVO",null);
+        long success=n(status(),"last_success_ms");
+        // El buzon pierde el permiso: el correo espera sin gastar intentos y nada mas se envia en los ciclos siguientes.
+        long id=notice(ana);
+        var fake=new GraphMailTest.Fake().token().status(403,null);var w=worker(fake);
+        assertEquals(10_000,w.tick());
+        assertEquals(List.of("REINTENTABLE","ACCESO",0L),List.of(s(row(id),"state"),s(row(id),"last_phase"),n(row(id),"attempts")));
+        for(int i=0;i<3;i++){
+            assertEquals(1_000,w.tick());
+            assertStatus("DEGRADADO","ACCESO_HTTP_403");assertEquals(1,n(status(),"failures"),"un ciclo sin envios no es otro fallo");
+        }
+        assertEquals("DEGRADADO",integrations.health(Integrations.CORREO));
+        assertEquals(success,n(status(),"last_success_ms"),"el ultimo exito es el ultimo correo aceptado");
+        // Tampoco lo borran el reinicio del servicio ni una pausa.
+        integrations.state(Integrations.CORREO,"INICIANDO",null,null);
+        var restarted=worker(fake);restarted.tick();
+        assertStatus("DEGRADADO","ACCESO_HTTP_403");
+        db.update("UPDATE integration_control SET paused=TRUE WHERE name='CORREO_GRAPH'");
+        restarted.tick();assertEquals("PAUSADO",s(status(),"state"));
+        db.update("UPDATE integration_control SET paused=FALSE WHERE name='CORREO_GRAPH'");
+        restarted.tick();assertStatus("DEGRADADO","ACCESO_HTTP_403");
+        // Solo lo cierra un correo aceptado; el que esperaba sale.
+        due(id);fake.token().status(202,null);restarted.tick();
+        assertEquals("ACEPTADO",s(row(id),"state"));assertStatus("OPERATIVO",null);assertEquals(0,n(status(),"failures"));
+        assertTrue(n(status(),"last_success_ms")>=success);assertEquals("ACEPTADO",s(row(first),"state"));
+    }
+
+    @Test void unFalloDelServicioDetieneElLote(){
+        // Sin permiso, sin conexion o sin respuesta cierta, los demas correos fallarian igual: esperan intactos.
+        for(var fake:List.of(new GraphMailTest.Fake().token().status(403,null),new GraphMailTest.Fake().token().status(429,"60"),
+                new GraphMailTest.Fake().token().fail(new GraphMail.NotSent(new java.net.ConnectException())),new GraphMailTest.Fake().token().status(503,null))){
+            db.update("DELETE FROM mail_attempt");db.update("DELETE FROM mail_outbox");
+            notice(ana);long second=notice(ana),third=notice(ana);
+            worker(fake).tick();
+            assertEquals(2,fake.calls.size(),"token y un solo envio");
+            for(long id:List.of(second,third))assertEquals(List.of("PENDIENTE",0L),List.of(s(row(id),"state"),n(row(id),"attempts")));
+        }
+        // Un rechazo es del mensaje: el lote sigue.
+        db.update("DELETE FROM mail_attempt");db.update("DELETE FROM mail_outbox");
+        long bad=notice(ana),good=notice(ana);
+        worker(new GraphMailTest.Fake().token().status(400,null).status(202,null)).tick();
+        assertEquals(List.of("RECHAZADO","ACEPTADO"),List.of(s(row(bad),"state"),s(row(good),"state")));
+    }
+
+    @Test void sinConexionNoAgotaLosIntentos(){
+        long id=notice(ana);
+        db.update("UPDATE mail_outbox SET attempts=7 WHERE id=?",id);
+        worker(new GraphMailTest.Fake().token().fail(new GraphMail.NotSent(new java.net.ConnectException()))).tick();
+        assertEquals(List.of("REINTENTABLE",7L,"GRAPH_SIN_CONEXION"),List.of(s(row(id),"state"),n(row(id),"attempts"),s(row(id),"last_phase")));
+        assertStatus("DEGRADADO","GRAPH_SIN_CONEXION");
+    }
+
+    @Test void loPendienteDeTiSigueALaVistaConGraphRespondiendo(){
+        long rejected=notice(ana);
+        var fake=new GraphMailTest.Fake().token().status(400,null).status(202,null);var w=worker(fake);
+        w.tick();assertStatus("OPERATIVO","ENVIO_RECHAZADO");
+        long sent=notice(ana);w.tick();w.tick();
+        assertEquals("ACEPTADO",s(row(sent),"state"));assertStatus("OPERATIVO","ENVIO_RECHAZADO");
+        db.update("UPDATE mail_outbox SET next_ms=? WHERE id=?",System.currentTimeMillis()-Integrations.REJECTED_VISIBLE_MS-1,rejected);
+        w.tick();assertStatus("OPERATIVO",null);
+        // Un incierto deja el servicio en duda hasta otro envio aceptado; despues sigue a la vista hasta que TI decida.
+        long unknown=notice(ana);fake.fail(new IOException("corte"));w.tick();w.tick();
+        assertStatus("DEGRADADO","ENVIO_AMBIGUO");
+        notice(ana);fake.status(202,null);w.tick();w.tick();
+        assertStatus("OPERATIVO","ENVIO_AMBIGUO");
+        command("ti.correo","MAIL_RESOLVE",unknown,null,Map.of("decision","DESCARTAR","reason","Se informo por otro medio."));
+        w.tick();assertStatus("OPERATIVO",null);
+        // Decidido por TI sin otro envio de por medio: tampoco queda un fallo que nadie puede cerrar.
+        long last=notice(ana);fake.fail(new IOException("corte"));w.tick();assertStatus("DEGRADADO","ENVIO_AMBIGUO");
+        command("ti.correo","MAIL_RESOLVE",last,null,Map.of("decision","DESCARTAR","reason","Se informo por otro medio."));
+        w.tick();assertStatus("OPERATIVO",null);
+    }
+
+    /** Una falla pasajera de la base al guardar el resultado no convierte en AMBIGUO un correo que Graph acepto. */
+    @Test void elResultadoSeVuelveAGuardarTrasUnaFallaPasajera(){
+        long id=notice(ana);int[] left={2};
+        var flaky=new MailOutbox(db,new MockEnvironment().withProperty("siger.mail.mode","GRAPH").withProperty("siger.mail.allowed-domains","defensorianinez.cl"),transactions){
+            @Override void finish(Claim c,GraphMail.Result r){
+                if(left[0]-->0)throw new org.springframework.dao.CannotAcquireLockException("sintetica");
+                super.finish(c,r);
+            }
+        };
+        var fake=new GraphMailTest.Fake().token().status(202,null);
+        new MailWorker(flaky,GraphMailTest.graph(fake),integrations,citizen,1_000,10,1_000).tick();
+        assertEquals("ACEPTADO",s(row(id),"state"));assertEquals(2,fake.calls.size(),"no se reenvia");
+    }
+
     @Test void pausaAuditadaDeTiDetieneLosEnvios(){
         long id=notice(ana);
         var control=db.one("SELECT * FROM integration_control WHERE name='CORREO_GRAPH'");long revision=n(control,"revision");

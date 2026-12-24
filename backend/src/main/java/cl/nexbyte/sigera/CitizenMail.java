@@ -3,7 +3,12 @@ package cl.nexbyte.sigera;
 import java.time.Instant;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.env.Environment;
+import org.springframework.dao.DataAccessException;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -17,9 +22,15 @@ import static cl.nexbyte.sigera.Problem.require;
  * cierre del REQ, desde la version guardada de su plantilla con CloseNotices.render) y el token vive en
  * citizen_mail.link hasta el resultado definitivo o la baja de la invitacion. La reserva y el resultado comparten
  * el lock de los comandos. MailWorker llama a Graph fuera de esa transaccion.
+ *
+ * Un correo de invitacion que termina sin salir deja una solicitud vigente que nadie puede usar (el enlace ya no existe):
+ * se avisa a quien la creo y al responsable del Caso, que la revocan y la piden de nuevo (1.0.6).
  */
 @Service
 public class CitizenMail {
+    private static final Logger LOG=LoggerFactory.getLogger(CitizenMail.class);
+    /** Aviso interno de un correo de invitacion que no salio: texto fijo, sin datos del expediente ni del destinatario. */
+    static final String UNSENT_NOTICE="El correo de una solicitud de antecedentes no se envió o no se pudo confirmar; revisa la solicitud en el Caso.";
     static final String INVITATION="INVITACION_ANTECEDENTES",CLOSE_NOTICE="AVISO_CIERRE";
     static final Set<String> TEMPLATES=Set.of(INVITATION,CLOSE_NOTICE);
     /** Estados en que el correo aun no salio y se puede descartar. */
@@ -30,6 +41,7 @@ public class CitizenMail {
     private final TransactionTemplate tx;
     private final boolean enabled;
     private final int maxAttempts;
+    private final ObjectProvider<Access> access;
 
     record Contact(String address,String restrictions){
         boolean valid(){return address.length()<=200&&address.matches(GraphMail.ADDRESS);}
@@ -40,8 +52,11 @@ public class CitizenMail {
         @Override public String toString(){return "Claim ciudadano["+id+"]";}
     }
 
-    public CitizenMail(Db db,Environment env,PlatformTransactionManager transactions){
-        this.db=db;this.tx=new TransactionTemplate(transactions);
+    /** Sin Access (pruebas dirigidas): un correo que no sale no avisa a nadie. */
+    CitizenMail(Db db,Environment env,PlatformTransactionManager transactions){this(db,env,transactions,null);}
+    @Autowired
+    public CitizenMail(Db db,Environment env,PlatformTransactionManager transactions,ObjectProvider<Access> access){
+        this.db=db;this.tx=new TransactionTemplate(transactions);this.access=access;
         this.enabled=env.getProperty("siger.mail.citizen.enabled",Boolean.class,false);
         this.maxAttempts=env.getProperty("siger.mail.max-attempts",Integer.class,8);
         if(enabled&&!"GRAPH".equals(env.getProperty("siger.mail.mode","OFF")))
@@ -139,8 +154,29 @@ public class CitizenMail {
             &&Invitations.VIGENTE.equals(Invitations.effective(s(row,"invitation_state"),n(row,"expires_ms"),now));
     }
 
+    /**
+     * Reserva un correo y arma su mensaje; null si no corresponde enviarlo. Si el mensaje no se puede armar, el correo
+     * queda RECHAZADO con ERROR_COMPOSICION y la cola sigue: antes la excepcion interrumpia el ciclo con ese correo
+     * siempre primero, y ninguna invitacion posterior salia. Una falla de la base no es del correo: interrumpe el ciclo.
+     */
     Claim reserve(long id){
         if(!enabled)return null;
+        try{return claim(id);}
+        catch(CompositionFailure f){
+            LOG.error("Correo ciudadano #{} rechazado: no se pudo armar ({}).",id,f.getCause().getClass().getSimpleName());
+            tx.executeWithoutResult(st->{
+                db.lock();long now=System.currentTimeMillis();
+                if(db.update("UPDATE citizen_mail SET state='RECHAZADO',link=NULL,last_phase='ERROR_COMPOSICION',last_http=NULL,last_request_id=NULL,next_ms=?,updated_ms=? WHERE id=? AND state IN ('PENDIENTE','REINTENTABLE')",now,now,id)==1)
+                    unsent(id,now);
+            });
+            return null;
+        }
+    }
+    /** Deshace la reserva sin escribir nada; nunca lleva ni registra el mensaje de la causa. */
+    private static final class CompositionFailure extends RuntimeException{
+        CompositionFailure(RuntimeException cause){super(null,cause,false,false);}
+    }
+    private Claim claim(long id){
         return tx.execute(st->{
             db.lock();
             long now=System.currentTimeMillis();
@@ -159,12 +195,29 @@ public class CitizenMail {
                 discard(id,"INVITACION_NO_VIGENTE",now);
                 return null;
             }
+            GraphMail.Message message;
+            try{message=message(db,row,invitation);}
+            catch(DataAccessException e){throw e;}
+            catch(RuntimeException e){throw new CompositionFailure(e);}
             String key=UUID.randomUUID().toString();
             db.update("UPDATE citizen_mail SET state='EN_INTENTO',claim_id=?,lease_until_ms=?,updated_ms=? WHERE id=?",key,now+MailOutbox.LEASE_MS,now,id);
             db.update("INSERT INTO citizen_mail_attempt(mail_id,claim_id,address,started_ms,state,phase) VALUES(?,?,?,?,'EN_INTENTO','PREVIO_RED')",
                 id,key,s(row,"recipient"),now);
-            return new Claim(id,key,message(db,row,invitation));
+            return new Claim(id,key,message);
         });
+    }
+
+    /**
+     * El correo termino sin salir. Si es de una invitacion que sigue vigente, avisa a quien la creo y al responsable del
+     * Caso: la solicitud figura activa e impide pedir otra (DI-18), pero su enlace ya no existe. Dentro de la transaccion.
+     */
+    private void unsent(long id,long now){
+        if(access==null)return;
+        for(var r:db.rows("SELECT i.state,i.expires_ms,i.created_by,i.case_id,k.responsible_id FROM citizen_mail m JOIN case_invitation i ON i.id=m.invitation_id JOIN case_record k ON k.id=i.case_id WHERE m.id=?",id)){
+            if(!Invitations.VIGENTE.equals(Invitations.effective(s(r,"state"),n(r,"expires_ms"),now)))continue;
+            var notices=access.getObject();
+            for(long user:new TreeSet<>(List.of(n(r,"created_by"),n(r,"responsible_id"))))notices.notice(user,UNSENT_NOTICE,"CAS",n(r,"case_id"));
+        }
     }
 
     private void discard(long id,String phase,long now){
@@ -192,7 +245,7 @@ public class CitizenMail {
             if(!rows.isEmpty()){
                 var row=rows.getFirst();
                 String state=result.state(),phase=result.phase();
-                int attempts=(int)n(row,"attempts")+(phase.startsWith("GRAPH")?1:0);
+                int attempts=(int)n(row,"attempts")+result.spent();
                 if(state.equals("REINTENTABLE")&&attempts>=maxAttempts){state="RECHAZADO";phase="REINTENTOS_AGOTADOS";}
                 if(state.equals("REINTENTABLE")&&INVITATION.equals(s(row,"template"))&&row.get("link")==null){
                     state="DESCARTADO";phase="INVITACION_NO_VIGENTE";
@@ -203,6 +256,7 @@ public class CitizenMail {
                     +"accepted_ms=?,link=CASE WHEN ? THEN NULL ELSE link END,updated_ms=? WHERE id=?",
                     state,attempts,next,state.equals("AMBIGUO")?claim.key():null,phase,result.http(),result.requestId(),
                     state.equals("ACEPTADO")?now:null,finalState,now,claim.id());
+                if(state.equals("RECHAZADO"))unsent(claim.id(),now);
             }
             db.update("UPDATE citizen_mail_attempt SET state=?,phase=?,http_status=?,request_id=?,finished_ms=? WHERE claim_id=?",
                 result.state(),result.phase(),result.http(),result.requestId(),now,claim.key());
@@ -223,6 +277,7 @@ public class CitizenMail {
         db.update("UPDATE citizen_mail SET state=?,next_ms=?,claim_id=NULL,resolution=?,resolved_by=?,resolved_ms=?,"
             +"link=CASE WHEN ? THEN link ELSE NULL END,updated_ms=? WHERE id=?",
             resend?"PENDIENTE":"DESCARTADO",now,decision,actor.id(),now,resend,now,id);
+        if(!resend)unsent(id,now);
         db.audit(actor.id(),resend?"CORREO_CIUDADANO_AMBIGUO_REENVIO":"CORREO_CIUDADANO_AMBIGUO_DESCARTADO","SISTEMA",id,null,"Correo al ciudadano #"+id+".");
         return Workflow.done("CORREO",id);
     }

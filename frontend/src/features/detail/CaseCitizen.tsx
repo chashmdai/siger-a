@@ -5,6 +5,7 @@ import {Icon} from '../../components/Icon';
 import {choose} from '../../lib/fields';
 import type {Row} from '../../lib/rows';
 import {bool, list, number, text, when} from '../../lib/rows';
+import {invitationMail} from './caseCitizenModel';
 
 const SAFE_CONTACT = 'Leí las restricciones de contacto y enviar a este correo es seguro';
 const INVITATION_STATE: Record<string, string> = {
@@ -18,6 +19,13 @@ const INVITATION_STATE: Record<string, string> = {
 
 function contactRestriction(restrictions: string) {
   return <Callout tone="warn" title="Restricciones de contacto"><p className="preserve">{restrictions}</p></Callout>;
+}
+
+/** Aviso del correo de una solicitud: lo que requiere atencion se destaca; la espera normal va como dato. */
+function MailNote({item}: {item: Row}) {
+  const note = invitationMail(item);
+  if (!note) return null;
+  return note.tone === 'warn' ? <Callout tone="warn" title="Correo sin enviar o sin confirmar"><p>{note.text}</p></Callout> : <p className="timeline-meta">{note.text}</p>;
 }
 
 export function CaseInvitations({row, ctx}: {row: Row; ctx: Context}) {
@@ -54,7 +62,8 @@ export function CaseInvitations({row, ctx}: {row: Row; ctx: Context}) {
         </div>
         <p className="preserve reading">{text(item, 'request_text')}</p>
         <p className="timeline-meta">Solicitud: {when(item.created_ms)} · Vencimiento previsto: {when(item.expires_ms)}</p>
-        {item.mail_accepted_ms != null && <p className="timeline-meta">Correo aceptado para envío: {when(item.mail_accepted_ms)}</p>}
+        {item.mail_accepted_ms != null && <p className="timeline-meta">Correo aceptado para envío: {when(item.mail_accepted_ms)} · No confirma que haya llegado al buzón</p>}
+        <MailNote item={item}/>
         {item.delivered_ms != null && <p>Recepción: {when(item.delivered_ms)}{' · '}{bool(item, 'delivery_readable')
           ? <a href={`#COM/${number(item, 'delivered_communication_id')}`} className="folio">{text(item, 'delivered_folio')}</a>
           : text(item, 'delivered_folio')}</p>}

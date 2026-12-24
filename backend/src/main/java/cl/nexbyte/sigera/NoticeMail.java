@@ -5,7 +5,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.*;
 
 /**
- * Catalogo institucional y composicion de los 49 avisos internos por correo (1.0.3, D111; precisa D46 y D97).
+ * Catalogo institucional y composicion de los 50 avisos internos por correo (1.0.3, D111; precisa D46 y D97).
  * Separa el contenido editorial y el armado del mensaje respecto de la cola durable ({@link MailOutbox}) y de las
  * primitivas HTML ({@link MailHtml}). Los textos almacenados en inbox_notice no cambian: siguen siendo la clave
  * cerrada de este catalogo y la marca "ya avisado" de D24.
@@ -240,7 +240,7 @@ final class NoticeMail {
             "Recibes este aviso porque ejerces la jefatura del ámbito que debe resolver la reapertura.",
             false);
 
-        // --- Casos, tareas y antecedentes (13) ----------------------------------------------------------------------
+        // --- Casos, tareas y antecedentes (14) ----------------------------------------------------------------------
         put(m,"Cambio tu asignacion; se conserva tu autoria historica.",
             "Cambio de asignación",
             "Cambio de responsabilidad en un Caso",
@@ -344,6 +344,14 @@ final class NoticeMail {
             "Abre el Caso en la bandeja Casos para verificar el estado de la solicitud y emitir una nueva si corresponde.",
             "Abrir Caso",
             "Recibes este aviso porque creaste esta solicitud de antecedentes complementarios.",
+            false);
+        put(m,CitizenMail.UNSENT_NOTICE,
+            "Correo de antecedentes sin enviar",
+            "Correo de la solicitud de antecedentes sin enviar o sin confirmar",
+            "No fue posible enviar al requirente, o confirmar que salió, el correo con el enlace de la solicitud de antecedentes complementarios de este Caso. La solicitud sigue activa y ese correo no se volverá a enviar.",
+            "Abre el Caso en la bandeja Casos y revisa el estado del correo. Para enviarlo otra vez, revoca la solicitud y emite una nueva.",
+            "Abrir Caso",
+            "Recibes este aviso porque creaste esta solicitud de antecedentes complementarios o eres responsable del Caso.",
             false);
 
         // --- Peticiones entre unidades (6) --------------------------------------------------------------------------

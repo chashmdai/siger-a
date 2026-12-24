@@ -58,6 +58,27 @@ public class Integrations {
         return executor;
     }
 
+    /** Ultimo incidente registrado de una integracion o de un canal, o null. */
+    String lastError(String name){return (String)db.one("SELECT last_error FROM "+table(name)+" WHERE name=?",name).get("last_error");}
+
+    /** Hay correos de resultado incierto que esperan la decision de TI. */
+    boolean uncertainMail(){
+        return db.count("SELECT COUNT(*) FROM mail_outbox WHERE state='AMBIGUO'")+db.count("SELECT COUNT(*) FROM citizen_mail WHERE state='AMBIGUO'")>0;
+    }
+    /** Un rechazo definitivo se mantiene a la vista un dia: no se reintenta y nadie mas lo informa a TI. */
+    static final long REJECTED_VISIBLE_MS=86_400_000L;
+    /**
+     * Codigo de lo que TI debe revisar aunque Graph responda: un correo incierto sin decidir o uno rechazado hace poco. Sale
+     * de las colas, no del ultimo ciclo, asi que no se borra solo. En un estado final next_ms es el instante del resultado.
+     */
+    String mailAttention(){
+        if(uncertainMail())return MailWorker.UNCERTAIN;
+        long since=System.currentTimeMillis()-REJECTED_VISIBLE_MS;
+        return db.count("SELECT COUNT(*) FROM mail_outbox WHERE state='RECHAZADO' AND next_ms>?",since)+db.count("SELECT COUNT(*) FROM citizen_mail WHERE state='RECHAZADO' AND next_ms>?",since)>0?"ENVIO_RECHAZADO":null;
+    }
+    /** El correo al ciudadano tiene un envio fallido sin resolver: espera un reintento o la decision de TI. */
+    boolean citizenFailing(){return db.count("SELECT COUNT(*) FROM citizen_mail WHERE state IN ('REINTENTABLE','AMBIGUO')")>0;}
+
     /** Latido de un ciclo. Nunca propaga un fallo de la base: el trabajador sigue su espera. */
     void record(String name,String state,String holder,boolean success,int failures,String error,long nextMs){
         try{
@@ -127,12 +148,16 @@ public class Integrations {
 
     /**
      * Codigo publicable en /api/health: modo, pausa, latido vencido o el ultimo estado. Sin contadores ni errores. El
-     * correo ciudadano es DESACTIVADO o el codigo del correo Graph (mismo trabajador y misma pausa).
+     * correo ciudadano es DESACTIVADO o el codigo del correo Graph (mismo trabajador y misma pausa), salvo que Graph
+     * responda y su propia cola tenga un envio fallido sin resolver: entonces es DEGRADADO.
      */
     String health(String name){
         try{
-            if(name.equals(CORREO_CIUDADANO))
-                return env.getProperty("siger.mail.citizen.enabled",Boolean.class,false)?health(CORREO):"DESACTIVADO";
+            if(name.equals(CORREO_CIUDADANO)){
+                if(!env.getProperty("siger.mail.citizen.enabled",Boolean.class,false))return "DESACTIVADO";
+                String shared=health(CORREO);
+                return Set.of("OPERATIVO","ENVIANDO").contains(shared)&&citizenFailing()?"DEGRADADO":shared;
+            }
             String mode=mode(name);
             if(mode.equals("DESACTIVADO")||mode.equals("MANUAL"))return mode;
             if(paused(name))return "PAUSADO";
@@ -160,6 +185,12 @@ public class Integrations {
         mail.put("ambiguous",db.rows("SELECT o.id,o.correlation_id,o.attempts,o.created_ms,o.updated_ms,o.last_phase,o.last_http,u.username FROM mail_outbox o JOIN staff u ON u.id=o.recipient_id WHERE o.state='AMBIGUO' ORDER BY o.id LIMIT 100"));
         mail.put("citizen_enabled",env.getProperty("siger.mail.citizen.enabled",Boolean.class,false));
         mail.put("citizen_counts",counts("SELECT state AS k,COUNT(*) AS c FROM citizen_mail GROUP BY state"));
+        mail.put("citizen_failing",citizenFailing());
+        // Seguimiento de cada correo al ciudadano (1.0.6): publicacion, envio y referencias para buscarlo en Exchange. Sin
+        // destinatario, enlace, Caso ni REQ. El numero es el que muestra la ficha del Caso.
+        mail.put("citizen_recent",db.rows("SELECT m.id,m.template,m.state,m.attempts,m.created_ms,m.updated_ms,m.accepted_ms,m.next_ms,m.last_phase,m.last_http,m.last_request_id,m.correlation_id,"
+            +"i.state AS invitation_state,y.state AS publication_state,y.last_status AS publication_http,y.last_error AS publication_error"
+            +" FROM citizen_mail m LEFT JOIN case_invitation i ON i.id=m.invitation_id LEFT JOIN invitation_sync y ON y.invitation_id=m.invitation_id AND y.operation='CREAR' ORDER BY m.id DESC LIMIT 50"));
         mail.put("citizen_ambiguous",db.rows("SELECT id,template,correlation_id,attempts,created_ms,updated_ms,last_phase,last_http FROM citizen_mail WHERE state='AMBIGUO' ORDER BY id LIMIT 100"));
         // 0.9.1 (A02): rechazos contractuales del Formulario por codigo tecnico (sin RUN, publicId ni contenido).
         ((Map<String,Object>)out.get(FORMULARIO)).put("rejections",counts("SELECT last_error AS k,COUNT(*) AS c FROM formulario_reception WHERE state='RECHAZADA' AND last_error IS NOT NULL GROUP BY last_error"));

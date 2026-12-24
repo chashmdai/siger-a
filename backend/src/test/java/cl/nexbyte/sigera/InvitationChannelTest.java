@@ -326,6 +326,58 @@ class InvitationChannelTest {
         assertEquals(List.of("OPERATIVO","RECHAZADA_HTTP_422"),List.of(s(status(),"state"),s(status(),"last_error")));
     }
 
+    /**
+     * 1.0.6: entre dos reintentos el canal sigue DEGRADADO. Antes un ciclo sin ordenes debidas lo devolvia a OPERATIVO a los
+     * 15 s, con las solicitudes sin publicar y sus correos retenidos.
+     */
+    @Test void elCanalSigueDegradadoMientrasUnaOrdenEspera(){
+        var c=invited();fake.script.add(503);channel.tick();
+        for(int i=0;i<3;i++){
+            assertEquals(0,channel.tick().retry(),"respeta la espera");
+            assertEquals(List.of("DEGRADADO",1L,"REINTENTABLE_HTTP_503"),List.of(s(status(),"state"),n(status(),"failures"),s(status(),"last_error")));
+        }
+        assertEquals("RETENIDO",s(mail(c.invitation()),"state"));
+        // Tampoco lo borra reiniciar el servicio.
+        channel(fake.origin()).tick();assertEquals("DEGRADADO",s(status(),"state"));
+        due();channel.tick();
+        assertEquals(Arrays.asList("OPERATIVO",0L,null),Arrays.asList(s(status(),"state"),n(status(),"failures"),status().get("last_error")));
+        long success=n(status(),"last_success_ms");channel.tick();
+        assertEquals(success,n(status(),"last_success_ms"),"el ultimo exito es la ultima orden confirmada");
+    }
+
+    @Test void unaCredencialRechazadaDegradaElCanalHastaPublicarOtra(){
+        for(int status:new int[]{401,403}){
+            var c=invited();fake.script.add(status);
+            assertEquals(1,channel.tick().rejected());channel.tick();
+            assertEquals(Invitations.FALLIDA,s(inv(c.invitation()),"state"),"el rechazo sigue siendo definitivo");
+            assertEquals(List.of("DEGRADADO","RECHAZADA_HTTP_"+status),List.of(s(status(),"state"),s(status(),"last_error")));
+            invited();channel.tick();
+            assertEquals(Arrays.asList("OPERATIVO",null),Arrays.asList(s(status(),"state"),status().get("last_error")));
+        }
+    }
+
+    @Test void unaRespuestaTemporalDeUnIntermediarioSeReintenta(){
+        for(int status:new int[]{408,429}){
+            var c=invited();fake.script.add(status);
+            assertEquals(1,channel.tick().retry());
+            assertEquals(Invitations.PUBLICANDO,s(inv(c.invitation()),"state"));
+            due();assertEquals(1,channel.tick().confirmed());
+            assertEquals(Invitations.VIGENTE,s(inv(c.invitation()),"state"));
+        }
+    }
+
+    /** Una orden que falla dentro de SIGER quedaba primera e interrumpia cada ciclo: ninguna otra se publicaba. */
+    @Test void unaOrdenDefectuosaNoDetieneALasDemas(CapturedOutput output){
+        var bad=invited();var good=invited();
+        db.update("UPDATE case_invitation SET expected_run='SINGUION' WHERE id=?",bad.invitation());
+        var cycle=channel.tick();
+        assertEquals(List.of(1,1),List.of(cycle.confirmed(),cycle.retry()));
+        assertEquals(Invitations.VIGENTE,s(inv(good.invitation()),"state"));
+        assertEquals(List.of("REINTENTABLE","ERROR_INTERNO",1L),List.of(s(sync(bad.invitation(),"CREAR"),"state"),s(sync(bad.invitation(),"CREAR"),"last_error"),n(sync(bad.invitation(),"CREAR"),"attempts")));
+        assertEquals(List.of("DEGRADADO","REINTENTABLE_ERROR_INTERNO"),List.of(s(status(),"state"),s(status(),"last_error")));
+        assertFalse(output.getAll().contains("SINGUION"));
+    }
+
     /** V26 (ajuste del GO de A02): el canal escribe solo en integration_channel_status; el PULL y Graph siguen en integration_status. */
     @Test void elPullYGraphSiguenEscribiendoEnIntegrationStatus(){
         var before=db.rows("SELECT * FROM integration_status ORDER BY name");

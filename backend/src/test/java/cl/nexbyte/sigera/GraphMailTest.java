@@ -69,6 +69,38 @@ class GraphMailTest {
         assertEquals("REINTENTABLE",g.send(message()).state());assertEquals("ACEPTADO",g.send(message()).state());assertEquals(4,f.calls.size());
     }
 
+    /** 1.0.6: 403 y 404 rechazan al remitente (permiso, politica o buzon), no al mensaje: descartarlo perdia el correo. */
+    @Test void elRechazoDelRemitenteNoEsDelMensaje(){
+        for(int status:new int[]{401,403,404}){
+            var f=new Fake().token().status(status,null).token().status(202,null);var g=graph(f);
+            var r=g.send(message());
+            assertEquals(List.of("REINTENTABLE","ACCESO",status),List.of(r.state(),r.phase(),r.http()));
+            assertEquals("ACCESO_HTTP_"+status,r.code());assertEquals(0,r.spent(),"no agota los intentos del mensaje");
+            // Con el permiso repuesto, un token nuevo y el mismo mensaje.
+            assertEquals("ACEPTADO",g.send(message()).state());assertEquals(4,f.calls.size());
+        }
+        // Lo que es del mensaje sigue siendo definitivo, y lo que Graph proceso cuenta.
+        for(int status:new int[]{400,413}){
+            var r=graph(new Fake().token().status(status,null)).send(message());
+            assertEquals(List.of("RECHAZADO","RECHAZADO_HTTP_"+status,1),List.of(r.state(),r.code(),r.spent()));
+        }
+        assertEquals(1,graph(new Fake().token().status(429,null)).send(message()).spent());
+        assertEquals("TOKEN_HTTP_SIN_RESPUESTA",graph(new Fake().fail(new IOException("sin red"))).send(message()).code());
+        assertEquals("ENVIO_AMBIGUO",graph(new Fake().token().status(503,null)).send(message()).code());
+    }
+
+    /** 1.0.6: con el saludo TLS fallido (inspeccion de red, certificado) la solicitud no llego a salir: no es AMBIGUO. */
+    @Test void elSaludoTlsFallidoNoEsAmbiguo()throws Exception{
+        try(var server=new java.net.ServerSocket(0,5,java.net.InetAddress.getLoopbackAddress())){
+            Thread.ofVirtual().start(()->{try{while(true)try(var s=server.accept()){
+                s.getInputStream().read(new byte[4096]); // ClientHello
+                s.getOutputStream().write(new byte[]{0x15,3,3,0,2,2,40}); // alerta TLS: handshake_failure
+                s.getOutputStream().flush();
+            }}catch(IOException closed){}});
+            assertThrows(GraphMail.NotSent.class,()->GraphMail.jdk().post(URI.create("https://127.0.0.1:"+server.getLocalPort()+"/"),Map.of(),new byte[]{1}));
+        }
+    }
+
     @Test void falloDeTokenNoEnviaNada(){
         var f=new Fake().status(401,null);
         var r=graph(f).send(message());

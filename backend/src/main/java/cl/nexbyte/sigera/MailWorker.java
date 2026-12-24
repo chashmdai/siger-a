@@ -13,8 +13,15 @@ import org.springframework.core.env.Environment;
 
 /**
  * Envio permanente del outbox por Graph (solo con siger.mail.mode=GRAPH). Cada ciclo: recupera intentos vencidos como
- * AMBIGUO, toma un lote acotado y envia uno a uno con intento durable previo a la red. Un fallo de token detiene el
- * lote (no se consumen intentos de mensajes). Respeta la pausa auditada de TI y registra su latido.
+ * AMBIGUO, toma un lote acotado y envia uno a uno con intento durable previo a la red. Un fallo del servicio (token,
+ * permiso o buzon del remitente, limitacion, sin conexion o sin respuesta cierta) detiene el lote: insistir con los
+ * demas correos solo gastaria intentos o dejaria mas resultados inciertos para TI. Un rechazo es del mensaje y el lote
+ * sigue. Respeta la pausa auditada de TI y registra su latido.
+ *
+ * El estado dice lo ultimo que se supo de Graph, no lo que hizo el ultimo ciclo: un ciclo sin envios no prueba nada. Un
+ * fallo del servicio deja DEGRADADO hasta que Graph acepte otro correo (tambien tras una pausa o un reinicio), y el
+ * ultimo exito es el ultimo correo aceptado. Con Graph respondiendo, un correo sin resolver o rechazado hace poco deja
+ * OPERATIVO con su codigo (Integrations.mailAttention).
  */
 final class MailWorker {
     private static final Logger LOG=LoggerFactory.getLogger(MailWorker.class);
@@ -23,6 +30,8 @@ final class MailWorker {
     private final long intervalMs;private final int batch;private final long stopWaitMs;
     private final ScheduledExecutorService executor=Integrations.worker("siger-correo",1);
     private volatile boolean stopping;private int failures;private String lastState="";
+    /** Codigo del ultimo fallo del servicio sin un envio aceptado despues; null si no hay. Se recupera del estado al iniciar. */
+    private String fault;private boolean restored;
     private boolean preferCitizen;
     /** Cota de un ciclo (lote de hasta 10 envios, cada uno con token y sendMail de 40 s como maximo): pasado el plazo el latido vence. */
     static final long MAX_CYCLE_MS=900_000L;
@@ -50,27 +59,33 @@ final class MailWorker {
         String name=Integrations.CORREO;
         integrations.started(name,System.currentTimeMillis()+MAX_CYCLE_MS);
         try{
-            if(integrations.paused(name)){integrations.record(name,"PAUSADO",null,true,0,null,System.currentTimeMillis()+intervalMs);changed("PAUSADO");return intervalMs;}
+            if(!restored){fault=serviceFault(integrations.lastError(name));restored=true;}
+            if(integrations.paused(name)){integrations.record(name,"PAUSADO",null,false,failures,fault,System.currentTimeMillis()+intervalMs);changed("PAUSADO");return intervalMs;}
             int recovered=outbox.recover()+citizen.recover();
             if(recovered>0)LOG.warn("{} correo(s) quedaron AMBIGUO tras un intento interrumpido; requieren decision de TI.",recovered);
-            var due=work();String error=null;int sent=0;
+            var due=work();int sent=0;boolean failed=false;
             for(var item:due){
                 if(stopping)break;
                 var result=send(item);
                 if(result==null)continue;
-                if(result.state().equals("ACEPTADO"))sent++;
-                if(result.phase().equals("TOKEN")){error="TOKEN_HTTP_"+(result.http()==null?"SIN_RESPUESTA":result.http());break;}
-                if(result.state().equals("AMBIGUO"))error="ENVIO_AMBIGUO";
+                if(result.state().equals("ACEPTADO")){sent++;fault=null;continue;}
+                LOG.warn("Correo{} #{}: {} (request-id {}).",item.citizen()?" ciudadano":"",item.id(),result.code(),result.requestId()==null?"sin informar":result.requestId());
+                if(result.state().equals("RECHAZADO"))continue;
+                fault=result.code();failed=true;
+                break;
             }
-            if(error!=null){
-                failures++;long delay=Math.min(300_000L,10_000L<<Math.min(failures-1,5));
-                integrations.record(name,"DEGRADADO",null,false,failures,error,System.currentTimeMillis()+delay);changed("DEGRADADO");
-                LOG.warn("Ciclo de correo con incidente: {} (aceptados={}).",error,sent);
+            // Un resultado incierto ya resuelto por TI deja de ser un fallo del servicio.
+            if(UNCERTAIN.equals(fault)&&!failed&&!integrations.uncertainMail())fault=null;
+            if(fault!=null){
+                if(failed||failures==0)failures++;
+                long delay=failed?Math.min(300_000L,10_000L<<Math.min(failures-1,5)):intervalMs;
+                integrations.record(name,"DEGRADADO",null,sent>0,failures,fault,System.currentTimeMillis()+delay);changed("DEGRADADO");
+                if(failed)LOG.warn("Ciclo de correo con incidente: {} (aceptados={}).",fault,sent);
                 return delay;
             }
             failures=0;
             boolean more=due.size()==batch;long delay=more?1_000L:intervalMs;String state=more?"ENVIANDO":"OPERATIVO";
-            integrations.record(name,state,null,true,0,null,System.currentTimeMillis()+delay);changed(state);
+            integrations.record(name,state,null,sent>0,0,integrations.mailAttention(),System.currentTimeMillis()+delay);changed(state);
             return delay;
         }catch(RuntimeException e){
             failures++;long delay=Math.min(300_000L,10_000L<<Math.min(failures-1,5));
@@ -78,6 +93,9 @@ final class MailWorker {
             return delay;
         }
     }
+    static final String UNCERTAIN="ENVIO_AMBIGUO";
+    /** Solo un fallo del servicio sobrevive al reinicio; el de un ciclo o el de un correo se vuelve a evaluar. */
+    private static String serviceFault(String code){return code!=null&&(code.startsWith("TOKEN_")||code.startsWith("ACCESO_")||code.startsWith("GRAPH_"))?code:null;}
     private record Work(long id,boolean citizen){}
 
     /** Un solo cupo para las dos colas. Alternar evita relegar una cola cuando llegan correos a ambas. */
@@ -97,15 +115,30 @@ final class MailWorker {
             var claim=citizen.reserve(item.id());
             if(claim==null)return null;
             var result=graph.send(claim.message());
-            citizen.finish(claim,result);
+            settle(()->citizen.finish(claim,result));
             return result;
         }
         var claim=outbox.reserve(item.id());
         if(claim==null)return null;
         var result=graph.send(outbox.message(claim));
-        outbox.finish(claim,result);
+        settle(()->outbox.finish(claim,result));
         return result;
     }
+    /**
+     * El resultado ya existe y no se puede volver a obtener: una falla pasajera de la base al guardarlo dejaria AMBIGUO un
+     * correo aceptado. Repetirlo es seguro (finish solo aplica sobre la misma reserva). Si persiste, interrumpe el ciclo.
+     */
+    private void settle(Runnable finish){
+        for(int left=2;;left--){
+            try{finish.run();return;}
+            catch(org.springframework.dao.DataAccessException|org.springframework.transaction.TransactionException e){
+                if(left==0)throw e;
+                LOG.warn("No se guardo el resultado de un correo ({}); se repite.",e.getClass().getSimpleName());
+                try{Thread.sleep(RETRY_MS);}catch(InterruptedException stop){Thread.currentThread().interrupt();throw e;}
+            }
+        }
+    }
+    static final long RETRY_MS=500L;
     private void changed(String state){if(!state.equals(lastState))LOG.info("Correo Graph: {}.",state);lastState=state;}
 
     void stop(){

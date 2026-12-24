@@ -8,6 +8,7 @@ import java.net.http.*;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.*;
+import javax.net.ssl.SSLHandshakeException;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
@@ -38,7 +39,20 @@ final class GraphMail {
         Message{inlineAttachments=inlineAttachments==null?List.of():List.copyOf(inlineAttachments);}
         @Override public String toString(){return "Message[reservado]";}
     }
-    record Result(String state,String phase,Integer http,long retryAfterSeconds,String requestId){}
+    /**
+     * Fases: VALIDACION (mensaje mal formado, sin red), TOKEN (sin credencial OAuth), GRAPH_SIN_CONEXION (sin conexion con
+     * Graph), ACCESO (Graph rechaza a SIGER o a su buzon: 401, 403 y 404) y GRAPH (Graph respondio, o pudo recibirlo).
+     */
+    record Result(String state,String phase,Integer http,long retryAfterSeconds,String requestId){
+        /** Solo cuenta contra el maximo del mensaje lo que Graph proceso: una caida o un permiso retirado no lo agotan. */
+        int spent(){return phase.equals("GRAPH")?1:0;}
+        /** Codigo tecnico para el estado de la integracion y el log: fase y HTTP, sin destinatario ni contenido. */
+        String code(){
+            if(state.equals("AMBIGUO"))return "ENVIO_AMBIGUO";
+            if(phase.equals("GRAPH_SIN_CONEXION"))return phase;
+            return (state.equals("RECHAZADO")?"RECHAZADO":phase)+(phase.equals("VALIDACION")?"_VALIDACION":"_HTTP_"+(http==null?"SIN_RESPUESTA":http));
+        }
+    }
     record Response(int status,byte[] body,String retryAfter,String requestId){@Override public String toString(){return "Response[HTTP="+status+"]";}}
     /** Envio HTTP. NotSent: la solicitud con seguridad no llego al servidor (conexion rechazada o sin establecer). */
     @FunctionalInterface interface Connection {Response post(URI uri,Map<String,String> headers,byte[] body)throws IOException,InterruptedException;}
@@ -59,14 +73,15 @@ final class GraphMail {
 
     /** Plazo total de cada solicitud (conexion, cabeceras y cuerpo): la cota con que MailWorker calcula su ciclo. */
     private static final Duration TOTAL=Duration.ofSeconds(40);
-    private static Connection jdk(){
+    /** Conexion real. Sin conexion, o con el saludo TLS fallido, la solicitud no llego a salir (NotSent). */
+    static Connection jdk(){
         var http=HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).followRedirects(HttpClient.Redirect.NEVER).version(HttpClient.Version.HTTP_1_1).build();
         return (uri,headers,body)->{
             var b=HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(30)).header("User-Agent","SIGER/"+SigerApplication.version()).POST(HttpRequest.BodyPublishers.ofByteArray(body));
             headers.forEach(b::header);
             HttpResponse<byte[]> r;
             try{r=HttpDeadline.send(http,b.build(),HttpResponse.BodyHandlers.limiting(HttpResponse.BodyHandlers.ofByteArray(),32768),TOTAL);}
-            catch(HttpConnectTimeoutException|ConnectException e){throw new NotSent(e);}
+            catch(HttpConnectTimeoutException|ConnectException|SSLHandshakeException e){throw new NotSent(e);}
             return new Response(r.statusCode(),r.body(),r.headers().firstValue("Retry-After").orElse(null),requestId(r.headers()));
         };
     }
@@ -137,8 +152,10 @@ final class GraphMail {
         catch(IOException|RuntimeException e){return new Result("AMBIGUO","GRAPH",null,0,null);}
         int status=r.status();String id=safeId(r.requestId());
         if(status==202)return new Result("ACEPTADO","GRAPH",202,0,id);
-        // 401: token rechazado antes de procesar el mensaje; 429: limitacion, Graph no lo acepto. Un 5xx queda AMBIGUO.
-        if(status==401){synchronized(this){token=null;tokenUntil=0;}return new Result("REINTENTABLE","GRAPH",401,60,id);}
+        // 401 (token), 403 (permiso Mail.Send o politica de acceso) y 404 (buzon remitente) rechazan a SIGER, no al mensaje:
+        // un destinatario invalido es 400. El token se descarta: uno nuevo trae los permisos ya corregidos.
+        if(status==401||status==403||status==404){synchronized(this){token=null;tokenUntil=0;}return new Result("REINTENTABLE","ACCESO",status,status==401?60:300,id);}
+        // 429: limitacion, Graph no lo acepto. Un 5xx queda AMBIGUO.
         if(status==429)return new Result("REINTENTABLE","GRAPH",429,wait(r.retryAfter()),id);
         if(status>=400&&status<500)return new Result("RECHAZADO","GRAPH",status,0,id);
         return new Result("AMBIGUO","GRAPH",status,0,id);

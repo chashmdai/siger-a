@@ -17,6 +17,7 @@ bitacoras). Cada modulo trae el texto que antes estaba en `CLAUDE.md` y en este 
 | `docs/arquitectura/formulario.md` | Formulario Publico: recepcion, PULL/ACK y operacion continua | recepcion del Formulario, consumidor PULL/ACK, Graph, integraciones o avisos a distribucion |
 | `docs/arquitectura/antecedentes.md` | Antecedentes complementarios | invitaciones, entregas ANT-1.0, admision o su ensayo |
 | `docs/arquitectura/correo-documentos.md` | Correo al ciudadano y documentos | correo ciudadano, aviso de cierre, documentos, antivirus o liberacion en origen |
+| `docs/arquitectura/correo-envio.md` | Envío de correo: resultados, estado y diagnóstico | MailWorker, GraphMail, salud de Graph o del canal de invitaciones, o un correo que no llego |
 | `docs/arquitectura/personas.md` | Indice de personas, buscador y seguimiento | PersonIndex, PersonSearch, Tracking o el buscador |
 | `docs/arquitectura/territorio.md` | Territorio, calendario habil y bandeja de comunicaciones | sedes, cobertura, region de origen, feriados o la marca de la bandeja |
 | `docs/arquitectura/reportes.md` | Hitos, reportes y filtro de pendientes | hitos, reportes de gestion, exportacion CSV o el filtro stat_pending |

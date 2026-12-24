@@ -74,6 +74,7 @@ class MailSubjectsTest {
         EXPECTED.put("Un antecedente fue habilitado para tu Caso; no implica reapertura.","Antecedente habilitado para tu Caso");
         EXPECTED.put(Invitations.RECEIVED_NOTICE,"Antecedentes recibidos");
         EXPECTED.put("No se pudo publicar una solicitud de antecedentes; puedes solicitarla nuevamente.","Solicitud de antecedentes no publicada");
+        EXPECTED.put(CitizenMail.UNSENT_NOTICE,"Correo de antecedentes sin enviar");
         var label=Map.of("COLABORACION","colaboración","TRANSFERENCIA","transferencia","DERIVACION","derivación");
         for(var k:FLOW_KINDS){
             EXPECTED.put("Tienes una peticion de "+k.toLowerCase(Locale.ROOT)+".","Petición de "+label.get(k));
@@ -201,10 +202,10 @@ class MailSubjectsTest {
 
     @Test void cadaTextoDeAvisoDelCodigoTieneSuAsuntoYCadaEventoUnoDistinto()throws Exception{
         var source=sourceTexts();
-        assertEquals(49,EXPECTED.size(),"49 textos de aviso aprobados");
+        assertEquals(50,EXPECTED.size(),"50 textos de aviso: los 49 aprobados y el de 1.0.6");
         assertEquals(new TreeSet<>(EXPECTED.keySet()),source,"textos de aviso del codigo frente a la lista aprobada");
         assertEquals(EXPECTED,MailOutbox.SUBJECTS,"SUBJECTS derivado del catalogo coincide con DI-09");
-        assertEquals(46,new HashSet<>(EXPECTED.values()).size(),"asuntos distintos (42 eventos; FLUJO por tipo de peticion)");
+        assertEquals(47,new HashSet<>(EXPECTED.values()).size(),"asuntos distintos (43 eventos; FLUJO por tipo de peticion)");
         for(var e:EXPECTED.entrySet()){
             var m=mail(e.getKey(),"COM",com);
             assertEquals("SIGER · "+e.getValue()+" · SIGER-B04001",m.subject(),e.getKey());
@@ -273,7 +274,7 @@ class MailSubjectsTest {
     /**
      * Pasa tambien en la base (el correo nunca llevo datos personales): declarada en el registro de B04. Desde 0.9.9
      * (D97) los dos avisos del Formulario a Distribucion llevan la comunicacion en el cuerpo, nunca en el asunto ni en
-     * el preheader. Amplia el barrido a los 49 eventos y a objetivo del Caso, titulo de tarea, motivo de peticion,
+     * el preheader. Amplia el barrido a los 50 eventos y a objetivo del Caso, titulo de tarea, motivo de peticion,
      * motivo de cierre y fundamento de subrogancia (1.0.3, D111).
      */
     @Test void ningunAsuntoNiCuerpoConDatosPersonales(){
