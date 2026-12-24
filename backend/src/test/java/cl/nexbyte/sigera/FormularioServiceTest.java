@@ -55,6 +55,8 @@ class FormularioServiceTest {
                 var health=ctx.getBean(Api.class).health().getBody();
                 assertEquals("UP",health.get("status"));assertEquals("32",health.get("schema"));
                 String state=((Map<?,?>)health.get("integrations")).get("formulario").toString();
+                // El productor recibe el ACK antes de que el ciclo registre su resultado.
+                while(state.equals("INICIANDO")&&System.currentTimeMillis()<end){Thread.sleep(50);state=((Map<?,?>)ctx.getBean(Api.class).health().getBody().get("integrations")).get("formulario").toString();}
                 assertTrue(Set.of("RECIBIENDO","ESPERANDO_ENTREGAS").contains(state),state);
                 assertEquals("DESACTIVADO",((Map<?,?>)health.get("integrations")).get("correo"));
                 // Parada ordenada: el lanzador crea el archivo; el contexto se cierra y el lease queda libre.
