@@ -11,6 +11,7 @@ import type {Act, Decision} from './decisionModel';
 import {Callout, Panel} from '../../components/Primitives';
 import {reducedMotion} from '../../components/useExit';
 import {positionOf} from '../../app/continuityModel';
+import {RISK_NOTE, RISK_TITLE} from '../../lib/risk';
 
 export type {Act, Decision} from './decisionModel';
 
@@ -86,12 +87,9 @@ export function DecisionBand({d}: {d: Decision | null}) {
   </section>;
 }
 
-/** Grupo de acciones disponible para pantallas que aun no usan la banda (por ejemplo, la primera atencion). */
-export function ActionBar({label = 'Acciones', children}: {label?: string; children: ReactNode}) {
-  return <div className="action-bar" role="group" aria-label={label}>
-    <span className="action-bar-label">{label}</span>
-    {children}
-  </div>;
+/** Riesgo informado por quien presenta (D23): antes que la decision, con su alcance; texto e icono, nunca solo color. */
+export function RiskNotice() {
+  return <div className="risk-notice" role="note"><Icon name="alert" size={22}/><div><strong>{RISK_TITLE}</strong><p>{RISK_NOTE}</p></div></div>;
 }
 
 /** Ficha en curso: vista previa, solicitud enfocada y cola comun (cierres e historia), sin pasarlas por cada pieza. */
@@ -204,6 +202,10 @@ function ListPosition({kind, id}: {kind: string; id: number}) {
   </nav>;
 }
 
+/** Nombres breves para que el indice quepa en una linea; el titulo de la seccion no cambia. */
+const SHORT_TITLES: Record<string, string> = {'Respuestas del formulario': 'Respuestas', 'Personas e identificación': 'Personas', 'Instituciones relacionadas': 'Instituciones', 'Casos del Requerimiento': 'Casos',
+  'Ficha de primera atención': 'Primera atención', 'Entregas de la atención': 'Entregas', 'Agenda del Caso': 'Agenda', 'Comunicaciones posteriores': 'Posteriores'};
+
 /** Indice de secciones de una ficha larga: se arma con sus titulos y marca la que se esta leyendo. */
 export function SectionIndex({version}: {version: unknown}) {
   const [items, setItems] = useState<{id: string; title: string}[]>([]), [active, setActive] = useState('');
@@ -217,7 +219,7 @@ export function SectionIndex({version}: {version: unknown}) {
         if (!title) return [];
         // El id sale del titulo: sigue siendo unico y el mismo cuando la ficha se recarga con otras secciones.
         if (!el.id || el.id.startsWith('seccion-')) el.id = 'seccion-' + title.normalize('NFD').replace(/[^a-zA-Z]+/g, '-').toLowerCase();
-        return [{id: el.id, title}];
+        return [{id: el.id, title: SHORT_TITLES[title] ?? title}];
       });
     setItems(old => JSON.stringify(old) === JSON.stringify(found) ? old : found);
     if (typeof IntersectionObserver !== 'function') return;

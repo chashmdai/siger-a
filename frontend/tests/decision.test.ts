@@ -120,3 +120,24 @@ test('condiciones de cierre: concordancia singular sin alterar el plural (0.9.8.
   for (const plural of ['2 Casos abiertos.', '11 Casos abiertos.', '10 tareas pendientes.', '21 decisiones de continuidad pendientes.', 'Completa la materia.'])
     assert.equal(blockerText(plural), plural);
 });
+
+// 1.0.8 (D113): una entrega por recibir quedaba bajo una banda que pedia abrir un Caso.
+test('REQ con una entrega por recibir: recibirla es la decision, aunque la jefatura tambien pueda abrir un Caso', () => {
+  const r = {state: 'ABIERTO', total_cases: 0, open_cases: 0}, info = {closeEnabled: true, handoff: {from: 'Ana', to: 'Requerimientos', at: 'hoy', reason: 'Requiere evaluación'}};
+  const acts = Object.fromEntries(['RECEIVE', 'RETURN_HANDOFF', 'WITHDRAW_HANDOFF', 'OPEN_CASE', 'CLASSIFY', 'CLOSE', 'COLLAB'].map(k => [k, {label: k, run() {}}]));
+  const d = resolve(reqPlan(r, new Set(Object.keys(acts)), info), acts, 'x')!;
+  assert.equal(d.tone, 'decision');
+  assert.equal(d.primary?.label, 'RECEIVE');
+  assert.deepEqual(d.secondary.map(a => a.label), ['RETURN_HANDOFF']);
+  assert.equal(d.evidence?.body, 'Requiere evaluación');
+  assert.deepEqual([d.primary!, ...d.secondary, ...d.more.flatMap(g => g.acts)].map(a => a.label).sort(), Object.keys(acts).sort(), 'ninguna accion se pierde');
+  const own = {WITHDRAW_HANDOFF: acts.WITHDRAW_HANDOFF};
+  assert.match(resolve(reqPlan(r, new Set(Object.keys(own)), info), own, 'x')!.text!, /Sigues a cargo hasta que la reciba/);
+});
+
+test('sin acciones propias, la Comunicacion y la Solicitud dicen que sigue y quien lo hace', () => {
+  assert.match(resolve(comPlan(new Set(), 'NUEVA'), {}, 'x')!.text!, /No tienes nada pendiente aquí/);
+  assert.match(resolve(comPlan(new Set(), 'ENVIADA'), {}, 'x')!.text!, /debe asumirla/);
+  assert.equal(comPlan(new Set(), 'INVALIDA'), null);
+  assert.match(resolve(solPlan(new Set(), {state: 'PENDIENTE', receiver: 'Dirección UPD'}), {}, 'x')!.text!, /^Dirección UPD debe/);
+});

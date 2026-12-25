@@ -11,7 +11,7 @@ import {Callout} from '../../components/Primitives';
 import {CHANNEL_LABELS, FLOW_LABELS, humanize, KIND_LABELS} from '../../lib/labels';
 import type {Context} from '../../app/context';
 import {BOARD_DETAIL, boardRoute, DETAIL_KINDS, reopeningRoute} from '../../app/routes';
-import {boardView, saveBoardView, setTrail} from '../../app/continuityModel';
+import {boardView, recentRecords, saveBoardView, setTrail} from '../../app/continuityModel';
 import {has} from '../../lib/access';
 import {Table} from '../../components/Table';
 import type {Column, Sort} from '../../components/Table';
@@ -229,7 +229,7 @@ export default function WorkspaceList({kind, initialFilter, ctx, version}: {kind
   const [resumed] = useState(() => {const v = boardView(kind); return v && v.filter === defaultFilter(kind, initialFilter) ? v : null;});
   const [state, setState] = useState(defaultFilter(kind, initialFilter)), [q, setQ] = useState(initialQuery), [query, setQuery] = useState(initialQuery), [scope, setScope] = useState(resumed?.scope ?? '');
   const [page, setPage] = useState(resumed?.page ?? 0), [data, setData] = useState<Row | null>(resumed?.data ?? null), [busy, setBusy] = useState(true), [error, setError] = useState('');
-  const [sort, setSort] = useState<Sort | null>(resumed?.sort ?? null), [selected, setSelected] = useState<number | null>(null), [last, setLast] = useState<number | null>(resumed?.last ?? null);
+  const [sort, setSort] = useState<Sort | null>(resumed?.sort ?? null), [selected, setSelected] = useState<number | null>(null), [last, setLast] = useState<number | null>(() => resumed ? recentRecords().find(r => r.kind === (BOARD_DETAIL[kind] ?? 'FLUJO'))?.id ?? resumed.last : null);
   const wide = useWide(), forReopening = kind === 'req' && state === 'reopenings', previewable = PREVIEW.includes(kind) && wide && !forReopening;
   const board = BOARDS[kind], detailKind = BOARD_DETAIL[kind] ?? 'FLUJO';
   const applied = useRef(state);
@@ -262,23 +262,27 @@ export default function WorkspaceList({kind, initialFilter, ctx, version}: {kind
     typing.current = window.setTimeout(() => {setQuery(q.trim()); setPage(0);}, 350);
     return () => window.clearTimeout(typing.current);
   }, [q, query]);
+  const [attempt, setAttempt] = useState(0), shownFor = useRef(resumed ? JSON.stringify([resumed.filter, resumed.page, initialQuery, resumed.scope, resumed.sort]) : '');
   useEffect(() => {
     let active = true;
+    const asked = JSON.stringify([state, page, query, scope, sort]);
     setBusy(true);
     void postJson('/worklist/' + kind, worklistBody(page, PAGE_SIZE, query, state, scope, sort))
-      .then(r => {if (active) {setData(r); setError('');}})
-      .catch(e => {if (active) {setError((e as Error).message); if (denied(e)) setData(null);}})
+      .then(r => {if (active) {setData(r); setError(''); shownFor.current = asked;}})
+      // Lo visible se conserva solo si responde a esta misma consulta: las filas de otro filtro serian un dato falso.
+      .catch(e => {if (active) {setError((e as Error).message); if (denied(e) || shownFor.current !== asked) setData(null);}})
       .finally(() => {if (active) setBusy(false);});
     return () => {active = false;};
-  }, [kind, page, query, state, scope, sort, ctx.user.id, version]);
+  }, [kind, page, query, state, scope, sort, ctx.user.id, version, attempt]);
   // Posicion: se recuerda al salir y se repone al volver, cuando la lista ya esta dibujada.
   const scroll = useRef(resumed?.scroll ?? 0), leaving = useRef<() => void>(() => {});
   leaving.current = () => saveBoardView(kind, {filter: state, page, scope, sort, data, scroll: scroll.current, last: selected ?? last});
   useEffect(() => {
-    if (resumed) window.scrollTo({top: resumed.scroll});
+    // Despues de que App lleve la pantalla nueva arriba.
+    const frame = resumed ? window.requestAnimationFrame(() => window.scrollTo({top: resumed.scroll})) : 0;
     const track = () => {scroll.current = window.scrollY;};
     window.addEventListener('scroll', track, {passive: true});
-    return () => {window.removeEventListener('scroll', track); leaving.current();};
+    return () => {window.cancelAnimationFrame(frame); window.removeEventListener('scroll', track); leaving.current();};
   }, [resumed]);
   // Lista de origen de las fichas que se abran desde aqui: permite pasar a la anterior o a la siguiente.
   useEffect(() => {
@@ -372,7 +376,7 @@ export default function WorkspaceList({kind, initialFilter, ctx, version}: {kind
           </label>}
         </div>
       </div>
-      {error && <ErrorMessage>{error}</ErrorMessage>}
+      {error && <ErrorMessage retry={() => setAttempt(v => v + 1)}>{error}</ErrorMessage>}
       <div className="table-busy" aria-busy={busy}>
         {!data ? !error && <div className="table-skeleton" aria-label="Consultando bandeja" role="status">{Array.from({length: 6}, (_, i) => <span key={i} className="skeleton line"/>)}</div>
           : <Table rows={list(data, 'items').filter(r => (r.reopening_id != null) === forReopening)} columns={columnsFor(kind, ctx, state)} local={false} open={open} emptyIcon={board?.icon}

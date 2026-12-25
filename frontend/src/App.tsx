@@ -4,7 +4,9 @@ import type {Result, Session} from './lib/api';
 import type {Row} from './lib/rows';
 import {ActionDialog} from './components/ActionDialog';
 import type {Action} from './components/ActionDialog';
-import {ErrorMessage, Skeleton} from './components/Primitives';
+import {EmptyState, ErrorMessage, Skeleton} from './components/Primitives';
+import {Icon} from './components/Icon';
+import type {Crumb} from './app/locationModel';
 import type {Context} from './app/context';
 import {BOARDS, DETAIL_KINDS, parseRoute, reopeningTarget, trackTarget} from './app/routes';
 import {menuFor} from './app/menu';
@@ -34,7 +36,7 @@ import {commandMessage, enqueueToast} from './app/toastModel';
 import {clearContinuity, positionOf, remember, stable} from './app/continuityModel';
 import {crumbsFor, titleFor} from './app/locationModel';
 import {effectsOf} from './lib/effects';
-import {mayLeave} from './lib/useLeaveGuard';
+import {approveLeave, confirmArrival, mayLeave} from './lib/useLeaveGuard';
 import {KIND_LABELS} from './lib/labels';
 import {aboutOf} from './lib/fields';
 import {subjectOf} from './features/detail/parts';
@@ -69,11 +71,21 @@ const RETURN_TO_SOL = new Set(['SOL_ROUTE', 'SOL_RETURN', 'SOL_DISCARD']);
 /** Decisiones que sacan el registro de su lista: el aviso ofrece pasar al siguiente. */
 const NEXT_IN_LIST = new Set(['COM_ROUTE', 'COM_LINK', 'COM_ASSUME', 'COM_DISCARD', 'SOL_ROUTE', 'SOL_RETURN', 'SOL_DISCARD', 'SOL_ASSUME', 'CASE_CLOSE', 'CASE_RETURN', 'CASE_ACK', 'FLOW_DECIDE', 'REQ_CLOSE']);
 
+/** Ficha que no se puede mostrar: por que y como seguir. Distingue lo que no existe o no se puede leer de una falla de conexion. */
+function Unavailable({kind, error, gone, board, canSearch, retry}: {kind: string; error: string; gone: boolean; board?: Crumb; canSearch: boolean; retry: () => void}) {
+  return <div role="alert"><EmptyState icon={gone ? 'lock' : 'alert'} title={gone ? `No puedes ver ${kind === 'CAS' ? 'este Caso' : ['REQ'].includes(kind) ? 'este Requerimiento' : 'este registro'}` : 'No se pudo abrir la ficha'}
+    actions={<>
+      {!gone && <button className="primary" onClick={retry}><Icon name="refresh" size={18}/>Reintentar</button>}
+      {board?.href && <a className="button" href={board.href}><Icon name="arrowLeft" size={18}/>Ir a {board.label}</a>}
+      {canSearch && <a className="button" href="#buscar"><Icon name="search" size={18}/>Buscar persona o folio</a>}
+    </>}>{gone ? 'No existe o tus funciones vigentes no permiten leerlo. Si lo necesitas para tu trabajo, pide a su jefatura que revise tu acceso.' : error}</EmptyState></div>;
+}
+
 export default function App() {
   const [s, setS] = useState<Session | null>(null), [catalog, setCatalog] = useState<Row>({});
-  const [route, setRoute] = useState(currentRoute()), [loading, setLoading] = useState(true);
+  const [route, setRoute] = useState(currentRoute()), shownRoute = useRef(route), [loading, setLoading] = useState(true);
   // Ficha abierta con la ruta a la que pertenece: al cambiar de ruta la anterior deja de mostrarse en el mismo render.
-  const [sheet, setSheet] = useState<{route: string; row?: Row; error?: string} | null>(null);
+  const [sheet, setSheet] = useState<{route: string; row?: Row; error?: string; gone?: boolean} | null>(null);
   const [failure, setFailure] = useState(''), [action, setAction] = useState<Action | null>(null), [tick, setTick] = useState(0), [unread, setUnread] = useState(0);
   const [palette, setPalette] = useState(false);
   const [toasts, setToasts] = useState<ToastItem[]>([]), toastId = useRef(0);
@@ -151,7 +163,15 @@ export default function App() {
   }, [message, refreshUnread]);
   useEffect(() => {void load();}, [load, tick]);
   useEffect(() => {
-    const changed = () => {setRoute(currentRoute()); setFailure('');};
+    const changed = () => {
+      const next = currentRoute();
+      if (next === shownRoute.current) return;
+      // Atras o Adelante con algo sin guardar: si la persona prefiere quedarse, se repone la ruta y nada se pierde.
+      if (!confirmArrival()) {history.pushState(null, '', '#' + shownRoute.current); return;}
+      shownRoute.current = next;
+      setRoute(next);
+      setFailure('');
+    };
     window.addEventListener('hashchange', changed);
     return () => window.removeEventListener('hashchange', changed);
   }, []);
@@ -186,7 +206,7 @@ export default function App() {
           if (!live) return;
           const gone = api.denied(e);
           if (gone) setAction(null);
-          setSheet(old => ({route, row: !gone && old?.route === route ? old.row : undefined, error: (e as Error).message}));
+          setSheet(old => ({route, row: !gone && old?.route === route ? old.row : undefined, error: (e as Error).message, gone}));
         });
     }
     return () => {live = false;};
@@ -212,7 +232,7 @@ export default function App() {
   function reload() {setTick(v => v + 1);}
   /** Abre un dialogo; si no dice sobre que registro actua, lo toma de la ficha abierta. */
   function open(a: Action) {setAction({...a, about: a.about ?? aboutOf(sheet?.route === route ? sheet.row : undefined)});}
-  function go(kind: string, id: number) {location.hash = `${kind}/${id}`;}
+  function go(kind: string, id: number) {approveLeave(); location.hash = `${kind}/${id}`;}
   /** Una respuesta tardia no actua sobre la pantalla de otra cuenta: cada pantalla usa las acciones de la suya. */
   const current = () => s?.user != null && s.user.id === account.current;
   const own = <A extends unknown[]>(f: (...args: A) => void) => (...args: A) => {if (current()) f(...args);};
@@ -260,8 +280,9 @@ export default function App() {
   const ctx: Context = {user, catalog, act: own(open), go: own(go), reload: own(reload), message: own(message), notices: own(refreshUnread)};
   const groups = menuFor(user, unread, catalog);
   const shown = sheet?.route === route ? sheet : null;
+  const crumbs = crumbsFor(route, groups, shown?.row);
   let content;
-  if (isDetail) content = shown?.row ? <Detail kind={kind} row={shown.row} ctx={ctx} reopeningId={reopeningTarget(route)}/> : shown?.error ? null : <div className="detail-loading" role="status" aria-label="Cargando ficha"><Skeleton title lines={2}/><span className="skeleton block"/><Skeleton lines={4}/></div>;
+  if (isDetail) content = shown?.row ? <Detail kind={kind} row={shown.row} ctx={ctx} reopeningId={reopeningTarget(route)}/> : shown?.error ? <Unavailable kind={kind} error={shown.error} gone={shown.gone === true} board={crumbs[0]} canSearch={user.can_search === true} retry={reload}/> : <div className="detail-loading" role="status" aria-label="Cargando ficha"><Skeleton title lines={2}/><span className="skeleton block"/><Skeleton lines={4}/></div>;
   else if (BOARDS.includes(view)) content = <WorkspaceList key={view} kind={view} initialFilter={filter} ctx={ctx} version={tick}/>;
   else switch (view) {
     case 'atencion': content = <Attention ctx={ctx} completed={r => completed(r, 'REGISTRO_ATENCION')}/>; break;
@@ -280,12 +301,11 @@ export default function App() {
     default: content = <Dashboard ctx={ctx} version={tick}/>;
   }
 
-  const crumbs = crumbsFor(route, groups, shown?.row);
   // La clave por cuenta vuelve a montar todo: ningun borrador ni dato consultado por una cuenta pasa a la siguiente.
   return <Shell key={user.id} sourceCommit={s?.source_commit} groups={groups} view={view} crumbs={crumbs} user={user} toasts={toasts} closeToast={closeToast}
     refresh={() => {if (mayLeave()) {setFailure(''); reload();}}} logout={() => void logout()} palette={() => setPalette(true)}>
     {failure && <ErrorMessage>{failure}</ErrorMessage>}
-    {isDetail && shown?.error && <ErrorMessage>{'No fue posible abrir la ficha. ' + shown.error}</ErrorMessage>}
+    {isDetail && shown?.row && shown.error && <ErrorMessage retry={reload}>{'No se pudo actualizar la ficha; ves la última versión recibida. ' + shown.error}</ErrorMessage>}
     <div className="page" key={isDetail ? route : view}>{content}</div>
     {action && <ActionDialog key={action.type + ':' + action.id} action={action} close={() => setAction(null)} completed={r => completed(r, action)}/>}
     {palette && <CommandPalette user={user} groups={groups} canSearch={user.can_search === true} close={() => setPalette(false)}/>}

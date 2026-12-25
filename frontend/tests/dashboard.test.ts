@@ -60,3 +60,15 @@ test('D99: los enlaces de la bandeja retirada de primeras atenciones llevan a Re
     assert.deepEqual(parseRoute('atenciones' + (filter ? '?filter=' + filter : '')), {view: 'req', filter: expected, isDetail: false, kind: 'req', id: undefined});
   assert.equal(parseRoute('req?filter=incoming').filter, 'incoming');
 });
+
+// 1.0.8 (D113): Inicio dice con palabras que hay pendiente y que se espera en cada fila.
+test('el resumen cuenta lo que pide accion, en singular o plural, sin repetir y con tope de tres', async () => {
+  const {summaryOf, askOf} = await import('../src/features/dashboard/dashboardModel.ts');
+  const metric = (route: string, filter: string, count: number) => ({route, filter, count});
+  assert.equal(summaryOf([{metrics: [metric('sol', 'pending', 7), metric('cas', 'review', 1)]}, {metrics: [metric('sol', 'pending', 7), metric('req', 'incoming', 2)]}]), 'Tienes 7 solicitudes por asumir, 1 cierre por revisar y 2 entregas por recibir.');
+  assert.equal(summaryOf([{metrics: [metric('tareas', 'overdue', 1)]}]), 'Tienes 1 tarea vencida.');
+  assert.equal(summaryOf([{metrics: [metric('sol', 'pending', 0), metric('com', 'all', 90)]}]), null, 'un total de consulta no es un pendiente');
+  assert.equal(summaryOf([{metrics: [metric('com', 'pending', 3), metric('sol', 'returned', 1), metric('cas', 'returned', 2), metric('tareas', 'overdue', 5)]}])!.split(/, | y /).length, 3);
+  assert.equal(askOf({route: 'req', filter: 'incoming'}), 'Recibir o devolver');
+  assert.equal(askOf({route: 'otra', filter: ''}), '');
+});

@@ -47,7 +47,9 @@ export function Callout({tone = 'info', title, children, role}: {tone?: 'info' |
   </div>;
 }
 
-export function ErrorMessage({children}: {children: ReactNode}) {
+/** Error visible. retry: vuelve a pedir lo que fallo, sin recargar la pagina ni perder lo demas. */
+export function ErrorMessage({children, retry}: {children: ReactNode; retry?: () => void}) {
+  if (retry) return <div role="alert" className="error"><Icon name="alert"/><span>{children}</span><button type="button" className="sm" onClick={retry}><Icon name="refresh" size={16}/>Reintentar</button></div>;
   return <p role="alert" className="error"><Icon name="alert"/><span>{children}</span></p>;
 }
 

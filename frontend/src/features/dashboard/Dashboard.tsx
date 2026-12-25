@@ -1,5 +1,5 @@
 import {useEffect, useState} from 'react';
-import {request} from '../../lib/api';
+import {postJson, request} from '../../lib/api';
 import {useRemote} from '../../lib/useRemote';
 import type {Row} from '../../lib/rows';
 import {list, number, obj, text, whenShort} from '../../lib/rows';
@@ -19,9 +19,9 @@ import {RegionMark} from '../../components/RegionMark';
 import {Callout, EmptyState, ErrorMessage, PageHeader, Panel, Skeleton} from '../../components/Primitives';
 import {ACTIONABLE, greeting, say, today} from './texts';
 import {DistributeButton} from '../detail/comActions';
-import {ageLabel, isTerminal} from '../worklist/boardModel';
+import {ageLabel, isTerminal, worklistBody} from '../worklist/boardModel';
 import type {Pending} from './dashboardModel';
-import {askOf, dashboardSection, hidden, pendingRows, summaryOf, totalOf} from './dashboardModel';
+import {askOf, dashboardSection, riskPending, hidden, pendingRows, summaryOf, totalOf} from './dashboardModel';
 import {OperationalHealth} from './OperationalHealth';
 
 /** Colas resumidas que se muestran en cada espacio de trabajo: la bandeja entera o solo un filtro ("req/incoming"). */
@@ -74,6 +74,7 @@ export default function Dashboard({ctx, version}: {ctx: Context; version: number
       <h2 className="sr-only">{say(text(section, 'title'))}</h2>
       <div className="home-main">
         {role === 'technical' && has(ctx.user, 'TI') && <OperationalHealth version={version}/>}
+        {role === 'distribution' && <RiskRows ctx={ctx} version={version + minute}/>}
         {queues.length > 0 && <Panel flush title="Por atender" icon="inbox" count={totalOf(queues)} description="De lo más antiguo a lo más reciente. Los días hábiles son un dato, no un plazo.">
           {rows.length === 0 ? <EmptyState compact icon="checkCircle" title="Todo al día">Los registros aparecerán aquí cuando te corresponda intervenir.</EmptyState>
             : <ul className="work-list">{rows.map(({row: r, queue}) => <PendingRow key={text(queue, 'route') + ':' + number(r, 'id')} r={r} queue={queue} ctx={ctx} rows={rows}/>)}</ul>}
@@ -99,6 +100,21 @@ export default function Dashboard({ctx, version}: {ctx: Context; version: number
       </aside>
       {role === 'overview' && <p className="dashboard-footnote"><Icon name="info" size={16}/>Un Requerimiento puede contener varios Casos. Las cifras se calculan sobre lo que puedes leer, no sobre toda la institución.</p>}
     </div>}
+  </section>;
+}
+
+/**
+ * Ingresos por distribuir que informan riesgo actual (D23). La cola de Inicio trae solo los mas antiguos y uno recien
+ * llegado con riesgo quedaba fuera de la vista. No cambia el orden de la cola ni de la bandeja.
+ */
+function RiskRows({ctx, version}: {ctx: Context; version: number}) {
+  const {data} = useRemote('riesgo:' + ctx.user.id, version, () => riskPending(page => postJson('/worklist/com', worklistBody(page, 100, '', 'pending', '', null))));
+  if (!data?.length) return null;
+  const queue: Row = {title: 'Con riesgo actual informado', route: 'com', filter: 'pending'}, rows: Pending[] = data.map(row => ({row, queue}));
+  return <section className="panel flush risk-panel" aria-labelledby="riesgo-t">
+    <div className="panel-head"><div><h2 id="riesgo-t"><Icon name="alert"/>Con riesgo actual informado<span className="panel-count">{data.length}</span></h2>
+      <p>Quien presenta declaró un niño, niña o adolescente en riesgo inminente. Están por distribuir.</p></div></div>
+    <ul className="work-list">{rows.map(({row}) => <PendingRow key={number(row, 'id')} r={row} queue={queue} ctx={ctx} rows={rows}/>)}</ul>
   </section>;
 }
 

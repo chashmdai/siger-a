@@ -120,8 +120,7 @@
 }
 .palette-trigger > svg { color: var(--primary); }
 .palette-trigger:hover:not(:disabled) { --btn-bg: var(--surface); --btn-line: var(--ink-500); color: var(--ink-800); }
-.palette-trigger-text, .palette-trigger-short { flex: 1; min-width: 0; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.palette-trigger-short { display: none; }
+.palette-trigger-text { flex: 1; min-width: 0; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .palette-trigger kbd { margin-left: auto; }
 @media (hover: none) { .palette-trigger kbd { display: none; } }
 .topbar-link { min-height: 36px; padding: .25rem .65rem; font-size: var(--fs-2); }
@@ -199,7 +198,9 @@ main#contenido {
   .crumbs a { color: var(--rail-muted); }
   .crumbs a:hover, .crumbs [aria-current] { color: var(--rail-ink); }
   .crumbs li + li::before { color: var(--rail-muted); }
-  .palette-trigger { flex: 0 1 20rem; width: auto; --btn-bg: var(--rail-hover); --btn-line: var(--rail-line); --btn-ink: var(--rail-ink); }
+  .crumbs li:not(:last-child) { flex-shrink: 1; overflow: hidden; }
+  .crumbs a { overflow: hidden; text-overflow: ellipsis; }
+  .palette-trigger { flex: 0 1 20rem; width: auto; min-width: 9rem; --btn-bg: var(--rail-hover); --btn-line: var(--rail-line); --btn-ink: var(--rail-ink); }
   .palette-trigger > svg { color: var(--rail-muted); }
   .palette-trigger:hover:not(:disabled) { --btn-bg: var(--rail-hover); --btn-line: var(--rail-muted); color: var(--rail-ink); }
   .topbar-badge .nav-badge { color: var(--rail-badge-ink); background: var(--rail-badge-bg); box-shadow: 0 0 0 2px var(--rail-bg); }
@@ -211,7 +212,7 @@ main#contenido {
   .crumbs li:not(:last-child), .crumbs li + li::before { display: none; }
   .palette-trigger { flex: none; width: 44px; justify-content: center; padding: 0; --btn-bg: transparent; --btn-line: transparent; }
   .palette-trigger > svg { color: var(--rail-ink); }
-  .palette-trigger-text, .palette-trigger-short { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .palette-trigger-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
   .palette-trigger kbd, .topbar-link span { display: none; }
   .topbar-link { width: 44px; padding: 0; }
   main#contenido { --main-top: 1rem; }

@@ -58,3 +58,14 @@ export function summaryOf(sections: Row[]): string | null {
   const shown = parts.slice(0, 3);
   return `Tienes ${shown.length > 1 ? shown.slice(0, -1).join(', ') + ' y ' + shown.at(-1) : shown[0]}.`;
 }
+
+/** Ingresos por distribuir con riesgo informado, recorriendo la bandeja completa (hasta 500), del mas antiguo al mas reciente. */
+export async function riskPending(load: (page: number) => Promise<Row>, size = 100, maxPages = 5): Promise<Row[]> {
+  const out: Row[] = [];
+  for (let page = 0; page < maxPages; page++) {
+    const r = await load(page);
+    out.push(...list(r, 'items').filter(x => x.risk === true));
+    if ((page + 1) * size >= number(r, 'total')) break;
+  }
+  return out.sort((a, b) => number(a, 'received_ms') - number(b, 'received_ms'));
+}

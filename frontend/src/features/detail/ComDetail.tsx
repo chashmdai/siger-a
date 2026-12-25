@@ -11,12 +11,13 @@ import {Table} from '../../components/Table';
 import {Icon} from '../../components/Icon';
 import {Callout, EmptyState, Facts, Panel} from '../../components/Primitives';
 import {Files} from './Files';
-import {DecisionBand, DetailGrid} from './parts';
+import {DecisionBand, DetailGrid, RiskNotice} from './parts';
 import type {Act} from './decisionModel';
 import {availableOf, comPlan, resolve} from './decisionModel';
 import {IntakeRecordPanel} from '../intake/IntakeRecordPanel';
 import {Characterization, characterizationOf, statField} from './Characterization';
 import {fichaVars} from './characterizationModel.ts';
+import {riskInformed} from '../../lib/risk';
 import {emptyContinuity} from './comContinuityModel';
 import {discardFields} from './actions';
 import {blockersOf} from './ClosureStatus';
@@ -58,7 +59,7 @@ export function ComDetail({r, ctx}: {r: Row; ctx: Context}) {
   const hasIntake = Object.keys(obj(r, 'intake')).length > 0;
   const presenter = list(external, 'persons').find(p => text(p, 'person_role') === 'PRESENTADOR') ?? {};
   const identitySource = text(presenter, 'run_number') && bool(presenter, 'run_valid') ? humanize(presenter.run_source, SOURCE_LABELS) : text(presenter, 'foreign_document_number') ? 'Documento extranjero declarado' : '';
-  return <DetailGrid band={<DecisionBand d={decisionFor}/>}
+  return <DetailGrid band={<>{riskInformed(external) && <RiskNotice/>}<DecisionBand d={decisionFor}/></>}
     main={<>
       <AntecedentReference reference={obj(r, 'antecedent')}/>
       <Panel title="Relato original" icon="message" description="Tal como se registró al recibirlo.">

@@ -5,7 +5,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
-import {THEMES} from '../src/lib/themeModel.ts';
+import {THEME_COLOR, THEMES} from '../src/lib/themeModel.ts';
 
 const read = (name: string) => readFileSync(fileURLToPath(new URL('../src/styles/' + name, import.meta.url)), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
 const declarations = (block: string) => {
@@ -141,4 +141,9 @@ test('la pestana activa del carril tiene el color de la pagina (salvo alto contr
 test('la figura de cada tipo de registro se distingue sobre papel y sobre la pagina', () => {
   for (const theme of THEMES) for (const kind of ['com', 'sol', 'req', 'cas', 'flujo']) for (const surface of ['--surface', '--bg'])
     assert.ok(contrast(palette(theme.id).get(`--kind-${kind}-dot`)!, palette(theme.id).get(surface)!) >= 3, `${theme.id}: ${kind} sobre ${surface}`);
+});
+
+test('la barra del navegador movil lleva el color del carril de cada tema, tambien antes de cargar', () => {
+  for (const theme of THEMES) assert.equal(THEME_COLOR[theme.id], palette(theme.id).get('--rail-bg'), theme.id);
+  assert.ok(readFileSync(fileURLToPath(new URL('../index.html', import.meta.url)), 'utf8').includes(`content="${THEME_COLOR.claro}"`));
 });
