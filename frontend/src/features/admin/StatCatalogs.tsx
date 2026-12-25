@@ -1,4 +1,5 @@
-import {useEffect, useRef, useState} from 'react';
+import {useRef, useState} from 'react';
+import {useRemote} from '../../lib/useRemote';
 import {request} from '../../lib/api';
 import type {Row} from '../../lib/rows';
 import {list, text, when} from '../../lib/rows';
@@ -16,19 +17,14 @@ import {activationNote, canActivate, groupSummary, groupsOf, itemRows, MAX_CONTE
  * activarlo con fundamento (retira la vigente anterior) y cargar correspondencias entre versiones. El archivo viaja
  * como texto en el comando (StatCatalogs); el servidor valida todo y responde con el item que falla.
  */
-export default function StatCatalogs({ctx, initial}: {ctx: Context; initial?: Row}) {
+export default function StatCatalogs({ctx, initial, version = 0}: {ctx: Context; initial?: Row; version?: number}) {
   // initial: datos ya cargados (solo el render en servidor de tests/statCatalogs-render.test.mjs); sin el, se piden al servidor.
-  const [data, setData] = useState<Row | null>(initial ?? null), [error, setError] = useState(''), [problem, setProblem] = useState('');
+  const {data, error} = useRemote<Row>('catalogos', version, signal => request('/stat-catalogs', {signal}), initial ?? null);
+  const [problem, setProblem] = useState('');
   const [detail, setDetail] = useState<Row | null>(null), [detailError, setDetailError] = useState('');
   const importInput = useRef<HTMLInputElement>(null), mappingInput = useRef<HTMLInputElement>(null), mappingTarget = useRef<Version | null>(null);
-  useEffect(() => {
-    if (initial) return;
-    let live = true;
-    void request('/stat-catalogs').then(r => {if (live) setData(r);}).catch(e => {if (live) setError(e.message);});
-    return () => {live = false;};
-  }, [initial]);
 
-  if (error) return <ErrorMessage>{error}</ErrorMessage>;
+  if (error && !data) return <ErrorMessage>{error}</ErrorMessage>;
   if (!data) return <div aria-busy="true" aria-label="Cargando catálogos estadísticos"><Skeleton title lines={4}/></div>;
   const catalogs: CatalogDef[] = list(data, 'catalogs').map(c => ({catalog: text(c, 'catalog'), label: text(c, 'label')}));
   const versions = versionsOf(list(data, 'versions')), mappings = mappingsOf(list(data, 'mappings'));

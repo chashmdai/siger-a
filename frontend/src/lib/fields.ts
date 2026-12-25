@@ -1,5 +1,5 @@
 import type {Row} from './rows';
-import {list, number, text} from './rows';
+import {list, number, obj, text} from './rows';
 import type {Field} from '../components/ActionDialog';
 import type {Context} from '../app/context';
 import {people, scopes} from './catalog';
@@ -41,7 +41,11 @@ export const decision = (options: [string, string][], key = 'decision'): Field =
 export const destinationField = (catalog: Row, operation: Operation, region?: string | null, options: {matter?: boolean} = {}): Field =>
   ({key: 'destination', label: 'Destino', type: 'destination', required: true, destination: {destinations: destinations(catalog, operation), region, ...(options.matter === false ? {matter: false} : {})}});
 
+/** «REQ-A-000103 · Falta de ajustes razonables»: el registro sobre el que se actua, a la vista en su dialogo. */
+export const aboutOf = (row: Row | undefined): string | undefined => row && ([text(row, 'folio'),
+  text(row, 'subject') || text(obj(row, 'communication'), 'subject') || text(obj(row, 'attention'), 'motive') || text(row, 'objective') || text(row, 'title')].filter(Boolean).join(' · ') || undefined);
+
 /** Abre el dialogo de un comando sobre una fila con id y revision. */
 export function choose(ctx: Context, title: string, type: string, row: Row, fields: Field[], note?: string) {
-  ctx.act({title, type, id: number(row, 'id'), revision: number(row, 'revision'), fields, note});
+  ctx.act({title, type, id: number(row, 'id'), revision: number(row, 'revision'), fields, note, about: aboutOf(row)});
 }

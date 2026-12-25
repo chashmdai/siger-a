@@ -9,6 +9,8 @@ import {environment} from '../lib/api';
 import type {MenuGroup} from './menu';
 import type {ToastItem} from './toastModel';
 import {Toasts} from './Toasts';
+import type {Crumb} from './locationModel';
+import {forgetBoard} from './continuityModel';
 import emblem from '../assets/emblema-320.png';
 
 /** Bandeja que corresponde a cada ficha, para mantener la orientacion en la navegacion. */
@@ -72,7 +74,7 @@ function Sidebar({groups, view, user, refresh, logout, navigate, sourceCommit}: 
     <nav className="nav" aria-label="Navegación principal">
       {groups.map(g => <div className="nav-group" key={g.title}>
         <p className="nav-group-title">{g.title}</p>
-        {g.items.map(item => <a key={item.path} href={'#' + item.path} aria-current={current === item.path ? 'page' : undefined} title={item.hint} onClick={navigate}>
+        {g.items.map(item => <a key={item.path} href={'#' + item.path} aria-current={current === item.path ? 'page' : undefined} title={item.hint} onClick={() => {forgetBoard(item.path); navigate?.();}}>
           <Icon name={item.icon}/>
           <span>{item.label}</span>
           {item.badge ? <span className="nav-badge" aria-label={item.badge + ' sin leer'}>{item.badge}</span> : null}
@@ -116,15 +118,8 @@ function Progress() {
   return <div className={'progress' + (active ? ' active' : '')} aria-hidden="true"/>;
 }
 
-export function Shell({groups, view, user, refresh, logout, palette, sourceCommit, toasts, closeToast, children}: SidebarProps & {toasts: ToastItem[]; closeToast: (id: number) => void; children: ReactNode}) {
+export function Shell({groups, view, crumbs, user, refresh, logout, palette, sourceCommit, toasts, closeToast, children}: SidebarProps & {crumbs: Crumb[]; toasts: ToastItem[]; closeToast: (id: number) => void; children: ReactNode}) {
   const [drawer, setDrawer] = useState(false);
-  const main = useRef<HTMLElement>(null);
-  // Transicion entre pantallas: la nueva llega con un desplazamiento breve (sin remontar el contenido); nada con movimiento reducido.
-  useEffect(() => {
-    const el = main.current;
-    if (!el || typeof el.animate !== 'function' || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
-    el.animate([{opacity: .2, transform: 'translateY(6px)'}, {opacity: 1, transform: 'none'}], {duration: 280, easing: 'cubic-bezier(.16, 1, .3, 1)'});
-  }, [view]);
   // Cualquier cambio de pantalla (enlace, Atras del navegador, paleta) cierra el cajon movil.
   useEffect(() => {setDrawer(false);}, [view]);
   const unread = groups.flatMap(g => g.items).find(i => i.path === 'avisos')?.badge;
@@ -139,17 +134,22 @@ export function Shell({groups, view, user, refresh, logout, palette, sourceCommi
         <header className="topbar">
           <button className="ghost icon-only topbar-menu" aria-label="Abrir menú" aria-haspopup="dialog" onClick={() => setDrawer(true)}><Icon name="menu"/></button>
           <span className="topbar-brand"><Brand compact/></span>
-          <button className="palette-trigger" onClick={palette} aria-keyshortcuts="Control+K">
-            <Icon name="search" size={18}/>
-            <span className="palette-trigger-text">{canSearch ? 'Buscar persona o folio, o ir a una pantalla' : 'Ir a una pantalla'}</span>
-            <span className="palette-trigger-short" aria-hidden="true">{canSearch ? 'Buscar o ir a…' : 'Ir a…'}</span>
-            <kbd>Ctrl K</kbd>
-          </button>
-          <a className="button ghost icon-only topbar-badge" href="#avisos" aria-label={unread ? `Notificaciones, ${unread} sin leer` : 'Notificaciones'}>
-            <Icon name="bell"/>{unread ? <span className="nav-badge" aria-hidden="true">{unread}</span> : null}
-          </a>
+          <nav aria-label="Ubicación"><ol className="crumbs">{crumbs.map((c, i) => <li key={c.label}>
+            {c.href && i < crumbs.length - 1 ? <a href={c.href}>{c.label}</a> : <span aria-current={i === crumbs.length - 1 ? 'page' : undefined}>{c.label}</span>}
+          </li>)}</ol></nav>
+          <div className="topbar-end">
+            <button className="palette-trigger" onClick={palette} aria-keyshortcuts="Control+K">
+              <Icon name="search" size={18}/>
+              <span className="palette-trigger-text">{canSearch ? 'Buscar persona, folio o pantalla' : 'Ir a una pantalla'}</span>
+              <kbd>Ctrl K</kbd>
+            </button>
+            <a className="button ghost topbar-link" href="#guia" aria-current={view === 'guia' ? 'page' : undefined} aria-label="Guía de SIGER"><Icon name="lightbulb" size={18}/><span>Guía</span></a>
+            <a className="button ghost icon-only topbar-badge" href="#avisos" aria-label={unread ? `Notificaciones, ${unread} sin leer` : 'Notificaciones'}>
+              <Icon name="bell"/>{unread ? <span className="nav-badge" aria-hidden="true">{unread > 99 ? '99+' : unread}</span> : null}
+            </a>
+          </div>
         </header>
-        <main id="contenido" tabIndex={-1} ref={main}>{children}</main>
+        <main id="contenido" tabIndex={-1}>{children}</main>
       </div>
     </div>
     {drawer && <Drawer {...{groups, view, user, refresh, logout, palette, sourceCommit}} close={() => setDrawer(false)}/>}

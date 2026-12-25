@@ -18,9 +18,11 @@ const PAGE = 30;
  * fila se presenta como tarjeta con la etiqueta de cada columna. "open" hace clicable la fila
  * completa; el enlace de referencia sigue siendo el control accesible por teclado.
  */
-export function Table({rows, columns, empty = 'No hay registros en tu alcance.', emptyHint, emptyIcon = 'inbox', local = true, open, sort, onSort, selected, rowFocus = false}: {
+export function Table({rows, columns, empty = 'No hay registros en tu alcance.', emptyHint, emptyIcon = 'inbox', local = true, open, sort, onSort, selected, last, rowFocus = false}: {
   rows: Row[]; columns: Column[]; empty?: string; emptyHint?: ReactNode; emptyIcon?: IconName; local?: boolean; open?: (row: Row) => void;
   sort?: Sort | null; onSort?: (key: string) => void; selected?: number | null;
+  /** Fila de la ficha desde la que se vuelve: queda señalada para retomar la lectura. */
+  last?: number | null;
   /** Fila enfocable que se abre con Intro o Espacio (bandejas con vista previa). */
   rowFocus?: boolean;
 }) {
@@ -49,9 +51,9 @@ export function Table({rows, columns, empty = 'No hay registros en tu alcance.',
                 <span className="sr-only">{active ? (sort!.dir === 'asc' ? ', orden ascendente' : ', orden descendente') : ', ordenar'}</span></button> : c.name}
             </th>;
           })}</tr></thead>
-          <tbody>{visible.map((r, i) => <tr key={text(r, 'id') || i} className={(open ? 'clickable' : '') + (selected != null && Number(r.id) === selected ? ' selected' : '') || undefined}
+          <tbody>{visible.map((r, i) => <tr key={text(r, 'id') + ':' + i} className={(open ? 'clickable' : '') + (selected != null && Number(r.id) === selected ? ' selected' : last != null && Number(r.id) === last ? ' last-opened' : '') || undefined}
             aria-selected={selected != null ? Number(r.id) === selected : undefined}
-            tabIndex={open && rowFocus ? ((selected != null ? Number(r.id) === selected : i === 0) ? 0 : -1) : undefined}
+            tabIndex={open && rowFocus ? ((selected != null ? Number(r.id) === selected : last != null && visible.some(v => Number(v.id) === last) ? Number(r.id) === last : i === 0) ? 0 : -1) : undefined}
             onKeyDown={open && rowFocus ? e => {
               if (e.target !== e.currentTarget) return;
               if (e.key === 'Enter' || e.key === ' ') {e.preventDefault(); open(r);}

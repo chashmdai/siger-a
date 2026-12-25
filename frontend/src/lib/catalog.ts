@@ -10,6 +10,13 @@ export const scopes = (catalog: Row, allowed?: (s: Row) => boolean): Option[] =>
 
 export const nameOf = (catalog: Row, id: unknown) => text(list(catalog, 'people').find(p => number(p, 'id') === Number(id)) ?? {}, 'name') || String(id ?? '-');
 export const scopeOf = (catalog: Row, id: unknown) => text(list(catalog, 'scopes').find(p => number(p, 'id') === Number(id)) ?? {}, 'code') || String(id ?? '-');
+/** Nombre completo del ambito («Requerimientos / Atención de Personas»): quien llega no tiene por que conocer las siglas. */
+export const scopeName = (catalog: Row, id: unknown) => text(scopeRow(catalog, id) ?? {}, 'name') || scopeOf(catalog, id);
+/** Nombre y sigla, para datos clave donde ambos sirven. */
+export const scopeLabel = (catalog: Row, id: unknown) => {
+  const row = scopeRow(catalog, id);
+  return row && text(row, 'name') ? `${text(row, 'name')} (${text(row, 'code')})` : scopeOf(catalog, id);
+};
 export const scopeRow = (catalog: Row, id: unknown) => list(catalog, 'scopes').find(s => number(s, 'id') === Number(id));
 
 const enabledPeople = (catalog: Row) => list(catalog, 'people').filter(p => p.enabled !== false);

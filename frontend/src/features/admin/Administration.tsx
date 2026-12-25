@@ -1,9 +1,10 @@
-import {useEffect, useState} from 'react';
+import {useState} from 'react';
+import {useRemote} from '../../lib/useRemote';
 import {request} from '../../lib/api';
 import type {Row} from '../../lib/rows';
 import {bool, list, number, obj, text, when} from '../../lib/rows';
 import {has} from '../../lib/access';
-import {nameOf, scopeOf} from '../../lib/catalog';
+import {nameOf, scopeName, scopeOf} from '../../lib/catalog';
 import {choose, fixedSelect, reason, staffScopeField} from '../../lib/fields';
 import type {Context} from '../../app/context';
 import {Table} from '../../components/Table';
@@ -34,13 +35,8 @@ const GRANT_STATES: Record<string, string> = {VIGENTE: 'Vigente', PROGRAMADA: 'P
  * TI administra cuentas, ambitos y funciones (D1): el perfil de cada cuenta fija todas sus funciones en un acto
  * (PROFILE_SET). En modo auditoria muestra cuarentena (TI) y eventos autorizados.
  */
-export default function Administration({ctx, auditOnly}: {ctx: Context; auditOnly: boolean}) {
-  const [data, setData] = useState<Row>({}), [error, setError] = useState('');
-  useEffect(() => {
-    let live = true;
-    void request('/administration').then(r => {if (live) setData(r);}).catch(e => {if (live) setError(e.message);});
-    return () => {live = false;};
-  }, []);
+export default function Administration({ctx, version = 0, auditOnly}: {ctx: Context; version?: number; auditOnly: boolean}) {
+  const {data: loaded, error} = useRemote('administracion', version, signal => request('/administration', {signal})), data = loaded ?? {};
   const ti = has(ctx.user, 'TI');
   const [profile, setProfile] = useState<Row | null>(null);
   // 0.9.4: Cuentas, Estructura y Funciones en pestanas; antes, una sola pagina de tres tablas.
@@ -78,7 +74,7 @@ export default function Administration({ctx, auditOnly}: {ctx: Context; auditOnl
       const r = await request(`/documents/${number(d, 'id')}/scan`, {method: 'POST'});
       ctx.reload();
       ctx.message(text(r, 'verdict') === 'LIMPIO' ? 'Análisis limpio registrado. Ya puedes liberar el original.' : 'Análisis registrado: ' + humanize(text(r, 'verdict')) + (text(r, 'detail') ? ' (' + humanize(text(r, 'detail')) + ')' : '') + '. El original sigue en cuarentena.');
-    } catch (e) {setError((e as Error).message);} finally {setScanning(null);}
+    } catch (e) {ctx.message((e as Error).message, 'error');} finally {setScanning(null);}
   };
   const [regularization, setRegularization] = useState<{id: number; eligible: boolean; message: string} | null>(null);
   const [checking, setChecking] = useState(false);
@@ -89,7 +85,7 @@ export default function Administration({ctx, auditOnly}: {ctx: Context; auditOnl
       const id = number(d, 'id');
       const result = await request(`/documents/${id}/regularization`);
       setRegularization({id, eligible: bool(result, 'eligible'), message: text(result, 'message')});
-    } catch (e) {setError((e as Error).message);} finally {setChecking(false);}
+    } catch (e) {ctx.message((e as Error).message, 'error');} finally {setChecking(false);}
   };
   const release = (d: Row) => text(d, 'scan_verdict') === 'LIMPIO' && number(d, 'detections') === 0
     ? choose(ctx, 'Liberar original analizado', 'DOC_RELEASE', d, [reason], 'Se verifica de nuevo el SHA-256 y que el análisis limpio sea reciente. Una detección previa impide la liberación.')
@@ -112,8 +108,8 @@ export default function Administration({ctx, auditOnly}: {ctx: Context; auditOnl
   const rejects = obj(obj(integrations, 'FORMULARIO_PULL'), 'rejections');
 
   return <>
-    <PageHeader help={auditOnly ? 'auditoria' : 'administracion'} eyebrow={<><Icon name={auditOnly ? 'activity' : 'shield'} size={14}/>Administración</>} title={auditOnly ? 'Auditoría y operación' : 'Personas y funciones'}
-      lead={auditOnly ? 'Trazabilidad y cuarentena dentro de tus facultades. Consultar no concede acceso a los expedientes.' : 'TI crea cuentas y fija sus funciones con el perfil de cada cuenta, con el acto institucional como fundamento. Nadie puede otorgarse funciones a sí mismo y la función TI no concede lectura de expedientes.'}
+    <PageHeader help={auditOnly ? 'auditoria' : 'administracion'} eyebrow={<><Icon name={auditOnly ? 'activity' : 'shield'} size={14}/>Administración</>} title={auditOnly ? 'Auditoría y operación' : 'Usuarios y permisos'}
+      lead={auditOnly ? 'Trazabilidad y cuarentena dentro de tus facultades. Consultar no concede acceso a los expedientes.' : 'Cuentas, funciones y estructura. Cada cambio exige el acto institucional que lo respalda.'}
       aside={!auditOnly && ti && <>
         <button className='primary' onClick={createUser}><Icon name='plus' size={18}/>Crear usuario</button>
         <button onClick={createCentral}><Icon name='layers' size={18}/>Nuevo ámbito central</button>
@@ -133,7 +129,7 @@ export default function Administration({ctx, auditOnly}: {ctx: Context; auditOnl
           {name: 'Usuario', render: r => <code>{text(r, 'username')}</code>},
           {name: 'Nombre', render: r => <span className='cell-strong'>{text(r, 'name')}</span>},
           {name: 'Estado', render: r => bool(r, 'enabled') ? <span className='chip chip-ok'>Habilitada</span> : <span className='chip'>Deshabilitada</span>},
-          {name: 'Ámbito', render: r => <span className="scope-code">{scopeOf(ctx.catalog, r.home_scope)}</span>},
+          {name: 'Ámbito', render: r => <><span className="scope-code">{scopeOf(ctx.catalog, r.home_scope)}</span><small>{scopeName(ctx.catalog, r.home_scope)}</small></>},
           {name: 'Acciones TI', render: r => ti ? accountActions(r) : <span className='muted'>Consulta</span>},
         ]}/>
       </Panel>}

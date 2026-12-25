@@ -45,7 +45,7 @@ function* buttons(tree) {
 async function open(Component, row, buttonLabel) {
   let action;
   const screen = Component({r: row, ctx: {...ctx, act: value => {action = value;}}});
-  const button = [...buttons(screen.props.main)].find(n => Children.toArray(n.props.children).includes(buttonLabel));
+  const button = [...buttons([screen.props.band, screen.props.main])].find(n => Children.toArray(n.props.children).includes(buttonLabel));
   assert.ok(button, buttonLabel);
   await button.props.onClick();
   // Un diálogo que se abre tras una espera (la distribución lee la ficha de la COM) se espera un ciclo.

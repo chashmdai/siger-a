@@ -43,7 +43,7 @@ function* buttons(tree) {
 function open(row, label, ctx = ctxOf()) {
   let action;
   const screen = ComDetail({r: row, ctx: {...ctx, act: value => {action = value;}}});
-  const button = [...buttons(screen.props.main)].find(n => Children.toArray(n.props.children).includes(label));
+  const button = [...buttons([screen.props.band, screen.props.main])].find(n => Children.toArray(n.props.children).includes(label));
   assert.ok(button, label);
   button.props.onClick();
   assert.ok(action, label);
@@ -123,7 +123,7 @@ test('cada resultado es un REQ con sus Casos y estados; el elegido queda marcado
 test('D101: el dialogo de distribucion de la ficha lleva solo el destino; la caracterizacion sigue en la ficha', () => {
   const {action, html} = open({...com, can_route: true}, 'Distribuir');
   assert.equal(action.type, 'COM_ROUTE');
-  assert.equal(action.title, 'Clasificar y enviar Solicitud');
+  assert.equal(action.title, 'Distribuir la Comunicación');
   // 1.0.0 (D101, precisa D77): sin caracterizacion, fundamento, observacion ni materia sugerida.
   assert.deepEqual(action.fields.map(f => f.key), ['destination']);
   assert.doesNotMatch(html, /Usar todas las propuestas|Usar propuesta|Tipo de solicitud|Observación|Fundamento|Materia sugerida/);

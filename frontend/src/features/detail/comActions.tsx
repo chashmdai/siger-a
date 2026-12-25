@@ -23,7 +23,7 @@ import {PICK_REQUIRED} from './linkModel';
 export function routeFields(ctx: Context, r: Row): Field[] {
   return [destinationField(ctx.catalog, 'SOL', text(r, 'suggested_region'), {matter: false})];
 }
-export const routeDialog = (ctx: Context, r: Row) => choose(ctx, 'Clasificar y enviar Solicitud', 'COM_ROUTE', r, routeFields(ctx, r));
+export const routeDialog = (ctx: Context, r: Row) => choose(ctx, 'Distribuir la Comunicación', 'COM_ROUTE', r, routeFields(ctx, r));
 
 export const LINK_NOTE = 'La COM conserva su folio. El vínculo no crea otro REQ ni reabre Casos.';
 /** Folio exacto del REQ (0.9.1): solo para una cuenta sin el buscador (can_search). */

@@ -3,13 +3,13 @@ import assert from 'node:assert/strict';
 import {commandMessage, enqueueToast, SUCCESS_MS, visibleToasts} from '../src/app/toastModel.ts';
 import type {ToastItem, ToastTone} from '../src/app/toastModel.ts';
 
-test('Las confirmaciones se acumulan con un máximo de tres y conservan la que está visible', () => {
+test('La última confirmación se ve de inmediato y nunca espera detrás de otra; quedan a la vista las dos más recientes', () => {
   const toast = (id: number, tone: ToastTone = 'success'): ToastItem => ({id, tone, message: 'Mensaje ' + id});
   const queue = [toast(1), toast(2), toast(3), toast(4)].reduce(enqueueToast, []);
-  assert.deepEqual(queue.map(item => item.id), [1, 3, 4]);
-  assert.deepEqual(visibleToasts(queue).map(item => item.id), [1]);
-  assert.deepEqual(visibleToasts(queue.filter(item => item.id !== 1)).map(item => item.id), [3]);
-  assert.equal(SUCCESS_MS, 3000);
+  assert.deepEqual(queue.map(item => item.id), [3, 4]);
+  assert.deepEqual(visibleToasts(queue).map(item => item.id), [3, 4]);
+  // 1.0.8 (D113): el aviso dice tambien que sigue y ofrece un enlace; necesita al menos siete segundos de lectura.
+  assert.ok(SUCCESS_MS >= 7000 && SUCCESS_MS <= 10000);
 });
 
 test('Los errores tienen su propio espacio y no desplazan la confirmación visible', () => {

@@ -87,8 +87,8 @@ export function casePlan(r: Row, available: Set<string>, info: {closedSummary?: 
     primary: 'NOTE', secondary: ['TASK', 'REQUEST_CLOSE', 'CLOSE', 'RESUME'], more: [{ids: ['MEMBER']}, jefatura]};
 }
 
-/** Requerimiento. ids: OPEN_CASE, CLASSIFY, MATTER, ASSIGN_ATTENTION, COLLAB, TRANSFER, CLOSE, NOTE_NO_CASE, CLOSURE_PROPOSAL, REACTIVATE, RATIFY. */
-export function reqPlan(r: Row, available: Set<string>, info: {closeEnabled: boolean; complexity?: string; ratifyText?: string; closedSummary?: string}): Plan | null {
+/** Requerimiento. ids: RECEIVE, RETURN_HANDOFF, WITHDRAW_HANDOFF, OPEN_CASE, CLASSIFY, MATTER, ASSIGN_ATTENTION, COLLAB, TRANSFER, CLOSE, NOTE_NO_CASE, CLOSURE_PROPOSAL, REACTIVATE, RATIFY. */
+export function reqPlan(r: Row, available: Set<string>, info: {closeEnabled: boolean; complexity?: string; ratifyText?: string; closedSummary?: string; handoff?: {from: string; to: string; at: string; reason: string}}): Plan | null {
   const state = text(r, 'state'), total = number(r, 'total_cases'), open = number(r, 'open_cases');
   const others = {ids: ['ASSIGN_ATTENTION', 'COLLAB', 'TRANSFER', 'MATTER', 'NOTE_NO_CASE']};
   if (state === 'CERRADO') {
@@ -100,6 +100,11 @@ export function reqPlan(r: Row, available: Set<string>, info: {closeEnabled: boo
       secondary: hasProposal ? ['REACTIVATE'] : [],
       more: []};
   }
+  // Una entrega por recibir es lo primero: hasta decidirla la ficha no se edita (1.0.8, D113).
+  const evidence = info.handoff?.reason ? {label: 'Motivo de la entrega', body: info.handoff.reason, context: [info.handoff.from, info.handoff.at].filter(Boolean).join(' · ')} : undefined;
+  if (available.has('RECEIVE')) return {tone: 'decision', title: 'Te entregaron esta atención', evidence,
+    text: 'Recíbela para quedar a cargo y completar la ficha, o devuélvela con fundamento si no te corresponde.',
+    primary: 'RECEIVE', secondary: ['RETURN_HANDOFF'], more: [{title: 'Jefatura', ids: ['OPEN_CASE', 'CLASSIFY', 'CLOSE']}, others, {ids: ['WITHDRAW_HANDOFF']}]};
   if (available.has('RATIFY')) return {tone: 'decision', title: 'Ratifica el encargo de atención', text: info.ratifyText,
     primary: 'RATIFY', secondary: ['OPEN_CASE'], more: [{ids: ['CLASSIFY', 'CLOSE']}, others]};
   if (available.has('OPEN_CASE') && total === 0) return {tone: 'decision', title: 'Define el seguimiento de este Requerimiento',
@@ -109,6 +114,9 @@ export function reqPlan(r: Row, available: Set<string>, info: {closeEnabled: boo
   if (available.has('CLOSE') && info.closeEnabled && total > 0 && open === 0) return {tone: 'decision', title: 'Este Requerimiento puede cerrarse',
     text: 'Sus Casos están cerrados. Cerrar el último Caso no cierra el Requerimiento: su jefatura principal lo cierra de forma expresa.',
     primary: 'CLOSE', secondary: ['OPEN_CASE'], more: [{ids: ['CLASSIFY']}, others]};
+  if (available.has('WITHDRAW_HANDOFF') && !available.has('OPEN_CASE')) return {tone: 'work', title: 'Esperando que reciban la atención', evidence,
+    text: `La enviaste a ${info.handoff?.to ?? 'su destino'}. Sigues a cargo hasta que la reciba; mientras tanto puedes retirarla.`,
+    secondary: ['WITHDRAW_HANDOFF'], more: [others]};
   if (!available.size) return null;
   return {tone: 'work', title: 'Gestión del Requerimiento',
     text: total === 0 ? 'Sin Casos.' : `${open === 1 ? '1 Caso abierto' : `${open} Casos abiertos`} de ${total}. El Requerimiento se cierra de forma expresa cuando no quedan Casos abiertos.`,
@@ -116,22 +124,25 @@ export function reqPlan(r: Row, available: Set<string>, info: {closeEnabled: boo
 }
 
 /** Comunicacion. ids: ROUTE, LINK, ASSUME, DISCARD. */
-export function comPlan(available: Set<string>): Plan | null {
+export function comPlan(available: Set<string>, state = ''): Plan | null {
   if (available.has('ROUTE')) return {tone: 'decision', title: 'Distribuye este ingreso',
-    text: 'Clasifícalo y envía una Solicitud a la jefatura que corresponde. Si es un antecedente de un Requerimiento existente, vincúlalo.',
+    text: 'Elige la jefatura que corresponde: recibirá una Solicitud para decidir. Si es un antecedente de un Requerimiento que ya existe, vincúlalo.',
     primary: 'ROUTE', secondary: ['LINK', 'ASSUME'], more: [{ids: ['DISCARD']}]};
-  if (!available.size) return null;
+  // Sin acciones propias tambien se dice que sigue y quien lo hace (1.0.8, D113).
+  if (!available.size) return state === 'NUEVA' ? {tone: 'work', title: 'Por distribuir', text: 'Distribución la enviará a la jefatura que corresponda. No tienes nada pendiente aquí.', secondary: [], more: []}
+    : state === 'ENVIADA' ? {tone: 'work', title: 'Enviada a su jefatura', text: 'La jefatura que la recibió debe asumirla, redirigirla o devolverla.', secondary: [], more: []} : null;
   return {tone: 'work', title: 'Acciones sobre el ingreso', secondary: ['ASSUME', 'LINK'], more: [{ids: ['DISCARD']}]};
 }
 
 /** Solicitud. ids: ASSUME_CASE, ASSUME, REDIRECT, RETURN, DISCARD, REDISTRIBUTE. */
-export function solPlan(available: Set<string>): Plan | null {
+export function solPlan(available: Set<string>, waiting?: {state: string; receiver: string}): Plan | null {
   if (available.has('ASSUME_CASE')) return {tone: 'decision', title: 'Decide esta Solicitud',
     text: 'Al asumirla nace su Requerimiento. Puedes abrir el primer Caso en el mismo acto o asumirla para atención sin Caso.',
     primary: 'ASSUME_CASE', secondary: ['ASSUME'], more: [{ids: ['REDIRECT', 'RETURN', 'DISCARD']}]};
   if (available.has('REDISTRIBUTE')) return {tone: 'decision', title: 'Redistribuye la Solicitud devuelta',
     text: 'La jefatura la devolvió a clasificación. Envíala al destino que corresponde.', primary: 'REDISTRIBUTE', secondary: [], more: []};
-  if (!available.size) return null;
+  if (!available.size) return waiting?.state === 'PENDIENTE' ? {tone: 'work', title: 'Espera la decisión de la jefatura', text: `${waiting.receiver || 'La jefatura destinataria'} debe asumirla, redirigirla o devolverla.`, secondary: [], more: []}
+    : waiting?.state === 'DEVUELTA' ? {tone: 'work', title: 'Devuelta a Distribución', text: 'Distribución la enviará a la jefatura que corresponda.', secondary: [], more: []} : null;
   return {tone: 'work', title: 'Acciones sobre la Solicitud', secondary: [], more: []};
 }
 

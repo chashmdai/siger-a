@@ -1,27 +1,34 @@
 import {useEffect, useState} from 'react';
-import {denied, request} from '../../lib/api';
+import {request} from '../../lib/api';
+import {useRemote} from '../../lib/useRemote';
 import type {Row} from '../../lib/rows';
-import {list, number, obj, text, when} from '../../lib/rows';
+import {list, number, obj, text, whenShort} from '../../lib/rows';
 import {has} from '../../lib/access';
+import {firstName, KIND_LABELS} from '../../lib/labels';
 import {attentionScopes, intakeScopes} from '../../lib/registration';
-import {scopeOf} from '../../lib/catalog';
+import {scopeName} from '../../lib/catalog';
+import type {Task} from '../../lib/tasks';
+import {tasksFor} from '../../lib/tasks';
 import type {Context} from '../../app/context';
+import {menuFor} from '../../app/menu';
 import {BOARD_DETAIL, boardRoute, reopeningRoute} from '../../app/routes';
-import {Kind, Status} from '../../components/Status';
+import {forgetBoard, lastHome, recentRecords, saveHome, setTrail} from '../../app/continuityModel';
+import {Kind} from '../../components/Status';
 import {Icon} from '../../components/Icon';
 import {RegionMark} from '../../components/RegionMark';
-import {Callout, EmptyState, ErrorMessage, PageHeader, Panel} from '../../components/Primitives';
-import {ACTIONABLE, say, today} from './texts';
+import {Callout, EmptyState, ErrorMessage, PageHeader, Panel, Skeleton} from '../../components/Primitives';
+import {ACTIONABLE, greeting, say, today} from './texts';
 import {DistributeButton} from '../detail/comActions';
 import {ageLabel, isTerminal} from '../worklist/boardModel';
-import {dashboardSection, hidden, pendingRows, totalOf} from './dashboardModel';
+import type {Pending} from './dashboardModel';
+import {askOf, dashboardSection, hidden, pendingRows, summaryOf, totalOf} from './dashboardModel';
 import {OperationalHealth} from './OperationalHealth';
 
 /** Colas resumidas que se muestran en cada espacio de trabajo: la bandeja entera o solo un filtro ("req/incoming"). */
 const QUEUES_BY_SECTION: Record<string, string[]> = {distribution: ['com'], management: ['sol', 'cas', 'req'], personal: ['tareas', 'req/incoming', 'req/mine'], overview: [], intake: ['req/incoming', 'req/mine'], technical: [], audit: [], institutional: []};
 const shown = (role: string, q: Row) => (QUEUES_BY_SECTION[role] ?? []).some(k => k === text(q, 'route') || k === text(q, 'route') + '/' + text(q, 'filter'));
 
-const goto = (r: Row) => {location.hash = boardRoute(text(r, 'route'), text(r, 'filter'));};
+const goto = (r: Row) => {forgetBoard(text(r, 'route')); location.hash = boardRoute(text(r, 'route'), text(r, 'filter'));};
 
 /**
  * Inicio: lo que espera a la cuenta en sus funciones vigentes, en una sola lista (las colas del servidor, de lo mas antiguo
@@ -29,23 +36,14 @@ const goto = (r: Row) => {location.hash = boardRoute(text(r, 'route'), text(r, '
  * juicio de urgencia.
  */
 export default function Dashboard({ctx, version}: {ctx: Context; version: number}) {
-  const [data, setData] = useState<Row>({}), [error, setError] = useState(''), [selected, setSelected] = useState(''), [loading, setLoading] = useState(true);
+  const [selected, setSelected] = useState(''), [minute, setMinute] = useState(0);
+  // Al volver a Inicio se ve de inmediato lo ultimo recibido (en memoria) mientras llega lo vigente.
+  const {data: loaded, error} = useRemote('inicio:' + ctx.user.id, version + minute, signal => request('/dashboard', {signal}).then(r => {saveHome(r); return r;}), lastHome());
   useEffect(() => {
-    let active = true;
-    async function load() {
-      try {
-        const r = await request('/dashboard');
-        if (active) {setData(r); setError('');}
-      } catch (e) {
-        if (active) {setError((e as Error).message); if (denied(e)) setData({});}
-      } finally {
-        if (active) setLoading(false);
-      }
-    }
-    void load();
-    const timer = setInterval(() => {if (document.visibilityState === 'visible') void load();}, 60000);
-    return () => {active = false; clearInterval(timer);};
-  }, [version, ctx.user.id]);
+    const timer = setInterval(() => {if (document.visibilityState === 'visible') setMinute(m => m + 1);}, 60000);
+    return () => clearInterval(timer);
+  }, []);
+  const data = loaded ?? {};
 
   const sections = list(data, 'sections'), section = dashboardSection(sections, selected), role = section ? text(section, 'id') : '';
   const queues = list(data, 'queues').filter(q => shown(role, q));
@@ -53,70 +51,92 @@ export default function Dashboard({ctx, version}: {ctx: Context; version: number
   const attention = attentionScopes(ctx.user, ctx.catalog).length > 0, registrar = intakeScopes(ctx.user, ctx.catalog).length > 0;
   // La primera atencion es la accion principal solo de quien atiende publico; para las demas funciones es un acceso mas.
   const attends = has(ctx.user, 'ADMINISTRATIVO');
-  const rows = pendingRows(queues);
+  const rows = pendingRows(queues), recents = recentRecords();
+  const available = new Set(menuFor(ctx.user, 0, ctx.catalog).flatMap(g => g.items.map(i => i.path)));
+  const tasks = tasksFor(ctx.user, available), summary = summaryOf(sections);
+  // Una cuenta solo de analisis no tiene bandejas propias, pero si trabajo: sus tareas lo dicen.
+  const analyst = role === 'personal' && !has(ctx.user, 'PROFESIONAL', 'JEFATURA', 'DIRECCION') && tasks.length > 0;
+  const metrics = section ? list(section, 'metrics') : [];
 
   return <section className="dashboard">
-    <PageHeader help="inicio" title={role === 'technical' ? 'Salud operativa' : today()} lead={section ? say(text(section, 'help')) : 'Consultando tus funciones vigentes…'}
+    <PageHeader help="inicio" title={`${greeting()}, ${firstName(ctx.user.name)}`}
+      lead={!section ? 'Consultando tus pendientes…' : <><span className="lead-date">{today()}.</span> {summary ?? (analyst || !queues.length ? 'Elige qué necesitas hacer.' : 'No tienes nada pendiente de decidir.')}</>}
       aside={(attention || registrar) && <div className="quick-actions">
         {attention && <a className={'button' + (attends ? ' primary' : '')} href="#atencion"><Icon name="attention" size={18}/>Atención directa</a>}
         {registrar && <a className="button" href="#nuevo"><Icon name="inbox" size={18}/>Registrar comunicación</a>}
       </div>}/>
     {data.substituting === true && <Callout tone="warn" title="Estás ejerciendo una subrogancia">Ves también las funciones del titular en sus mismos ámbitos. Tu cartera personal se mantiene separada.</Callout>}
-    {sections.length > 1 && <div className="workspace-tabs segmented" role="group" aria-label="Espacios de trabajo">
+    {sections.length > 1 && <div className="filter-tabs home-tabs" role="group" aria-label="Espacios de trabajo">
       {sections.map(s => <button aria-pressed={text(s, 'id') === role} key={text(s, 'id')} onClick={() => setSelected(text(s, 'id'))}>{say(text(s, 'title'))}</button>)}
     </div>}
     {error && <ErrorMessage>{error}</ErrorMessage>}
-    {loading && !section ? <div className="metrics" aria-busy="true" aria-label="Preparando tu inicio">{[0, 1, 2, 3].map(i => <span key={i} className="skeleton block"/>)}</div> : section && <div key={role} className="fade-in dashboard-body">
+    {!section ? !error && <div className="home-grid" role="status" aria-label="Preparando tu inicio"><Panel><Skeleton title lines={7}/></Panel><Panel><Skeleton lines={5}/></Panel></div> : <div key={role} className="home-grid">
       <h2 className="sr-only">{say(text(section, 'title'))}</h2>
-      {role === 'technical' && has(ctx.user, 'TI') && <OperationalHealth version={version}/>}
-      <div className="metrics">
-        {list(section, 'metrics').map(m => {
-          const count = number(m, 'count'), actionable = ACTIONABLE.has(text(m, 'route') + '/' + text(m, 'filter')) && count > 0;
-          return <button className={'metric' + (actionable ? ' needs-action' : '') + (count === 0 ? ' is-zero' : '')} key={text(m, 'label')} data-route={text(m, 'route')} onClick={() => goto(m)}>
-            <span className="metric-value">{count.toLocaleString('es-CL')}</span>
-            <span className="metric-label">{say(text(m, 'label'))}{actionable && <span className="sr-only"> (requiere atención)</span>}</span>
-            <span className="metric-hint">{say(text(m, 'hint'))}</span>
-          </button>;
-        })}
+      <div className="home-main">
+        {role === 'technical' && has(ctx.user, 'TI') && <OperationalHealth version={version}/>}
+        {queues.length > 0 && <Panel flush title="Por atender" icon="inbox" count={totalOf(queues)} description="De lo más antiguo a lo más reciente. Los días hábiles son un dato, no un plazo.">
+          {rows.length === 0 ? <EmptyState compact icon="checkCircle" title="Todo al día">Los registros aparecerán aquí cuando te corresponda intervenir.</EmptyState>
+            : <ul className="work-list">{rows.map(({row: r, queue}) => <PendingRow key={text(queue, 'route') + ':' + number(r, 'id')} r={r} queue={queue} ctx={ctx} rows={rows}/>)}</ul>}
+          {hidden(queues).length > 0 && <p className="queue-more">{hidden(queues).map(q => <button key={text(q, 'title')} className="link" onClick={() => goto(q)}>
+            {say(text(q, 'title'))}: ver las {number(obj(q, 'page'), 'total')}</button>)}</p>}
+        </Panel>}
+        <Tasks tasks={tasks} wide={queues.length === 0}/>
       </div>
-      {queues.length > 0 && <Panel flush title="Lo que espera tu decisión" icon="inbox" count={totalOf(queues)}
-        description="Las más antiguas de cada cola, de lo más antiguo a lo más reciente. La antigüedad en días hábiles no es un plazo.">
-        {rows.length === 0 ? <EmptyState compact icon="checkCircle" title="Nada pendiente en tus colas">Los registros aparecerán aquí cuando te corresponda intervenir.</EmptyState>
-          : <ul className="work-list">{rows.map(({row: r, queue}) => <PendingRow key={text(queue, 'route') + ':' + number(r, 'id')} r={r} queue={queue} ctx={ctx}/>)}</ul>}
-        {hidden(queues).length > 0 && <p className="queue-more">{hidden(queues).map(q => <button key={text(q, 'title')} className="link" onClick={() => goto(q)}>
-          {say(text(q, 'title'))}: ver las {number(obj(q, 'page'), 'total')}</button>)}</p>}
-      </Panel>}
-      {role === 'intake' && <div className="actions">
-        <a className="button" href="#req?filter=incoming"><Icon name="handoff" size={18}/>Entregas por recibir</a>
-        <a className="button" href="#com?filter=mine"><Icon name="mail" size={18}/>Mis registros</a>
-      </div>}
-      {role === 'overview' && <Callout tone="neutral">COM, SOL, REQ y Caso no son equivalentes: un REQ puede contener varios Casos. Los conteos se calculan sobre tu alcance autorizado, no sobre una página de resultados.</Callout>}
-      {role === 'personal' && <p className="dashboard-footnote"><Icon name="info" size={16}/>Los recordatorios vencidos son tu agenda personal, no un incumplimiento normativo. Un aviso no equivale a acuse ni a actuación.</p>}
+      <aside className="home-side" aria-label="Tus bandejas y registros recientes">
+        {!(analyst && metrics.every(m => number(m, 'count') === 0)) && <Panel flush title={role === 'technical' ? 'Administración' : 'Tus bandejas'}>
+          <ul className="tallies">{metrics.map(m => {
+            const count = number(m, 'count'), actionable = ACTIONABLE.has(text(m, 'route') + '/' + text(m, 'filter')) && count > 0;
+            return <li key={text(m, 'label')}><button className={'tally' + (actionable ? ' needs-action' : '') + (count === 0 ? ' is-zero' : '')} data-route={text(m, 'route')} onClick={() => goto(m)}>
+              <span className="tally-label">{say(text(m, 'label'))}{actionable && <span className="sr-only"> (requiere atención)</span>}</span>
+              <span className="tally-value">{count.toLocaleString('es-CL')}</span>
+              <span className="tally-hint">{say(text(m, 'hint'))}</span>
+            </button></li>;
+          })}</ul>
+        </Panel>}
+        {recents.length > 0 && <Panel flush title="Vistos recientemente" description="Solo durante esta sesión.">
+          <ul className="recents">{recents.slice(0, 5).map(r => <li key={r.kind + r.id}><a href={`#${r.kind}/${r.id}`}><Kind kind={r.kind}/><span><strong>{r.title || r.label}</strong><small className="folio">{r.label}</small></span></a></li>)}</ul>
+        </Panel>}
+      </aside>
+      {role === 'overview' && <p className="dashboard-footnote"><Icon name="info" size={16}/>Un Requerimiento puede contener varios Casos. Las cifras se calculan sobre lo que puedes leer, no sobre toda la institución.</p>}
     </div>}
   </section>;
 }
 
-/** Fila de la lista de pendientes: tipo, folio, asunto, cola, antiguedad y estado; "Distribuir" junto a la fila (D77). */
-function PendingRow({r, queue, ctx}: {r: Row; queue: Row; ctx: Context}) {
+/** «¿Qué necesitas hacer?»: las tareas de la cuenta, con sus palabras; la guia las explica paso a paso. */
+function Tasks({tasks, wide}: {tasks: Task[]; wide: boolean}) {
+  if (!tasks.length) return null;
+  return <Panel title="¿Qué necesitas hacer?" icon="lightbulb" className="home-tasks" actions={<a className="button ghost sm" href="#guia">Ver cómo, paso a paso<Icon name="arrowRight" size={16}/></a>}>
+    <ul className={'task-links' + (wide ? ' wide' : '')}>{tasks.slice(0, 8).map(t => <li key={t.id}><a href={'#' + t.route} onClick={() => forgetBoard(t.route.split('?')[0])}><Icon name={t.icon}/><span><strong>{t.label}</strong><small>{t.hint}</small></span></a></li>)}</ul>
+  </Panel>;
+}
+
+/** Fila de la lista de pendientes: que se espera, de que se trata, desde cuando; «Distribuir» junto a la fila (D77). */
+function PendingRow({r, queue, ctx, rows}: {r: Row; queue: Row; ctx: Context; rows?: Pending[]}) {
   const kind = text(queue, 'route'), route = BOARD_DETAIL[kind] ?? 'CAS';
   const reopening = number(r, 'reopening_id');
   const age = !reopening && isTerminal(r.state) ? '' : ageLabel(r.age_business_days);
   const caseFolio = text(r, 'reopening_case_folio');
   const subject = reopening ? (caseFolio ? 'Reapertura de ' + caseFolio : 'Nueva gestión del Requerimiento') : text(r, 'subject') || text(r, 'title') || text(r, 'objective');
-  return <li className={kind === 'com' && r.to_distribute === true ? 'work-row' : undefined}>
+  // Con el boton «Distribuir» junto a la fila, el verbo no se repite.
+  const distributable = kind === 'com' && r.to_distribute === true, task = kind === 'tareas', overdue = task && Number(r.due_ms) < Date.now();
+  const stopOf = (row: Row, q: Row) => {const k = BOARD_DETAIL[text(q, 'route')] ?? 'CAS', id = text(q, 'route') === 'tareas' ? number(row, 'case_id') : number(row, 'id'); return {kind: k, id, label: text(row, 'folio') || text(row, 'case_folio') || `${KIND_LABELS[k]} ${id}`};};
+  return <li className={distributable ? 'work-row' : undefined}>
     <button className="work-item" onClick={() => {
+      if (rows) setTrail({label: 'Por atender', route: 'inicio', offset: 0, total: rows.length, stops: rows.map(p => stopOf(p.row, p.queue))});
       if (reopening) location.hash = reopeningRoute(number(r, 'id'), reopening);
-      else ctx.go(route, kind === 'tareas' ? number(r, 'case_id') : number(r, 'id'));
+      else ctx.go(route, task ? number(r, 'case_id') : number(r, 'id'));
     }}>
-      <span className="work-item-ref"><Kind kind={route}/><span className="folio">{text(r, 'folio') || text(r, 'case_folio') || 'SOL ' + number(r, 'id')}</span>{kind === 'com' && <RegionMark catalog={ctx.catalog} row={r}/>}<span className="chip">{say(text(queue, 'title'))}</span></span>
       <span className="work-item-main">
         <strong>{subject || 'Sin asunto visible'}</strong>
-        <span>{kind === 'tareas' ? 'Fecha prevista: ' + when(r.due_ms) : scopeOf(ctx.catalog, r.reopening_scope ?? r.destination_scope ?? r.principal_scope ?? r.scope_id ?? r.origin_scope)}</span>
+        <span className="work-item-ref"><Kind kind={route}/><span className="folio">{text(r, 'folio') || text(r, 'case_folio') || 'N.º ' + number(r, 'id')}</span>{kind === 'com' && <RegionMark catalog={ctx.catalog} row={r}/>}
+          {!task && <span className="work-item-scope">{scopeName(ctx.catalog, r.reopening_scope ?? r.destination_scope ?? r.principal_scope ?? r.scope_id ?? r.origin_scope)}</span>}</span>
       </span>
-      <span className="work-item-end">{age && <span className="age"><strong>{age}</strong></span>}<Status value={reopening ? 'PENDIENTE' : r.state}/><Icon name="right" size={18}/></span>
+      <span className="work-item-end">{!distributable && <span className="work-item-ask">{askOf(queue) || say(text(queue, 'title'))}</span>}
+        <span className={'age' + (overdue ? ' overdue-label' : '')}>{task ? (overdue ? 'Vencida: ' : '') + whenShort(r.due_ms) : age}</span></span>
+      <Icon name="right" size={18}/>
     </button>
     {/* D77 (B02): boton hermano del enlace a la ficha, nunca anidado; abre el dialogo de distribucion de la ficha. */}
-    {kind === 'com' && r.to_distribute === true && <DistributeButton ctx={ctx} row={r} className="sm work-item-action"/>}
+    {distributable && <DistributeButton ctx={ctx} row={r} className="sm work-item-action"/>}
   </li>;
 }
 

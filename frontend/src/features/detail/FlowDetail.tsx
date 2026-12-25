@@ -1,6 +1,6 @@
 import type {Row} from '../../lib/rows';
 import {bool, number, text, when} from '../../lib/rows';
-import {caseScopeOptions, casePersonOptions, scopeOf} from '../../lib/catalog';
+import {caseScopeOptions, casePersonOptions, scopeLabel} from '../../lib/catalog';
 import {choose, fixedSelect, matter, reason} from '../../lib/fields';
 import {FLOW_LABELS, humanize} from '../../lib/labels';
 import type {Context} from '../../app/context';
@@ -30,9 +30,8 @@ export function FlowDetail({r, ctx}: {r: Row; ctx: Context}) {
     WITHDRAW: pending && bool(r, 'can_withdraw') ? {label: 'Retirar la petición', icon: 'arrowLeft', run: decide('Retirar solicitud pendiente', 'RETIRADA', 'Retirar')} : undefined,
   };
   const decisionFor = resolve(flowPlan(r, availableOf(acts), humanize(kind, FLOW_LABELS), acceptNote), acts, 'decision-flujo-' + number(r, 'id'));
-  return <DetailGrid
+  return <DetailGrid band={<DecisionBand d={decisionFor}/>}
     main={<>
-      <DecisionBand d={decisionFor}/>
       <Panel title="Paquete de evaluación" icon="file">
         <h3>Motivo</h3>
         <p className="preserve reading">{text(r, 'reason')}</p>
@@ -47,8 +46,8 @@ export function FlowDetail({r, ctx}: {r: Row; ctx: Context}) {
     side={<Panel title="Petición" icon="flow">
       <Facts stacked items={[
         ['Tipo', humanize(kind, FLOW_LABELS)],
-        ['Origen', scopeOf(ctx.catalog, r.origin_scope)],
-        ['Destino', scopeOf(ctx.catalog, r.target_scope)],
+        ['Origen', scopeLabel(ctx.catalog, r.origin_scope)],
+        ['Destino', scopeLabel(ctx.catalog, r.target_scope)],
       ]}/>
       {Boolean(r.successor_case_id) && <button className="block" onClick={() => ctx.go('CAS', number(r, 'successor_case_id'))}><Icon name="briefcase" size={18}/>Abrir Caso de destino</button>}
     </Panel>}/>;

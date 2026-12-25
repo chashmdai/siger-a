@@ -23,7 +23,7 @@ const store = sessionStore();
  * Vista unica de resultados del buscador (#buscar, sin parametros: el termino vive en sessionStorage). Un solo motor
  * (/api/search) para Inicio, la paleta y el menu. Cada resultado es la cadena COM -> SOL -> REQ -> Casos legible.
  */
-export default function Search({ctx}: {ctx: Context}) {
+export default function Search({ctx, version = 0}: {ctx: Context; version?: number}) {
   const [state, setState] = useState<SearchState | null>(() => readSearch(store));
   const [data, setData] = useState<Row | null>(null), [error, setError] = useState(''), [loading, setLoading] = useState(false);
   const input = useRef<HTMLInputElement>(null), results = useRef<HTMLDivElement>(null);
@@ -54,7 +54,7 @@ export default function Search({ctx}: {ctx: Context}) {
       if (state.fresh) saveSearch(store, {...state, fresh: false});
     }).finally(() => {if (live) setLoading(false);});
     return () => {live = false;};
-  }, [state]);
+  }, [state, version]);
 
   const update = useCallback((next: SearchState) => {saveSearch(store, next); setState(next);}, []);
   function search(term: string) {startSearch(term, store); setState(readSearch(store) ?? {q: term, fresh: true});}

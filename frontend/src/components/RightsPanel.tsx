@@ -119,13 +119,14 @@ export function RightsPanel({rights, kind, id, ctx}: {rights: Row; kind: 'REQ' |
   // Una sola nota para las variables sin listado vigente (antes se repetia en cada una).
   const withoutList = vars.filter(v => !v.catalog_current).map(v => v.label);
   const noLists = withoutList.length === vars.length && vars.every(v => !v.values.length && v.state === PENDING);
+  const waiting = vars.filter(v => !v.values.length && v.state === PENDING), pending = waiting.length > 1 ? waiting : [], shown = vars.filter(v => !pending.includes(v));
   return <Panel id={rightsAnchor(kind)} title="Derechos y contexto" icon="shield"
     description={kind === 'REQ' ? 'Clasificación del requerimiento. Un mismo valor en el REQ y en sus Casos se cuenta una vez.' : 'Clasificación de este Caso; se suma al requerimiento sin duplicar.'}
     actions={editable ? <button className="sm" onClick={() => open()}><Icon name="edit" size={16}/>Clasificar</button> : undefined}>
     {blocked && <Callout tone="neutral" title="Requiere reapertura formal">{blocked}</Callout>}
     {noLists ? <p className="stat-off">Pendiente. No hay listados vigentes para clasificar derechos ni contexto; se clasifican cuando TI active los catálogos estadísticos.</p> : <>
     <dl className="stat-list">
-      {vars.map(v => <div key={v.variable}>
+      {shown.map(v => <div key={v.variable}>
         <dt>{v.label}</dt>
         <dd>
           {v.values.length ? <ul className="chips">{v.values.map(x => <li key={x.code} className="chip">{x.label || 'Valor de un listado anterior'}</li>)}</ul>
@@ -133,6 +134,8 @@ export function RightsPanel({rights, kind, id, ctx}: {rights: Row; kind: 'REQ' |
           {v.variable === PRIORITY && editable && <small className="muted">{PRIORITY_HELP}</small>}
         </dd>
       </div>)}
+      {/* Lo pendiente en una linea: varias filas vacias alejaban lo demas de la ficha. */}
+      {pending.length > 0 && <div><dt>Pendiente</dt><dd><span className="stat-value pending">{pending.map(v => v.label).join(' · ')}</span></dd></div>}
     </dl>
     {withoutList.length > 0 && <p className="stat-off">Sin listado vigente, no se clasifican por ahora: {withoutList.join(', ')}.</p>}
     </>}

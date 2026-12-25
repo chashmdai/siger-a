@@ -5,6 +5,7 @@ import type {Result} from '../../lib/api';
 import type {Row} from '../../lib/rows';
 import {localTime, number, text, when} from '../../lib/rows';
 import {attentionScopes, intakeScopes, resolveScope} from '../../lib/registration';
+import {useLeaveGuard} from '../../lib/useLeaveGuard';
 import {scopeOf, scopes} from '../../lib/catalog';
 import {CHANNELS} from '../../lib/fields';
 import {CHANNEL_LABELS, labeled} from '../../lib/labels';
@@ -24,7 +25,8 @@ import {StatFields} from '../../components/StatFields';
 import type {StatBlock} from '../detail/characterizationModel.ts';
 import {newRecordVars, specials, statLists, statPayload, statProblems} from '../detail/characterizationModel.ts';
 
-const SECTIONS: [id: string, title: string, icon: IconName][] = [['recepcion', 'Recepción', 'inbox'], ['requiriente', 'Quién presenta y contacto', 'user'], ['personas', 'Personas relacionadas', 'people'], ['antecedentes', 'Antecedentes', 'message'], ['documentos', 'Documentos', 'file']];
+const SECTIONS: [id: string, title: string, icon: IconName][] = [['recepcion', 'Cómo y cuándo llegó', 'inbox'], ['antecedentes', 'Qué dice', 'message'], ['requiriente', 'Quién presenta y contacto', 'user'],
+  ['personas', 'Personas relacionadas', 'people'], ['documentos', 'Documentos', 'file'], ['clasificacion', 'Hechos, instituciones y clasificación', 'tag']];
 
 function Section({n, children, lead}: {n: number; children: ReactNode; lead?: ReactNode}) {
   const [id, title, icon] = SECTIONS[n - 1];
@@ -69,6 +71,9 @@ export default function Intake({ctx, completed}: {ctx: Context; completed: (r: R
   const problems = intakeProblems(intake, kind, {}, codes);
   const c: IntakeControls = {data: intake, previous: emptyIntake(), update: setIntake, kind, setKind, codes, regions: orderedRegions(list(ctx.catalog, 'regions')),
     error: key => problems[key] && (attempted || touched.has(key)) ? problems[key] : undefined, touch: key => setTouched(old => old.has(key) ? old : new Set(old).add(key))};
+  // Lo escrito no se pierde por un clic en el menu: se pregunta antes de salir.
+  const [saved, setSaved] = useState(false), pristine = useRef(JSON.stringify(emptyIntake()));
+  useLeaveGuard(!saved && (values.subject.trim() !== '' || values.body.trim() !== '' || selected.length > 0 || JSON.stringify(intake) !== pristine.current), busy);
   const clearFile = () => {setFile(null); setFileEpoch(x => x + 1);};
 
   async function prepare() {
@@ -113,7 +118,9 @@ export default function Intake({ctx, completed}: {ctx: Context; completed: (r: R
     setError('');
     try {
       const payload = comCreatePayload({scope, channel, received, subject: values.subject, body: values.body, attachments: selected}, intake, kind, statPayload(statVars, stat));
-      completed(await command('COM_CREATE', null, null, payload, key.current));
+      const result = await command('COM_CREATE', null, null, payload, key.current);
+      setSaved(true);
+      completed(result);
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -132,8 +139,8 @@ export default function Intake({ctx, completed}: {ctx: Context; completed: (r: R
 
   return <>
     <PageHeader help="nuevo" eyebrow={<><Icon name="inbox" size={14}/>Comunicación externa</>} title="Registrar comunicación"
-      lead="Registra lo recibido tal como llegó. Se crea solo la Comunicación (COM), pendiente de distribución."/>
-    {attentionScopes(ctx.user, ctx.catalog).length > 0 && <Callout title="¿Estás atendiendo directamente a una persona?">Usa <a href="#atencion">Atención directa</a>: crea la Comunicación (COM) y el Requerimiento (REQ) desde el primer registro y permite continuar la ficha.</Callout>}
+      lead="Bastan el asunto y el relato, tal como llegaron. Queda por distribuir a la jefatura que corresponda."/>
+    {attentionScopes(ctx.user, ctx.catalog).length > 0 && <Callout title="¿Estás atendiendo directamente a una persona?">Usa <a href="#atencion">Atención directa</a>: crea la Comunicación y el Requerimiento de una vez, y permite continuar la ficha.</Callout>}
     <div className="intake-layout">
       <nav className="intake-index" aria-label="Secciones del ingreso">
         <ol>{SECTIONS.map(([id, title], i) => <li key={id}><a href={'#ingreso-' + id} onClick={e => {e.preventDefault(); document.getElementById('ingreso-' + id)?.scrollIntoView({behavior: 'smooth', block: 'start'});}}><span className="section-number" aria-hidden="true">{i + 1}</span>{title}</a></li>)}</ol>
@@ -146,18 +153,16 @@ export default function Intake({ctx, completed}: {ctx: Context; completed: (r: R
               <label><span>Fecha y hora de recepción<span className="required-mark" aria-hidden="true">*</span></span><input type="datetime-local" value={received} required onChange={e => setReceived(e.target.value)}/></label>
             </div>
             <ChipRadios legend="Canal real" value={channel} options={labeled(CHANNELS, CHANNEL_LABELS)} onChange={setChannel}/>
-            <StatFields vars={newRecordVars(ctx.catalog, channel)} lists={statLists(ctx.catalog)} special={specials(ctx.catalog)} value={stat} onChange={setStat}/>
           </Section>
           <Section n={2}>
-            <PresenterFields c={c}/>
-          </Section>
-          <Section n={3} lead="Opcional. No es un registro maestro de personas ni una búsqueda por RUN: conserva los antecedentes de este ingreso.">
-            <PersonsFields c={c}/>
-          </Section>
-          <Section n={4}>
             {field('subject', 'Asunto', 240, true, 'text', 'Una frase que permita reconocer el ingreso en las bandejas.')}
             <label><span>Relato original y antecedentes disponibles<span className="required-mark" aria-hidden="true">*</span></span><textarea required rows={6} maxLength={20000} value={values.body} onChange={e => change('body', e.target.value)}/></label>
-            <FactsAndInstitutions c={c}/>
+          </Section>
+          <Section n={3} lead="Opcional. Lo que se sepa ahora; puede completarse después en la ficha.">
+            <PresenterFields c={c}/>
+          </Section>
+          <Section n={4} lead="Opcional. No es un registro maestro de personas ni una búsqueda por RUN: conserva los antecedentes de este ingreso.">
+            <PersonsFields c={c}/>
           </Section>
           <Section n={5} lead="Se preparan en almacenamiento privado y se incorporan con la COM al confirmar.">
             <div className="file-picker">
@@ -179,12 +184,16 @@ export default function Intake({ctx, completed}: {ctx: Context; completed: (r: R
             </>}
             <p className="field-help">Hasta 12 adjuntos preparados por usuario. Los preparados no enviados quedan privados para recuperarlos o retirarlos; no generan una COM.</p>
           </Section>
+          <Section n={6} lead="Opcional. Sirve para las estadísticas y puede completarse después en la ficha.">
+            <FactsAndInstitutions c={c}/>
+            <StatFields vars={newRecordVars(ctx.catalog, channel)} lists={statLists(ctx.catalog)} special={specials(ctx.catalog)} value={stat} onChange={setStat}/>
+          </Section>
         </fieldset>
         {error && <ErrorMessage>{error}</ErrorMessage>}
         <div className="save-bar">
-          <span className="save-state"><Icon name="file" size={16}/>{selected.length === 1 ? '1 adjunto' : `${selected.length} adjuntos`} para esta comunicación<small>Solo se crea la COM; queda pendiente de distribución.</small></span>
+          <span className="save-state"><Icon name="file" size={16}/>{selected.length === 1 ? '1 adjunto' : `${selected.length} adjuntos`} para esta comunicación<small>Quedará por distribuir a la jefatura que corresponda.</small></span>
           <div className="actions">
-            <button className="primary" disabled={busy}><Busy busy={busy} label="Conservando…" idle={<><Icon name="check" size={18}/>Registrar COM pendiente</>}/></button>
+            <button className="primary" disabled={busy}><Busy busy={busy} label="Conservando…" idle={<><Icon name="check" size={18}/>Registrar comunicación</>}/></button>
           </div>
         </div>
       </form>

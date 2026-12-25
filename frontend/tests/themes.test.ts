@@ -85,7 +85,7 @@ test('el alto contraste exige 7:1 en el texto principal y el emblema va sobre pl
 });
 
 test('los componentes no usan colores fijos: solo tokens (salvo la placa del emblema en tokens/themes)', () => {
-  for (const name of ['base.css', 'layout.css', 'components.css', 'screens.css', 'expression.css']) {
+  for (const name of ['base.css', 'layout.css', 'components.css', 'screens.css', 'identity.css']) {
     const css = read(name);
     const hits = [...css.matchAll(/#[0-9a-fA-F]{3,8}\b|rgba?\(/g)].map(m => m[0]);
     assert.deepEqual(hits, [], name + ' tiene colores fijos');
@@ -106,7 +106,7 @@ test('cada color de chartModel tiene su equivalente del tema en pantalla; la des
 // BUG-UX-01 (0.9.4): el menu "Mas acciones" vive dentro de la banda de decision en el DOM; una regla descendiente de la
 // banda (".decision-band ... button") le heredaba la tinta blanca y en el tema claro el menu quedaba ilegible.
 test('las reglas de la banda de decision no alcanzan los botones de sus menus emergentes', () => {
-  for (const name of ['components.css', 'screens.css', 'expression.css']) {
+  for (const name of ['components.css', 'screens.css', 'identity.css']) {
     const css = read(name);
     for (const m of css.matchAll(/([^{}]*\.decision-band[^{}]*)\{/g)) {
       for (const selector of m[1].split(',')) {
@@ -118,13 +118,27 @@ test('las reglas de la banda de decision no alcanzan los botones de sus menus em
   }
 });
 
-// 0.9.4 (critica final): el vidrio de la barra superior anulaba en movil el fondo del carril y dejaba invisibles el
-// boton del menu y la campana (iconos claros sobre vidrio claro). El vidrio solo rige desde 1081 px.
-test('la barra superior solo usa vidrio en escritorio; bajo 1080 px lleva el color del carril', () => {
-  const css = read('expression.css');
-  const glass = css.indexOf('var(--topbar-glass)'), media = css.lastIndexOf('@media (min-width: 1081px)', glass);
-  assert.ok(glass > 0 && media >= 0, 'regla de vidrio dentro de @media (min-width: 1081px)');
-  assert.ok(!/\n\}\n/.test(css.slice(media, glass)), 'la media query no se cierra antes del vidrio');
-  assert.ok(/@media \(max-width: 1080px\) \{ \.topbar \{ background-color: var\(--rail-bg\)/.test(css), 'barra movil con el color del carril');
-  assert.ok(/\.topbar \{[^}]*background: var\(--rail-bg\)/.test(read('layout.css')), 'layout.css conserva la barra movil del carril');
+// 0.9.4 (critica final): en movil la barra debe llevar el color del carril, porque sus iconos usan la tinta clara del carril.
+// Desde 1.0.8 (D113) la barra es plana en escritorio (color de la pagina) y no hay vidrio, luces ni degradados de superficie.
+test('la barra superior lleva el color de la pagina en escritorio y el del carril bajo 1080 px, con su tinta', () => {
+  const css = read('layout.css'), mobile = css.slice(css.indexOf('@media (max-width: 1080px)'));
+  assert.ok(/\.topbar \{[^}]*background: var\(--bg\)/.test(css.slice(0, css.indexOf('@media (max-width: 1080px)'))), 'escritorio');
+  assert.ok(/\.topbar \{[^}]*background: var\(--rail-bg\)/.test(mobile), 'movil');
+  assert.ok(/\.topbar \.ghost \{ color: var\(--rail-ink\)/.test(mobile), 'iconos con la tinta del carril');
+  for (const name of ['base.css', 'layout.css', 'components.css', 'identity.css']) assert.ok(!/backdrop-filter/.test(read(name)), name + ' sin vidrio');
+});
+
+// 1.0.8 (D113): la seccion abierta del carril se une a la pagina; si los colores difieren, la pestana queda suelta.
+test('la pestana activa del carril tiene el color de la pagina (salvo alto contraste, que la marca en amarillo)', () => {
+  for (const theme of THEMES) {
+    const p = palette(theme.id);
+    if (theme.id === 'contraste') assert.equal(p.get('--rail-active-bg'), '#ffd400');
+    else assert.equal(p.get('--rail-active-bg'), p.get('--bg'), theme.id);
+    assert.ok(contrast(p.get('--rail-active-bg')!, p.get('--rail-bg')!) >= (theme.id === 'oscuro' ? 1.15 : 3), theme.id + ': la pestana se distingue del carril');
+  }
+});
+
+test('la figura de cada tipo de registro se distingue sobre papel y sobre la pagina', () => {
+  for (const theme of THEMES) for (const kind of ['com', 'sol', 'req', 'cas', 'flujo']) for (const surface of ['--surface', '--bg'])
+    assert.ok(contrast(palette(theme.id).get(`--kind-${kind}-dot`)!, palette(theme.id).get(surface)!) >= 3, `${theme.id}: ${kind} sobre ${surface}`);
 });

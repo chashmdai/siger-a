@@ -35,7 +35,7 @@ function AuthFrame({children, loginLayout = false}: {children: ReactNode; loginL
     <footer className="auth-foot">
       <ThemePicker variant="swatches"/>
       {loginLayout && <div className="auth-credit">
-        <img src={nexbyteLogo} alt="" width={1254} height={1254}/>
+        <img src={nexbyteLogo} alt="" width={192} height={192}/>
         <p><span>Desarrollado por</span><strong>Nexbyte</strong><span>Ingeniería de software</span></p>
       </div>}
     </footer>

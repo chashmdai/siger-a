@@ -3,7 +3,7 @@ import type {ReactNode} from 'react';
 import type {Row} from '../../lib/rows';
 import {bool, list, number, obj, text, when} from '../../lib/rows';
 import {headAt} from '../../lib/access';
-import {caseScopeOptions, casePersonOptions, nameOf, scopeOf, scopeRow} from '../../lib/catalog';
+import {caseScopeOptions, casePersonOptions, nameOf, scopeLabel, scopeName, scopeRow} from '../../lib/catalog';
 import {choose, decision, matter, objective, reason, reqMatter} from '../../lib/fields';
 import {COMPLEXITY_LABELS, FLOW_LABELS, humanize, labeled, MATTER_LABELS} from '../../lib/labels';
 import type {Context} from '../../app/context';
@@ -13,6 +13,7 @@ import {Table} from '../../components/Table';
 import {Icon} from '../../components/Icon';
 import {EmptyState, Facts, Panel} from '../../components/Primitives';
 import Attention from '../attention/Attention';
+import {handoffAction} from '../attention/Handoffs';
 import {ClosureStatus} from './ClosureStatus';
 import {Files} from './Files';
 import {Notes} from './Notes';
@@ -93,7 +94,13 @@ export function RequirementDetail({r, ctx}: {r: Row; ctx: Context}) {
   const pending = pendingReopenings(r);
   // Acciones con las mismas condiciones y dialogos de 0.9.3; la banda solo decide donde se muestran (decisionModel).
   const closeEnabled = bool(r, 'can_close') || closing.enabled;
+  // Entrega de atencion por recibir: con las mismas facultades por entrega que calcula el servidor (Handoffs.tsx).
+  const info = obj(r, 'attention'), receivable = list(info, 'handoffs').find(h => bool(h, 'can_receive')), withdrawable = list(info, 'handoffs').find(h => bool(h, 'can_withdraw'));
+  const handoff = receivable ?? withdrawable;
   const acts: Record<string, Act | undefined> = {
+    RECEIVE: receivable ? {label: 'Recibir y continuar', icon: 'check', run: () => ctx.act(handoffAction(r, receivable, 'RECIBIDA'))} : undefined,
+    RETURN_HANDOFF: receivable ? {label: 'Devolver', icon: 'arrowLeft', run: () => ctx.act(handoffAction(r, receivable, 'DEVUELTA'))} : undefined,
+    WITHDRAW_HANDOFF: withdrawable ? {label: 'Retirar la entrega', icon: 'arrowLeft', run: () => ctx.act(handoffAction(r, withdrawable, 'RETIRADA'))} : undefined,
     OPEN_CASE: !closed && head ? {label: 'Abrir Caso', icon: 'briefcase', run: openCase} : undefined,
     CLASSIFY: !closed && head ? {label: r.complexity ? 'Cambiar complejidad' : 'Clasificar complejidad', icon: 'layers', run: classify} : undefined,
     MATTER: !closed && head && regional ? {label: 'Materia', icon: 'edit', run: setMatter} : undefined,
@@ -106,11 +113,12 @@ export function RequirementDetail({r, ctx}: {r: Row; ctx: Context}) {
     CLOSURE_PROPOSAL: closed && proposal ? {label: 'Generar propuesta de cierre de requerimiento', icon: 'file', run: () => setProposalOpen(true)} : undefined,
     REACTIVATE: closed && head ? {label: 'Reactivar Requerimiento', icon: 'refresh', run: () => choice('Reactivar Requerimiento', 'REOPEN_DIRECT', [reason], 'El Requerimiento vuelve a quedar abierto. Sus Casos conservan su estado.')} : undefined,
     RATIFY: head && r.previous_attention_user != null ? {label: 'Ratificar encargo anterior', icon: 'check', run: () => choice('Ratificar encargo de atención', 'REQ_RATIFY_ATTENTION',
-      [reason], `Se restituye el encargo de atención sin Caso a ${nameOf(ctx.catalog, r.previous_attention_user)} (${scopeOf(ctx.catalog, r.previous_attention_scope)}).`)} : undefined,
+      [reason], `Se restituye el encargo de atención sin Caso a ${nameOf(ctx.catalog, r.previous_attention_user)} (${scopeName(ctx.catalog, r.previous_attention_scope)}).`)} : undefined,
   };
   const decisionFor = resolve(reqPlan(r, availableOf(acts), {
     closeEnabled, complexity: r.complexity ? humanize(r.complexity, COMPLEXITY_LABELS).toLocaleLowerCase('es-CL') : undefined,
-    ratifyText: r.previous_attention_user != null ? `Restituye el encargo de atención sin Caso a ${nameOf(ctx.catalog, r.previous_attention_user)} (${scopeOf(ctx.catalog, r.previous_attention_scope)}).` : undefined,
+    ratifyText: r.previous_attention_user != null ? `Restituye el encargo de atención sin Caso a ${nameOf(ctx.catalog, r.previous_attention_user)} (${scopeName(ctx.catalog, r.previous_attention_scope)}).` : undefined,
+    handoff: handoff ? {from: nameOf(ctx.catalog, handoff.sent_by), to: handoff.target_user ? nameOf(ctx.catalog, handoff.target_user) : scopeName(ctx.catalog, handoff.target_scope), at: when(handoff.sent_ms), reason: text(handoff, 'reason')} : undefined,
     closedSummary: closed ? [when(r.closed_ms), nameOf(ctx.catalog, r.closed_by)].filter(Boolean).join(' · ') : undefined,
   }), acts, 'decision-req-' + number(r, 'id'));
 
@@ -123,16 +131,14 @@ export function RequirementDetail({r, ctx}: {r: Row; ctx: Context}) {
         </button>;
       })}</div>
     </Callout>}
-    {hasAttention && !preview && <Attention key={String(r.id) + ':' + String(r.revision)} ctx={ctx} row={r}/>}
-    <DetailGrid
+    <DetailGrid band={<DecisionBand d={decisionFor}/>} top={hasAttention && <Attention key={String(r.id) + ':' + String(r.revision)} ctx={ctx} row={r}/>}
       main={<>
-        <DecisionBand d={decisionFor}/>
         <Panel flush title="Casos del Requerimiento" icon="briefcase" count={list(r, 'case_rows').length}>
           {list(r, 'case_rows').length === 0 ? <EmptyState compact icon="briefcase" title={head ? "Este REQ aún no tiene Casos" : "Sin Casos visibles"}>{head && !closed ? 'Si requiere seguimiento, abre un Caso y asigna a un profesional del área.' : 'La jefatura principal abre un Caso cuando se requiere seguimiento.'}</EmptyState>
             : <div className="panel-table"><Table rows={list(r, 'case_rows')} open={c => {if (bool(c, 'readable')) ctx.go('CAS', number(c, 'id'));}} columns={[
               {name: 'Caso', render: c => bool(c, 'readable') ? <span className="ref-cell"><Kind kind="CAS"/><button className="link folio" onClick={() => ctx.go('CAS', number(c, 'id'))}>{text(c, 'folio')}</button></span> : <span className="folio">{text(c, 'folio')}</span>},
               {name: 'Estado', render: c => <Status value={c.state}/>},
-              {name: 'Ámbito', render: c => <span className="scope-code">{scopeOf(ctx.catalog, c.scope_id)}</span>},
+              {name: 'Ámbito', render: c => <span className="cell-scope">{scopeName(ctx.catalog, c.scope_id)}</span>},
               {name: 'Objetivo autorizado', render: c => text(c, 'objective') || <span className="muted">Solo estado de coordinación</span>},
             ]}/></div>}
         </Panel>
@@ -162,8 +168,8 @@ export function RequirementDetail({r, ctx}: {r: Row; ctx: Context}) {
       side={<>
         <Panel title="Datos del REQ" icon="folder">
           <Facts stacked items={[
-            ['Jefatura principal', scopeOf(ctx.catalog, r.principal_scope)],
-            ['Área sugerida', r.requested_area_scope ? scopeOf(ctx.catalog, r.requested_area_scope) : 'Sin área específica'],
+            ['Jefatura principal', scopeLabel(ctx.catalog, r.principal_scope)],
+            ['Área sugerida', r.requested_area_scope ? scopeLabel(ctx.catalog, r.requested_area_scope) : 'Sin área específica'],
             ['Complejidad', r.complexity ? <Status value={r.complexity}/> : <span className="muted">Sin clasificar (no equivale a baja)</span>],
             ...(regional ? [['Materia', r.matter ? humanize(r.matter, MATTER_LABELS) : <span className="muted">Sin materia registrada</span>] as [string, ReactNode]] : []),
             ['Casos abiertos', <span className="count">{`${text(r, 'open_cases') || 0} de ${text(r, 'total_cases') || 0}`}</span>],

@@ -48,7 +48,7 @@ export function ComDetail({r, ctx}: {r: Row; ctx: Context}) {
     ASSUME: bool(r, 'can_assume') ? {label: 'Asumir como jefatura', icon: 'check', run: assume} : undefined,
     DISCARD: bool(r, 'can_discard') ? {label: 'Desestimar ingreso', icon: 'close', danger: true, hint: 'Inválido o duplicado; el original se conserva.', run: discard} : undefined,
   };
-  const decisionFor = resolve(comPlan(availableOf(acts)), acts, 'decision-com-' + number(r, 'id'));
+  const decisionFor = resolve(comPlan(availableOf(acts), text(r, 'state')), acts, 'decision-com-' + number(r, 'id'));
   const restrictions = text(r, 'contact_restrictions');
   const continuity = list(r, 'solicitations').length + list(r, 'requirements').length + list(r, 'links').length;
   const empty = emptyContinuity(r);
@@ -58,9 +58,8 @@ export function ComDetail({r, ctx}: {r: Row; ctx: Context}) {
   const hasIntake = Object.keys(obj(r, 'intake')).length > 0;
   const presenter = list(external, 'persons').find(p => text(p, 'person_role') === 'PRESENTADOR') ?? {};
   const identitySource = text(presenter, 'run_number') && bool(presenter, 'run_valid') ? humanize(presenter.run_source, SOURCE_LABELS) : text(presenter, 'foreign_document_number') ? 'Documento extranjero declarado' : '';
-  return <DetailGrid
+  return <DetailGrid band={<DecisionBand d={decisionFor}/>}
     main={<>
-      <DecisionBand d={decisionFor}/>
       <AntecedentReference reference={obj(r, 'antecedent')}/>
       <Panel title="Relato original" icon="message" description="Tal como se registró al recibirlo.">
         <p className="preserve reading">{text(r, 'body') || (isExternal ? 'El tipo de presentación no incluye un relato.' : 'Sin relato registrado.')}</p>

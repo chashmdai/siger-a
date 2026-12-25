@@ -6,6 +6,11 @@ import {useExit} from '../components/useExit';
 import type {MenuGroup} from './menu';
 import {openSearch, paletteEntry} from '../features/search/searchModel';
 import {boardEntries, openBoardSearch} from '../features/worklist/boardSearch';
+import type {User} from '../lib/access';
+import {tasksFor} from '../lib/tasks';
+import {mayLeave} from '../lib/useLeaveGuard';
+import {KIND_LABELS} from '../lib/labels';
+import {forgetBoard, recentRecords} from './continuityModel';
 
 type Entry = {id: string; section: string; label: string; hint?: string; icon: IconName; route: string; run?: () => void; aliases?: string[]};
 
@@ -17,7 +22,7 @@ const normalize = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLo
  * exacto abre su ficha desde esa vista. La busqueda en bandejas usa el alcance autorizado de la sesion y, como el
  * buscador, deja el texto en la pestana y abre la bandeja sin el texto en la ruta (G08c).
  */
-export function CommandPalette({groups, canSearch, close}: {groups: MenuGroup[]; canSearch: boolean; close: () => void}) {
+export function CommandPalette({user, groups, canSearch, close}: {user: User; groups: MenuGroup[]; canSearch: boolean; close: () => void}) {
   const ref = useRef<HTMLDialogElement>(null);
   const [query, setQuery] = useState(''), [selected, setSelected] = useState(0);
   const [leaving, exit] = useExit(close, 120);
@@ -34,21 +39,29 @@ export function CommandPalette({groups, canSearch, close}: {groups: MenuGroup[];
     // Tambien por el nombre anterior de la vista (aliases, D104).
     const pages: Entry[] = groups.flatMap(g => g.items.map(i => ({id: 'go:' + i.path, section: g.title, label: i.label, hint: i.hint, icon: i.icon, route: i.path, aliases: i.aliases})))
       .filter(e => !q || normalize(e.label + ' ' + (e.hint ?? '') + ' ' + e.section + ' ' + (e.aliases ?? []).join(' ')).includes(q));
+    if (!q || 'guia ayuda como manual aprender estados'.includes(q)) pages.push({id: 'go:guia', section: 'Ayuda', label: 'Guía de SIGER', hint: 'Recorrido, tareas paso a paso y estados', icon: 'lightbulb', route: 'guia'});
+    // Tareas dichas con las palabras de quien las busca («cerrar», «oficio», «reemplazo»); solo al escribir.
+    const words = q.split(/\s+/).filter(Boolean);
+    const tasks: Entry[] = !q || /\d/.test(q) ? [] : tasksFor(user, available).filter(t => {const all = normalize(t.label + ' ' + t.hint + ' ' + (t.words ?? '')); return words.every(w => all.includes(w));})
+      .map(t => ({id: 'task:' + t.id, section: 'Quiero…', label: t.label, hint: t.hint, icon: t.icon, route: t.route}));
+    // Fichas vistas en esta sesion (solo en memoria).
+    const recents: Entry[] = recentRecords().filter(r => !q || normalize(r.label + ' ' + r.title).includes(q)).slice(0, q ? 4 : 5)
+      .map(r => ({id: `recent:${r.kind}/${r.id}`, section: 'Vistos recientemente', label: r.title || r.label, hint: `${KIND_LABELS[r.kind]} · ${r.label}`, icon: 'history', route: `${r.kind}/${r.id}`}));
     const searches: Entry[] = boardEntries(query, available).map(b => ({
       id: 'search:' + b.path, section: 'Buscar en bandejas', label: b.label, icon: 'search' as IconName, route: b.route, run: () => openBoardSearch(b.path, b.query),
     }));
     const person = paletteEntry(query, canSearch);
     const people: Entry[] = person && 'term' in person ? [{id: 'person', section: 'Buscador', label: person.label, icon: 'user', route: person.route, run: () => openSearch(person.term)}] : [];
     // Un folio escrito (por ejemplo REQ-...) prioriza la busqueda sobre la navegacion.
-    return [...people, ...(/\d/.test(query) ? [...searches, ...pages] : [...pages, ...searches])];
-  }, [groups, query, canSearch]);
+    return /\d/.test(query) ? [...people, ...recents, ...searches, ...pages] : [...recents, ...tasks, ...pages, ...people, ...searches];
+  }, [user, groups, query, canSearch]);
   const shortHint = (() => {const p = paletteEntry(query, canSearch); return p && 'hint' in p ? p.hint : '';})();
 
   const current = Math.min(selected, Math.max(0, entries.length - 1));
   function choose(e?: Entry) {
-    if (!e) return;
+    if (!e || !mayLeave()) return;
     if (e.run) e.run();
-    else location.hash = e.route;
+    else {if (e.id.startsWith('go:') || e.id.startsWith('task:')) forgetBoard(e.route.split('?')[0]); location.hash = e.route;}
     exit();
   }
   function keys(e: KeyboardEvent) {
@@ -65,7 +78,7 @@ export function CommandPalette({groups, canSearch, close}: {groups: MenuGroup[];
       <Icon name="search"/>
       <input autoFocus role="combobox" aria-expanded="true" aria-controls="palette-list" aria-activedescendant={entries.length ? 'palette-' + current : undefined}
         autoComplete="off" spellCheck={false} aria-label={canSearch ? 'Escribe una pantalla, un RUN, un nombre o un folio' : 'Escribe una pantalla, un folio o un texto'}
-        placeholder={canSearch ? 'Escribe una pantalla, un RUN, un nombre o un folio…' : 'Escribe una pantalla, un folio o un texto…'} value={query}
+        placeholder={canSearch ? 'Una persona, un folio, una pantalla o qué necesitas hacer' : 'Una pantalla o qué necesitas hacer'} value={query}
         onChange={e => {setQuery(e.target.value); setSelected(0);}} onKeyDown={keys}/>
       <kbd>Esc</kbd>
     </div>

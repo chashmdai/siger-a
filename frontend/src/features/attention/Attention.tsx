@@ -5,7 +5,7 @@ import type {Result} from '../../lib/api';
 import type {Row} from '../../lib/rows';
 import {bool, list, localTime, number, obj, text, when} from '../../lib/rows';
 import {attentionScopes, intakeScopes, resolveScope} from '../../lib/registration';
-import {nameOf, scopeOf, scopes} from '../../lib/catalog';
+import {nameOf, scopeName, scopes} from '../../lib/catalog';
 import {CHANNELS} from '../../lib/fields';
 import {CHANNEL_LABELS, labeled} from '../../lib/labels';
 import type {Context} from '../../app/context';
@@ -31,6 +31,7 @@ import {changeSummaryText, statCodes, withCodeLabels} from '../../lib/person/per
 import {StatFields} from '../../components/StatFields';
 import type {StatBlock} from '../detail/characterizationModel.ts';
 import {newRecordVars, specials, statLists, statPayload, statProblems} from '../detail/characterizationModel.ts';
+import {useLeaveGuard} from '../../lib/useLeaveGuard';
 import {rightsAnchor} from '../../components/RightsPanel';
 import {correctedOrigin} from '../../lib/regions';
 
@@ -70,25 +71,7 @@ export default function Attention({ctx, row, completed}: {ctx: Context; row?: Ro
   // El primer ambito resuelto queda fijado: una recarga del catalogo no lo cambia sin aviso (si deja de ser elegible, queda por elegir).
   useEffect(() => {if (isNew && !scopeChoice && scope) setScope(scope);}, [isNew, scopeChoice, scope]);
 
-  // Proteccion de cambios sin guardar: cierre de pestana, navegacion interna y enlaces.
-  useEffect(() => {
-    if (!dirty && !uncertain && !busy) return;
-    const warn = (e: BeforeUnloadEvent) => {e.preventDefault(); e.returnValue = '';};
-    const allow = () => !busy && !uncertain && confirm('Hay cambios sin guardar. ¿Salir de esta pantalla y descartarlos?');
-    const guard = (e: Event) => {if (!allow()) e.preventDefault();};
-    const click = (e: MouseEvent) => {
-      const link = (e.target as Element).closest?.('a[href]');
-      if (link && link.getAttribute('href')?.startsWith('#') && link.getAttribute('href') !== location.hash && link.getAttribute('href') !== '#contenido' && !allow()) {e.preventDefault(); e.stopPropagation();}
-    };
-    window.addEventListener('beforeunload', warn);
-    window.addEventListener('siger-before-navigation', guard);
-    document.addEventListener('click', click, true);
-    return () => {
-      window.removeEventListener('beforeunload', warn);
-      window.removeEventListener('siger-before-navigation', guard);
-      document.removeEventListener('click', click, true);
-    };
-  }, [dirty, uncertain, busy]);
+  useLeaveGuard(dirty, uncertain || busy);
 
   const change = (key: string, value: string) => {setForm(old => ({...old, [key]: value})); setDirty(true);};
   const setPeople = (update: (people: Person[]) => Person[]) => {setForm(old => ({...old, people: update(old.people)})); setDirty(true);};
@@ -170,7 +153,7 @@ export default function Attention({ctx, row, completed}: {ctx: Context; row?: Ro
     <p>Registraste el ingreso. La ficha complementada queda disponible solo para quienes tienen actualmente su atención o gestión a cargo.</p>
     <dl className="attention-context">
       <div><dt>Encargo actual</dt><dd>{nameOf(ctx.catalog, row?.attention_user)}</dd></div>
-      <div><dt>Jefatura principal</dt><dd>{scopeOf(ctx.catalog, row?.principal_scope)}</dd></div>
+      <div><dt>Jefatura principal</dt><dd>{scopeName(ctx.catalog, row?.principal_scope)}</dd></div>
     </dl>
     <Handoffs info={info} row={row!} ctx={ctx}/>
   </Panel>;
@@ -184,7 +167,7 @@ export default function Attention({ctx, row, completed}: {ctx: Context; row?: Ro
   </section>;
 
   // Contexto del ingreso (0.9.4): sus valores por omision (tu ambito, ahora, presencial) se ven en una linea y se cambian al abrirla.
-  const contextSummary = [CHANNEL_LABELS[channel] ?? channel, scope ? scopeOf(ctx.catalog, Number(scope)) : 'ámbito por elegir', received ? when(new Date(received).getTime()) : 'sin fecha'].join(' · ');
+  const contextSummary = [CHANNEL_LABELS[channel] ?? channel, scope ? scopeName(ctx.catalog, Number(scope)) : 'ámbito por elegir', received ? when(new Date(received).getTime()) : 'sin fecha'].join(' · ');
   const intakeContext = isNew ? <Fold title="Contexto del ingreso" icon="inbox" hint={contextSummary.replace(/\.$/, '') + '. Cámbialo si no corresponde.'} open={contextOpen || scope === ''}>
     <FormSection title="Contexto del ingreso" icon="inbox" lead="La identidad y las facultades de quien registra provienen de su sesión; no se elige un rol para obtener permisos.">
     <div className="form-grid">
@@ -196,13 +179,15 @@ export default function Attention({ctx, row, completed}: {ctx: Context; row?: Ro
   </FormSection></Fold> : undefined;
   const locked = busy || uncertain;
   const motiveReady = String(form.motive).trim() !== '';
-  const next = NEXT_STEP[text(info, 'state')];
+  // Quien puede decidir la entrega ya lo ve en la banda de la ficha: no se repite aqui.
+  const deciding = list(info, 'handoffs').some(h => bool(h, 'can_receive') || bool(h, 'can_withdraw'));
+  const next = text(info, 'state') === 'PENDIENTE_RECEPCION' && deciding ? undefined : NEXT_STEP[text(info, 'state')];
   // D21: la region registrada se muestra solo si una version posterior la corrigio (el servidor lo decide).
   const originFix = correctedOrigin(obj(info, 'origin_region'), list(ctx.catalog, 'regions').map(r => ({code: text(r, 'code'), name: text(r, 'name')})));
 
   return <section className={'attention' + (isNew ? ' attention-new' : '')}>
     {isNew && <PageHeader help="atencion" title="Atención directa"
-      lead="Primer contacto atendido en el momento, presencial, por teléfono u otro canal. Registra lo esencial ahora y completa el resto cuando esté disponible. Al guardar se crean la Comunicación (COM) y el Requerimiento (REQ), sin Solicitud ni Caso automático."/>}
+      lead="Basta el motivo para comenzar; lo demás se completa cuando se sepa. Al registrar nacen la Comunicación y el Requerimiento."/>}
     {!editing ? <section className="panel attention-record">
       <div className="attention-record-head">
         <div>
@@ -214,8 +199,8 @@ export default function Attention({ctx, row, completed}: {ctx: Context; row?: Ro
       </div>
       <dl className="attention-context">
         <div><dt>A cargo de</dt><dd>{nameOf(ctx.catalog, row?.attention_user)}</dd></div>
-        <div><dt>Ámbito de atención</dt><dd>{scopeOf(ctx.catalog, row?.attention_scope)}</dd></div>
-        <div><dt>Jefatura principal</dt><dd>{scopeOf(ctx.catalog, row?.principal_scope)}</dd></div>
+        <div><dt>Ámbito de atención</dt><dd>{scopeName(ctx.catalog, row?.attention_scope)}</dd></div>
+        <div><dt>Jefatura principal</dt><dd>{scopeName(ctx.catalog, row?.principal_scope)}</dd></div>
         {originFix && <div><dt>Región de origen registrada</dt><dd>{originFix.registered}<small className="structure-sub muted">Vigente en la ficha: {originFix.current}. Los reportes usan la registrada.</small></dd></div>}
       </dl>
       {next && <Callout tone={next[0]} title={next[1]}>{next[2]}</Callout>}

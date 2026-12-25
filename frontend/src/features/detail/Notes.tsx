@@ -39,7 +39,7 @@ export function Notes({row, ctx, editable, action, rightsKind}: {row: Row; ctx: 
   };
   const notes = list(row, 'notes');
   return <Panel title="Actuaciones" icon="file" count={notes.length} description="Gestiones efectivamente realizadas. Rectificar agrega una constancia nueva; la original se conserva."
-    actions={<>{action}{rightsKind && <button className="sm" onClick={toRights}><Icon name="down" size={16}/>Ir a Derechos y contexto</button>}</>}>
+    actions={<>{action}{rightsKind && <button className="ghost sm" onClick={toRights}><Icon name="down" size={16}/>Ir a Derechos y contexto</button>}</>}>
     {notes.length === 0 ? <EmptyState compact icon="file" title="Sin actuaciones visibles">Las actuaciones registradas aparecerán aquí en orden.</EmptyState> : <ol className="timeline">
       {notes.map(n => <li key={number(n, 'id')} className={bool(n, 'reserved') ? 'reserved' : undefined}>
         <div className="timeline-head">
@@ -52,7 +52,7 @@ export function Notes({row, ctx, editable, action, rightsKind}: {row: Row; ctx: 
         {list(n, 'institutions').length > 0 && <p className="timeline-meta">Instituciones: {list(n, 'institutions').map(i => [text(i, 'name'), codeLabel(statCodes(ctx.catalog).institution, text(i, 'type_code')), text(i, 'role'), i.region_code ? regionName(text(i, 'region_code')) : ''].filter(Boolean).join(', ')).join(' · ')}</p>}
         {n.correction_reason ? <p className="timeline-meta">Fundamento de la rectificación: {text(n, 'correction_reason')}</p> : null}
         {editable && (number(n, 'author_id') === ctx.user.id || bool(row, 'can_head')) && <div className="timeline-actions">
-          <button className="sm" onClick={() => rectify(n)}><Icon name="edit" size={16}/>Rectificar</button>
+          <button className="ghost sm" onClick={() => rectify(n)}><Icon name="edit" size={16}/>Rectificar</button>
         </div>}
       </li>)}
     </ol>}

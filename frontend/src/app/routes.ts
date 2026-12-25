@@ -23,7 +23,9 @@ export function parseRoute(route: string) {
   const [kind, id] = path.split('/');
   const params = new URLSearchParams(search ?? '');
   if (path === 'atenciones') return {view: 'req', filter: ATTENTION_FILTERS[params.get('filter') ?? ''] ?? '', isDetail: false, kind: 'req', id: undefined};
-  return {view: path, filter: params.get('filter') ?? '', isDetail: path.includes('/'), kind, id};
+  // Una ruta con «/» que no es una ficha abre su pantalla (o Inicio), nunca una carga sin fin.
+  const isDetail = DETAIL_KINDS.includes(kind) && id !== undefined;
+  return {view: isDetail ? path : kind, filter: params.get('filter') ?? '', isDetail, kind, id};
 }
 
 /**

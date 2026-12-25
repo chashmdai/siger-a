@@ -1,4 +1,5 @@
-import {useEffect, useState} from 'react';
+import {useState} from 'react';
+import {useRemote} from '../../lib/useRemote';
 import {request} from '../../lib/api';
 import type {Row} from '../../lib/rows';
 import {list, text} from '../../lib/rows';
@@ -15,17 +16,12 @@ import {displayDay, holidaysOf, inYear, missingYears, onWeekend, scopeLabel, wee
  * Calendario habil (G09, solo TI): feriados nacionales y regionales que descuentan los dias habiles de los reportes.
  * Agregar uno, importar varios (todo o nada) y retirar, siempre con fundamento. El servidor valida y audita.
  */
-export default function Calendar({ctx}: {ctx: Context}) {
-  const [data, setData] = useState<Row | null>(null), [error, setError] = useState('');
+export default function Calendar({ctx, version = 0}: {ctx: Context; version?: number}) {
+  const {data, error} = useRemote('calendario', version, signal => request('/calendar', {signal}));
   const [year, setYear] = useState<number | null>(null);
-  useEffect(() => {
-    let live = true;
-    void request('/calendar').then(r => {if (live) setData(r);}).catch(e => {if (live) setError(e.message);});
-    return () => {live = false;};
-  }, []);
   const regions = list(ctx.catalog, 'regions').map(r => ({code: text(r, 'code'), name: text(r, 'name')}));
 
-  if (error) return <ErrorMessage>{error}</ErrorMessage>;
+  if (error && !data) return <ErrorMessage>{error}</ErrorMessage>;
   if (!data) return <div aria-busy="true" aria-label="Cargando calendario"><Skeleton title lines={4}/></div>;
   const today = text(data, 'today');
   const holidays = holidaysOf(list(data, 'holidays'));

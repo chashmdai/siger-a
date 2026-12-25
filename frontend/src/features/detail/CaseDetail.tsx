@@ -1,6 +1,6 @@
 import type {Row} from '../../lib/rows';
 import {bool, list, number, obj, text, when} from '../../lib/rows';
-import {nameOf, scopeOf} from '../../lib/catalog';
+import {nameOf, scopeLabel} from '../../lib/catalog';
 import {choose, fixedSelect, matter, person, reason} from '../../lib/fields';
 import {humanize, initials, MATTER_LABELS} from '../../lib/labels';
 import type {Context} from '../../app/context';
@@ -76,12 +76,11 @@ export function CaseDetail({r, ctx}: {r: Row; ctx: Context}) {
   const closedSummary = closed ? [humanize(r.closure_mode), when(r.closed_ms), nameOf(ctx.catalog, r.closed_by)].filter(Boolean).join(' · ') : undefined;
   const decisionFor = resolve(casePlan(r, availableOf(acts), {closedSummary, requestBlockers: acts.REQUEST_CLOSE?.disabled ? requestBlockers : []}), acts, 'decision-cas-' + id);
 
-  return <DetailGrid
+  return <DetailGrid band={<DecisionBand d={decisionFor}/>}
     main={<>
       {!write && !bool(r, 'institutional_read') && !bool(r, 'regional_supervision_read') && !bool(r, 'matter_read') && <Callout tone="neutral">Consulta autorizada. Poder leer no concede facultad de gestionar, reasignar ni cerrar.</Callout>}
       {bool(r, 'own_substitution') && !closed && <Callout tone="warn">Ejerces subrogancia sobre tu propio Caso: puedes solicitar el término, pero no autoconfirmarlo. La revisión excepcional por un tercero aún no está disponible.</Callout>}
       {bool(r, 'own_substitution_authorized') && !closed && <Callout tone="info">Ejerces subrogancia con autorización expresa de autocierre (acto institucional registrado). El cierre queda auditado bajo la modalidad «Subrogancia autorizada»; las reaperturas mantienen revisión titular.</Callout>}
-      <DecisionBand d={decisionFor}/>
       <Notes row={r} ctx={ctx} editable={!closed && write} rightsKind={Object.keys(obj(r, 'rights')).length ? 'CAS' : undefined}/>
       <Panel title="Agenda del Caso" icon="tasks" count={tasks.length}
         description="Recordatorios del equipo. Completar una tarea no registra una actuación.">
@@ -94,7 +93,7 @@ export function CaseDetail({r, ctx}: {r: Row; ctx: Context}) {
       <Panel title="Datos del Caso" icon="briefcase">
         <Facts stacked items={[
           ['Requerimiento', <button className="link folio" onClick={() => ctx.go('REQ', number(r, 'requirement_id'))}>{text(r, 'req_folio')}</button>],
-          ['Ámbito', scopeOf(ctx.catalog, r.scope_id)],
+          ['Ámbito', scopeLabel(ctx.catalog, r.scope_id)],
           ['Responsable', nameOf(ctx.catalog, r.responsible_id)],
           ['Complejidad del REQ', r.req_complexity ? <Status value={r.req_complexity}/> : ''],
           ['Materia', humanize(r.matter, MATTER_LABELS)],

@@ -64,8 +64,8 @@ test('cola "Ingresos por distribuir": misma lista y orden, con la marca en cada 
   assert.deepEqual([...html.matchAll(/<span class="folio">(COM-[0-9-]+)<\/span>/g)].map(m => m[1]), ['COM-2026-000009', 'COM-2026-000008', 'COM-2026-000007']);
   assert.match(html, new RegExp(esc('COM-2026-000009</span><span class="region-mark region-mark-regional" title="Maule - atiende Sede O\'Higgins">').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
   assert.match(html, /COM-2026-000008<\/span><span class="region-mark region-mark-risk region-mark-breathing"/);
-  // 0.9.4: tras el folio va el nombre de la cola; sin región y sin riesgo no hay marca entre ambos.
-  assert.match(html, /COM-2026-000007<\/span><span class="chip">/, 'sin región y sin riesgo, sin marca');
+  // 1.0.8: tras el folio va el ámbito; sin región y sin riesgo no hay marca entre ambos.
+  assert.match(html, /COM-2026-000007<\/span><span class="work-item-scope">/, 'sin región y sin riesgo, sin marca');
   // Otra cola no lleva marca.
   const sol = renderToStaticMarkup(createElement(dashboard.Queue, {ctx, queue: {title: 'Solicitudes', route: 'sol', filter: 'pending', page: {items: [com(9, '07', true, true)], total: 1}}}));
   assert.doesNotMatch(sol, /region-mark/);

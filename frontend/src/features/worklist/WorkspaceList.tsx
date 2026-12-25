@@ -3,14 +3,15 @@ import {command, denied, postJson, request} from '../../lib/api';
 import {sessionStore} from '../../lib/tabStore';
 import {BOARD_SEARCH_EVENT, readBoardQuery, saveBoardQuery} from './boardSearch';
 import type {Row} from '../../lib/rows';
-import {list, number, text, when} from '../../lib/rows';
-import {nameOf, scopeOf, scopes} from '../../lib/catalog';
+import {list, number, text, when, whenShort} from '../../lib/rows';
+import {nameOf, scopeName, scopeOf, scopes} from '../../lib/catalog';
 import {person, reason} from '../../lib/fields';
 import {canReassignPortfolio, headScopes, portfolioReviewOf, previewPayload} from './portfolioReassignModel';
 import {Callout} from '../../components/Primitives';
 import {CHANNEL_LABELS, FLOW_LABELS, humanize, KIND_LABELS} from '../../lib/labels';
 import type {Context} from '../../app/context';
-import {BOARD_DETAIL, DETAIL_KINDS, reopeningRoute} from '../../app/routes';
+import {BOARD_DETAIL, boardRoute, DETAIL_KINDS, reopeningRoute} from '../../app/routes';
+import {boardView, saveBoardView, setTrail} from '../../app/continuityModel';
 import {has} from '../../lib/access';
 import {Table} from '../../components/Table';
 import type {Column, Sort} from '../../components/Table';
@@ -26,9 +27,9 @@ import {noticeText, openNotice, readAllPlan} from './noticeModel';
 
 type Board = {title: string; lead: string; icon: IconName; empty: string};
 const BOARDS: Record<string, Board> = {
-  com: {title: 'Comunicaciones', icon: 'mail', lead: 'Todo lo recibido, tal como se registró. Las que están por distribuir esperan su clasificación.', empty: 'No hay comunicaciones para este filtro.'},
+  com: {title: 'Comunicaciones', icon: 'mail', lead: 'Todo lo recibido, tal como se registró. Las que están por distribuir esperan su destino.', empty: 'No hay comunicaciones para este filtro.'},
   sol: {title: 'Solicitudes', icon: 'send', lead: 'Encargos a una jefatura. Al asumir una Solicitud nace su Requerimiento.', empty: 'No hay solicitudes para este filtro.'},
-  req: {title: 'Requerimientos', icon: 'folder', lead: 'Lo que la Defensoría asumió, también desde una atención directa. Un Requerimiento puede tener varios Casos y su jefatura principal lo cierra de forma expresa.', empty: 'No hay requerimientos para este filtro.'},
+  req: {title: 'Requerimientos', icon: 'folder', lead: 'Lo que la Defensoría asumió, por Solicitud o atención directa. Puede tener varios Casos.', empty: 'No hay requerimientos para este filtro.'},
   cas: {title: 'Casos', icon: 'briefcase', lead: 'Líneas de gestión profesional dentro de un Requerimiento. Las tareas pendientes impiden el cierre.', empty: 'No hay Casos para este filtro.'},
   flujos: {title: 'Colaboraciones y traslados', icon: 'flow', lead: 'Colaboraciones, derivaciones y transferencias entre unidades, y su decisión.', empty: 'No hay peticiones entre unidades para este filtro.'},
   tareas: {title: 'Mis tareas', icon: 'tasks', lead: 'Recordatorios de los Casos en que participas. Una tarea pendiente impide cerrar su Caso.', empty: 'No tienes tareas para este filtro.'},
@@ -38,12 +39,23 @@ const BOARDS: Record<string, Board> = {
 const FILTERS: Record<string, [string, string][]> = {
   com: [['all', 'Todas'], ['pending', 'Por distribuir'], ['mine', 'Mis ingresos'], ['stat_pending', 'Con datos estadísticos pendientes']],
   sol: [['all', 'Todas'], ['pending', 'Por asumir'], ['returned', 'Devueltas a Distribución'], ['stat_pending', 'Con datos estadísticos pendientes']],
-  req: [['all', 'Todos'], ['open', 'Abiertos'], ['closed', 'Cerrados'], ['without_case', 'Abiertos sin Caso'], ['mine', 'A mi cargo'], ['incoming', 'Por recibir'], ['outgoing', 'Entregas enviadas'], ['followup', 'Seguimiento por asignar'], ['ready', 'Sin bloqueos para cierre'], ['reopenings', 'Solicitudes de continuidad'], ['stat_pending', 'Con datos estadísticos pendientes']],
+  req: [['all', 'Todos'], ['open', 'Abiertos'], ['closed', 'Cerrados'], ['without_case', 'Abiertos sin Caso'], ['mine', 'A mi cargo'], ['incoming', 'Por recibir'], ['outgoing', 'Entregas enviadas'], ['followup', 'Seguimiento por asignar'], ['ready', 'Pueden cerrarse'], ['reopenings', 'Solicitudes de continuidad'], ['stat_pending', 'Con datos estadísticos pendientes']],
   cas: [['all', 'Todos'], ['mine', 'Mis Casos abiertos'], ['open', 'Abiertos'], ['closed', 'Cerrados'], ['review', 'Cierres por revisar'], ['unacknowledged', 'Asignaciones sin acuse'], ['returned', 'Mis cierres devueltos']],
   flujos: [['all', 'Todos'], ['pending', 'Pendientes'], ['incoming', 'Para mi decisión'], ['outgoing', 'Solicitados por mi ámbito']],
   tareas: [['pending', 'Pendientes'], ['overdue', 'Vencidas'], ['soon', 'Próximos 7 días'], ['all', 'Incluye terminadas']],
   avisos: [['all', 'Todos'], ['unread', 'Sin leer']],
 };
+/**
+ * Filtros a la vista en cada bandeja; los demas quedan en «Más filtros». En Requerimientos dependen de quien mira: la
+ * jefatura parte por lo que debe decidir y las demas funciones, por lo que tienen a cargo.
+ */
+const PRIMARY: Record<string, string[]> = {com: ['all', 'pending', 'mine'], sol: ['all', 'pending', 'returned'], req: ['all', 'open', 'mine', 'incoming', 'closed'], cas: ['all', 'mine', 'open', 'review', 'closed']};
+const PRIMARY_HEAD: Record<string, string[]> = {...PRIMARY, req: ['all', 'open', 'without_case', 'incoming', 'ready', 'closed'], cas: ['all', 'open', 'review', 'mine', 'closed']};
+export function filterGroups(kind: string, head: boolean): {primary: [string, string][]; more: [string, string][]} {
+  const all = (FILTERS[kind] ?? []).filter(([v]) => v !== 'reopenings' || head), order = (head ? PRIMARY_HEAD : PRIMARY)[kind];
+  if (!order) return {primary: all, more: []};
+  return {primary: order.flatMap(v => all.filter(f => f[0] === v)), more: all.filter(([v]) => !order.includes(v))};
+}
 export const PAGE_SIZE = 25;
 const defaultFilter = (kind: string, initial: string) => initial || (kind === 'tareas' ? 'pending' : 'all');
 /** Bandejas con vista previa a la derecha en pantallas anchas (fichas con banda de decision). */
@@ -52,7 +64,7 @@ const PREVIEW = ['com', 'sol', 'req', 'cas', 'flujos'];
 /** Antiguedad de la fila (F1, dias habiles calculados por el servidor) con su fecha. */
 function Age({r, at}: {r: Row; at: unknown}) {
   const label = isTerminal(r.state) || isTerminal(r.req_state) ? '' : ageLabel(r.age_business_days);
-  return <span className="age-cell">{label && <strong className="age">{label}</strong>}<small className="nowrap">{when(at)}</small></span>;
+  return <span className="age-cell">{label && <strong className="age">{label}</strong>}<small className="nowrap" title={when(at)}>{whenShort(at)}</small></span>;
 }
 
 /** Asunto de la fila; sin asunto visible lo dice (la regla de lectura la aplica el servidor). */
@@ -65,14 +77,14 @@ export function columnsFor(kind: string, ctx: Context, filter = ''): Column[] {
   const target = BOARD_DETAIL[kind] ?? 'FLUJO';
   // En COM, la marca territorial y de riesgo (D23, gate T03b) va junto a la referencia.
   const reference: Column = {name: 'Referencia', sort: kind === 'flujos' ? undefined : 'folio', className: 'col-ref',
-    render: r => <span className="ref-cell"><Kind kind={target}/><button className="link folio" onClick={open(target, number(r, 'id'))}>{text(r, 'folio') || (target === 'SOL' ? 'SOL ' : 'Petición ') + number(r, 'id')}</button>{kind === 'com' && <RegionMark catalog={ctx.catalog} row={r}/>}</span>};
+    render: r => <span className="ref-cell"><Kind kind={target}/><button className="link folio" onClick={open(target, number(r, 'id'))}>{text(r, 'folio') || (target === 'SOL' ? 'Solicitud ' : 'Petición ') + number(r, 'id')}</button>{kind === 'com' && <RegionMark catalog={ctx.catalog} row={r}/>}</span>};
   const state: Column = {name: 'Estado', sort: 'state', render: r => <Status value={r.state}/>};
-  const scope = (field: string, name = 'Ámbito'): Column => ({name, sort: 'scope', render: r => <span className="cell-scope scope-code">{scopeOf(ctx.catalog, r[field])}</span>});
+  const scope = (field: string, name = 'Ámbito'): Column => ({name, sort: 'scope', render: r => <span className="cell-scope" title={scopeOf(ctx.catalog, r[field])}>{scopeName(ctx.catalog, r[field])}</span>});
   switch (kind) {
     // D77 (B02): "Distribuir" en las filas por distribuir abre el dialogo de la ficha (COM_ROUTE) sin entrar a ella. Desde
     // 0.9.4 va en su propia columna (antes, junto al estado) para no duplicar el alto de la fila.
     case 'com': return [reference,
-      {name: 'Asunto', sort: 'subject', render: r => <><Subject value={text(r, 'subject')}/><small className="cell-meta">{humanize(r.channel, CHANNEL_LABELS)} · {scopeOf(ctx.catalog, r.origin_scope)}</small></>},
+      {name: 'Asunto', sort: 'subject', render: r => <><Subject value={text(r, 'subject')}/><small className="cell-meta">{humanize(r.channel, CHANNEL_LABELS)}{number(r, 'origin_scope') !== ctx.user.home_scope && ' · ' + scopeName(ctx.catalog, r.origin_scope)}</small></>},
       {name: 'Recibida', sort: 'date', render: r => <Age r={r} at={r.received_ms}/>},
       state,
       {name: 'Acción', className: 'col-action', render: r => r.to_distribute === true ? <DistributeButton ctx={ctx} row={r}/> : null}];
@@ -99,17 +111,17 @@ export function columnsFor(kind: string, ctx: Context, filter = ''): Column[] {
     case 'flujos': return [reference,
       {name: 'Petición', sort: 'subject', render: r => <><strong className="cell-subject">{humanize(r.kind, FLOW_LABELS)}</strong>{text(r, 'objective') && <small className="cell-meta">{text(r, 'objective')}</small>}</>},
       {name: 'REQ', className: 'col-optional', render: r => <span className="folio">{text(r, 'req_folio')}</span>},
-      {name: 'De → a', className: 'col-optional', render: r => <span className="cell-scope"><span className="scope-code">{scopeOf(ctx.catalog, r.origin_scope)}</span> → <span className="scope-code">{scopeOf(ctx.catalog, r.target_scope)}</span></span>},
+      {name: 'De → a', className: 'col-optional', render: r => <span className="cell-scope">{scopeName(ctx.catalog, r.origin_scope)} → {scopeName(ctx.catalog, r.target_scope)}</span>},
       {name: 'Solicitada', sort: 'date', render: r => <Age r={r} at={r.created_ms}/>}, state];
     case 'tareas': return [
       {name: 'Caso', sort: 'folio', className: 'col-ref', render: r => <span className="ref-cell"><Kind kind="CAS"/><button className="link folio" onClick={open('CAS', number(r, 'case_id'))}>{text(r, 'case_folio')}</button></span>},
       {name: 'Recordatorio', sort: 'subject', render: r => <span className="cell-subject">{text(r, 'title')}</span>},
       state,
-      {name: 'Fecha prevista', sort: 'due', render: r => <span className="nowrap">{when(r.due_ms)}</span>},
+      {name: 'Fecha prevista', sort: 'due', render: r => <span className={'nowrap' + (!isTerminal(r.state) && Number(r.due_ms) < Date.now() ? ' overdue-label' : '')}>{when(r.due_ms)}{!isTerminal(r.state) && Number(r.due_ms) < Date.now() && <small>Vencida</small>}</span>},
       {name: 'Próximo aviso', render: r => <span className="nowrap">{when(r.next_reminder_ms)}</span>},
     ];
     case 'avisos': return [
-      {name: 'Fecha', sort: 'date', render: r => <span className="nowrap">{when(r.at_ms)}</span>},
+      {name: 'Fecha', sort: 'date', render: r => <span className="nowrap" title={when(r.at_ms)}>{whenShort(r.at_ms)}</span>},
       {name: 'Notificación', render: r => <><span className={r.read_ms ? '' : 'cell-subject'}>{!r.read_ms && <span className="unread-dot" aria-hidden="true"/>}{noticeText(text(r, 'text_value'))}{!r.read_ms && <span className="sr-only"> (sin leer)</span>}</span>
         {KIND_LABELS[text(r, 'resource_type')] && <small className="cell-meta">Sobre: {KIND_LABELS[text(r, 'resource_type')]}</small>}</>},
       {name: 'Lectura', sort: 'read', render: r => r.read_ms ? <span className="chip"><Icon name="check" size={14}/>Leída</span> : <button className="sm" onClick={() => ctx.act({title: 'Marcar notificación como leída', type: 'NOTICE_READ', id: number(r, 'id'), revision: null, fields: [], after: ctx.reload})}>Marcar leída</button>},
@@ -212,13 +224,28 @@ function Preview({kind, id, ctx, version, close}: {kind: string; id: number; ctx
  * pestana.
  */
 export default function WorkspaceList({kind, initialFilter, ctx, version}: {kind: string; initialFilter: string; ctx: Context; version: number}) {
-  const initialQuery = readBoardQuery(sessionStore(), kind);
-  const [state, setState] = useState(defaultFilter(kind, initialFilter)), [q, setQ] = useState(initialQuery), [query, setQuery] = useState(initialQuery), [scope, setScope] = useState('');
-  const [page, setPage] = useState(0), [data, setData] = useState<Row | null>(null), [busy, setBusy] = useState(true), [error, setError] = useState('');
-  const [sort, setSort] = useState<Sort | null>(null), [selected, setSelected] = useState<number | null>(null);
+  const initialQuery = readBoardQuery(sessionStore(), kind), head = has(ctx.user, 'JEFATURA', 'DIRECCION');
+  // Al volver de una ficha, la bandeja retoma filtro, pagina, orden, ambito, fila y posicion (continuityModel.ts).
+  const [resumed] = useState(() => {const v = boardView(kind); return v && v.filter === defaultFilter(kind, initialFilter) ? v : null;});
+  const [state, setState] = useState(defaultFilter(kind, initialFilter)), [q, setQ] = useState(initialQuery), [query, setQuery] = useState(initialQuery), [scope, setScope] = useState(resumed?.scope ?? '');
+  const [page, setPage] = useState(resumed?.page ?? 0), [data, setData] = useState<Row | null>(resumed?.data ?? null), [busy, setBusy] = useState(true), [error, setError] = useState('');
+  const [sort, setSort] = useState<Sort | null>(resumed?.sort ?? null), [selected, setSelected] = useState<number | null>(null), [last, setLast] = useState<number | null>(resumed?.last ?? null);
   const wide = useWide(), forReopening = kind === 'req' && state === 'reopenings', previewable = PREVIEW.includes(kind) && wide && !forReopening;
-  const board = BOARDS[kind];
-  useEffect(() => {setState(defaultFilter(kind, initialFilter)); setPage(0); setSelected(null);}, [kind, initialFilter]);
+  const board = BOARDS[kind], detailKind = BOARD_DETAIL[kind] ?? 'FLUJO';
+  const applied = useRef(state);
+  /** Cambia de filtro y lo deja en la ruta (nunca el texto buscado), para que Atras y los enlaces copiados lo conserven. */
+  const choose = (filter: string) => {
+    setState(filter); setPage(0); setSelected(null); setLast(null);
+    if (filter === 'reopenings' || forReopening) setSort(null);
+    applied.current = filter;
+    history.replaceState(history.state, '', '#' + boardRoute(kind, filter === defaultFilter(kind, '') ? '' : filter));
+  };
+  useEffect(() => {
+    const next = defaultFilter(kind, initialFilter);
+    if (applied.current === next) return;
+    applied.current = next;
+    setState(next); setPage(0); setSelected(null);
+  }, [kind, initialFilter]);
   // La paleta puede dejar otro texto para esta misma bandeja abierta.
   useEffect(() => {
     const reread = () => {const next = readBoardQuery(sessionStore(), kind); setQ(next); setQuery(next); setPage(0);};
@@ -232,7 +259,7 @@ export default function WorkspaceList({kind, initialFilter, ctx, version}: {kind
   useEffect(() => {
     window.clearTimeout(typing.current);
     if (q === query) return;
-    typing.current = window.setTimeout(() => {setQuery(q.trim()); setPage(0);}, 450);
+    typing.current = window.setTimeout(() => {setQuery(q.trim()); setPage(0);}, 350);
     return () => window.clearTimeout(typing.current);
   }, [q, query]);
   useEffect(() => {
@@ -244,17 +271,32 @@ export default function WorkspaceList({kind, initialFilter, ctx, version}: {kind
       .finally(() => {if (active) setBusy(false);});
     return () => {active = false;};
   }, [kind, page, query, state, scope, sort, ctx.user.id, version]);
+  // Posicion: se recuerda al salir y se repone al volver, cuando la lista ya esta dibujada.
+  const scroll = useRef(resumed?.scroll ?? 0), leaving = useRef<() => void>(() => {});
+  leaving.current = () => saveBoardView(kind, {filter: state, page, scope, sort, data, scroll: scroll.current, last: selected ?? last});
+  useEffect(() => {
+    if (resumed) window.scrollTo({top: resumed.scroll});
+    const track = () => {scroll.current = window.scrollY;};
+    window.addEventListener('scroll', track, {passive: true});
+    return () => {window.removeEventListener('scroll', track); leaving.current();};
+  }, [resumed]);
+  // Lista de origen de las fichas que se abran desde aqui: permite pasar a la anterior o a la siguiente.
+  useEffect(() => {
+    if (!data || !DETAIL_KINDS.includes(detailKind) || kind === 'tareas') return;
+    const label = (FILTERS[kind] ?? []).find(([v]) => v === state)?.[1];
+    setTrail({label: board.title + (label && state !== 'all' ? ` · ${label}` : ''), route: boardRoute(kind, state === defaultFilter(kind, '') ? '' : state), offset: number(data, 'page') * PAGE_SIZE, total: number(data, 'total'),
+      stops: list(data, 'items').map(r => ({kind: detailKind, id: number(r, 'id'), label: text(r, 'folio') || `${KIND_LABELS[detailKind]} ${number(r, 'id')}`}))});
+  }, [data, kind, state, detailKind, board]);
 
   const total = number(data ?? {}, 'total'), actual = number(data ?? {}, 'page');
   const filtered = Boolean(query || scope);
   const clear = () => {setQ(''); setQuery(''); setScope(''); setPage(0);};
-  const detailKind = BOARD_DETAIL[kind] ?? 'FLUJO';
   const myHeadScopes = headScopes(ctx.user);
   const reassignPortfolio = () => ctx.act({
     title: 'Reasignar cartera de Casos y tareas', type: 'CASE_REASSIGN_PORTFOLIO', id: null, revision: null,
     fields: [
       {key: 'scope_id', label: 'Ámbito bajo tu jefatura', type: 'select', required: true, value: myHeadScopes.length === 1 ? myHeadScopes[0] : '',
-        options: myHeadScopes.map(id => ({value: id, label: scopeOf(ctx.catalog, id)}))},
+        options: myHeadScopes.map(id => ({value: id, label: scopeName(ctx.catalog, id)}))},
       person(ctx.catalog, 'from_user_id', 'Funcionario saliente o ausente'),
       person(ctx.catalog, 'to_user_id', 'Nuevo responsable'),
       {key: 'include_collaborator_tasks', label: 'Traspasar también tareas pendientes donde era colaborador', type: 'checkbox', value: true},
@@ -268,7 +310,7 @@ export default function WorkspaceList({kind, initialFilter, ctx, version}: {kind
         content: <>
           {r.empty ? <Callout tone="warn" title="Sin registros por traspasar">No existen Casos abiertos ni tareas pendientes del funcionario en el ámbito seleccionado.</Callout>
             : <Callout tone={r.exceedsLimit ? 'warn' : 'info'} title="Resumen previo al traspaso">
-              <p><strong>Alcance:</strong> {scopeOf(ctx.catalog, payload.scope_id)} · de <strong>{nameOf(ctx.catalog, payload.from_user_id)}</strong> a <strong>{nameOf(ctx.catalog, payload.to_user_id)}</strong>.</p>
+              <p><strong>Alcance:</strong> {scopeName(ctx.catalog, payload.scope_id)} · de <strong>{nameOf(ctx.catalog, payload.from_user_id)}</strong> a <strong>{nameOf(ctx.catalog, payload.to_user_id)}</strong>.</p>
               <p><strong>Casos abiertos a reasignar:</strong> {r.casesToMove} de {r.totalOpenCases} abiertos (límite: {r.limit} por acto).</p>
               <p><strong>Tareas pendientes en esos Casos:</strong> {r.ownCaseTasks}.</p>
               <p><strong>Tareas como colaborador:</strong> {r.includeCollab
@@ -285,51 +327,56 @@ export default function WorkspaceList({kind, initialFilter, ctx, version}: {kind
     after: ctx.reload,
   });
   const navigate = forReopening ? (r: Row) => {location.hash = reopeningRoute(number(r, 'id'), number(r, 'reopening_id'));} : opener(kind, ctx);
-  const open = previewable ? (r: Row) => setSelected(number(r, 'id')) : navigate;
+  const open = previewable ? (r: Row) => {setSelected(number(r, 'id')); setLast(null);} : navigate;
+  const filters = filterGroups(kind, head), extra = filters.more.find(([v]) => v === state);
   return <div className={'board' + (previewable && selected != null ? ' with-preview' : '')}>
     <div className="board-list">
-      <PageHeader help={kind} title={board?.title ?? kind} lead={board?.lead}
+      <PageHeader help={kind} title={<>{board?.title ?? kind}{data && <span className="title-count" aria-live="polite">{total.toLocaleString('es-CL')}<span className="sr-only"> {total === 1 ? 'registro' : 'registros'}</span></span>}</>} lead={board?.lead}
         aside={<>
-          {data && <span className="result-count" aria-live="polite"><strong className="tabular">{total.toLocaleString('es-CL')}</strong> {total === 1 ? 'registro' : 'registros'}</span>}
           {/* G12: el resumen exige EXPORTACION (el servidor responde 403 sin ella) y sigue acotado a lo que la cuenta lee. */}
           {ctx.user.can_export === true && ['req', 'cas', 'com'].includes(kind) && <a className="button sm" href={'/api/export?kind=' + kind.toUpperCase()}><Icon name="download" size={16}/>Exportar CSV</a>}
           {kind === 'cas' && canReassignPortfolio(ctx.user) && <button className="sm" onClick={reassignPortfolio}><Icon name="swap" size={16}/>Reasignar cartera</button>}
           {kind === 'avisos' && <button className="sm" onClick={() => void readAll(ctx)}><Icon name="check" size={16}/>Marcar todas como leídas</button>}
+          <form className="board-search" role="search" onSubmit={e => {e.preventDefault(); window.clearTimeout(typing.current); setQuery(q.trim()); setPage(0);}}>
+            <label className="input-icon">
+              <span className="sr-only">Buscar por folio o asunto visible</span>
+              <Icon name="search" size={18}/>
+              <input type="search" maxLength={160} placeholder={kind === 'avisos' ? 'Buscar en el texto' : 'Buscar por folio o asunto'} value={q} onChange={e => setQ(e.target.value)}/>
+            </label>
+            {kind !== 'avisos' && <label className="board-scope">
+              <span className="sr-only">Ámbito</span>
+              <select value={scope} onChange={e => {setScope(e.target.value); setPage(0);}}>
+                <option value="">Todos mis ámbitos</option>
+                {scopes(ctx.catalog).map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+              </select>
+            </label>}
+            {/* En pantallas angostas la tabla pasa a tarjetas sin encabezados: el orden se elige aqui, con las mismas claves. */}
+            <label className="board-sort">
+              <span className="sr-only">Ordenar por</span>
+              <select value={sort ? sort.key + ':' + sort.dir : ''} onChange={e => {const [key, dir] = e.target.value.split(':'); setSort(key ? {key, dir: dir as 'asc' | 'desc'} : null); setPage(0);}}>
+                <option value="">Orden de la bandeja</option>
+                {columnsFor(kind, ctx, state).filter(c => c.sort).flatMap(c => [<option key={c.sort + 'a'} value={c.sort + ':asc'}>{c.name} (ascendente)</option>, <option key={c.sort + 'd'} value={c.sort + ':desc'}>{c.name} (descendente)</option>])}
+              </select>
+            </label>
+          </form>
         </>}/>
       <div className="board-tools">
-        <div className="segmented" role="group" aria-label="Filtrar bandeja">
-          {(FILTERS[kind] ?? []).filter(([v]) => v !== 'reopenings' || has(ctx.user, 'JEFATURA', 'DIRECCION')).map(([v, l]) => <button key={v} aria-pressed={state === v}
-            onClick={() => {setState(v); setPage(0); setSelected(null); if (v === 'reopenings' || forReopening) setSort(null);}}>{l}</button>)}
-        </div>
-        <form className="board-search" role="search" onSubmit={e => {e.preventDefault(); window.clearTimeout(typing.current); setQuery(q.trim()); setPage(0);}}>
-          <label className="input-icon">
-            <span className="sr-only">Buscar por folio o asunto visible</span>
-            <Icon name="search" size={18}/>
-            <input type="search" maxLength={160} placeholder={kind === 'avisos' ? 'Buscar en el texto de la notificación' : 'Buscar por folio o asunto'} value={q} onChange={e => setQ(e.target.value)}/>
-          </label>
-          {kind !== 'avisos' && <label className="board-scope">
-            <span className="sr-only">Ámbito</span>
-            <select value={scope} onChange={e => {setScope(e.target.value); setPage(0);}}>
-              <option value="">Todos mis ámbitos</option>
-              {scopes(ctx.catalog).map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+        <div className="filter-tabs" role="group" aria-label="Filtrar bandeja">
+          {filters.primary.map(([v, l]) => <button key={v} aria-pressed={state === v} onClick={() => choose(v)}>{l}</button>)}
+          {filters.more.length > 0 && <label className={'filter-more' + (extra ? ' on' : '')}>
+            <span className="sr-only">Más filtros</span>
+            <select value={extra ? state : ''} onChange={e => choose(e.target.value || 'all')}>
+              <option value="">Más filtros</option>
+              {filters.more.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
             </select>
           </label>}
-          {/* En pantallas angostas la tabla pasa a tarjetas sin encabezados: el orden se elige aqui, con las mismas claves. */}
-          <label className="board-sort">
-            <span className="sr-only">Ordenar por</span>
-            <select value={sort ? sort.key + ':' + sort.dir : ''} onChange={e => {const [key, dir] = e.target.value.split(':'); setSort(key ? {key, dir: dir as 'asc' | 'desc'} : null); setPage(0);}}>
-              <option value="">Orden de la bandeja</option>
-              {columnsFor(kind, ctx, state).filter(c => c.sort).flatMap(c => [<option key={c.sort + 'a'} value={c.sort + ':asc'}>{c.name} (ascendente)</option>, <option key={c.sort + 'd'} value={c.sort + ':desc'}>{c.name} (descendente)</option>])}
-            </select>
-          </label>
-        </form>
+        </div>
       </div>
       {error && <ErrorMessage>{error}</ErrorMessage>}
-      {previewable && <p className="board-hint"><Icon name="info" size={16}/>Elige una fila para verla junto a la lista (con el teclado: flechas, Intro y Escape); el folio abre la ficha completa.</p>}
       <div className="table-busy" aria-busy={busy}>
         {!data ? !error && <div className="table-skeleton" aria-label="Consultando bandeja" role="status">{Array.from({length: 6}, (_, i) => <span key={i} className="skeleton line"/>)}</div>
           : <Table rows={list(data, 'items').filter(r => (r.reopening_id != null) === forReopening)} columns={columnsFor(kind, ctx, state)} local={false} open={open} emptyIcon={board?.icon}
-            sort={sort} onSort={key => {setSort(nextSort(sort, key)); setPage(0);}} selected={previewable ? selected : null} rowFocus={previewable}
+            sort={sort} onSort={key => {setSort(nextSort(sort, key)); setPage(0);}} selected={previewable ? selected : null} last={last} rowFocus={previewable}
             empty={filtered ? 'Sin resultados con esta búsqueda' : board?.empty ?? 'No hay registros para este filtro.'}
             emptyHint={filtered ? <>Revisa el texto o el ámbito elegido. <button className="link" onClick={clear}>Limpiar búsqueda</button></> : 'Solo se muestran registros de tu alcance autorizado.'}/>}
       </div>

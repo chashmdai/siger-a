@@ -63,7 +63,7 @@ test('Distribuir lee la ficha y abre el mismo dialogo con su revision', async ()
   assert.deepEqual(seen, ['/api/detail/COM/5']);
   assert.equal(message, '');
   assert.equal(action.type, 'COM_ROUTE');
-  assert.equal(action.title, 'Clasificar y enviar Solicitud');
+  assert.equal(action.title, 'Distribuir la Comunicación');
   assert.equal(action.id, 5);
   assert.equal(action.revision, 7);
   assert.deepEqual(action.fields.map(f => f.key), ['destination']);

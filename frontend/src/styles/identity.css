@@ -1,0 +1,60 @@
+/* Identidad (1.0.8, "Trazo y recorrido"): lo que hace reconocible a SIGER.
+   - El trazo: el emblema dibuja personas con un punto y un trazo. Cada tipo de registro lleva esa figura en su color
+     (COM, SOL, REQ, Caso, Flujo), siempre junto a su nombre: el color nunca informa solo.
+   - El recorrido: la linea COM -> SOL -> REQ -> Caso que encabeza cada ficha, con lo que ya paso, donde se esta y que
+     tendria que ocurrir para avanzar.
+   Superficies planas, una linea fina entre ellas y sombra solo en lo que flota. */
+
+/* ---- Color de cada tipo de registro ---- */
+[data-kind=COM], [data-route=com] { --accent: var(--kind-com-dot); --accent-soft: var(--kind-com-bg); --accent-ink: var(--kind-com-ink); }
+[data-kind=SOL], [data-route=sol] { --accent: var(--kind-sol-dot); --accent-soft: var(--kind-sol-bg); --accent-ink: var(--kind-sol-ink); }
+[data-kind=REQ], [data-route=req] { --accent: var(--kind-req-dot); --accent-soft: var(--kind-req-bg); --accent-ink: var(--kind-req-ink); }
+[data-kind=CAS], [data-route=cas] { --accent: var(--kind-cas-dot); --accent-soft: var(--kind-cas-bg); --accent-ink: var(--kind-cas-ink); }
+[data-kind=FLUJO], [data-route=flujos] { --accent: var(--kind-flujo-dot); --accent-soft: var(--kind-flujo-bg); --accent-ink: var(--kind-flujo-ink); }
+
+/* ---- El trazo: punto y trazo del emblema ---- */
+.kind { display: inline-flex; align-items: center; gap: .4rem; font-size: var(--fs-1); font-weight: 700; color: var(--accent-ink, var(--ink-700)); white-space: nowrap; }
+.kind::before {
+  content: ''; width: 9px; height: 16px; flex-shrink: 0;
+  background: radial-gradient(circle at 50% 2.5px, var(--accent, var(--primary)) 2.4px, transparent 2.9px) no-repeat, linear-gradient(var(--accent, var(--primary)) 0 0) no-repeat 0 100% / 100% 9px;
+  border-radius: 0 0 3px 3px;
+}
+
+/* ---- El recorrido: cuatro estaciones con lo que paso, donde se esta y que sigue ---- */
+.route { margin: 0; }
+.route ol { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .5rem; margin: 0; padding: 0; list-style: none; }
+.route li { position: relative; min-width: 0; padding-top: 1.05rem; }
+/* Trazo de cada estacion y, sobre la actual, el punto: la persona esta aqui. */
+.route li::before { content: ''; position: absolute; left: 0; right: 0; top: .55rem; height: 5px; border-radius: 3px; background: var(--line-strong); }
+.route li.done::before, .route li.current::before { background: var(--accent); }
+.route li.next::before { height: 0; top: calc(.55rem + 1px); background: none; border-top: 2px dashed var(--line-strong); border-radius: 0; }
+.route li.skipped::before { height: 0; top: calc(.55rem + 1px); background: none; border-top: 2px dotted var(--line-strong); border-radius: 0; }
+.route li.current::after { content: ''; position: absolute; left: .55rem; top: -.12rem; width: 9px; height: 9px; border-radius: 50%; background: var(--accent); }
+.route-stop { display: block; width: 100%; padding: .3rem .4rem .3rem 0; text-align: left; font-weight: 400; border-radius: var(--radius-sm); }
+button.route-stop { --btn-bg: transparent; --btn-line: transparent; min-height: 44px; border: 0; }
+button.route-stop:hover:not(:disabled) { --btn-bg: transparent; --btn-line: transparent; }
+button.route-stop:hover .route-note { text-decoration-color: currentColor; }
+.route-label { display: block; font-size: var(--fs-2); font-weight: 600; color: var(--ink-700); }
+.route li.current .route-label { font-weight: 700; color: var(--ink-900); }
+.route li.next .route-label, .route li.skipped .route-label { font-weight: 500; color: var(--ink-500); }
+.route-note { display: block; font-size: var(--fs-1); line-height: 1.35; color: var(--ink-500); font-variant-numeric: tabular-nums; }
+button.route-stop .route-note { color: var(--link); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: color-mix(in srgb, currentColor 40%, transparent); }
+.route-short { display: none; }
+@media (max-width: 720px) {
+  .route-long { display: none; } .route-short { display: inline; }
+  .route ol { gap: .35rem; }
+  .route li:not(.current) .route-note { display: none; }
+  .route li { padding-top: .95rem; }
+}
+
+/* ---- Cambio de tema: el nuevo tema se revela en un circulo desde el control elegido (theme.ts) ---- */
+::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+::view-transition-new(root) { animation: theme-reveal 480ms var(--ease-out); }
+@keyframes theme-reveal {
+  from { clip-path: circle(0 at var(--reveal-x, 50%) var(--reveal-y, 50%)); }
+  to { clip-path: circle(150vmax at var(--reveal-x, 50%) var(--reveal-y, 50%)); }
+}
+@media (prefers-reduced-motion: reduce) { ::view-transition-new(root) { animation: none; } }
+
+/* ---- Alto contraste ---- */
+button:disabled { border-style: var(--disabled-border-style); }

@@ -1,10 +1,9 @@
 /*
- * Tokens de SIGER (0.9.4, D91, direccion "Pliego y margen"; 0.9.8, "Pliego nocturno": marco, geometria, laminas y capas
- * del ingreso de 0.9.6 en todo el interior). Tres capas:
+ * Tokens de SIGER (1.0.8, D113, direccion "Trazo y recorrido"). Tres capas:
  *   1. Valores del tema claro en :root, con nombres semanticos (tinta, superficies, accion, estados, tipos de registro).
  *      Las pruebas de contraste (charts, statsF01, statsF02b, themes) leen aqui la primera definicion de cada token.
  *   2. themes.css redefine la misma capa semantica para los temas oscuro, alto contraste y rosado ([data-theme]).
- *   3. Los componentes (base, layout, components, screens) solo usan tokens semanticos; nunca un color fijo.
+ *   3. Los componentes (base, layout, components, screens, identity) solo usan tokens semanticos; nunca un color fijo.
  * El emblema siempre va sobre --plate (blanco en todos los temas, manual de identidad). Cabin (OFL) es la voz de la
  * marca en titulos; Atkinson Hyperlegible Next (OFL, cifras tabulares verificadas) es la letra de la interfaz y los
  * datos. Ambas se sirven desde el JAR, sin fuentes remotas.
@@ -50,18 +49,18 @@
   --control-height-sm: 2.0625rem;
 
   /* Tinta y superficies (tema claro: "mesa" gris frio, "papel" blanco) */
-  --ink-900: #132128;
-  --ink-800: #1c2d35;
-  --ink-700: #2f424b;
-  --ink-600: #45575f;
-  --ink-500: #55666e;
-  --line: #d3dbdf;
-  --line-strong: #aebcc3;
+  --ink-900: #13242c;
+  --ink-800: #20333c;
+  --ink-700: #334850;
+  --ink-600: #465b64;
+  --ink-500: #566a73;
+  --line: #d9e0e3;
+  --line-strong: #b3c0c6;
   --field-line: #75898f; /* borde de campos: contraste >= 3:1 sobre blanco y gris claro */
-  --bg: #eef2f3;
+  --bg: #f3f5f6;
   --surface: #ffffff;
-  --surface-2: #f7f9fa;
-  --surface-3: #e8eef0;
+  --surface-2: #f8fafa;
+  --surface-3: #e9eef0;
   --plate: #ffffff;  /* placa del emblema: blanca en todos los temas */
 
   /* Accion institucional: azul Defensoria */
@@ -75,14 +74,15 @@
   --focus: #146a8b;
   --ring: 0 0 0 3px rgba(20, 106, 139, .32);
 
-  /* Carril y marco (0.9.8, "Pliego nocturno"): la noche del ingreso enmarca toda la aplicacion. El carril es transparente
-     sobre ese marco; el ingreso conserva los valores de 0.9.6 (bloque de congelacion en themes.css). */
-  --rail-bg: #111a27;
-  --rail-ink: #eaf0f6;
-  --rail-muted: #a9b8ca;
-  --rail-line: #263449;
-  --rail-hover: #1c2839;
-  --rail-active-bg: #ffffff;
+  /* Carril: petroleo institucional plano. La seccion abierta toma el color de la pagina (--bg): es la pestana del
+     archivador que se une a la hoja en que se trabaja. */
+  
+  --rail-bg: #0f3443;
+  --rail-ink: #eef5f8;
+  --rail-muted: #a9c3ce;
+  --rail-line: #2b5566;
+  --rail-hover: #1a4555;
+  --rail-active-bg: #f3f5f6;
   --rail-active-ink: #0b4a63;
   --rail-badge-bg: #f3c74c;
   --rail-badge-ink: #241a00;
@@ -91,7 +91,7 @@
   --decision-bg: #146a8b;
   --decision-ink: #ffffff;
   --decision-muted: #e4f1f6;
-  --decision-line: #4f93ae;
+  --decision-line: #6aa6be;
   --decision-btn-bg: #ffffff;
   --decision-btn-ink: #0b4a63;
 
@@ -119,7 +119,7 @@
   --info-bg: #e5f1f7;
   --info-line: #a5cde0;
   --info-ink: #0b4a63;
-  --overlay: rgba(8, 13, 21, .5);
+  --overlay: rgba(9, 32, 42, .46);
   --selection: #c9e3ef;
   --highlight: #fff0b8;
 
@@ -147,7 +147,7 @@
 
   /* Explorador estadistico (0.8.1, D55): derivados de la paleta. Contraste probado en tests/statsF01.test.ts:
      textos >= 4,5:1 sobre su fondo; marcas e iconos >= 3:1. */
-  --stat-segment-bg: #e7eef2;   /* pista del control segmentado (pestanas, tipo de grafico) */
+  --stat-segment-bg: #e7ecef;   /* pista del control segmentado (pestanas, tipo de grafico) */
   --stat-row-alt: #f7fafb;      /* filas alternas de las tablas */
   --stat-row-hover: #e9f3f8;    /* fila realzada */
   --stat-databar: #cde3ee;      /* barra de datos tras una cifra (decorativa) */
@@ -161,18 +161,17 @@
   --stat-spark-com: #1a76a3; --stat-spark-req: #4d7f1c; --stat-spark-cas: #a8336e;
   --stat-spark-act: #6b4fc8; --stat-spark-ok: #23794b;  --stat-spark-warn: #9a5d00;
 
-  /* Forma (0.9.8): la geometria del ingreso. Controles de 8 px como sus campos y su boton; paneles de 16 px; el pliego
-     (area de trabajo, dialogos, paleta y vista previa) con los 21,6 px de la hoja de ingreso. Pastilla solo para estados. */
-  --radius-xs: 6px;
-  --radius-sm: 8px;
-  --radius: 12px;
-  --radius-lg: 16px;
-  --radius-xl: 1.35rem;
-  --fs-title: 1.875rem;
+  /* Forma: controles de 6 px, superficies de 8 a 10 px; pastilla solo para estados y contadores. */
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius: 8px;
+  --radius-lg: 10px;
+  --radius-xl: 14px;
+  --fs-title: 1.65rem;
 
   /* Profundidad: los paneles se separan con borde; la sombra es solo para lo que flota */
-  --shadow-1: 0 1px 0 rgba(19, 33, 40, .04);
-  --shadow-2: 0 8px 24px -12px rgba(19, 33, 40, .28), 0 2px 6px rgba(19, 33, 40, .06);
+  --shadow-1: 0 1px 2px rgba(19, 36, 44, .05);
+  --shadow-2: 0 2px 4px rgba(19, 36, 44, .06), 0 8px 20px -10px rgba(19, 36, 44, .22);
   --shadow-3: 0 30px 64px -20px rgba(10, 30, 38, .45), 0 10px 22px -10px rgba(10, 30, 38, .2);
 
   --ease: cubic-bezier(.2, .8, .2, 1);
@@ -181,68 +180,31 @@
   --base: 200ms;
   --slow: 320ms;
 
-  --sidebar: 270px;
-  --content-max: 1440px;
-  --gutter: clamp(16px, 2.6vw, 36px);
+  --sidebar: 248px;
+  --content-max: 1520px;
+  --gutter: clamp(16px, 2.2vw, 32px);
 
-
-  /* Capa expresiva (0.9.4, segunda direccion): luz de color, superficies translucidas, profundidad y degradados.
-     Solo en tokens; alto contraste la reemplaza por superficies solidas sin efectos (themes.css). */
-  --bg-gradient: radial-gradient(900px 520px at 0% -8%, rgba(52, 170, 215, .12), transparent 62%), radial-gradient(760px 460px at 100% -4%, rgba(158, 31, 99, .055), transparent 60%), radial-gradient(1000px 720px at 85% 112%, rgba(142, 192, 68, .09), transparent 62%);
-  --surface-glass: rgba(255, 255, 255, .92);
-  --surface-glass-strong: rgba(255, 255, 255, .95);
-  --glass-line: rgba(17, 26, 39, .09);
-  --glass-blur: 16px;
-  --panel-shadow: 0 1px 2px rgba(17, 26, 39, .05), 0 14px 32px -22px rgba(17, 26, 39, .34);
-  --panel-shadow-hover: 0 2px 4px rgba(17, 26, 39, .06), 0 22px 44px -24px rgba(17, 26, 39, .44);
-  --panel-head-tint: linear-gradient(180deg, rgba(225, 239, 245, .55), rgba(255, 255, 255, 0) 70%);
-  /* Marco nocturno: las mismas luces del ingreso (celeste arriba, magenta abajo) sobre la noche, con su trama de puntos. */
-  --rail-gradient: radial-gradient(ellipse 34rem 26rem at -6% -4%, rgba(52, 170, 215, .24), transparent 70%), radial-gradient(ellipse 30rem 30rem at 4% 104%, rgba(158, 31, 99, .34), transparent 70%), radial-gradient(ellipse 40rem 22rem at 100% 100%, rgba(158, 31, 99, .16), transparent 70%), linear-gradient(150deg, #060a11 0%, #111a27 48%, #111a27 100%);
-  --frame-dots: rgba(234, 240, 246, .13);
-  --frame-gap: 10px;
-  --sheet-line: rgba(255, 255, 255, .5);
-  --sheet-shadow: 0 1.5rem 4rem -1.5rem rgba(6, 10, 17, .85);
-  --rail-plate: rgba(234, 240, 246, .045);
-  --rail-plate-line: rgba(234, 240, 246, .1);
-  --rail-active-shadow: 0 10px 22px -12px rgba(0, 0, 0, .7), inset 0 -1px 0 rgba(17, 26, 39, .08);
-  --topbar-glass: rgba(238, 242, 243, .8);
-  --decision-gradient: radial-gradient(560px 240px at 100% -30%, rgba(52, 170, 215, .14), transparent 70%), radial-gradient(460px 220px at -5% 130%, rgba(158, 31, 99, .22), transparent 70%), linear-gradient(118deg, #146a8b 0%, #12607e 55%, #0f5470 100%);
-  --decision-glow: 0 18px 36px -18px rgba(20, 106, 139, .65), inset 0 1px 0 rgba(255, 255, 255, .18);
-  --decision-evidence-bg: rgba(6, 36, 49, .24);
-  --primary-gradient: linear-gradient(180deg, #1a789d 0%, #146a8b 100%);
-  --primary-glow: 0 6px 16px -8px rgba(20, 106, 139, .7);
-  /* Acabado de los controles (0.9.8): relieve breve del secundario, brillo superior del primario y relleno de los campos
-     como en el ingreso (gris de papel que se aclara al apuntar o escribir). */
-  --btn-shadow: 0 1px 2px rgba(17, 26, 39, .07);
-  --btn-highlight: inset 0 1px 0 rgba(255, 255, 255, .18);
-  --field-bg: #f7f9fa;
-  /* Laminas (0.9.8): placas teñidas con el color de su tipo o cola y un contorno interior, como las laminas del ingreso. */
-  --lamina-strength: 13%;
-  --lamina-rim: 24%;
-  --rim-on-color: rgba(255, 255, 255, .16);
+  --decision-evidence-bg: #0f5470;
+  --field-bg: #ffffff;
   /* Capas que flotan: dialogos, paleta y avisos emergentes; los avisos son pequeñas placas de noche. */
-  --shadow-float: 0 2rem 4.5rem -1.25rem rgba(6, 10, 17, .55), 0 .5rem 1.25rem -.5rem rgba(6, 10, 17, .25);
-  --toast-bg: #111a27;
+  --shadow-float: 0 1.25rem 3rem -1rem rgba(9, 32, 42, .45), 0 .25rem .75rem -.25rem rgba(9, 32, 42, .2);
+  --toast-bg: #13242c;
   --toast-ink: #eef3f8;
   --toast-line: rgba(234, 240, 246, .12);
   --toast-ok: #7fd3a1;
   --toast-error: #ff9aa6;
-  --overlay-blur: 6px;
   --hilo: linear-gradient(90deg, var(--ddn-celeste) 0 16.6%, var(--ddn-naranja) 16.6% 33.3%, var(--ddn-verde) 33.3% 50%, var(--ddn-amarillo) 50% 66.6%, var(--ddn-durazno) 66.6% 83.3%, var(--ddn-rosado) 83.3% 100%);
   --kind-com-dot: #1a86b5; --kind-sol-dot: #c87814; --kind-req-dot: #5c9426; --kind-cas-dot: #b0336f; --kind-flujo-dot: #d0562b;
   --ease-out: cubic-bezier(.16, 1, .3, 1);
-  --wash-strength: 70%;
   --env-h: 28px;
+  --topbar-h: 56px;
   --selected-outline: 0px;
   --disabled-border-style: solid;
-  --metric-action-wash: linear-gradient(180deg, var(--warn-bg), var(--surface-glass) 130%);
   --sheet-strength: 62%;
-  --auth-light: radial-gradient(720px 540px at 16% 18%, rgba(52, 170, 215, .34), transparent 70%), radial-gradient(680px 540px at 88% 84%, rgba(228, 77, 127, .30), transparent 70%), radial-gradient(520px 420px at 84% 8%, rgba(245, 215, 15, .12), transparent 70%), radial-gradient(600px 480px at 8% 96%, rgba(142, 192, 68, .22), transparent 70%);
-  --glow-strength: 20%;
 
   /* Fondo y profundidad del ingreso (0.9.6). */
-  --login-backdrop: #111a27;
-  --login-shadow: #060a11;
+  --login-backdrop: #0f3443;
+  --login-shadow: #071f2a;
 
   color-scheme: light;
 }

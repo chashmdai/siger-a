@@ -10,6 +10,7 @@ import {DestinationPicker} from './DestinationPicker';
 import type {Choice, Destinations} from '../lib/destination';
 import {initialChoice} from '../lib/destination';
 import {payloadOf, signatureOf, submitStep} from '../lib/actionData';
+import {effectsOf} from '../lib/effects';
 
 export type Option = {value: string | number; label: string; parent?: string | number};
 export type Field = {
@@ -53,6 +54,8 @@ export type Action = {title: string; type: string; id: number | null; revision: 
   review?: (payload: Row) => Promise<Review | null>;
   /** Dialogo ancho (por ejemplo, la clasificacion de derechos con su arbol). */
   wide?: boolean;
+  /** Registro sobre el que se actua (folio y asunto), bajo el titulo (1.0.8). */
+  about?: string;
   /** Texto del boton de envio cuando el titulo no sirve como accion (0.9.4). */
   submit?: string};
 
@@ -184,13 +187,15 @@ export function ActionDialog({action, close, completed}: {action: Action; close:
   const anyRequired = action.fields.some(f => f.required);
   const has = (k: string) => invalid.some(x => x.key === k);
   const fieldError = (k: string) => {const x = invalid.find(p => p.key === k); return x ? <small className="field-error" id={fieldId(k) + '-error'}>{x.message}</small> : null;};
-  const submitLabel = action.submit ?? (action.title.length <= 30 ? action.title : 'Registrar');
+  const consequences = effectsOf(action.type, action.fields);
+  const submitLabel = action.submit ?? consequences?.submit ?? (action.title.length <= 30 ? action.title : 'Registrar');
 
   return <dialog ref={dialog} className={'modal' + (action.wide ? ' wide' : '') + (leaving ? ' closing' : '')} aria-labelledby="action-title" onCancel={e => {e.preventDefault(); if (!busy) exit();}}>
     <form onSubmit={submit} noValidate>
       <header className="modal-head">
         <div>
           <h2 id="action-title">{action.title}</h2>
+          {action.about && <p>{action.about}</p>}
         </div>
         <button type="button" className="ghost icon-only" aria-label="Cerrar sin registrar" disabled={busy} onClick={exit}><Icon name="close"/></button>
       </header>
@@ -199,8 +204,10 @@ export function ActionDialog({action, close, completed}: {action: Action; close:
           <h3>{invalid.length === 1 ? 'Falta un dato para registrar' : `Faltan ${invalid.length} datos para registrar`}</h3>
           <ul>{invalid.map(x => <li key={x.key + x.label}><a href={'#' + fieldId(x.key)} onClick={ev => {ev.preventDefault(); document.getElementById(fieldId(x.key))?.focus();}}>{x.label}: {x.message.charAt(0).toLocaleLowerCase('es-CL') + x.message.slice(1)}</a></li>)}</ul>
         </div>}
-        {action.note && <Callout>{action.note}</Callout>}
-        {action.fields.length === 0 && <p>Esta acción no requiere datos adicionales. Confirma para registrarla.</p>}
+        {/* Las consecuencias incluyen lo que decia una nota de texto; una nota con contenido propio (por ejemplo, las
+            observaciones de una devolucion) se sigue mostrando. */}
+        {action.note && (!consequences || typeof action.note !== 'string') && <Callout>{action.note}</Callout>}
+        {action.fields.length === 0 && !consequences && <p>Esta acción no requiere datos adicionales. Confirma para registrarla.</p>}
         {action.fields.map(f => f.type === 'custom'
           ? <div key={f.key} className="field-custom">{f.render?.(data[f.key], v => setData(previous => ({...previous, [f.key]: v})), busy, data)}</div>
           : f.destination
@@ -222,6 +229,11 @@ export function ActionDialog({action, close, completed}: {action: Action; close:
         {current && <section className="action-review" aria-label="Efecto de la orden" role="status">
           {current.content}
           {current.confirm && <label className="check"><input type="checkbox" required checked={confirmed} disabled={busy} onChange={e => setConfirmed(e.target.checked)}/><span>{current.confirm}<span className="required-mark" aria-hidden="true">*</span></span></label>}
+        </section>}
+        {consequences && <section className="effects" aria-labelledby="action-effects">
+          <h3 id="action-effects">Al confirmar</h3>
+          <ul>{consequences.effects.map(e => <li key={e}>{e}</li>)}</ul>
+          {consequences.final && <p className="effects-final"><Icon name="alert" size={16}/>La decisión es definitiva.</p>}
         </section>}
         {error && <ErrorMessage>{error}</ErrorMessage>}
       </div>

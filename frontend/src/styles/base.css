@@ -1,8 +1,6 @@
-/* Base (0.9.4, "Pliego y margen"; 0.9.8, "Pliego nocturno"): tipografia, controles nativos, foco y superficies del
-   navegador. Solo tokens: el acabado nuevo de botones y campos (--btn-shadow, --btn-highlight, --field-bg) vuelve a su
-   efecto nulo en el ingreso (themes.css). */
+/* Base: tipografia, controles nativos, foco y superficies del navegador. Solo tokens (1.0.8, "Trazo y recorrido"). */
 *, *::before, *::after { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; scroll-padding-top: 96px; accent-color: var(--primary); }
+html { -webkit-text-size-adjust: 100%; scroll-padding-top: calc(var(--topbar-h) + 4rem); accent-color: var(--primary); }
 body {
   margin: 0;
   font-family: var(--font);
@@ -27,7 +25,7 @@ p { margin: 0 0 .75rem; text-wrap: pretty; }
 p:last-child { margin-bottom: 0; }
 small, .muted { color: var(--ink-500); }
 small { font-size: var(--fs-2); }
-strong { font-weight: 700; }
+strong { font-weight: 600; }
 code { font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; font-size: var(--fs-2); overflow-wrap: anywhere; }
 a { color: var(--link); text-underline-offset: 3px; text-decoration-thickness: 1px; text-decoration-color: color-mix(in srgb, currentColor 45%, transparent); }
 a:hover { color: var(--primary-strong); text-decoration-color: currentColor; }
@@ -71,30 +69,28 @@ button, .button {
   background: var(--btn-bg);
   border: 1px solid var(--btn-line);
   border-radius: var(--radius-sm);
-  box-shadow: var(--btn-elev, var(--btn-shadow));
   cursor: pointer;
   text-decoration: none;
   text-align: center;
-  transition: background-color var(--fast) var(--ease), border-color var(--fast) var(--ease), color var(--fast) var(--ease), box-shadow var(--fast) var(--ease), transform var(--fast) var(--ease);
+  transition: background-color var(--fast) var(--ease), border-color var(--fast) var(--ease), color var(--fast) var(--ease);
   -webkit-tap-highlight-color: transparent;
 }
 button:hover:not(:disabled), .button:hover { --btn-bg: var(--surface-2); --btn-line: var(--ink-500); color: var(--btn-ink); text-decoration: none; }
-button:active:not(:disabled), .button:active { transform: translateY(1px); }
+button:active:not(:disabled), .button:active { filter: brightness(.96); }
 button:disabled { opacity: .5; cursor: not-allowed; }
 button.primary, .button.primary { --btn-bg: var(--primary); --btn-ink: var(--on-primary); --btn-line: var(--primary); }
 button.primary:hover:not(:disabled), .button.primary:hover { --btn-bg: var(--primary-strong); --btn-line: var(--primary-strong); color: var(--on-primary); }
-button.ghost, .button.ghost { --btn-bg: transparent; --btn-line: transparent; --btn-elev: none; color: var(--link); }
+button.ghost, .button.ghost { --btn-bg: transparent; --btn-line: transparent; color: var(--link); }
 button.ghost:hover:not(:disabled), .button.ghost:hover { --btn-bg: var(--primary-soft); --btn-line: transparent; color: var(--primary-ink); }
-button.quiet { --btn-bg: var(--surface-3); --btn-line: transparent; --btn-elev: none; }
+button.quiet { --btn-bg: var(--surface-3); --btn-line: transparent; }
 button.danger, .button.danger { --btn-ink: var(--danger-ink); --btn-line: var(--danger-line); }
 button.danger:hover:not(:disabled) { --btn-bg: var(--danger-bg); --btn-line: var(--danger-ink); }
 button.sm, .button.sm { min-height: var(--control-height-sm); padding: .25rem .65rem; font-size: var(--fs-2); }
 button.link {
-  min-height: 0; padding: 0; border: 0; background: none; --btn-elev: none;
-  color: var(--link); font-weight: 700; text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 35%, transparent); text-underline-offset: 3px;
+  min-height: 0; padding: 0; border: 0; background: none;
+  color: var(--link); font-weight: 600; text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 35%, transparent); text-underline-offset: 3px;
 }
 button.link:hover:not(:disabled) { color: var(--primary-strong); text-decoration-color: currentColor; --btn-bg: transparent; }
-button.link:active:not(:disabled) { transform: none; }
 button.icon-only { width: 36px; padding: 0; }
 button.icon-only.sm { width: 30px; }
 button svg, .button svg { flex-shrink: 0; }

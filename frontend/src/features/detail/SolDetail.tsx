@@ -2,7 +2,7 @@ import type {ReactNode} from 'react';
 import type {Row} from '../../lib/rows';
 import {bool, number, obj, text} from '../../lib/rows';
 import {COMPLEXITY_LABELS, humanize, labeled, MATTER_LABELS} from '../../lib/labels';
-import {scopeOf, scopeRow, solicitationPeople} from '../../lib/catalog';
+import {scopeLabel, scopeRow, solicitationPeople} from '../../lib/catalog';
 import {choose, destinationField, matter, objective, optionalObservation} from '../../lib/fields';
 import type {Context} from '../../app/context';
 import type {Field} from '../../components/ActionDialog';
@@ -25,7 +25,8 @@ export function SolDetail({r, ctx}: {r: Row; ctx: Context}) {
     options: solicitationPeople(ctx.catalog, number(r, 'destination_scope'))};
   const firstCase: Field[] = [responsible, objective, {...matter, value: text(r, 'suggested_matter')},
     {key: 'complexity', label: 'Complejidad del Requerimiento', type: 'select', required: true, options: labeled(['BAJA', 'MEDIANA', 'ALTA'], COMPLEXITY_LABELS)},
-    {key: 'open_case', label: 'Confirmo que se abrirá el primer Caso', type: 'checkbox', required: true}];
+    // Quien elige «Asumir y abrir Caso» ya lo decidio, y el dialogo dice sus efectos: el dato viaja sin pedir otra casilla.
+    {key: 'open_case', label: 'Abrir el primer Caso', type: 'custom', initial: true, render: () => null}];
   /**
    * Descarte (0.8.0, E09): una duplicada cuenta en las estadisticas y exige tipo de solicitud, requirente y via
    * (stat_completeness.duplicate); el dialogo permite completarlos en el mismo acto. Desde 0.9.2 (B05) la ficha de la SOL
@@ -53,10 +54,9 @@ export function SolDetail({r, ctx}: {r: Row; ctx: Context}) {
     DISCARD: decide ? {label: 'Inválida o duplicada', icon: 'close', danger: true, run: discard} : undefined,
     REDISTRIBUTE: bool(r, 'can_redistribute') ? {label: 'Redistribuir', icon: 'send', run: redistribute} : undefined,
   };
-  const decisionFor = resolve(solPlan(availableOf(acts)), acts, 'decision-sol-' + number(r, 'id'));
-  return <DetailGrid
+  const decisionFor = resolve(solPlan(availableOf(acts), {state: text(r, 'state'), receiver: text(r, 'receiving_authority')}), acts, 'decision-sol-' + number(r, 'id'));
+  return <DetailGrid band={<DecisionBand d={decisionFor}/>}
     main={<>
-      <DecisionBand d={decisionFor}/>
       <Panel title="Ingreso que la originó" icon="mail" actions={<button className="sm" onClick={() => ctx.go('COM', number(r, 'communication_id'))}>Ver ingreso y documentos<Icon name="right" size={16}/></button>}>
         <h3>{text(com, 'subject')}</h3>
         <p className="preserve reading">{text(com, 'body')}</p>
@@ -65,7 +65,7 @@ export function SolDetail({r, ctx}: {r: Row; ctx: Context}) {
     side={<Panel title="Destino" icon="send">
       <Facts stacked items={[
         ['Recibe', text(r, 'receiving_authority')],
-        regional ? ['Materia sugerida', r.suggested_matter ? humanize(r.suggested_matter, MATTER_LABELS) : 'Sin materia sugerida'] : ['Área sugerida', r.requested_area_scope ? scopeOf(ctx.catalog, r.requested_area_scope) : 'Sin área específica'],
+        regional ? ['Materia sugerida', r.suggested_matter ? humanize(r.suggested_matter, MATTER_LABELS) : 'Sin materia sugerida'] : ['Área sugerida', r.requested_area_scope ? scopeLabel(ctx.catalog, r.requested_area_scope) : 'Sin área específica'],
         ...(text(r, 'classification').trim() ? [['Clasificación', <span className="preserve">{text(r, 'classification')}</span>] as [string, ReactNode]] : []),
       ]}/>
     </Panel>}/>;

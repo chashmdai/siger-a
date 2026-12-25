@@ -1,4 +1,4 @@
-import {useEffect, useState} from 'react';
+import {useRemote} from '../../lib/useRemote';
 import type {ReactNode} from 'react';
 import {request} from '../../lib/api';
 import type {Row} from '../../lib/rows';
@@ -15,15 +15,9 @@ import {caseFacts, casesOf, comFacts, currentState, errorText, flowsOf, noteMeta
  * legible (COM de origen, SOL, REQ con sus actuaciones y cada Caso con las suyas). Solo lectura; "Abrir ficha" lleva a
  * la ficha completa de cada registro. La ruta lleva solo el tipo y el id interno del registro de partida.
  */
-export default function Tracking({kind, id}: {kind: string; id: number}) {
-  const [data, setData] = useState<Row | null>(null), [error, setError] = useState('');
-  useEffect(() => {
-    let live = true;
-    setData(null); setError('');
-    request<Row>(`/tracking/${kind}/${id}`).then(r => {if (live) setData(r);}).catch(e => {if (live) setError(errorText((e as Error).message));});
-    return () => {live = false;};
-  }, [kind, id]);
-  return <TrackingView data={data} error={error}/>;
+export default function Tracking({kind, id, version = 0}: {kind: string; id: number; version?: number}) {
+  const {data, error} = useRemote<Row>(`seguimiento/${kind}/${id}`, version, signal => request<Row>(`/tracking/${kind}/${id}`, {signal}));
+  return <TrackingView data={data} error={error && errorText(error)}/>;
 }
 
 /** Vista sin efectos (tambien para el render en servidor de las pruebas). */
