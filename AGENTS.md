@@ -14,7 +14,7 @@ Responde y documenta en español. Este archivo se edita a mano. Codex lo carga y
 Antes de editar, contrasta las decisiones aplicables con el código y sus pruebas. Lee solo las secciones pertinentes.
 
 - Usa los índices de `docs/DECISIONES_FUNCIONALES.md` (reglas vigentes) y `docs/ARQUITECTURA.md` (módulos por tema). Consulta `docs/agentes/ESTADO.md` para versiones y `docs/ALCANCE_Y_PENDIENTES.md` para alcance.
-- Para UI, consulta en `docs/arquitectura/` los módulos `frontend.md`, `frontend-diseno.md` y `frontend-pantallas.md`, más el de captura, explorador o cortes que corresponda.
+- Para UI, consulta en `docs/arquitectura/` los módulos `frontend.md`, `frontend-diseno.md`, `frontend-pantallas.md` y `frontend-orientacion.md`, más el de captura, explorador o cortes que corresponda.
 - Para scripts, servicio Windows o VM, consulta `docs/arquitectura/operacion.md`, `docs/INSTALACION_VM.md` y `docs/DESPLIEGUE_VM.md`.
 
 ## Reglas de negocio

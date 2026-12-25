@@ -1,6 +1,6 @@
 # Base funcional de esta reconstruccion
 
-## Indice de decisiones D1-D112
+## Indice de decisiones D1-D113
 
 Una fila por decision: titulo, seccion donde esta su texto completo y estado. Regla de vigencia: "D1-D74 siguen
 vigentes sin cambio salvo lo que digan D44-D49 [...] y D75-D84" (seccion "Precision 0.9.2"). El texto de cada
@@ -98,12 +98,12 @@ decision no cambia; una decision nueva agrega su fila.
 | D88 | Reactivación directa del REQ | Precisión 0.9.3 | vigente |
 | D89 | Vigencia del encargo tras transferir | Precisión 0.9.3 | vigente |
 | D90 | Estado de la COM y coordinación de Casos externos | Precisión 0.9.3 | vigente |
-| D91 | Dirección visual «Pliego y margen» y temas | Precisión 0.9.4 | vigente; reemplaza D55 |
+| D91 | Dirección visual «Pliego y margen» y temas | Precisión 0.9.4 | vigente con la precisión de D113; reemplaza D55 |
 | D92 | Tipografía de la interfaz | Precisión 0.9.4 | vigente |
 | D93 | Bandejas con asunto, antigüedad y orden | Precisión 0.9.4 | vigente |
 | D94 | Ortografía de los mensajes del servidor | Precisión 0.9.4 | vigente |
 | D95 | Compilación atribuida solo con árbol limpio | Precisión 0.9.4 | vigente |
-| D96 | Segunda dirección «Pliego y luz», acceso y vista previa | Continuación 0.9.4 | vigente; complementa D91 |
+| D96 | Segunda dirección «Pliego y luz», acceso y vista previa | Continuación 0.9.4 | vigente con la precisión de D113; complementa D91 |
 | D97 | El correo del Formulario lleva la comunicación completa | Precisión 0.9.9 | vigente con la precisión de D111; modifica D24 y D46 (DI-09); su despliegue exige el respaldo escrito de la Defensoría |
 | D98 | Sin resolución en el acto | Precisión 0.9.9 | vigente; precisa D81 |
 | D99 | Las primeras atenciones se gestionan en Requerimientos | Precisión 0.9.9 | vigente |
@@ -120,6 +120,7 @@ decision no cambia; una decision nueva agrega su fila.
 | D110 | Propuesta de cierre de requerimiento en Word (`.docx`) | Precisión 1.0.2 | vigente |
 | D111 | Presentación institucional de los avisos internos por correo | Precisión 1.0.3 | vigente con la precisión de 1.0.4 |
 | D112 | Registrar comunicaciones es una facultad transversal; la atención directa exige jefatura principal receptora | Precisión 1.0.5 | vigente |
+| D113 | Dirección «Trazo y recorrido», continuidad y orientación | Precisión 1.0.8 | vigente; reemplaza la expresión visual de D91 y D96 y precisa D92, D93 y D104; solo interfaz |
 
 Corte de decisiones: conversacion del 7 de noviembre de 2026 con el responsable del proyecto. Los documentos de octubre son referencias, no mandatos para reproducir todas sus decisiones tecnicas. Esta lista no acredita designaciones personales, produccion o cumplimiento completo.
 
@@ -975,3 +976,29 @@ Aprobada por Gerencia General el 2026-12-17 (rama `feat/1.0.4` desde `feat/1.0.3
 Encargo directo del responsable del 2026-12-21 (rama `feat/1.0.5` desde `feat/1.0.4`; esquema 32, sin migraciones ni cambios en las reglas de autorización).
 
 - **D112. Registrar comunicaciones es una facultad transversal; la atención directa exige jefatura principal receptora.** Registrar comunicaciones (COM_CREATE) es una facultad de ADMINISTRATIVO, PROFESIONAL, JEFATURA y DIRECCION con concesión vigente en un ámbito habilitado (`Access.registrar`, sin cambios). La adscripción institucional (`home_scope`) es una preferencia: el formulario la propone si es elegible; si no, propone el único ámbito elegible y, con varios, exige elegir uno. El ámbito propuesto o elegido queda fijado: si deja de ser elegible (por ejemplo, al recargar el catálogo), no se sustituye por otro y queda por elegir; al cambiarlo se desmarcan los adjuntos, que se conservan como preparados. La adscripción nunca impide registrar en un ámbito autorizado ni autoriza por sí sola. Registrar no concede facultades de distribución, gestión ni cierre, y no se extiende a funciones solo técnicas, de consulta o sin registro (TI, AUDITORIA, LECTURA, REPORTES, CONSULTA_INSTITUCIONAL, SUPERVISION_REGIONAL, DISTRIBUIDOR sin otra función). La atención directa (ATTENTION_CREATE, D98) exige además una jefatura principal receptora válida para el ámbito, determinada por la misma regla que la SOL (`Access.solDestination`); el catálogo la publica por ámbito habilitado como `attention_principal` (null si el ámbito no tiene recepción). En un ámbito sin recepción, como DAI, se registran comunicaciones pero no atenciones directas, y no se crea un REQ automáticamente. El menú, Inicio y los accesos directos `#atencion` y `#nuevo` muestran solo las acciones disponibles; sin ámbito elegible, la pantalla lo explica en vez del formulario.
+
+## Precisión 1.0.8
+
+Encargo directo del responsable del 2026-12-25: evolución integral de la interfaz para facilitar la adopción. Sin cambios
+de permisos, comandos, reglas de negocio, consultas, cifras ni esquema (V32).
+
+- **D113. Dirección «Trazo y recorrido», continuidad y orientación.** Conserva los cuatro temas (D91), la tipografía (D92),
+  la composición del ingreso (D96), el glosario (D104) y la marca D23. Reemplaza la capa expresiva de D91 y D96 (marco
+  nocturno, vidrio, luces, tramas y láminas) por superficies planas separadas por una línea.
+  - **Identidad.** Cada tipo de registro lleva la figura del emblema, un punto y un trazo, en su color y siempre junto a su
+    nombre. El recorrido COM → SOL → REQ → Caso encabeza cada ficha con lo que ya pasó, dónde se está y qué tendría que
+    ocurrir para avanzar.
+  - **Qué corresponde ahora.** La banda de decisión encabeza la ficha. Una entrega de atención por recibir es lo primero en
+    un REQ. Sin acciones propias, la Comunicación y la Solicitud dicen qué sigue y quién lo hace.
+  - **Consecuencias.** Todo diálogo de gestión muestra el registro sobre el que se actúa, lo que ocurrirá al confirmar y el
+    verbo de la acción en su botón. El aviso posterior dice qué sigue. Los textos describen las reglas del servidor; no las
+    deciden (`lib/effects.ts`).
+  - **Riesgo informado (D23).** La ficha lo advierte antes de la decisión e Inicio reúne los ingresos por distribuir que lo
+    informan, aunque la cola muestre solo los más antiguos. Es una declaración ciudadana y así se presenta. No cambia el
+    orden ni los filtros de la bandeja.
+  - **Continuidad.** Volver a una bandeja retoma filtro, página, orden, ámbito, fila y posición, y desde una ficha se pasa a
+    la anterior o a la siguiente de su lista. Estos datos y las fichas recientes viven solo en la memoria de la página: no
+    se guardan en el navegador y se vacían al cambiar de cuenta o de funciones y al salir.
+  - **Orientación.** La Guía y las tareas de Inicio se arman con las funciones vigentes y usan lenguaje llano.
+  - **Entrega.** Los archivos de `/assets`, con huella en el nombre, se guardan en el navegador y viajan comprimidos.
+    `index.html` y `/api` conservan `no-store`, y el JSON no se comprime.

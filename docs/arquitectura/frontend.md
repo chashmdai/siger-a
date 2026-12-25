@@ -4,7 +4,7 @@ Leer si el gate toca: cualquier cambio de interfaz. Indice: `docs/ARQUITECTURA.m
 
 **Frontend** (`frontend/src`, sin router ni librerias de estado):
 
-- `App.tsx` maneja el ruteo por hash (`#inicio`, `#buscar`, `#COM/123`, `#REQ/…`, `#CAS/…`, `#FLUJO/…`; ver `app/routes.ts`) y la carga de sesion, catalogo y workspace: con varias en curso solo se aplica la ultima, y una ficha se muestra solo en su ruta. Cada consulta comun se aplica por separado y el contador de avisos no detiene a las demas. Si otra pestana cambia de cuenta, se retira todo lo de la anterior; aislamiento entre cuentas y permisos: `frontend-sesion.md`. `app/menu.ts` arma la navegacion por funcion.
+- `App.tsx` maneja el ruteo por hash (`#inicio`, `#buscar`, `#COM/123`, `#guia`…; `app/routes.ts`: una ruta con «/» que no es ficha abre su pantalla) y la carga de sesion y catalogo: con varias en curso solo se aplica la ultima, una recarga sin cambios no vuelve a dibujar y una ficha se muestra solo en su ruta. Una ficha que no se puede leer explica por que y ofrece salidas (`Unavailable`). Si otra pestana cambia de cuenta, se retira todo lo de la anterior: `frontend-sesion.md`. Cada pantalla pide lo suyo con `lib/useRemote.ts` y no se remonta al recargar: `frontend-orientacion.md`. `app/menu.ts` arma la navegacion por funcion.
 
 - `lib/api.ts` incluye `request()` (agrega el header CSRF, emite el evento `siger-session` ante 401/428 y, sin respuesta del servidor, lanza un error sin `status`: resultado incierto), `command()` y las llamadas de documentos. `lib/rows.ts` tiene los accesores de fila (`text`, `number`…) y las fechas (`when`, `localTime`). `lib/catalog.ts` resuelve ambitos y personas. `lib/fields.ts` contiene los campos de dialogo y las listas de valores; usar `fixedSelect`, `decision` y `choose` en vez de literales. Los destinos de `COM_ROUTE`/`SOL_ROUTE`, `FLOW_REQUEST` y la entrega a jefatura (`ATTENTION_SEND`) se eligen con un solo selector: `destinationField(catalog, op, region)` (campo `destination` de `ActionDialog`) o `components/DestinationPicker.tsx`, con la logica pura en `lib/destination.ts` (`tests/destination.test.ts`): nivel central -> unidad y area; sede -> region (orden de `catalog.regions`, no `Object.keys`) y sede; solo lo que publica `scopes[].receives`. La region propuesta la entrega el servidor (`suggested_region` en COM, en la `communication` de la SOL y en `attention`; `Access.suggestedRegion`: ficha, o Formulario NNA y luego adulto).
 
@@ -18,11 +18,11 @@ Leer si el gate toca: cualquier cambio de interfaz. Indice: `docs/ARQUITECTURA.m
 
 - Al partir JSX en varias lineas se pierden los espacios entre elementos de la misma linea (`</strong> <Status/>`). Esos casos quedan en una sola linea o con `{' '}`.
 
-- Diseno visual (0.9.4, D91-D92; detalle en `docs/arquitectura/frontend-diseno.md`): tokens semanticos en `src/styles/tokens.css` (tema claro) y `themes.css` (oscuro, alto contraste y rosado), estilos en `base`, `layout`, `components` y `screens` sin colores fijos ni librerias de UI. El armazon esta en `app/Shell.tsx` (carril, cajon movil, menu de sesion con la apariencia y avisos) y `app/CommandPalette.tsx` (Ctrl+K; la busqueda en bandejas deja el texto en la pestana y abre `#req`). Las piezas compartidas son `components/Primitives.tsx` (PageHeader, Panel, Callout, EmptyState, Facts, Busy), `Icon.tsx` (desde 0.8.1, D54, mapa de cada `IconName` a un icono de `lucide-react` 1.71.0 importado por nombre; es el unico archivo que importa `lucide-react`; el icono es siempre decorativo, `aria-hidden`; `ICON_NAMES` y `tests/icons-render.test.mjs`), `Choice.tsx` (ChipRadios, ChoiceCards), `ThemePicker.tsx` y `useExit.ts` (salida animada). En las fichas: `features/detail/parts.tsx` (DetailHeader, recorrido COM->SOL->REQ->Caso, DecisionBand, MoreActions y DetailGrid) con `decisionModel.ts`.
+- Diseno visual (D113; detalle en `docs/arquitectura/frontend-diseno.md`): tokens semanticos en `src/styles/tokens.css` (tema claro) y `themes.css` (oscuro, alto contraste y rosado), estilos en `base`, `layout`, `components`, `screens` e `identity` sin colores fijos ni librerias de UI. Las piezas compartidas son `components/Primitives.tsx` (PageHeader, Panel, Callout, ErrorMessage con «Reintentar», EmptyState, Facts, Busy), `Icon.tsx` (D54, mapa de cada `IconName` a un icono de `lucide-react` 1.71.0 importado por nombre; unico archivo que lo importa; siempre decorativo, `aria-hidden`; `ICON_NAMES` y `tests/icons-render.test.mjs`), `Status.tsx` (estado y figura del tipo), `Choice.tsx`, `ThemePicker.tsx` y `useExit.ts`. En las fichas: `features/detail/parts.tsx` con `decisionModel.ts`.
 
 - Los textos visibles llevan ortografia completa. Los codigos que se envian al servidor no cambian: las etiquetas salen de `lib/labels.ts` (`humanize`, `labeled`, `ACTION_LABELS`). Una sola accion `primary` por grupo. El estado nunca se comunica solo por color. Respetar `prefers-reduced-motion` y el contraste (`--field-line` para los bordes de campos).
 
-- Build: React va en un chunk propio (`vite.config.ts`, `build.rolldownOptions.output.codeSplitting`) que `index.html` precarga; no hay carga diferida (`React.lazy`): tras una actualizacion, una pestana abierta no debe pedir un chunk que ya no existe.
+- Build: React, las piezas comunes (`base`), el analisis y la administracion van en archivos propios (`vite.config.ts`, `codeSplitting`) que `index.html` precarga en paralelo; no hay carga diferida (`React.lazy`): tras una actualizacion, una pestana abierta no debe pedir un archivo que ya no existe. El servidor (`StaticAssets`) guarda `/assets` un ano en el navegador, porque el nombre lleva la huella, y comprime solo los estaticos; `index.html` y `/api` conservan `no-store` y el JSON no se comprime (`StaticAssetsTest`).
 
 - El escudo (`src/assets/emblema-*.png`, derivado sin alterar de `brand/`) va siempre sobre fondo blanco. Cabin (OFL) se sirve desde el JAR, sin fuentes remotas. La CSP del backend no admite estilos ni recursos externos.
 
@@ -35,22 +35,12 @@ destinos), `components/` (dialogo de comandos, selector de destino, primitivas) 
 `intake`, `detail`, `dashboard`, `worklist`, `search`, `reports`, `admin`). La logica pura de cada pantalla vive en un
 `.ts` con su prueba en `frontend/tests` (`node --test`, sin dependencias nuevas). El texto de busqueda vive solo en
 `sessionStorage` de la pestana y se borra al cerrar o perder la sesion; nunca en la ruta. La version visible sale de
-`package.json` (`__SIGER_VERSION__`). React va en un chunk propio que se carga al inicio, sin carga diferida.
+`package.json` (`__SIGER_VERSION__`). 
 
 Desde 0.7.0, `ActionDialog` admite el campo `checklist` y `review` opcional, con la logica en `lib/actionData.ts`: las
 ordenes territoriales de Estructura (`structureModel.ts: territorialOrders`) piden la vista previa antes de confirmar.
 El selector lista una sede tambien bajo cada region de su cobertura vigente. `lib/regionMark.ts` y
 `components/RegionMark.tsx` arman la marca de D23 en la lista de comunicaciones y en la cola de Inicio.
 
-Presentacion: sistema visual "Pliego y margen" (0.9.4, D91): cuatro temas por tokens, Cabin y Atkinson Hyperlegible Next servidas desde el JAR, carril por tipo de trabajo, paleta Ctrl+K, fichas con banda de decision y recorrido COM->SOL->REQ->Caso en el margen, bandejas con asunto, antiguedad, orden y vista previa, y version movil. Detalle en `docs/arquitectura/frontend-diseno.md`; decisiones anteriores en `docs/DISENO_0_4_0.md`. Desde 0.8.1 (D54) los iconos son de `lucide-react` (ISC, version exacta 1.71.0), unica
-dependencia de interfaz agregada: solo `components/Icon.tsx` la importa, por nombre, y conserva la API
-`<Icon name size className/>` con el icono siempre decorativo (`aria-hidden`); licencias en `docs/LICENCIAS_TERCEROS.md`.
-
-0.8.1 (`docs/PLAN_0_8_1.md`, D52-D57, gate F01) redisena la presentacion del explorador estadistico sin cambiar el
-servidor, las consultas ni las cifras: tarjetas del Panorama que son, en toda su superficie, un enlace a su consulta en
-Explorar (`cardHref`), con el indicador de ingresos como principal y el tono de la variacion de D56
-(`variationTone`); pestanas como control segmentado; Explorar con preguntas como mosaicos, campos con icono por familia
-y boton "Campos" en movil, y una banda con el total; Informes con encabezado editorial y barra de datos en "% del
-total"; Cortes y series como tarjetas; Calidad con leyenda; graficos con realce, ayuda emergente y entrada animada
-solo en la pagina (`Chart.exportMarkup` deja el SVG descargado sin clases ni estilos, igual a 0.8.0 en marcas, cifras
-y colores).
+Presentacion: direccion «Trazo y recorrido» (D113), con cuatro temas por tokens. Los iconos son de `lucide-react` (ISC, version exacta 1.71.0),
+unica dependencia de interfaz; licencias en `docs/LICENCIAS_TERCEROS.md`.

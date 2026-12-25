@@ -30,6 +30,7 @@ bitacoras). Cada modulo trae el texto que antes estaba en `CLAUDE.md` y en este 
 | `docs/arquitectura/frontend-sesion.md` | Frontend: sesión, cuenta y permisos | carga de sesión, `lib/api.ts`, cambio de cuenta o permisos perdidos |
 | `docs/arquitectura/frontend-diseno.md` | Frontend: sistema visual y temas | apariencia, temas o tipografía |
 | `docs/arquitectura/frontend-pantallas.md` | Frontend: armazón, fichas, bandejas e Inicio | armazón, navegación, fichas, bandejas, Inicio, primera atención o diálogos |
+| `docs/arquitectura/frontend-orientacion.md` | Frontend: orientación y continuidad | Guía, tareas, consecuencias de las acciones, avisos emergentes, retorno a bandejas o recarga de pantallas |
 | `docs/arquitectura/frontend-captura.md` | Frontend: captura, persona y vinculo | interfaz de fichas, captura estadistica, derechos, actuaciones o vinculo y distribucion |
 | `docs/arquitectura/frontend-explorador.md` | Frontend: explorador estadistico | interfaz del explorador estadistico, graficos o la consulta rapida |
 | `docs/arquitectura/frontend-explorador-cortes.md` | Frontend: cortes, series y calidad del explorador | interfaz de cortes, series o calidad del explorador |
