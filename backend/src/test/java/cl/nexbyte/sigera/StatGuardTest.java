@@ -43,9 +43,13 @@ public class StatGuardTest extends StatFixture {
         staff(REP,"REPORTES");
         if(!MYSQL)db.update("CREATE ALIAS IF NOT EXISTS STAT_LENTO FOR 'cl.nexbyte.sigera.StatGuardTest.slow'");
     }
-    /** Sentencia que tarda unos {@code seconds} segundos y se puede cancelar mientras corre (MySQL: 100 filas; H2: 2.500). */
+    /**
+     * Sentencia que tarda unos {@code seconds} segundos y se puede cancelar mientras corre (MySQL: una fila cada 0,1 s; H2: 2.500).
+     * En Windows cada SLEEP de MySQL se redondea al reloj del sistema (15,6 ms): con 100 filas, 0,6 s tardaban 1,56 s.
+     */
     static String slowSql(double seconds){
-        return MYSQL?"WITH RECURSIVE r(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM r WHERE n<100) SELECT /* "+MARK+" */ SUM(SLEEP("+(seconds/100)+")) AS s FROM r"
+        long steps=Math.max(1,Math.round(seconds*10));
+        return MYSQL?"WITH RECURSIVE r(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM r WHERE n<"+steps+") SELECT /* "+MARK+" */ SUM(SLEEP("+(seconds/steps)+")) AS s FROM r"
             :"SELECT /* "+MARK+" */ SUM(STAT_LENTO("+Math.round(seconds*1_000_000/2500)+")) AS s FROM SYSTEM_RANGE(1,2500)";
     }
     StatGuard guardOf(int seconds){return new StatGuard(db,transactions,2,1,seconds);}
