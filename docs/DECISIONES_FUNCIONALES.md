@@ -980,7 +980,8 @@ Encargo directo del responsable del 2026-12-21 (rama `feat/1.0.5` desde `feat/1.
 ## Precisión 1.0.8
 
 Encargo directo del responsable del 2026-12-25: evolución integral de la interfaz para facilitar la adopción. Sin cambios
-de permisos, comandos, reglas de negocio, consultas, cifras ni esquema (V32).
+de permisos, comandos, reglas de negocio, consultas, cifras ni esquema (V32). El responsable la aprobó íntegramente ese
+mismo día, incluido el nuevo fondo del ingreso (congelado desde 0.9.6).
 
 - **D113. Dirección «Trazo y recorrido», continuidad y orientación.** Conserva los cuatro temas (D91), la tipografía (D92),
   la composición del ingreso (D96), el glosario (D104) y la marca D23. Reemplaza la capa expresiva de D91 y D96 (marco

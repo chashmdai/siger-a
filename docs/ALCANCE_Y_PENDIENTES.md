@@ -261,6 +261,17 @@ decisiones y definiciones ya aprobadas se conservan como base de su planificacio
 | Division del codigo del frontend (code splitting; 508 kB) | - | auditoria E16 |
 | Otras mejoras operacionales sin relacion directa con los objetivos de 0.8.0 | - | - |
 
+Decisiones institucionales que 1.0.8 deja para una iteración posterior (instrucción del responsable del 2026-12-25):
+
+- **Riesgo actual informado en la ficha de la Solicitud.** Hoy lo advierten la ficha de la Comunicación, Inicio y la
+  bandeja (D23, D113); la jefatura que recibe la Solicitud lo ve al abrir la Comunicación original. Requiere que el
+  servidor lo publique en la Solicitud con la misma regla de `BoardQueries.riskAffirmative`; si cambia SQL, exige la suite
+  MySQL 8.4.
+- **Validación con funcionarios** según `docs/PRUEBAS_MANUALES_1_0_8.md`, cuyo criterio pide corregir lo que no se cumpla
+  antes de la puesta en producción.
+- **Textos por confirmar con la institución:** la Guía, el tono de «Riesgo actual informado» y los nombres de los filtros.
+- **Prueba con lector de pantalla** a cargo de una persona usuaria: la auditoría automática no la reemplaza.
+
 Pendientes sin version asignada (detalle en `docs/BITACORA_0_6_0.md`):
 
 - **Motor antivirus definitivo**: ClamAV en `D:\Herramientas\clamav` (sin codigo nuevo; requiere autorizacion de TI y
